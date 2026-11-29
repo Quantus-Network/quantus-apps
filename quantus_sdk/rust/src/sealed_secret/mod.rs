@@ -67,6 +67,14 @@ impl SealPolicy {
     }
 }
 
+/// What biometric hardware the device reports, for user-facing wording only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BiometryKind {
+    FaceId,
+    TouchId,
+    Generic,
+}
+
 /// A platform with no sealed store raises only `Missing` and `Platform`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(
@@ -80,6 +88,9 @@ pub(crate) enum Failure {
     NotRecognised,
     /// The slot is empty: never sealed, or destroyed by the operating system.
     Missing,
+    /// Biometric hardware exists on this device, but permission is denied for
+    /// this app (for example, Face ID turned off in iOS Settings).
+    BiometryDenied,
     /// The device cannot enforce the policy asked for, or cannot prompt now.
     Unavailable,
     /// The platform refused for a reason of its own, named in the detail.
@@ -97,6 +108,11 @@ pub(crate) fn refusal(failure: Failure, detail: impl ToString) -> Refusal {
         failure,
         detail: detail.to_string(),
     }
+}
+
+/// What biometric hardware this device reports, for copy only. Never prompts.
+pub(crate) fn biometry_kind() -> BiometryKind {
+    backend::biometry_kind()
 }
 
 /// The strongest policy this device can enforce now, or `None` without a
@@ -143,10 +159,15 @@ pub(crate) fn delete(slot: &str) -> Result<(), Refusal> {
 }
 
 /// Moves the secret in `slot` under a stronger `policy`: one prompt releases
-/// it as it is sealed now, a second proves the device releases the copy
-/// sealed beside it under `policy`. Only then is the old item deleted, and
-/// until it is the old seal stands.
-pub(crate) fn reseal(slot: &str, policy: SealPolicy, prompt: &str) -> Result<(), Refusal> {
+/// it as it is sealed now (`current_prompt`), a second (`new_prompt`) proves
+/// the device releases the copy sealed beside it under `policy`. Only then is
+/// the old item deleted, and until it is the old seal stands.
+pub(crate) fn reseal(
+    slot: &str,
+    policy: SealPolicy,
+    current_prompt: &str,
+    new_prompt: &str,
+) -> Result<(), Refusal> {
     let _turn = one_at_a_time();
     let sealed_under = settle(slot)?.ok_or_else(empty)?;
     if !stronger(policy, sealed_under) {
@@ -156,10 +177,10 @@ pub(crate) fn reseal(slot: &str, policy: SealPolicy, prompt: &str) -> Result<(),
         ));
     }
     enforced(policy)?;
-    let secret = backend::read(&item(slot, sealed_under), prompt)?;
+    let secret = backend::read(&item(slot, sealed_under), current_prompt)?;
     let staged = item(slot, policy);
     let proven = backend::store(&staged, &secret, policy)
-        .and_then(|()| backend::read(&staged, prompt))
+        .and_then(|()| backend::read(&staged, new_prompt))
         .and_then(|released| same(&released, &secret));
     match proven {
         Ok(()) => backend::delete(&item(slot, sealed_under)),
@@ -286,7 +307,7 @@ mod tests {
     fn reseals_under_a_stronger_policy_with_two_prompts() {
         seal_under_passcode();
 
-        reseal(SLOT, SealPolicy::Biometry, "prompt").unwrap();
+        reseal(SLOT, SealPolicy::Biometry, "current", "new").unwrap();
 
         assert_eq!(stored(SLOT).unwrap(), Some(SealPolicy::Biometry));
         assert_eq!(device(|d| d.prompts), 2);
@@ -298,7 +319,7 @@ mod tests {
         seal_under_passcode();
         device(|d| d.refusals = vec![Failure::Cancelled]);
 
-        let error = reseal(SLOT, SealPolicy::Biometry, "prompt").unwrap_err();
+        let error = reseal(SLOT, SealPolicy::Biometry, "current", "new").unwrap_err();
 
         assert_eq!(error.failure, Failure::Cancelled);
         assert_eq!(stored(SLOT).unwrap(), Some(SealPolicy::DevicePasscode));
@@ -310,7 +331,7 @@ mod tests {
         device(|d| d.refusals = vec![Failure::NotRecognised]);
         device(|d| d.prompts_before_refusal = 1);
 
-        let error = reseal(SLOT, SealPolicy::Biometry, "prompt").unwrap_err();
+        let error = reseal(SLOT, SealPolicy::Biometry, "current", "new").unwrap_err();
 
         assert_eq!(error.failure, Failure::NotRecognised);
         assert_eq!(stored(SLOT).unwrap(), Some(SealPolicy::DevicePasscode));
@@ -327,7 +348,7 @@ mod tests {
         for writes in 0.. {
             seal_under_passcode();
             device(|d| d.writes_before_crash = Some(writes));
-            let moved = reseal(SLOT, SealPolicy::Biometry, "prompt");
+            let moved = reseal(SLOT, SealPolicy::Biometry, "current", "new");
             device(|d| {
                 d.crashed = false;
                 d.writes_before_crash = None;
@@ -351,7 +372,7 @@ mod tests {
         device(|d| d.enrolled = Some(SealPolicy::Biometry));
         store(SLOT, b"secret", SealPolicy::Biometry).unwrap();
         for policy in [SealPolicy::Biometry, SealPolicy::DevicePasscode] {
-            let error = reseal(SLOT, policy, "prompt").unwrap_err();
+            let error = reseal(SLOT, policy, "current", "new").unwrap_err();
             assert_eq!(error.failure, Failure::Platform);
         }
         assert_eq!(device(|d| d.prompts), 0);
@@ -361,7 +382,7 @@ mod tests {
     #[test]
     fn has_nothing_to_reseal_in_an_empty_slot() {
         device(|d| d.enrolled = Some(SealPolicy::Biometry));
-        let error = reseal(SLOT, SealPolicy::Biometry, "prompt").unwrap_err();
+        let error = reseal(SLOT, SealPolicy::Biometry, "current", "new").unwrap_err();
         assert_eq!(error.failure, Failure::Missing);
     }
 }

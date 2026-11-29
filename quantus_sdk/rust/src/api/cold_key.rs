@@ -8,7 +8,7 @@
 
 use crate::api::crypto::{address_of, dispatch, DilithiumScheme};
 use crate::api::near::{sign_declared_transaction, ML_DSA_65_ONLY};
-use crate::sealed_secret::{self, Failure, Refusal, SealPolicy};
+use crate::sealed_secret::{self, BiometryKind, Failure, Refusal, SealPolicy};
 use crate::sensitive::SensitiveVec;
 use crate::signing_context;
 use qp_rusty_crystals_hdwallet::{mnemonic_to_seed, SensitiveBytes32, SensitiveBytes64};
@@ -38,6 +38,9 @@ pub enum SealedKeyFailure {
     /// No sealed phrase on this device: never stored, or destroyed by the
     /// operating system when the screen lock or the biometrics changed.
     Missing,
+    /// Biometric hardware exists on this device, but permission is denied for
+    /// this app (for example, Face ID turned off in iOS Settings).
+    BiometryDenied,
     /// The device cannot enforce the policy asked for, or cannot prompt now.
     Unavailable,
     /// The path derives another account than the one the caller named.
@@ -70,6 +73,7 @@ fn refused(refusal: Refusal) -> SealedKeyError {
         Failure::Cancelled => SealedKeyFailure::Cancelled,
         Failure::NotRecognised => SealedKeyFailure::NotRecognised,
         Failure::Missing => SealedKeyFailure::Missing,
+        Failure::BiometryDenied => SealedKeyFailure::BiometryDenied,
         Failure::Unavailable => SealedKeyFailure::Unavailable,
         Failure::Platform => SealedKeyFailure::Platform,
     };
@@ -181,6 +185,11 @@ pub fn derive_account_keys(
     public_keys(&seed, &accounts)
 }
 
+/// What biometric hardware this device reports, for copy only. Never prompts.
+pub fn sealed_biometry_kind() -> BiometryKind {
+    sealed_secret::biometry_kind()
+}
+
 /// The strongest policy this device can seal under now: a biometric where
 /// one is enrolled, the device passcode where none is, `None` without a
 /// screen lock. Never prompts.
@@ -202,9 +211,14 @@ pub fn seal_phrase(phrase: String, policy: SealPolicy) -> Result<(), SealedKeyEr
 }
 
 /// Moves the sealed phrase under `policy`. Two prompts: one under the policy
-/// it has, one under the new; it keeps the policy it has unless both pass.
-pub fn reseal_phrase(policy: SealPolicy, prompt: String) -> Result<(), SealedKeyError> {
-    sealed_secret::reseal(PHRASE_SLOT, policy, &prompt).map_err(refused)
+/// it has (`current_prompt`), one under the new (`new_prompt`); it keeps the
+/// policy it has unless both pass.
+pub fn reseal_phrase(
+    policy: SealPolicy,
+    current_prompt: String,
+    new_prompt: String,
+) -> Result<(), SealedKeyError> {
+    sealed_secret::reseal(PHRASE_SLOT, policy, &current_prompt, &new_prompt).map_err(refused)
 }
 
 /// Public keys of `accounts` under the sealed phrase. One prompt for the batch.
@@ -460,7 +474,12 @@ mod tests {
         device(|d| d.enrolled = Some(SealPolicy::Biometry));
         assert_eq!(seal_policy_available().unwrap(), Some(SealPolicy::Biometry));
 
-        reseal_phrase(SealPolicy::Biometry, "prompt".to_string()).unwrap();
+        reseal_phrase(
+            SealPolicy::Biometry,
+            "current".to_string(),
+            "new".to_string(),
+        )
+        .unwrap();
 
         assert_eq!(sealed_phrase_policy().unwrap(), Some(SealPolicy::Biometry));
         assert_eq!(reveal_sealed_phrase("prompt".to_string()).unwrap(), PHRASE);

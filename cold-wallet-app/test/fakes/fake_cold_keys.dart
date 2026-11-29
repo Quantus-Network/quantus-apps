@@ -11,6 +11,9 @@ import 'package:quantus_cold_wallet/services/cold_key_service.dart';
 class FakeColdKeys implements ColdKeyService {
   String? sealed;
 
+  /// What biometric hardware the device reports, for copy only.
+  BiometryKind biometry = BiometryKind.generic;
+
   /// What [sealed] is behind.
   SealPolicy sealedUnder = SealPolicy.biometry;
 
@@ -19,6 +22,15 @@ class FakeColdKeys implements ColdKeyService {
 
   /// What the device answers instead of [available] when it cannot say.
   SealedKeyFailure? unanswered;
+
+  /// Optional hook awaited inside [availablePolicy], to hold a refresh in flight.
+  Future<void> Function()? onAvailablePolicy;
+
+  /// How many times [availablePolicy] has been called.
+  int availableChecks = 0;
+
+  /// Optional hook awaited on each prompt, to hold a biometric prompt in flight.
+  Future<void> Function()? onPrompt;
 
   /// What each prompt said it was for.
   final prompted = <String>[];
@@ -41,16 +53,18 @@ class FakeColdKeys implements ColdKeyService {
     for (final account in accounts) keyOf(phrase, account),
   ];
 
-  String _release(String prompt) {
+  Future<String> _release(String prompt) async {
     prompted.add(prompt);
+    final hook = onPrompt;
+    if (hook != null) await hook();
     final refusal = refuseNext;
     refuseNext = null;
     if (refusal != null) _refuse(refusal);
     return sealed ?? _refuse(SealedKeyFailure.missing);
   }
 
-  void _requireAccount(ColdAccount account, String address, String prompt) {
-    if (keyOf(_release(prompt), account).address != address) _refuse(SealedKeyFailure.wrongAccount);
+  Future<void> _requireAccount(ColdAccount account, String address, String prompt) async {
+    if (keyOf(await _release(prompt), account).address != address) _refuse(SealedKeyFailure.wrongAccount);
   }
 
   @override
@@ -60,10 +74,18 @@ class FakeColdKeys implements ColdKeyService {
   }
 
   @override
-  Future<SealPolicy?> availablePolicy() async => switch (unanswered) {
-    null => available,
-    final failure => _refuse(failure),
-  };
+  Future<BiometryKind> biometryKind() async => biometry;
+
+  @override
+  Future<SealPolicy?> availablePolicy() async {
+    availableChecks++;
+    final hook = onAvailablePolicy;
+    if (hook != null) await hook();
+    return switch (unanswered) {
+      null => available,
+      final failure => _refuse(failure),
+    };
+  }
 
   @override
   Future<SealPolicy?> sealedPolicy() async => sealed == null ? null : sealedUnder;
@@ -76,14 +98,14 @@ class FakeColdKeys implements ColdKeyService {
   }
 
   @override
-  Future<void> reseal(SealPolicy policy, String prompt) async {
-    await seal(_release(prompt), policy);
-    _release(prompt);
+  Future<void> reseal(SealPolicy policy, {required String currentPrompt, required String newPrompt}) async {
+    await seal(await _release(currentPrompt), policy);
+    await _release(newPrompt);
   }
 
   @override
   Future<List<AccountPublicKey>> sealedKeys(List<ColdAccount> accounts, String prompt) async =>
-      _keys(_release(prompt), accounts);
+      _keys(await _release(prompt), accounts);
 
   @override
   Future<Uint8List> signExtrinsic(
@@ -93,13 +115,13 @@ class FakeColdKeys implements ColdKeyService {
     int specVersion,
     String prompt,
   ) async {
-    _requireAccount(account, address, prompt);
+    await _requireAccount(account, address, prompt);
     return Uint8List.fromList([...message, specVersion]);
   }
 
   @override
   Future<Uint8List> signNear(ColdAccount account, String address, List<int> transaction, String prompt) async {
-    _requireAccount(account, address, prompt);
+    await _requireAccount(account, address, prompt);
     return Uint8List.fromList(transaction);
   }
 

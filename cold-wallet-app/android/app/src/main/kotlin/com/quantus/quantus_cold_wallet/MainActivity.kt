@@ -6,7 +6,8 @@ import io.flutter.embedding.android.FlutterFragmentActivity
 
 class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Bind before Flutter attaches and starts Dart so startup checks never race attach().
         SealedSecretStore.bind(this)
+        super.onCreate(savedInstanceState)
     }
 }

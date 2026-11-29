@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
@@ -432,5 +433,67 @@ void main() {
       expect(state().status, WalletStatus.needsSetup);
       expect(storage.data, isEmpty);
     });
+
+    test('reaches needsMigration instead of InitError when legacy protected key check fails at launch', () async {
+      await leaveDeviceKeyVault();
+      storage.unavailableKey = protectedKeyEntry;
+
+      container = await launch();
+
+      expect(state().status, WalletStatus.needsMigration);
+      expect(state().biometricEnabled, isFalse);
+      expect(state().error, isNull);
+    });
+
+    test('falls back to password when legacy protected store throws PlatformException during migration', () async {
+      await VaultService().createVault(mnemonic: testMnemonic, password: 'hunter2', accounts: accounts);
+      storage.unavailableKey = protectedKeyEntry;
+      container = await launch(auth: FakeColdAuth(storePromptsOnce: true));
+      expect(state().biometricEnabled, isTrue);
+
+      expect(await controller().migrateLegacy('', protected: true), isFalse);
+      expect(state().biometricEnabled, isFalse);
+
+      expect(await controller().migrateLegacy('hunter2', protected: true), isTrue);
+      expect(state().status, WalletStatus.unlocked);
+    });
+  });
+
+  test('biometryDenied and unavailable give distinct user messages instead of lock-required', () async {
+    await create();
+
+    keys.refuseNext = SealedKeyFailure.biometryDenied;
+    await expectLater(
+      controller().signExtrinsic(addressOf(testAccounts.single), message, specVersion: 148),
+      throwsA(isA<KeyRefused>().having((e) => e.message, 'message', contains('turned off for this app'))),
+    );
+
+    keys.refuseNext = SealedKeyFailure.unavailable;
+    await expectLater(
+      controller().signExtrinsic(addressOf(testAccounts.single), message, specVersion: 148),
+      throwsA(isA<KeyRefused>().having((e) => e.message, 'message', unavailableErrorMessage)),
+    );
+  });
+
+  test('promptInProgress is true only while a biometric prompt is in flight', () async {
+    await create();
+    final gate = Completer<void>();
+    keys.onPrompt = () => gate.future;
+
+    expect(controller().promptInProgress, isFalse);
+    final pending = controller().signExtrinsic(addressOf(testAccounts.single), message, specVersion: 148);
+    expect(controller().promptInProgress, isTrue);
+
+    gate.complete();
+    await pending;
+    expect(controller().promptInProgress, isFalse);
+  });
+
+  test('keyProtection moves state to keyLost when the phrase disappeared mid-session', () async {
+    await create();
+    keys.sealed = null;
+
+    await expectLater(controller().keyProtection(), throwsA(isA<KeyRefused>()));
+    expect(state().status, WalletStatus.keyLost);
   });
 }

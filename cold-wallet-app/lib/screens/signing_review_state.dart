@@ -19,6 +19,7 @@ mixin SigningReviewState<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Has the wallet [sign], which uses the key at that point only, and shows
   /// the signature. A wallet that seals its key prompts here.
   Future<void> approve(Future<Uint8List> Function(WalletController wallet) sign) async {
+    if (signing) return;
     setState(() {
       signing = true;
       signError = null;

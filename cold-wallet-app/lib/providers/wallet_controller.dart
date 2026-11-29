@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantus_sdk/quantus_sdk.dart' show SealPolicy, SealedKeyError;
+import 'package:quantus_sdk/quantus_sdk.dart' show BiometryKind, SealPolicy, SealedKeyError, SealedKeyFailure;
 import 'package:quantus_cold_wallet/models/cold_account.dart';
 import 'package:quantus_cold_wallet/services/cold_auth_service.dart';
 import 'package:quantus_cold_wallet/services/cold_key_service.dart';
@@ -74,8 +74,19 @@ final coldAuthServiceProvider = Provider<ColdAuthService>((ref) => ColdAuthServi
 /// Injectable so a test can stand in for the Rust signer and the sealed store.
 final coldKeyServiceProvider = Provider<ColdKeyService>((ref) => ColdKeyService());
 
+/// What biometric hardware the device reports (Touch ID vs Face ID vs generic),
+/// for copy only. Never prompts and falls back to [BiometryKind.generic].
+final biometryKindProvider = FutureProvider.autoDispose<BiometryKind>((ref) async {
+  try {
+    return await ref.watch(coldKeyServiceProvider).biometryKind();
+  } catch (e, st) {
+    debugPrint('Could not read biometry kind: $e\n$st');
+    return BiometryKind.generic;
+  }
+}, retry: (_, _) => null);
+
 /// What a phrase sealed now would be behind, or null on a device without a
-/// screen lock. Read again whenever the app returns to the foreground, since
+/// screen lock. Read again whenever the app returns from the background, since
 /// the user changes it in the system settings.
 final sealPolicyProvider = FutureProvider.autoDispose<SealPolicy?>((ref) async {
   try {
@@ -87,13 +98,24 @@ final sealPolicyProvider = FutureProvider.autoDispose<SealPolicy?>((ref) async {
 }, retry: (_, _) => null);
 
 extension SealPolicyAnswer on AsyncValue<SealPolicy?> {
-  /// Nothing can be sealed now: the device has no screen lock, or did not say
-  /// what it enforces. The screen offers to check again.
+  /// Biometric hardware exists on this device, but permission is denied for
+  /// this app (for example, Face ID turned off in iOS Settings).
+  bool get isBiometryDenied =>
+      error is SealedKeyError && (error as SealedKeyError).failure == SealedKeyFailure.biometryDenied;
+
+  /// The device reported that it has no screen lock set.
+  bool get isLockMissing => !hasError && hasValue && value == null;
+
+  /// Nothing can be sealed now: the device has no screen lock, biometry is
+  /// denied for this app, or the device did not say what it enforces.
   bool get cannotSeal => hasError || (hasValue && value == null);
 
-  /// What the screen shows when the device did not say what it enforces.
+  /// What the screen shows when the device failed unexpectedly to report what
+  /// it enforces. [isBiometryDenied] has its own explanation instead of a raw
+  /// error caption.
   String? get failure => switch (error) {
     null => null,
+    SealedKeyError(failure: SealedKeyFailure.biometryDenied) => null,
     SealedKeyError(:final detail) => 'Secure storage failed.\n$detail',
     final error => 'Secure storage failed.\n$error',
   };
@@ -131,6 +153,10 @@ abstract class WalletController extends Notifier<WalletState> {
   /// Whether the phrase is sealed: every use of the key prompts, and nothing
   /// is derived from the phrase without one.
   bool get sealed;
+
+  /// True while a system biometric/passcode prompt is in flight, so lifecycle
+  /// pause/resume transitions caused by the prompt overlay are ignored.
+  bool get promptInProgress => false;
 
   /// Every account by its address, in the order the accounts were added.
   Map<String, ColdAccount> get addresses;

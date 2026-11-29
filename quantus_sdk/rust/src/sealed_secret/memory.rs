@@ -2,7 +2,7 @@
 //! device, with its prompts counted, its next reads refusable, and its process
 //! able to end between two writes.
 
-use super::{refusal, Failure, Refusal, SealPolicy};
+use super::{refusal, BiometryKind, Failure, Refusal, SealPolicy};
 use crate::sensitive::SensitiveVec;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -46,6 +46,10 @@ fn write(d: &mut Device) -> Result<(), Refusal> {
         None => {}
     }
     running(d)
+}
+
+pub(crate) fn biometry_kind() -> BiometryKind {
+    BiometryKind::Generic
 }
 
 pub(crate) fn enforces(policy: SealPolicy) -> Result<bool, Refusal> {

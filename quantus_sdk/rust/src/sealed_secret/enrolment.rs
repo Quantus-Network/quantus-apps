@@ -40,6 +40,10 @@ pub(super) fn local_authentication(
         _ if able => Ok(true),
         (_, PASSCODE_NOT_SET) | (SealPolicy::Biometry, BIOMETRY_NOT_ENROLLED) => Ok(false),
         (SealPolicy::Biometry, BIOMETRY_NOT_AVAILABLE) if biometry == NO_SENSOR => Ok(false),
+        (SealPolicy::Biometry, BIOMETRY_NOT_AVAILABLE) => Err(refusal(
+            Failure::BiometryDenied,
+            format!("LAError {error}, biometry type {biometry}"),
+        )),
         (SealPolicy::Biometry, BIOMETRY_LOCKOUT) => Ok(true),
         _ => Err(unknown(
             policy,
@@ -95,7 +99,13 @@ mod tests {
         assert!(!local_authentication(Biometry, false, -6, NO_SENSOR).unwrap());
         assert!(!local_authentication(Biometry, false, -5, FACE_ID).unwrap());
 
-        assert!(refused(local_authentication(Biometry, false, -6, FACE_ID)));
+        assert!(matches!(
+            local_authentication(Biometry, false, -6, FACE_ID),
+            Err(Refusal {
+                failure: Failure::BiometryDenied,
+                ..
+            })
+        ));
         assert!(refused(local_authentication(Biometry, false, -1, FACE_ID)));
         assert!(refused(local_authentication(Biometry, false, 0, FACE_ID)));
     }

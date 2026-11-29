@@ -17,6 +17,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Future<List<AccountPublicKey>> deriveAccountKeys({required String phrase, required List<AccountPath> accounts}) =>
     RustLib.instance.api.crateApiColdKeyDeriveAccountKeys(phrase: phrase, accounts: accounts);
 
+/// What biometric hardware this device reports, for copy only. Never prompts.
+Future<BiometryKind> sealedBiometryKind() => RustLib.instance.api.crateApiColdKeySealedBiometryKind();
+
 /// The strongest policy this device can seal under now: a biometric where
 /// one is enrolled, the device passcode where none is, `None` without a
 /// screen lock. Never prompts.
@@ -32,9 +35,14 @@ Future<void> sealPhrase({required String phrase, required SealPolicy policy}) =>
     RustLib.instance.api.crateApiColdKeySealPhrase(phrase: phrase, policy: policy);
 
 /// Moves the sealed phrase under `policy`. Two prompts: one under the policy
-/// it has, one under the new; it keeps the policy it has unless both pass.
-Future<void> resealPhrase({required SealPolicy policy, required String prompt}) =>
-    RustLib.instance.api.crateApiColdKeyResealPhrase(policy: policy, prompt: prompt);
+/// it has (`current_prompt`), one under the new (`new_prompt`); it keeps the
+/// policy it has unless both pass.
+Future<void> resealPhrase({required SealPolicy policy, required String currentPrompt, required String newPrompt}) =>
+    RustLib.instance.api.crateApiColdKeyResealPhrase(
+      policy: policy,
+      currentPrompt: currentPrompt,
+      newPrompt: newPrompt,
+    );
 
 /// Public keys of `accounts` under the sealed phrase. One prompt for the batch.
 Future<List<AccountPublicKey>> sealedAccountKeys({required List<AccountPath> accounts, required String prompt}) =>
@@ -142,6 +150,10 @@ enum SealedKeyFailure {
   /// No sealed phrase on this device: never stored, or destroyed by the
   /// operating system when the screen lock or the biometrics changed.
   missing,
+
+  /// Biometric hardware exists on this device, but permission is denied for
+  /// this app (for example, Face ID turned off in iOS Settings).
+  biometryDenied,
 
   /// The device cannot enforce the policy asked for, or cannot prompt now.
   unavailable,

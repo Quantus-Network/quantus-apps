@@ -53,6 +53,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AirdropMatch dco_decode_airdrop_match(dynamic raw);
 
   @protected
+  BiometryKind dco_decode_biometry_kind(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -214,6 +217,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AirdropMatch sse_decode_airdrop_match(SseDeserializer deserializer);
+
+  @protected
+  BiometryKind sse_decode_biometry_kind(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -379,6 +385,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_airdrop_match(AirdropMatch self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_biometry_kind(BiometryKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);

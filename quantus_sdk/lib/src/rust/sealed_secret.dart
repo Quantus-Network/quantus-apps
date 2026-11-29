@@ -6,6 +6,9 @@
 import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+/// What biometric hardware the device reports, for user-facing wording only.
+enum BiometryKind { faceId, touchId, generic }
+
 /// What the device demands before each release of a sealed secret.
 enum SealPolicy {
   /// A match against the biometrics enrolled when the secret was sealed,

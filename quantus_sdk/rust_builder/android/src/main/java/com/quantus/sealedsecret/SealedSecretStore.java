@@ -24,6 +24,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.security.KeyStore;
+import java.security.KeyStoreException;
+import java.security.ProviderException;
 import java.security.SecureRandom;
 import java.security.UnrecoverableKeyException;
 import java.util.Arrays;
@@ -89,7 +91,8 @@ public final class SealedSecretStore {
     private native void attach();
 
     private void unbind(FragmentActivity closed) {
-        if (activity == closed) activity = null;
+        if (activity != closed) return;
+        activity = null;
         BlockingQueue<Object> waiting = answer;
         if (waiting != null) waiting.offer(new Refusal(CANCELLED, "An activity closed under the prompt"));
     }
@@ -251,7 +254,7 @@ public final class SealedSecretStore {
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.ENCRYPT_MODE, aes, new GCMParameterSpec(TAG_BITS, sealed, 1, IV_BYTES));
             cipher.doFinal(secret, 0, secret.length, sealed, 1 + IV_BYTES);
-            keyStore().setEntry(alias(slot), new KeyStore.SecretKeyEntry(aes), protection(policy));
+            importKey(alias(slot), aes, policy);
         } finally {
             Arrays.fill(key, (byte) 0);
         }
@@ -266,8 +269,27 @@ public final class SealedSecretStore {
         }
     }
 
+    /**
+     * Imports {@code aes} into StrongBox where available, falling back to the TEE Keystore when StrongBox rejects
+     * the key (for example, StrongBoxUnavailableException on imported AES-GCM or device-credential keys).
+     */
+    private void importKey(String alias, SecretKey aes, int policy) throws Exception {
+        KeyStore store = keyStore();
+        KeyStore.SecretKeyEntry entry = new KeyStore.SecretKeyEntry(aes);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+                && context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
+            try {
+                store.setEntry(alias, entry, protection(policy, true));
+                return;
+            } catch (ProviderException | KeyStoreException e) {
+                Log.w(TAG, "StrongBox rejected sealing key; falling back to TEE Keystore", e);
+            }
+        }
+        store.setEntry(alias, entry, protection(policy, false));
+    }
+
     /** A key that needs authentication is invalidated by a new biometric enrolment unless told otherwise. */
-    private KeyProtection protection(int policy) {
+    private KeyProtection protection(int policy, boolean strongBox) {
         KeyProtection.Builder protection = new KeyProtection.Builder(KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -276,7 +298,7 @@ public final class SealedSecretStore {
             protection.setUserAuthenticationParameters(
                     0, policy == BIOMETRY ? KeyProperties.AUTH_BIOMETRIC_STRONG : KeyProperties.AUTH_DEVICE_CREDENTIAL);
         }
-        if (context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)) {
+        if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             protection.setIsStrongBoxBacked(true);
         }
         return protection.build();
@@ -286,12 +308,12 @@ public final class SealedSecretStore {
         byte[] sealed = sealed(slot);
         if (sealed == null) throw new Refusal(MISSING, "Nothing is sealed in this slot");
         Cipher cipher = opener(slot, sealed);
-        authenticate(cipher, sealed[0], prompt);
-        return cipher.doFinal(sealed, 1 + IV_BYTES, sealed.length - 1 - IV_BYTES);
+        Cipher authed = authenticate(cipher, sealed[0], prompt);
+        return authed.doFinal(sealed, 1 + IV_BYTES, sealed.length - 1 - IV_BYTES);
     }
 
     /** Blocks the calling thread until the system prompt has authorised {@code cipher} or has been closed. */
-    private synchronized void authenticate(Cipher cipher, int policy, String title) throws Exception {
+    private synchronized Cipher authenticate(Cipher cipher, int policy, String title) throws Exception {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             throw new IllegalStateException("The main thread cannot wait for the prompt it draws");
         }
@@ -304,27 +326,99 @@ public final class SealedSecretStore {
         } else {
             info.setAllowedAuthenticators(Authenticators.DEVICE_CREDENTIAL);
         }
+        BiometricPrompt.PromptInfo promptInfo = info.build();
         BlockingQueue<Object> answer = new ArrayBlockingQueue<>(1);
         this.answer = answer;
-        new Handler(Looper.getMainLooper()).post(() -> {
-            try {
-                new BiometricPrompt(activity, Runnable::run, new BiometricPrompt.AuthenticationCallback() {
-                    @Override
-                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
-                        answer.offer(cipher);
-                    }
+        Handler mainHandler = new Handler(Looper.getMainLooper());
+        try {
+            mainHandler.post(() -> showWhenResumed(mainHandler, activity, cipher, promptInfo, answer));
+            Object given = answer.take();
+            if (given instanceof Exception) throw (Exception) given;
+            return (Cipher) given;
+        } finally {
+            if (this.answer == answer) this.answer = null;
+        }
+    }
 
-                    @Override
-                    public void onAuthenticationError(int code, CharSequence message) {
-                        answer.offer(new Refusal(status(code), "Prompt error " + code + ": " + message));
-                    }
-                }).authenticate(info.build(), new BiometricPrompt.CryptoObject(cipher));
-            } catch (RuntimeException e) {
-                answer.offer(e);
+    /**
+     * Shows {@link BiometricPrompt} only while {@code activity} is resumed with unsaved fragment state.
+     *
+     * <p>In two-prompt flows (reseal, migration) the first prompt launches a system activity that saves
+     * {@code activity}'s state; calling {@code BiometricPrompt.authenticate} before {@code onResume} finishes is
+     * silently dropped by AndroidX without invoking any callback, which would deadlock {@code answer.take()}.
+     * The one-shot observer removes itself before showing the prompt so the prompt's own pause/resume cycle can
+     * never trigger a second prompt or loop.
+     */
+    private void showWhenResumed(
+            Handler mainHandler,
+            FragmentActivity activity,
+            Cipher cipher,
+            BiometricPrompt.PromptInfo promptInfo,
+            BlockingQueue<Object> answer) {
+        if (activity.isFinishing() || activity.isDestroyed() || this.activity != activity) {
+            answer.offer(new Refusal(UNAVAILABLE, "No active activity to prompt over"));
+            return;
+        }
+        if (isReadyForPrompt(activity)) {
+            showPrompt(activity, cipher, promptInfo, answer);
+            return;
+        }
+        boolean[] dispatched = {false};
+        Lifecycle lifecycle = activity.getLifecycle();
+        lifecycle.addObserver(new LifecycleEventObserver() {
+            @Override
+            public void onStateChanged(androidx.lifecycle.LifecycleOwner owner, Lifecycle.Event event) {
+                if (dispatched[0]) return;
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    dispatched[0] = true;
+                    lifecycle.removeObserver(this);
+                    // Post one looper turn so FragmentActivity.onResumeFragments() finishes clearing mStateSaved.
+                    mainHandler.post(() -> {
+                        if (activity.isFinishing()
+                                || activity.isDestroyed()
+                                || SealedSecretStore.this.activity != activity
+                                || activity.getSupportFragmentManager().isStateSaved()) {
+                            answer.offer(new Refusal(CANCELLED, "Activity was not ready for the prompt"));
+                            return;
+                        }
+                        showPrompt(activity, cipher, promptInfo, answer);
+                    });
+                } else if (event == Lifecycle.Event.ON_DESTROY) {
+                    dispatched[0] = true;
+                    lifecycle.removeObserver(this);
+                    answer.offer(new Refusal(CANCELLED, "An activity closed before the prompt could appear"));
+                }
             }
         });
-        Object given = answer.take();
-        if (given instanceof Exception) throw (Exception) given;
+    }
+
+    private static boolean isReadyForPrompt(FragmentActivity activity) {
+        return activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)
+                && !activity.getSupportFragmentManager().isStateSaved();
+    }
+
+    private static void showPrompt(
+            FragmentActivity activity,
+            Cipher cipher,
+            BiometricPrompt.PromptInfo promptInfo,
+            BlockingQueue<Object> answer) {
+        try {
+            new BiometricPrompt(activity, Runnable::run, new BiometricPrompt.AuthenticationCallback() {
+                @Override
+                public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    BiometricPrompt.CryptoObject authed = result.getCryptoObject();
+                    Cipher unlocked = authed != null && authed.getCipher() != null ? authed.getCipher() : cipher;
+                    answer.offer(unlocked);
+                }
+
+                @Override
+                public void onAuthenticationError(int code, CharSequence message) {
+                    answer.offer(new Refusal(status(code), "Prompt error " + code + ": " + message));
+                }
+            }).authenticate(promptInfo, new BiometricPrompt.CryptoObject(cipher));
+        } catch (RuntimeException e) {
+            answer.offer(e);
+        }
     }
 
     private static int status(int promptError) {

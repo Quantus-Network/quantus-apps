@@ -10,10 +10,20 @@ import 'package:quantus_cold_wallet/components/cold_dialog.dart';
 import 'package:quantus_cold_wallet/services/vault_service.dart' show VaultAccessCancelled;
 import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _setWifiOverride(BuildContext context, WidgetRef ref, bool enabled) async {
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _movingBiometrics = false;
+  bool _revealingPhrase = false;
+
+  bool get _busy => _movingBiometrics || _revealingPhrase;
+
+  Future<void> _setWifiOverride(BuildContext context, bool enabled) async {
     if (!enabled) {
       await ref.read(coldSettingsProvider.notifier).setWifiOverrideEnabled(false);
       return;
@@ -31,28 +41,45 @@ class SettingsScreen extends ConsumerWidget {
     if (confirmed) await ref.read(coldSettingsProvider.notifier).setWifiOverrideEnabled(true);
   }
 
-  Future<void> _sealBehindBiometrics(BuildContext context, WidgetRef ref) async {
+  Future<void> _sealBehindBiometrics(BuildContext context, BiometryKind biometryKind) async {
+    if (_busy) return;
+    setState(() => _movingBiometrics = true);
     try {
       await ref.read(walletControllerProvider.notifier).sealBehindBiometrics();
     } on VaultAccessCancelled {
       if (context.mounted) context.showInfoToaster(message: 'Cancelled. The signing key has not moved.');
       return;
+    } on KeyRefused catch (e) {
+      if (context.mounted) context.showErrorToaster(message: 'The signing key has not moved: ${e.message}');
+      return;
     } catch (e, st) {
       debugPrint('The signing key did not move behind biometrics: $e\n$st');
-      if (context.mounted) context.showErrorToaster(message: 'The signing key has not moved: $e');
+      if (context.mounted) context.showErrorToaster(message: 'The signing key has not moved.');
       return;
+    } finally {
+      if (mounted) setState(() => _movingBiometrics = false);
     }
     ref.invalidate(keyProtectionProvider);
+    if (context.mounted) {
+      context.showInfoToaster(message: 'Signing key moved behind ${biometryName(biometryKind)}.');
+    }
   }
 
-  Future<void> _showSecretPhrase(BuildContext context, WidgetRef ref) async {
+  Future<void> _showSecretPhrase(BuildContext context) async {
+    if (_busy) return;
+    setState(() => _revealingPhrase = true);
     final String? phrase;
     try {
       phrase = await ref.read(walletControllerProvider.notifier).revealPhrase();
+    } on KeyRefused catch (e) {
+      if (context.mounted) context.showErrorToaster(message: e.message);
+      return;
     } catch (e, st) {
       debugPrint('Show secret phrase: the key was not released: $e\n$st');
-      if (context.mounted) context.showErrorToaster(message: 'Could not read the signing key: $e');
+      if (context.mounted) context.showErrorToaster(message: 'Could not read the signing key.');
       return;
+    } finally {
+      if (mounted) setState(() => _revealingPhrase = false);
     }
     if (!context.mounted) return;
     if (phrase == null) {
@@ -64,16 +91,54 @@ class SettingsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final settings = ref.watch(coldSettingsProvider);
-    final protection = ref.watch(keyProtectionProvider).value;
+    final protectionAsync = ref.watch(keyProtectionProvider);
+    final protection = protectionAsync.value;
     final sealed = ref.read(walletControllerProvider.notifier).sealed;
+    final sealPolicyAsync = sealed ? ref.watch(sealPolicyProvider) : null;
+    final biometryKind = sealed
+        ? (ref.watch(biometryKindProvider).value ?? BiometryKind.generic)
+        : BiometryKind.generic;
     final canSealBehindBiometrics =
-        protection == KeyProtection.passcodeEachUse && ref.watch(sealPolicyProvider).value == SealPolicy.biometry;
-    final biometrics = SealPolicy.biometry.credential;
-    final passcode = SealPolicy.devicePasscode.credential;
+        protection == KeyProtection.passcodeEachUse && sealPolicyAsync?.value == SealPolicy.biometry;
+    final biometryDenied = protection == KeyProtection.passcodeEachUse && (sealPolicyAsync?.isBiometryDenied ?? false);
+    final biometrics = SealPolicy.biometry.credentialOf(biometryKind);
+    final passcode = SealPolicy.devicePasscode.credentialOf(biometryKind);
+
+    final String protectionSubtitle;
+    if (protectionAsync.hasError) {
+      final err = protectionAsync.error;
+      protectionSubtitle = err is KeyRefused ? err.message : 'Could not check the signing key.';
+    } else {
+      protectionSubtitle = switch (protection) {
+        null => 'Checking the signing key…',
+        KeyProtection.userPresence =>
+          'Face ID or passcode. This device releases the signing key only after you confirm it is you.',
+        KeyProtection.upgradePending =>
+          'None yet. This phone has a device lock now, so the signing key moves behind Face ID or passcode '
+              'at your next unlock.',
+        KeyProtection.legacyPrompt =>
+          'Device prompt. This phone cannot keep the signing key behind user presence, so the app asks you '
+              'to confirm it is you before each use.',
+        KeyProtection.none =>
+          'None. This phone has no device lock, so the signing key is stored without user presence.',
+        KeyProtection.biometryEachUse =>
+          '${SealPolicy.biometry.credentialTitleOf(biometryKind)}, every time. This $deviceName releases the signing '
+              'key for one signature at a time, and only to $biometrics. Changing $biometrics or turning the '
+              '$screenLockName off removes the key.',
+        KeyProtection.passcodeEachUse =>
+          '${SealPolicy.devicePasscode.credentialTitleOf(biometryKind)}, every time. Weaker than $biometrics: anyone '
+              'who knows $passcode can sign. '
+              '${canSealBehindBiometrics
+                  ? 'Tap to move the signing key behind it. You will be asked for $passcode, then $biometrics.'
+                  : biometryDenied
+                  ? '${biometryName(biometryKind)} is turned off for this app. Allow it in Settings to move the signing key behind it.'
+                  : 'Set up $biometrics in the system settings to move the signing key behind it.'}',
+      };
+    }
 
     return ScaffoldBase(
       appBar: const V2AppBar(title: 'Settings'),
@@ -85,35 +150,16 @@ class SettingsScreen extends ConsumerWidget {
             const _SectionLabel('SECURITY'),
             _SettingsCard(
               title: 'Unlock method',
-              subtitle: switch (protection) {
-                null => 'Checking the signing key…',
-                KeyProtection.userPresence =>
-                  'Face ID or passcode. This device releases the signing key only after you confirm it is you.',
-                KeyProtection.upgradePending =>
-                  'None yet. This phone has a device lock now, so the signing key moves behind Face ID or passcode '
-                      'at your next unlock.',
-                KeyProtection.legacyPrompt =>
-                  'Device prompt. This phone cannot keep the signing key behind user presence, so the app asks you '
-                      'to confirm it is you before each use.',
-                KeyProtection.none =>
-                  'None. This phone has no device lock, so the signing key is stored without user presence.',
-                KeyProtection.biometryEachUse =>
-                  '${SealPolicy.biometry.credentialTitle}, every time. This $deviceName releases the signing key for '
-                      'one signature at a time, and only to $biometrics. Changing $biometrics or turning the '
-                      '$screenLockName off removes the key.',
-                KeyProtection.passcodeEachUse =>
-                  '${SealPolicy.devicePasscode.credentialTitle}, every time. Weaker than $biometrics: anyone who '
-                      'knows $passcode can sign. '
-                      '${canSealBehindBiometrics ? 'Tap to move' : 'Set up $biometrics in the system settings to move'} '
-                      'the signing key behind it.',
-              },
-              onTap: canSealBehindBiometrics ? () => _sealBehindBiometrics(context, ref) : null,
+              subtitle: protectionSubtitle,
+              trailing: _movingBiometrics ? const Loader(size: 18) : null,
+              onTap: canSealBehindBiometrics && !_busy ? () => _sealBehindBiometrics(context, biometryKind) : null,
             ),
             const SizedBox(height: 12),
             _SettingsCard(
               title: 'Show secret phrase',
               subtitle: 'Reveal the recovery phrase for this wallet. Confirm it is you first.',
-              onTap: () => _showSecretPhrase(context, ref),
+              trailing: _revealingPhrase ? const Loader(size: 18) : null,
+              onTap: _busy ? null : () => _showSecretPhrase(context),
             ),
             const SizedBox(height: 12),
             // INTENTIONAL: this override ships in RELEASE builds. The cold wallet is
@@ -132,7 +178,7 @@ class SettingsScreen extends ConsumerWidget {
               trailing: Switch(
                 value: settings.wifiOverrideEnabled,
                 activeTrackColor: colors.accentFlare,
-                onChanged: (v) => _setWifiOverride(context, ref, v),
+                onChanged: (v) => _setWifiOverride(context, v),
               ),
             ),
             const SizedBox(height: 32),
@@ -151,7 +197,7 @@ class SettingsScreen extends ConsumerWidget {
                   ? 'Erase the signing key and the list of accounts from this $deviceName.'
                   : 'Erase the encrypted key and its device-protected unlock key from this phone.',
               titleColor: colors.semanticEmber,
-              onTap: () => confirmResetWallet(context, ref),
+              onTap: _busy ? null : () => confirmResetWallet(context, ref),
             ),
             const SizedBox(height: 16),
           ],

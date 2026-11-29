@@ -1,6 +1,6 @@
 //! Platforms with no sealed store: every call says so.
 
-use super::{refusal, Failure, Refusal, SealPolicy};
+use super::{refusal, BiometryKind, Failure, Refusal, SealPolicy};
 use crate::sensitive::SensitiveVec;
 
 fn unsupported<T>() -> Result<T, Refusal> {
@@ -8,6 +8,10 @@ fn unsupported<T>() -> Result<T, Refusal> {
         Failure::Platform,
         "This platform has no sealed store",
     ))
+}
+
+pub(crate) fn biometry_kind() -> BiometryKind {
+    BiometryKind::Generic
 }
 
 pub(crate) fn enforces(_policy: SealPolicy) -> Result<bool, Refusal> {

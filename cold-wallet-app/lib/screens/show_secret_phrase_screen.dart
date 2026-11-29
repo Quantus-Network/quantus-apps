@@ -23,13 +23,22 @@ class _ShowSecretPhraseScreenState extends ConsumerState<ShowSecretPhraseScreen>
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onHide: _closeIfSealed);
+    _lifecycle = AppLifecycleListener(onInactive: _hideOnInactive, onHide: _closeIfSealed);
+  }
+
+  /// Re-hide as soon as the app loses focus so iOS never snapshots an exposed
+  /// phrase into the App Switcher.
+  void _hideOnInactive() {
+    if (mounted && _isRevealed) setState(() => _isRevealed = false);
   }
 
   /// A sealed wallet has no lock to cover the phrase when the app leaves the
   /// foreground, so the screen goes instead and the next look prompts again.
   void _closeIfSealed() {
-    if (ref.read(walletControllerProvider.notifier).sealed) Navigator.pop(context);
+    if (!mounted) return;
+    if (ref.read(walletControllerProvider.notifier).sealed && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -48,7 +57,7 @@ class _ShowSecretPhraseScreenState extends ConsumerState<ShowSecretPhraseScreen>
     ref.listen(walletControllerProvider.select((s) => s.status), (_, status) {
       if (status != WalletStatus.unlocked && _isRevealed) setState(() => _isRevealed = false);
     });
-    final words = widget.phrase.split(' ');
+    final words = widget.phrase.trim().split(RegExp(r'\s+'));
 
     return ScaffoldBase(
       appBar: const V2AppBar(title: 'Secret phrase'),

@@ -66,13 +66,21 @@ class _MigrateVaultScreenState extends ConsumerState<MigrateVaultScreen> {
         setState(
           () => _error = needsPassword
               ? 'Incorrect password'
-              : 'This device can no longer open the wallet on its own. Enter its password.',
+              : 'This device can no longer open the wallet on its own. Enter its password, or tap Reset wallet below '
+                    'and restore from your recovery phrase if you never set one.',
         );
       }
     } on VaultAccessCancelled {
       if (mounted) setState(() => _error = 'Cancelled. Your wallet has not moved yet.');
     } on KeyRefused catch (e) {
       if (mounted) setState(() => _error = e.message);
+    } on SealedKeyError catch (e, st) {
+      debugPrint('Migration policy lookup failed: ${e.failure.name}, ${e.detail}\n$st');
+      // BiometryDenied switches the screen to its dedicated explanation; other
+      // lookup errors show a brief status line without replacing the policy screen.
+      if (mounted && e.failure != SealedKeyFailure.biometryDenied) {
+        setState(() => _error = 'Secure storage failed. Nothing was changed.');
+      }
     } catch (e, st) {
       debugPrint('Migration failed: $e\n$st');
       if (mounted) setState(() => _error = 'Secure storage failed. Nothing was changed.');
@@ -81,98 +89,118 @@ class _MigrateVaultScreenState extends ConsumerState<MigrateVaultScreen> {
     }
   }
 
+  void _checkAgain() {
+    setState(() => _error = null);
+    ref.invalidate(sealPolicyProvider);
+    ref.invalidate(biometryKindProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final sealed = ref.read(walletControllerProvider.notifier).sealed;
     final available = sealed ? ref.watch(sealPolicyProvider) : null;
-    final lockMissing = available?.cannotSeal ?? false;
+    final biometryKind = sealed
+        ? (ref.watch(biometryKindProvider).value ?? BiometryKind.generic)
+        : BiometryKind.generic;
+    final awaitingPolicy = available != null && !available.hasValue && !available.hasError;
+    final biometryDenied = available?.isBiometryDenied ?? false;
+    final lookupError = (available?.hasError ?? false) && !biometryDenied;
+    final lockMissing = available?.isLockMissing ?? false;
+    final cannotSeal = available?.cannotSeal ?? false;
     final error = _error ?? available?.failure;
     final policy = available?.value ?? SealPolicy.biometry;
-    final credential = policy.credential;
+    final credential = policy.credentialOf(biometryKind);
     final needsPassword = !ref.watch(walletControllerProvider.select((s) => s.biometricEnabled));
 
     return ScaffoldBase(
       appBar: const V2AppBar(title: 'Wallet update', showBackButton: false),
-      mainContent: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 32),
-            Center(child: ColdIcon(ColdIcons.key, size: 60, color: colors.accentFlare)),
-            const SizedBox(height: 24),
-            Text(
-              switch ((lockMissing, needsPassword)) {
-                (true, _) => lockRequiredTitle,
-                (false, true) => 'One last password',
-                (false, false) => '${policy.credentialTitle} for every signature',
-              },
-              style: text.titleHero.copyWith(color: colors.textContent),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              switch ((sealed, needsPassword)) {
-                _ when lockMissing => lockRequiredMessage,
-                (false, _) =>
-                  'Enter your password once to move this wallet behind your device lock. You will not need it again.',
-                (true, true) =>
-                  'Enter your password once to move the signing key behind $credential. You will not need it '
-                      'again: from now on every signature asks for $credential.',
-                (true, false) =>
-                  'This update keeps the signing key behind $credential alone and asks for it at every '
-                      'signature. You are asked up to twice now: to open the wallet as it is stored today, and to '
-                      'confirm the new key.',
-              },
-              style: text.bodyLarge.copyWith(color: colors.textMuted),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            if (needsPassword && !lockMissing)
-              PasswordField(
-                controller: _password,
-                hintText: 'Password',
-                enabled: !_busy,
-                onSubmitted: (_) => _submit(needsPassword),
+      mainContent: awaitingPolicy
+          ? const Center(child: Loader(size: 24))
+          : SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 32),
+                  Center(child: ColdIcon(ColdIcons.key, size: 60, color: colors.accentFlare)),
+                  const SizedBox(height: 24),
+                  Text(
+                    biometryDenied
+                        ? biometryDeniedTitle(biometryKind)
+                        : lookupError
+                        ? policyLookupErrorTitle
+                        : lockMissing
+                        ? lockRequiredTitle
+                        : needsPassword
+                        ? 'One last password'
+                        : '${policy.credentialTitleOf(biometryKind)} for every signature',
+                    style: text.titleHero.copyWith(color: colors.textContent),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    biometryDenied
+                        ? biometryDeniedMessage(biometryKind)
+                        : lookupError
+                        ? policyLookupErrorMessage
+                        : lockMissing
+                        ? lockRequiredMessageFor(biometryKind)
+                        : !sealed
+                        ? 'Enter your password once to move this wallet behind your device lock. You will not need it again.'
+                        : needsPassword
+                        ? 'Enter your password once to move the signing key behind $credential. You will not need it '
+                              'again: from now on every signature asks for $credential.'
+                        : 'This update keeps the signing key behind $credential alone and asks for it at every '
+                              'signature. You are asked up to twice now: to open the wallet as it is stored today, and to '
+                              'confirm the new key.',
+                    style: text.bodyLarge.copyWith(color: colors.textMuted),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 32),
+                  if (needsPassword && !cannotSeal)
+                    PasswordField(
+                      controller: _password,
+                      hintText: 'Password',
+                      enabled: !_busy,
+                      onSubmitted: (_) => _submit(needsPassword),
+                    ),
+                  if (error != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      error,
+                      style: text.caption.copyWith(color: colors.semanticEmber),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ],
               ),
-            if (error != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                error,
-                style: text.caption.copyWith(color: colors.semanticEmber),
-                textAlign: TextAlign.center,
+            ),
+      bottomContent: awaitingPolicy
+          ? null
+          : ScaffoldBaseBottomContent(
+              child: Column(
+                children: [
+                  QuantusButton.simple(
+                    label: cannotSeal ? 'Check again' : 'Continue',
+                    padding: coldButtonPadding,
+                    isLoading: _busy,
+                    onTap: _busy
+                        ? null
+                        : cannotSeal
+                        ? _checkAgain
+                        : () => _submit(needsPassword),
+                  ),
+                  const SizedBox(height: 12),
+                  QuantusButton.simple(
+                    label: 'Reset wallet…',
+                    variant: ButtonVariant.ghost,
+                    padding: coldButtonPadding,
+                    onTap: _busy ? null : () => confirmResetWallet(context, ref),
+                  ),
+                ],
               ),
-            ],
-          ],
-        ),
-      ),
-      bottomContent: ScaffoldBaseBottomContent(
-        child: Column(
-          children: [
-            QuantusButton.simple(
-              label: lockMissing ? 'Check again' : 'Continue',
-              padding: coldButtonPadding,
-              isLoading: _busy,
-              onTap: _busy
-                  ? null
-                  : lockMissing
-                  ? () {
-                      setState(() => _error = null);
-                      ref.invalidate(sealPolicyProvider);
-                    }
-                  : () => _submit(needsPassword),
             ),
-            const SizedBox(height: 12),
-            QuantusButton.simple(
-              label: 'Reset wallet…',
-              variant: ButtonVariant.ghost,
-              padding: coldButtonPadding,
-              onTap: _busy ? null : () => confirmResetWallet(context, ref),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

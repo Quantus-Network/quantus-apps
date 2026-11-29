@@ -168,12 +168,19 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
       if (mounted) Navigator.pop(context);
     } on VaultAccessCancelled {
       if (mounted) setState(() => _adding = false);
+    } on KeyRefused catch (e) {
+      if (mounted) {
+        setState(() {
+          _adding = false;
+          _error = e.message;
+        });
+      }
     } catch (e) {
       debugPrint('Add account failed: $e');
       if (mounted) {
         setState(() {
           _adding = false;
-          _error = 'Could not add the account: $e';
+          _error = 'Could not add the account.';
         });
       }
     }

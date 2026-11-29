@@ -7,7 +7,7 @@
 //! account attribute names its policy, so [`stored`] is answered from
 //! attributes alone, which iOS gives without a prompt.
 
-use super::{enrolment, refusal, Failure, Refusal, SealPolicy, POLICIES};
+use super::{enrolment, refusal, BiometryKind, Failure, Refusal, SealPolicy, POLICIES};
 use crate::sensitive::SensitiveVec;
 use std::ffi::{c_char, c_void, CStr};
 use std::ptr;
@@ -22,7 +22,13 @@ const USER_CANCELED: i32 = -128;
 const AUTH_FAILED: i32 = -25293;
 /// `errSecItemNotFound`
 const ITEM_NOT_FOUND: i32 = -25300;
+/// `errSecInteractionNotAllowed`
+const INTERACTION_NOT_ALLOWED: i32 = -25308;
 const UTF8: u32 = 0x0800_0100;
+/// `LABiometryTypeTouchID`
+const LABIOMETRY_TOUCH_ID: isize = 1;
+/// `LABiometryTypeFaceID`
+const LABIOMETRY_FACE_ID: isize = 2;
 
 impl SealPolicy {
     /// `kSecAccessControlBiometryCurrentSet` or `kSecAccessControlDevicePasscode`.
@@ -129,6 +135,7 @@ fn keychain(status: i32) -> Refusal {
         USER_CANCELED => Failure::Cancelled,
         AUTH_FAILED => Failure::NotRecognised,
         ITEM_NOT_FOUND => Failure::Missing,
+        INTERACTION_NOT_ALLOWED => Failure::Unavailable,
         _ => Failure::Platform,
     };
     refusal(failure, format!("Keychain status {status}"))
@@ -199,10 +206,7 @@ fn item(
     })
 }
 
-/// Asks LocalAuthentication whether the owner can be authenticated the way
-/// `policy` needs, and reads its answer with
-/// [`enrolment::local_authentication`].
-pub(crate) fn enforces(policy: SealPolicy) -> Result<bool, Refusal> {
+fn probe_local_authentication(policy: SealPolicy) -> Result<(bool, isize, isize), Refusal> {
     unsafe {
         let class = objc_getClass(c"LAContext".as_ptr());
         if class.is_null() {
@@ -232,7 +236,23 @@ pub(crate) fn enforces(policy: SealPolicy) -> Result<bool, Refusal> {
         let biometry = integer(context, selector(c"biometryType"));
         release(context, selector(c"release"));
         objc_autoreleasePoolPop(pool);
-        enrolment::local_authentication(policy, able, code, biometry)
+        Ok((able, code, biometry))
+    }
+}
+
+/// Asks LocalAuthentication whether the owner can be authenticated the way
+/// `policy` needs, and reads its answer with
+/// [`enrolment::local_authentication`].
+pub(crate) fn enforces(policy: SealPolicy) -> Result<bool, Refusal> {
+    let (able, code, biometry) = probe_local_authentication(policy)?;
+    enrolment::local_authentication(policy, able, code, biometry)
+}
+
+pub(crate) fn biometry_kind() -> BiometryKind {
+    match probe_local_authentication(SealPolicy::Biometry) {
+        Ok((_, _, LABIOMETRY_TOUCH_ID)) => BiometryKind::TouchId,
+        Ok((_, _, LABIOMETRY_FACE_ID)) => BiometryKind::FaceId,
+        _ => BiometryKind::Generic,
     }
 }
 

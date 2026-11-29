@@ -32,6 +32,12 @@ enum _Method {
 
   /// A device that seals the phrase but has no screen lock to seal it behind.
   unavailable,
+
+  /// A device with biometric hardware whose permission is turned off for this app.
+  biometryDenied,
+
+  /// The device failed to report its security policy.
+  lookupError,
 }
 
 /// Face ID (Figma 798:6205): the last step of both Create New Key and Import
@@ -121,24 +127,45 @@ class _UnlockMethodScreenState extends ConsumerState<UnlockMethodScreen> {
     }
   }
 
+  void _checkAgain() {
+    setState(() {
+      _error = null;
+      _cancelled = false;
+    });
+    ref.invalidate(sealPolicyProvider);
+    ref.invalidate(biometryKindProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
-    final sealPolicy = ref.read(walletControllerProvider.notifier).sealed ? ref.watch(sealPolicyProvider) : null;
-    final method = switch (sealPolicy) {
-      null => _method,
-      AsyncData(:final value) => switch (value) {
+    final sealed = ref.read(walletControllerProvider.notifier).sealed;
+    final sealPolicy = sealed ? ref.watch(sealPolicyProvider) : null;
+    final biometryKind = sealed
+        ? (ref.watch(biometryKindProvider).value ?? BiometryKind.generic)
+        : BiometryKind.generic;
+    // Keep the previous resolved method during a background refresh so
+    // dismissing a prompt or returning from Settings never flashes a blank Loader.
+    final _Method? method;
+    if (sealPolicy == null) {
+      method = _method;
+    } else if (sealPolicy.hasError) {
+      method = sealPolicy.isBiometryDenied ? _Method.biometryDenied : _Method.lookupError;
+    } else if (sealPolicy.hasValue) {
+      method = switch (sealPolicy.value) {
         SealPolicy.biometry => _Method.eachUse,
         SealPolicy.devicePasscode => _Method.passcodeEachUse,
         null => _Method.unavailable,
-      },
-      AsyncError() => _Method.unavailable,
-      _ => null,
-    };
+      };
+    } else {
+      method = null;
+    }
     final error = _error ?? sealPolicy?.failure;
-    const biometry = SealPolicy.biometry;
-    const passcode = SealPolicy.devicePasscode;
+    final biometryLabel = SealPolicy.biometry.credentialOf(biometryKind);
+    final passcodeLabel = SealPolicy.devicePasscode.credentialOf(biometryKind);
+    final needsCheckAgain =
+        method == _Method.unavailable || method == _Method.biometryDenied || method == _Method.lookupError;
 
     return ScaffoldBase(
       appBar: V2AppBar(title: widget.restoring ? 'Restore Key' : 'New Key'),
@@ -155,7 +182,9 @@ class _UnlockMethodScreenState extends ConsumerState<UnlockMethodScreen> {
                     _Method.passcode ||
                     _Method.passcodeEachUse => QuantusIcon(QuantusIcons.lock, size: 60, color: colors.accentFlare),
                     _Method.none ||
-                    _Method.unavailable => ColdIcon(ColdIcons.warning, size: 60, color: colors.semanticSand),
+                    _Method.unavailable ||
+                    _Method.biometryDenied ||
+                    _Method.lookupError => ColdIcon(ColdIcons.warning, size: 60, color: colors.semanticSand),
                   },
                 ),
                 const SizedBox(height: 24),
@@ -164,9 +193,11 @@ class _UnlockMethodScreenState extends ConsumerState<UnlockMethodScreen> {
                     _Method.faceId => 'Unlock with Face ID',
                     _Method.passcode => 'Unlock with your passcode',
                     _Method.none => 'No device lock',
-                    _Method.eachUse => 'Sign with ${biometry.credential}',
-                    _Method.passcodeEachUse => 'Sign with ${passcode.credential}',
+                    _Method.eachUse => 'Sign with $biometryLabel',
+                    _Method.passcodeEachUse => 'Sign with $passcodeLabel',
                     _Method.unavailable => lockRequiredTitle,
+                    _Method.biometryDenied => biometryDeniedTitle(biometryKind),
+                    _Method.lookupError => policyLookupErrorTitle,
                   },
                   style: text.titleHero.copyWith(color: colors.textContent),
                   textAlign: TextAlign.center,
@@ -178,14 +209,16 @@ class _UnlockMethodScreenState extends ConsumerState<UnlockMethodScreen> {
                     _Method.passcode => 'Asked every time you open this device.',
                     _Method.none => 'The signing key is stored without user presence.',
                     _Method.eachUse =>
-                      'Asked for every signature, with no $screenLockName fallback. Changing ${biometry.credential} or '
+                      'Asked for every signature, with no $screenLockName fallback. Changing $biometryLabel or '
                           'turning the $screenLockName off removes the key from this $deviceName; your recovery phrase '
                           'puts it back.',
                     _Method.passcodeEachUse =>
-                      'Asked for every signature. Anyone who knows ${passcode.credential} can sign, so set up '
-                          '${biometry.credential} when you can: Settings then moves the key behind it. Turning the '
+                      'Asked for every signature. Anyone who knows $passcodeLabel can sign, so set up '
+                          '$biometryLabel when you can: Settings then moves the key behind it. Turning the '
                           '$screenLockName off removes the key from this $deviceName; your recovery phrase puts it back.',
-                    _Method.unavailable => lockRequiredMessage,
+                    _Method.unavailable => lockRequiredMessageFor(biometryKind),
+                    _Method.biometryDenied => biometryDeniedMessage(biometryKind),
+                    _Method.lookupError => policyLookupErrorMessage,
                   },
                   style: text.bodyLarge.copyWith(color: colors.textMuted),
                   textAlign: TextAlign.center,
@@ -218,18 +251,14 @@ class _UnlockMethodScreenState extends ConsumerState<UnlockMethodScreen> {
           : ScaffoldBaseBottomContent(
               child: Column(
                 children: [
-                  if (method == _Method.unavailable)
-                    QuantusButton.simple(
-                      label: 'Check again',
-                      padding: coldButtonPadding,
-                      onTap: () => ref.invalidate(sealPolicyProvider),
-                    )
+                  if (needsCheckAgain)
+                    QuantusButton.simple(label: 'Check again', padding: coldButtonPadding, onTap: _checkAgain)
                   else
                     QuantusButton.simple(
                       label: switch (method) {
                         _Method.faceId => 'Enable Face ID',
-                        _Method.eachUse => 'Enable ${biometry.credential}',
-                        _Method.passcodeEachUse => 'Use ${passcode.credential}',
+                        _Method.eachUse => 'Enable $biometryLabel',
+                        _Method.passcodeEachUse => 'Use $passcodeLabel',
                         _ => 'Continue',
                       },
                       padding: coldButtonPadding,

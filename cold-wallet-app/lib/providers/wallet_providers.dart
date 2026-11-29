@@ -21,7 +21,7 @@ final hdWalletServiceProvider = Provider<HdWalletService>((ref) => HdWalletServi
 final keyProtectionProvider = FutureProvider.autoDispose<KeyProtection>((ref) {
   ref.watch(walletControllerProvider.select((s) => s.status));
   return ref.watch(walletControllerProvider.notifier).keyProtection();
-});
+}, retry: (_, _) => null);
 
 /// The wallet on a device that keeps the recovery phrase in an encrypted
 /// vault and opens it for the session with a device key.
@@ -39,6 +39,9 @@ class VaultWalletController extends WalletController {
 
   @override
   bool get sealed => false;
+
+  @override
+  bool get promptInProgress => _vault.promptInProgress || auth.promptInProgress;
 
   @override
   Future<WalletState> load() async {

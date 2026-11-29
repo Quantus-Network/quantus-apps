@@ -17,6 +17,9 @@ class ColdKeyService {
   Future<List<AccountPublicKey>> deriveKeys(String phrase, List<ColdAccount> accounts) =>
       deriveAccountKeys(phrase: phrase, accounts: _paths(accounts));
 
+  /// What biometric hardware the device reports, for copy only. Never prompts.
+  Future<BiometryKind> biometryKind() => sealedBiometryKind();
+
   /// The strongest policy the device enforces now: a biometric where one is
   /// enrolled, the device passcode where none is, null without a screen lock.
   Future<SealPolicy?> availablePolicy() => sealPolicyAvailable();
@@ -29,8 +32,10 @@ class ColdKeyService {
   Future<void> seal(String phrase, SealPolicy policy) => sealPhrase(phrase: phrase, policy: policy);
 
   /// Moves the sealed phrase behind [policy]: one prompt under the policy it
-  /// has, one under the new, and it stays where it was unless both pass.
-  Future<void> reseal(SealPolicy policy, String prompt) => resealPhrase(policy: policy, prompt: prompt);
+  /// has ([currentPrompt]), one under the new ([newPrompt]), and it stays
+  /// where it was unless both pass.
+  Future<void> reseal(SealPolicy policy, {required String currentPrompt, required String newPrompt}) =>
+      resealPhrase(policy: policy, currentPrompt: currentPrompt, newPrompt: newPrompt);
 
   Future<List<AccountPublicKey>> sealedKeys(List<ColdAccount> accounts, String prompt) =>
       sealedAccountKeys(accounts: _paths(accounts), prompt: prompt);

@@ -7,7 +7,7 @@
 //! the Keystore to Rust without passing through Dart. Both byte arrays that
 //! carried it across are zeroed before they are let go.
 
-use super::{enrolment, refusal, Failure, Refusal, SealPolicy, POLICIES};
+use super::{enrolment, refusal, BiometryKind, Failure, Refusal, SealPolicy, POLICIES};
 use crate::sensitive::SensitiveVec;
 use jni_sys::{
     jbyteArray, jint, jobject, jvalue, JNIEnv, JavaVM, JNI_EDETACHED, JNI_OK, JNI_VERSION_1_6,
@@ -206,6 +206,10 @@ fn policy_in(reply: &[u8]) -> Result<Option<SealPolicy>, Refusal> {
             .ok_or_else(|| platform(format!("Unknown policy {code}"))),
         _ => Err(platform("SealedSecretStore answered no policy")),
     }
+}
+
+pub(crate) fn biometry_kind() -> BiometryKind {
+    BiometryKind::Generic
 }
 
 /// Asks `BiometricManager` whether the owner can be authenticated the way

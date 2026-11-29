@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -868582703;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -88783561;
 
 // Section: executor
 
@@ -1375,11 +1375,16 @@ fn wire__crate__api__cold_key__reseal_phrase_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_policy = <crate::sealed_secret::SealPolicy>::sse_decode(&mut deserializer);
-            let api_prompt = <String>::sse_decode(&mut deserializer);
+            let api_current_prompt = <String>::sse_decode(&mut deserializer);
+            let api_new_prompt = <String>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
-                    let output_ok = crate::api::cold_key::reseal_phrase(api_policy, api_prompt)?;
+                    let output_ok = crate::api::cold_key::reseal_phrase(
+                        api_policy,
+                        api_current_prompt,
+                        api_new_prompt,
+                    )?;
                     Ok(output_ok)
                 })(
                 ))
@@ -1522,6 +1527,39 @@ fn wire__crate__api__cold_key__sealed_account_keys_impl(
                     Ok(output_ok)
                 })(
                 ))
+            }
+        },
+    )
+}
+fn wire__crate__api__cold_key__sealed_biometry_kind_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_biometry_kind",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok =
+                        Result::<_, ()>::Ok(crate::api::cold_key::sealed_biometry_kind())?;
+                    Ok(output_ok)
+                })())
             }
         },
     )
@@ -2143,6 +2181,19 @@ impl SseDecode for crate::api::airdrop::AirdropMatch {
     }
 }
 
+impl SseDecode for crate::sealed_secret::BiometryKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::sealed_secret::BiometryKind::FaceId,
+            1 => crate::sealed_secret::BiometryKind::TouchId,
+            2 => crate::sealed_secret::BiometryKind::Generic,
+            _ => unreachable!("Invalid variant for BiometryKind: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2565,10 +2616,11 @@ impl SseDecode for crate::api::cold_key::SealedKeyFailure {
             0 => crate::api::cold_key::SealedKeyFailure::Cancelled,
             1 => crate::api::cold_key::SealedKeyFailure::NotRecognised,
             2 => crate::api::cold_key::SealedKeyFailure::Missing,
-            3 => crate::api::cold_key::SealedKeyFailure::Unavailable,
-            4 => crate::api::cold_key::SealedKeyFailure::WrongAccount,
-            5 => crate::api::cold_key::SealedKeyFailure::Invalid,
-            6 => crate::api::cold_key::SealedKeyFailure::Platform,
+            3 => crate::api::cold_key::SealedKeyFailure::BiometryDenied,
+            4 => crate::api::cold_key::SealedKeyFailure::Unavailable,
+            5 => crate::api::cold_key::SealedKeyFailure::WrongAccount,
+            6 => crate::api::cold_key::SealedKeyFailure::Invalid,
+            7 => crate::api::cold_key::SealedKeyFailure::Platform,
             _ => unreachable!("Invalid variant for SealedKeyFailure: {}", inner),
         };
     }
@@ -2721,15 +2773,18 @@ fn pde_ffi_dispatcher_primary_impl(
             wire__crate__api__cold_key__sealed_account_keys_impl(port, ptr, rust_vec_len, data_len)
         }
         46 => {
+            wire__crate__api__cold_key__sealed_biometry_kind_impl(port, ptr, rust_vec_len, data_len)
+        }
+        47 => {
             wire__crate__api__cold_key__sealed_phrase_policy_impl(port, ptr, rust_vec_len, data_len)
         }
-        47 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
+        48 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2774,22 +2829,22 @@ fn pde_ffi_dispatcher_sync_impl(
             wire__crate__api__multisig__predict_multisig_address_impl(ptr, rust_vec_len, data_len)
         }
         40 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
+        50 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        60 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2876,6 +2931,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::airdrop::AirdropMatch>
     for crate::api::airdrop::AirdropMatch
 {
     fn into_into_dart(self) -> crate::api::airdrop::AirdropMatch {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::sealed_secret::BiometryKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::FaceId => 0.into_dart(),
+            Self::TouchId => 1.into_dart(),
+            Self::Generic => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::sealed_secret::BiometryKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::sealed_secret::BiometryKind>
+    for crate::sealed_secret::BiometryKind
+{
+    fn into_into_dart(self) -> crate::sealed_secret::BiometryKind {
         self
     }
 }
@@ -3154,10 +3231,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::cold_key::SealedKeyFailure {
             Self::Cancelled => 0.into_dart(),
             Self::NotRecognised => 1.into_dart(),
             Self::Missing => 2.into_dart(),
-            Self::Unavailable => 3.into_dart(),
-            Self::WrongAccount => 4.into_dart(),
-            Self::Invalid => 5.into_dart(),
-            Self::Platform => 6.into_dart(),
+            Self::BiometryDenied => 3.into_dart(),
+            Self::Unavailable => 4.into_dart(),
+            Self::WrongAccount => 5.into_dart(),
+            Self::Invalid => 6.into_dart(),
+            Self::Platform => 7.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -3275,6 +3353,23 @@ impl SseEncode for crate::api::airdrop::AirdropMatch {
         <String>::sse_encode(self.source, serializer);
         <Option<Vec<u8>>>::sse_encode(self.wormhole_secret, serializer);
         <Option<String>>::sse_encode(self.dilithium_keygen, serializer);
+    }
+}
+
+impl SseEncode for crate::sealed_secret::BiometryKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::sealed_secret::BiometryKind::FaceId => 0,
+                crate::sealed_secret::BiometryKind::TouchId => 1,
+                crate::sealed_secret::BiometryKind::Generic => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -3612,10 +3707,11 @@ impl SseEncode for crate::api::cold_key::SealedKeyFailure {
                 crate::api::cold_key::SealedKeyFailure::Cancelled => 0,
                 crate::api::cold_key::SealedKeyFailure::NotRecognised => 1,
                 crate::api::cold_key::SealedKeyFailure::Missing => 2,
-                crate::api::cold_key::SealedKeyFailure::Unavailable => 3,
-                crate::api::cold_key::SealedKeyFailure::WrongAccount => 4,
-                crate::api::cold_key::SealedKeyFailure::Invalid => 5,
-                crate::api::cold_key::SealedKeyFailure::Platform => 6,
+                crate::api::cold_key::SealedKeyFailure::BiometryDenied => 3,
+                crate::api::cold_key::SealedKeyFailure::Unavailable => 4,
+                crate::api::cold_key::SealedKeyFailure::WrongAccount => 5,
+                crate::api::cold_key::SealedKeyFailure::Invalid => 6,
+                crate::api::cold_key::SealedKeyFailure::Platform => 7,
                 _ => {
                     unimplemented!("");
                 }

@@ -20,7 +20,7 @@ class SealedWalletController extends WalletController {
   static const _revealPrompt = 'Show your recovery phrase';
   static const _confirmPrompt = 'Confirm your new signing key';
   static const _addAccountPrompt = 'Add an account';
-  static const _movePrompt = 'Move your signing key';
+  static const _moveCurrentPrompt = 'Unlock your current signing key';
   static const _otherWalletMessage = 'This recovery phrase belongs to a different wallet.';
 
   final HeldAccountStore _store = HeldAccountStore();
@@ -29,11 +29,32 @@ class SealedWalletController extends WalletController {
   final VaultService _vault = VaultService();
 
   HeldAccounts? _held;
+  int _prompts = 0;
 
   ColdKeyService get _keys => ref.read(coldKeyServiceProvider);
 
   @override
   bool get sealed => true;
+
+  @override
+  bool get promptInProgress => _prompts > 0 || _vault.promptInProgress || auth.promptInProgress;
+
+  Future<T> _prompting<T>(Future<T> Function() operation) async {
+    _prompts++;
+    try {
+      return await operation();
+    } finally {
+      _prompts--;
+    }
+  }
+
+  Future<BiometryKind> _biometryKind() async {
+    try {
+      return await _keys.biometryKind();
+    } catch (_) {
+      return BiometryKind.generic;
+    }
+  }
 
   @override
   Future<WalletState> load() async {
@@ -50,7 +71,13 @@ class SealedWalletController extends WalletController {
     }
     if (!await _vault.hasWallet()) return const WalletState(status: WalletStatus.needsSetup);
     final canProtect = await auth.deviceCanProtect();
-    final interrupted = await _vault.undoInterruptedMigration(canProtect: canProtect);
+    var interrupted = false;
+    try {
+      interrupted = await _vault.undoInterruptedMigration(canProtect: canProtect);
+    } catch (e, st) {
+      debugPrint('Could not finish cleaning up an interrupted migration at startup: $e\n$st');
+      interrupted = true;
+    }
     return WalletState(
       status: WalletStatus.needsMigration,
       biometricEnabled: !interrupted && await _legacyHasDeviceKey(canProtect),
@@ -59,10 +86,21 @@ class SealedWalletController extends WalletController {
 
   /// Where even looking into the protected store prompts, a device that can
   /// protect is taken to hold the old vault's key there, and the migration
-  /// finds out.
-  Future<bool> _legacyHasDeviceKey(bool canProtect) async =>
-      await _vault.hasPlainKey() ||
-      (auth.storeAuthenticatesOncePerProcess ? canProtect : await _vault.hasProtectedKey());
+  /// finds out. Errors are caught so startup reaches the migration screen
+  /// (where the user can still enter a password or reset) instead of a dead
+  /// storage-error screen.
+  Future<bool> _legacyHasDeviceKey(bool canProtect) async {
+    if (await _vault.hasPlainKey()) return true;
+    if (auth.storeAuthenticatesOncePerProcess) return canProtect;
+    try {
+      return await _vault.hasProtectedKey();
+    } on VaultAccessCancelled {
+      return true;
+    } catch (e, st) {
+      debugPrint('Legacy protected key check failed at startup: $e\n$st');
+      return false;
+    }
+  }
 
   /// Runs one call into the key service and turns what it refused into what
   /// the screens show.
@@ -75,16 +113,22 @@ class SealedWalletController extends WalletController {
         case SealedKeyFailure.cancelled:
           throw VaultAccessCancelled(PlatformException(code: e.failure.name, message: e.detail));
         case SealedKeyFailure.notRecognised:
-          throw KeyRefused(notRecognisedMessage);
+          throw KeyRefused(notRecognisedMessageFor(await _biometryKind()));
         case SealedKeyFailure.missing:
           if (_held != null) state = state.copyWith(status: WalletStatus.keyLost);
           throw KeyRefused(
             'This $deviceName no longer holds the signing key. Go back and restore it from your recovery phrase.',
           );
+        case SealedKeyFailure.biometryDenied:
+          throw KeyRefused(biometryDeniedMessage(await _biometryKind()));
         case SealedKeyFailure.unavailable:
-          throw KeyRefused(lockRequiredMessage);
-        case SealedKeyFailure.wrongAccount || SealedKeyFailure.invalid || SealedKeyFailure.platform:
+          throw KeyRefused(unavailableErrorMessage);
+        case SealedKeyFailure.wrongAccount:
+          throw const KeyRefused('This signing request does not match the account on this device.');
+        case SealedKeyFailure.invalid:
           throw StateError('Signing key ${e.failure.name}: ${e.detail}');
+        case SealedKeyFailure.platform:
+          throw const KeyRefused('Secure storage could not complete that request. Try again.');
       }
     }
   }
@@ -108,17 +152,18 @@ class SealedWalletController extends WalletController {
   int get phraseWords => (_held ?? (throw StateError('No wallet on this device'))).phraseWords;
 
   @override
-  Future<Uint8List> signExtrinsic(String address, Uint8List message, {required int specVersion}) =>
-      _use(() => _keys.signExtrinsic(_holding(address).account, address, message, specVersion, _signPrompt));
+  Future<Uint8List> signExtrinsic(String address, Uint8List message, {required int specVersion}) => _prompting(
+    () => _use(() => _keys.signExtrinsic(_holding(address).account, address, message, specVersion, _signPrompt)),
+  );
 
   @override
   Future<Uint8List> signNear(String address, List<int> transaction) =>
-      _use(() => _keys.signNear(_holding(address).account, address, transaction, _signPrompt));
+      _prompting(() => _use(() => _keys.signNear(_holding(address).account, address, transaction, _signPrompt)));
 
   @override
   Future<String?> revealPhrase() async {
     try {
-      return await _use(() => _keys.reveal(_revealPrompt));
+      return await _prompting(() => _use(() => _keys.reveal(_revealPrompt)));
     } on VaultAccessCancelled {
       return null;
     }
@@ -147,10 +192,11 @@ class SealedWalletController extends WalletController {
   /// creation.
   Future<void> _seal(String phrase, List<ColdAccount> accounts) async {
     final held = await _derive(phrase, accounts);
-    final policy = await _use(_keys.availablePolicy) ?? (throw KeyRefused(lockRequiredMessage));
+    final kind = await _biometryKind();
+    final policy = await _use(_keys.availablePolicy) ?? (throw KeyRefused(lockRequiredMessageFor(kind)));
     await _use(() => _keys.seal(phrase, policy));
     try {
-      final released = await _use(() => _keys.sealedKeys([accounts.first], _confirmPrompt));
+      final released = await _prompting(() => _use(() => _keys.sealedKeys([accounts.first], _confirmPrompt)));
       if (released.single.address != held.accounts.first.address) {
         throw StateError('The sealed phrase derives another key than the phrase entered');
       }
@@ -180,10 +226,14 @@ class SealedWalletController extends WalletController {
     final withDeviceKey = state.biometricEnabled;
     final UnlockResult legacy;
     try {
-      legacy = withDeviceKey ? await _vault.unlockWithBiometricKey() : await _vault.unlockWithPassword(password);
+      legacy = withDeviceKey
+          ? await _prompting(_vault.unlockWithBiometricKey)
+          : await _vault.unlockWithPassword(password);
+    } on VaultAccessCancelled {
+      rethrow;
     } catch (e) {
-      final noDeviceKey = withDeviceKey && e is StateError;
-      if (e is! SecretBoxAuthenticationError && !noDeviceKey) rethrow;
+      final deviceKeyFailed = withDeviceKey && (e is StateError || e is PlatformException);
+      if (e is! SecretBoxAuthenticationError && !deviceKeyFailed) rethrow;
       debugPrint('Migration: the old vault did not open with ${withDeviceKey ? 'its device key' : 'the password'}: $e');
       if (withDeviceKey) state = state.copyWith(biometricEnabled: false);
       return false;
@@ -203,11 +253,27 @@ class SealedWalletController extends WalletController {
   Future<KeyProtection> keyProtection() async => switch (await _use(_keys.sealedPolicy)) {
     SealPolicy.biometry => KeyProtection.biometryEachUse,
     SealPolicy.devicePasscode => KeyProtection.passcodeEachUse,
-    null => throw StateError('No sealed phrase on this device'),
+    null => () {
+      if (_held != null) state = state.copyWith(status: WalletStatus.keyLost);
+      throw KeyRefused(
+        'This $deviceName no longer holds the signing key. Go back and restore it from your recovery phrase.',
+      );
+    }(),
   };
 
   @override
-  Future<void> sealBehindBiometrics() => _use(() => _keys.reseal(SealPolicy.biometry, _movePrompt));
+  Future<void> sealBehindBiometrics() async {
+    final kind = await _biometryKind();
+    await _prompting(
+      () => _use(
+        () => _keys.reseal(
+          SealPolicy.biometry,
+          currentPrompt: _moveCurrentPrompt,
+          newPrompt: 'Confirm ${biometryName(kind)} for your signing key',
+        ),
+      ),
+    );
+  }
 
   /// Nothing is held between uses, so there is nothing to lock.
   @override
@@ -223,7 +289,7 @@ class SealedWalletController extends WalletController {
     final added = accounts.where((account) => holding(account) == null).toList();
     final keys = added.isEmpty
         ? const <AccountPublicKey>[]
-        : await _use(() => _keys.sealedKeys(added, _addAccountPrompt));
+        : await _prompting(() => _use(() => _keys.sealedKeys(added, _addAccountPrompt)));
     await _publish(
       held.withAccounts([
         for (final account in accounts)

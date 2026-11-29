@@ -1,10 +1,15 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:quantus_cold_wallet/app.dart';
 import 'package:quantus_cold_wallet/components/derivation_field.dart';
 import 'package:quantus_cold_wallet/components/password_field.dart';
+import 'package:quantus_cold_wallet/providers/connectivity_provider.dart';
 import 'package:quantus_cold_wallet/providers/sealed_wallet_controller.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/add_account_screen.dart';
@@ -15,6 +20,7 @@ import 'package:quantus_cold_wallet/screens/migrate_vault_screen.dart';
 import 'package:quantus_cold_wallet/screens/root_gate.dart';
 import 'package:quantus_cold_wallet/screens/settings_screen.dart';
 import 'package:quantus_cold_wallet/screens/show_secret_phrase_screen.dart';
+import 'package:quantus_cold_wallet/screens/sign_near_transaction_screen.dart';
 import 'package:quantus_cold_wallet/screens/unlock_method_screen.dart';
 import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -183,7 +189,8 @@ void main() {
       final container = await launch(tester);
       await open(tester, container, screen);
 
-      expect(find.text('Set a passcode first'), findsOneWidget);
+      expect(find.text('Could not check device security'), findsOneWidget);
+      expect(find.text('Set a passcode first'), findsNothing);
       expect(find.text('Secure storage failed.\nfake device'), findsOneWidget);
       expect(find.text('Enable Face ID'), findsNothing);
 
@@ -193,6 +200,73 @@ void main() {
 
       expect(find.text('Sign with Face ID'), findsOneWidget);
       expect(keys.sealed, isNull);
+    }, variant: iphone);
+
+    testWidgets('asks to allow Face ID in Settings when permission is denied, not to set a passcode', (tester) async {
+      keys.unanswered = SealedKeyFailure.biometryDenied;
+      final container = await launch(tester);
+      await open(tester, container, screen);
+
+      expect(find.text('Allow Face ID first'), findsOneWidget);
+      expect(find.textContaining('Face ID is turned off for this app.'), findsOneWidget);
+      expect(find.text('Set a passcode first'), findsNothing);
+      expect(find.textContaining('Secure storage failed.'), findsNothing);
+
+      keys.unanswered = null;
+      await tester.tap(find.text('Check again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sign with Face ID'), findsOneWidget);
+    }, variant: iphone);
+
+    testWidgets('uses Touch ID copy on a Touch ID iPhone', (tester) async {
+      keys.biometry = BiometryKind.touchId;
+      final container = await launch(tester);
+      await open(tester, container, screen);
+
+      expect(find.text('Sign with Touch ID'), findsOneWidget);
+      expect(find.text('Enable Touch ID'), findsOneWidget);
+      expect(find.textContaining('Face ID'), findsNothing);
+    }, variant: iphone);
+
+    testWidgets('keeps the current screen instead of flashing a Loader while refreshing sealPolicy', (tester) async {
+      final container = await launch(tester);
+      await open(tester, container, screen);
+      expect(find.text('Sign with Face ID'), findsOneWidget);
+
+      final refreshGate = Completer<void>();
+      keys.onAvailablePolicy = () => refreshGate.future;
+      container.invalidate(sealPolicyProvider);
+      await tester.pump();
+
+      expect(find.text('Sign with Face ID'), findsOneWidget);
+      expect(find.byType(Loader), findsNothing);
+
+      refreshGate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Sign with Face ID'), findsOneWidget);
+    }, variant: iphone);
+
+    testWidgets('Check again clears stale errors and cancellation state', (tester) async {
+      final container = await launch(tester);
+      await open(tester, container, screen);
+      keys.refuseNext = SealedKeyFailure.cancelled;
+
+      await tester.tap(find.text('Enable Face ID'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cancelled. Tap to try again.'), findsOneWidget);
+
+      keys.available = null;
+      container.invalidate(sealPolicyProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('Check again'), findsOneWidget);
+
+      keys.available = SealPolicy.biometry;
+      await tester.tap(find.text('Check again'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancelled. Tap to try again.'), findsNothing);
+      expect(find.text('Sign with Face ID'), findsOneWidget);
     }, variant: iphone);
 
     testWidgets('is not created by a dismissed prompt, which can be tried again', (tester) async {
@@ -238,8 +312,48 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(keys.sealedUnder, SealPolicy.biometry);
-      expect(keys.prompted, ['Confirm your new signing key', 'Move your signing key', 'Move your signing key']);
+      expect(keys.prompted, [
+        'Confirm your new signing key',
+        'Unlock your current signing key',
+        'Confirm Face ID for your signing key',
+      ]);
       expect(find.textContaining('Face ID, every time.'), findsOneWidget);
+      expect(find.text('Signing key moved behind Face ID.'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }, variant: iphone);
+
+    testWidgets('ignores a second tap while moving behind biometrics is already in flight', (tester) async {
+      final container = await launchBehindPasscode(tester);
+      keys.available = SealPolicy.biometry;
+      await pump(tester, container, const SettingsScreen());
+
+      final gate = Completer<void>();
+      keys.onPrompt = () => gate.future;
+
+      await tester.tap(find.textContaining('Tap to move the signing key behind it.'));
+      await tester.pump();
+      await tester.tap(find.textContaining('Tap to move the signing key behind it.'));
+      await tester.pump();
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(keys.prompts, 3);
+      expect(keys.sealedUnder, SealPolicy.biometry);
+      expect(find.textContaining('has not moved'), findsNothing);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+    }, variant: iphone);
+
+    testWidgets('shows key removed instead of Checking forever when key is lost while open', (tester) async {
+      final container = await launchWithWallet(tester);
+      keys.sealed = null;
+      await pump(tester, container, const SettingsScreen());
+
+      expect(find.text('Checking the signing key…'), findsNothing);
+      expect(find.textContaining('no longer holds the signing key'), findsOneWidget);
+      expect(stateOf(container).status, WalletStatus.keyLost);
     }, variant: iphone);
 
     testWidgets('stays behind the passcode when the move is dismissed', (tester) async {
@@ -289,6 +403,27 @@ void main() {
       expect(find.text('Could not confirm it is you.'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('re-hides immediately on inactive before hidden pops the screen', (tester) async {
+      final container = await launchWithWallet(tester);
+      await open(tester, container, const ShowSecretPhraseScreen(phrase: testMnemonic));
+      await tester.tap(find.text('Tap to reveal'));
+      await tester.pump();
+      expect(find.text('abandon'), findsNWidgets(11));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+
+      expect(find.byType(ShowSecretPhraseScreen), findsOneWidget);
+      expect(find.text('abandon'), findsNothing);
+
+      for (final state in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ShowSecretPhraseScreen), findsNothing);
     });
 
     testWidgets('is put away when the app leaves the foreground', (tester) async {
@@ -425,7 +560,8 @@ void main() {
       final container = await launch(tester, controller: () => controller);
       await pump(tester, container, const MigrateVaultScreen());
 
-      expect(find.text('Set a passcode first'), findsOneWidget);
+      expect(find.text('Could not check device security'), findsOneWidget);
+      expect(find.text('Set a passcode first'), findsNothing);
       expect(find.textContaining('Secure storage failed.\nfake device'), findsOneWidget);
       expect(find.text('Continue'), findsNothing);
 
@@ -450,7 +586,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.passwords, isEmpty);
-      expect(find.text('Set a passcode first'), findsOneWidget);
+      expect(find.text('Could not check device security'), findsOneWidget);
       expect(find.text('Secure storage failed. Nothing was changed.'), findsOneWidget);
 
       keys.unanswered = null;
@@ -462,5 +598,103 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.passwords, ['']);
     }, variant: iphone);
+
+    testWidgets('shows Allow Face ID first on biometryDenied and waits while policy is loading', (tester) async {
+      final gate = Completer<void>();
+      keys.onAvailablePolicy = () => gate.future;
+      keys.unanswered = SealedKeyFailure.biometryDenied;
+      final container = await launch(tester, controller: _OldVaultController.new);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(container: container, child: coldApp(const MigrateVaultScreen())),
+      );
+      await tester.pump();
+
+      expect(find.byType(Loader), findsOneWidget);
+      expect(find.text('Face ID for every signature'), findsNothing);
+      expect(find.text('Continue'), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Allow Face ID first'), findsOneWidget);
+      expect(find.textContaining('Secure storage failed.'), findsNothing);
+    }, variant: iphone);
+  });
+
+  testWidgets('SignNearTransactionScreen shows key removed instead of Wallet is locked when key is lost', (
+    tester,
+  ) async {
+    final container = await launch(tester, controller: _KeyLostController.new);
+    final tx = NearTransaction(
+      signerId: 'alice.near',
+      publicKey: 'mldsa65:abc',
+      publicKeyBytes: Uint8List.fromList([1, 2, 3]),
+      signsWithMlDsa65: true,
+      nonce: BigInt.one,
+      receiverId: 'bob.near',
+      blockHash: 'hash',
+      actions: const [],
+      hash: Uint8List(32),
+    );
+    await pump(
+      tester,
+      container,
+      SignNearTransactionScreen(
+        request: NearSigningRequest(network: 'mainnet', transaction: Uint8List.fromList([1])),
+        transaction: tx,
+      ),
+    );
+
+    expect(find.text('Signing key removed'), findsOneWidget);
+    expect(find.text('Wallet is locked'), findsNothing);
+  }, variant: iphone);
+
+  testWidgets('pausing and resuming during an active biometric prompt does not invalidate sealPolicyProvider', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        walletControllerProvider.overrideWith(SealedWalletController.new),
+        coldKeyServiceProvider.overrideWithValue(keys),
+        coldAuthServiceProvider.overrideWithValue(FakeColdAuth(biometrics: true)),
+        isOnlineProvider.overrideWithValue(false),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.runAsync(() => awaitInit(container));
+    await container
+        .read(walletControllerProvider.notifier)
+        .createWallet(mnemonic: testMnemonic, accounts: testAccounts, protected: true);
+
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const ColdWalletApp()));
+    await tester.pumpAndSettle();
+
+    // Seed sealPolicyProvider with one active listener (as Settings/UnlockMethod has).
+    final sub = container.listen(sealPolicyProvider, (_, _) {});
+    addTearDown(sub.close);
+    await container.read(sealPolicyProvider.future);
+    final checksBeforePrompt = keys.availableChecks;
+
+    // Hold a biometric prompt in flight and simulate Android's paused -> resumed overlay cycle.
+    final gate = Completer<void>();
+    keys.onPrompt = () => gate.future;
+    final signing = container
+        .read(walletControllerProvider.notifier)
+        .signExtrinsic(FakeColdKeys.keyOf(testMnemonic, testAccounts.single).address, Uint8List(4), specVersion: 148);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    gate.complete();
+    await signing;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(keys.availableChecks, checksBeforePrompt);
+
+    // Pausing and resuming outside a prompt (e.g. returning from OS Settings) DOES refresh it.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    await container.read(sealPolicyProvider.future);
+
+    expect(keys.availableChecks, checksBeforePrompt + 1);
   });
 }
