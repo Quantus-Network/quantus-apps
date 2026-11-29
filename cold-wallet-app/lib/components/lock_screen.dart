@@ -3,22 +3,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
+import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 import 'package:quantus_cold_wallet/components/cold_button.dart';
 import 'package:quantus_cold_wallet/components/cold_dialog.dart';
 
 /// The destructive confirmation every reset goes through.
-ColdDialog resetWalletDialog(BuildContext context, {required VoidCallback onReset, required VoidCallback onCancel}) =>
-    ColdDialog(
-      title: 'Reset wallet?',
-      titleColor: context.colorsV3.semanticEmber,
-      body:
-          'This erases the encrypted key and its device-protected unlock key from this phone. You can only restore '
-          'the key with your recovery phrase.',
-      actionLabel: 'Reset',
-      isDestructive: true,
-      onAction: onReset,
-      onCancel: onCancel,
-    );
+ColdDialog resetWalletDialog(
+  BuildContext context, {
+  required VoidCallback onReset,
+  required VoidCallback onCancel,
+  bool sealed = false,
+  bool keyLost = false,
+}) => ColdDialog(
+  title: 'Reset wallet?',
+  titleColor: context.colorsV3.semanticEmber,
+  body: sealed
+      ? sealedResetDialogBody(keyLost: keyLost)
+      : 'This erases the encrypted key and its device-protected unlock key from this phone. You can only restore '
+            'the key with your recovery phrase.',
+  actionLabel: 'Reset',
+  isDestructive: true,
+  onAction: onReset,
+  onCancel: onCancel,
+);
 
 /// The wipe, then back to the first route, which RootGate turns into Welcome.
 Future<void> resetWallet(WidgetRef ref, NavigatorState navigator) async {
@@ -29,11 +36,19 @@ Future<void> resetWallet(WidgetRef ref, NavigatorState navigator) async {
 /// [resetWalletDialog] as a dialog route, for screens inside the Navigator.
 Future<void> confirmResetWallet(BuildContext context, WidgetRef ref) async {
   final navigator = Navigator.of(context);
+  final sealed = ref.read(walletControllerProvider.notifier).sealed;
+  final keyLost = ref.read(walletControllerProvider).status == WalletStatus.keyLost;
   final confirmed = await showColdDialogWith(
     context,
-    (action, cancel) => resetWalletDialog(context, onReset: action, onCancel: cancel),
+    (action, cancel) => resetWalletDialog(context, onReset: action, onCancel: cancel, sealed: sealed, keyLost: keyLost),
   );
-  if (confirmed) await resetWallet(ref, navigator);
+  if (!confirmed) return;
+  try {
+    await resetWallet(ref, navigator);
+  } catch (e, st) {
+    debugPrint('Reset wallet failed: $e\n$st');
+    if (context.mounted) context.showErrorToaster(message: 'Could not reset the wallet.');
+  }
 }
 
 /// Asks the device to release the signing key as soon as it appears and
@@ -86,7 +101,7 @@ class _LockScreenState extends ConsumerState<LockScreen> with WidgetsBindingObse
   Future<void> _unlock() async {
     if (_busy) return;
     setState(() => _busy = true);
-    await ref.read(walletControllerProvider.notifier).unlockWithBiometric();
+    await (ref.read(walletControllerProvider.notifier) as VaultWalletController).unlockWithBiometric();
     if (mounted) setState(() => _busy = false);
   }
 

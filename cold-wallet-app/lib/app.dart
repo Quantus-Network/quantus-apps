@@ -16,6 +16,11 @@ class ColdWalletApp extends ConsumerStatefulWidget {
 class _ColdWalletAppState extends ConsumerState<ColdWalletApp> with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
 
+  /// Set on [AppLifecycleState.paused] only when no biometric/passcode prompt
+  /// is active, so returning from a system prompt overlay never invalidates
+  /// security providers or triggers UI churn/re-prompts.
+  bool _pausedOutsidePrompt = false;
+
   @override
   void initState() {
     super.initState();
@@ -30,10 +35,21 @@ class _ColdWalletAppState extends ConsumerState<ColdWalletApp> with WidgetsBindi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final wallet = ref.read(walletControllerProvider.notifier);
     // Re-lock whenever the app leaves the foreground so the mnemonic never
-    // sits unlocked in the background.
+    // sits unlocked in the background. Ignore pauses caused by a system
+    // biometric/passcode prompt overlay.
     if (state == AppLifecycleState.paused) {
-      ref.read(walletControllerProvider.notifier).lockOnBackground();
+      if (!wallet.promptInProgress) {
+        _pausedOutsidePrompt = true;
+        wallet.lockOnBackground();
+      }
+    }
+    if (state == AppLifecycleState.resumed && _pausedOutsidePrompt) {
+      _pausedOutsidePrompt = false;
+      ref.invalidate(sealPolicyProvider);
+      ref.invalidate(biometryKindProvider);
+      ref.invalidate(keyProtectionProvider);
     }
   }
 
