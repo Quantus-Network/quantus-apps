@@ -1175,4 +1175,169 @@ void main() {
       expect((await reopened()).getString('shortcuts'), 'new');
     });
   });
+
+  group('what belongs to one chain is kept per network', () {
+    const testnet = ChainNetwork(
+      rpcEndpoints: ['https://node.test'],
+      graphQlEndpoints: ['https://indexer.test'],
+      storageScope: 'testnet',
+    );
+    const first = Account(walletIndex: 0, index: 0, name: 'Account 1', accountId: 'id_1');
+    const second = Account(walletIndex: 0, index: 1, name: 'Account 2', accountId: 'id_2');
+    final vault = MultisigAccount(
+      name: 'Vault',
+      accountId: 'msig_1',
+      signers: [first.accountId],
+      threshold: 1,
+      nonce: BigInt.zero,
+      myMemberAccountId: first.accountId,
+    );
+    final now = DateTime.utc(2026, 10, 15, 12);
+    final swap = activeSwapIn(SwapStatus.processing, startedAt: now, deadline: now.add(const Duration(minutes: 20)));
+
+    /// The app as it starts on [network], or on the build's when null, with
+    /// what the device already holds.
+    Future<SettingsService> startedOn(ChainNetwork? network) async {
+      ActiveNetwork.debugSet(network);
+      final settings = SettingsService();
+      await settings.initialize();
+      return settings;
+    }
+
+    Future<Set<String>> storedKeys() async => (await SharedPreferences.getInstance()).getKeys();
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStoragePlatform.instance = TestFlutterSecureStoragePlatform({});
+    });
+
+    tearDown(() => ActiveNetwork.debugSet(null));
+
+    test('on the build\'s network the multisigs, the active account and the swaps keep today\'s keys', () async {
+      final settings = await startedOn(null);
+      await settings.saveAccounts([first]);
+      await settings.addMultisigAccount(vault);
+      await settings.setActiveAccount(MultisigDisplayAccount(vault));
+      await settings.saveActiveSwap(swap);
+
+      final keys = await storedKeys();
+      expect(keys, containsAll(['multisig_accounts_v1', 'active_display_account', 'active_swaps_v1']));
+      expect(keys.where((key) => key.contains('@')), isEmpty);
+    });
+
+    test('a multisig added on testnet is listed on testnet only', () async {
+      final onTestnet = await startedOn(testnet);
+      await onTestnet.addMultisigAccount(vault);
+
+      expect(await storedKeys(), contains('multisig_accounts_v1@testnet'));
+      expect(await storedKeys(), isNot(contains('multisig_accounts_v1')));
+      expect(await (await startedOn(null)).getMultisigAccounts(), isEmpty);
+      expect((await (await startedOn(testnet)).getMultisigAccounts()).map((m) => m.accountId), [vault.accountId]);
+    });
+
+    test('a multisig of the build\'s network is not listed on testnet', () async {
+      final settings = await startedOn(null);
+      await settings.addMultisigAccount(vault);
+
+      expect(await (await startedOn(testnet)).getMultisigAccounts(), isEmpty);
+      expect((await (await startedOn(null)).getMultisigAccounts()).map((m) => m.accountId), [vault.accountId]);
+    });
+
+    test('the active account is the same on every network', () async {
+      final settings = await startedOn(null);
+      await settings.saveAccounts([first, second]);
+      await settings.setActiveAccount(const RegularAccount(second));
+
+      final onTestnet = await startedOn(testnet);
+      expect((await onTestnet.getActiveAccount())!.account.accountId, second.accountId);
+
+      await onTestnet.setActiveAccount(const RegularAccount(first));
+      expect((await (await startedOn(null)).getActiveAccount())!.account.accountId, first.accountId);
+      expect((await storedKeys()).where((key) => key.contains('active_') && key.contains('@')), isEmpty);
+    });
+
+    test('an active multisig is not active on a network without it: the first account is, until back', () async {
+      final settings = await startedOn(null);
+      await settings.saveAccounts([first, second]);
+      await settings.addMultisigAccount(vault);
+      await settings.setActiveAccount(MultisigDisplayAccount(vault));
+
+      final opened = (await (await startedOn(testnet)).getActiveAccount())!;
+      expect(opened, isA<RegularAccount>());
+      expect(opened.account.accountId, first.accountId);
+
+      final back = (await (await startedOn(null)).getActiveAccount())!;
+      expect(back, isA<MultisigDisplayAccount>());
+      expect(back.account.accountId, vault.accountId);
+    });
+
+    test('a testnet multisig that is active is not active on the build\'s network', () async {
+      final onTestnet = await startedOn(testnet);
+      await onTestnet.saveAccounts([first, second]);
+      await onTestnet.addMultisigAccount(vault);
+      await onTestnet.setActiveAccount(MultisigDisplayAccount(vault));
+
+      final opened = (await (await startedOn(null)).getActiveAccount())!;
+      expect(opened, isA<RegularAccount>());
+      expect(opened.account.accountId, first.accountId);
+    });
+
+    test('removing the account shown in place of another network\'s multisig makes the next one active', () async {
+      final settings = await startedOn(null);
+      await settings.saveAccounts([first, second]);
+      await settings.addMultisigAccount(vault);
+      await settings.setActiveAccount(MultisigDisplayAccount(vault));
+
+      final onTestnet = await startedOn(testnet);
+      await onTestnet.removeAccount(first);
+
+      expect((await onTestnet.getActiveAccount())!.account.accountId, second.accountId);
+      expect((await (await startedOn(testnet)).getActiveAccount())!.account.accountId, second.accountId);
+    });
+
+    test('the swaps followed are kept per network', () async {
+      final settings = await startedOn(null);
+      await settings.saveActiveSwap(swap);
+
+      final onTestnet = await startedOn(testnet);
+      expect(onTestnet.getActiveSwaps(), isEmpty);
+      await onTestnet.clearActiveSwaps();
+
+      expect((await startedOn(null)).getActiveSwaps().map((s) => s.id), [swap.id]);
+    });
+
+    test('the swap an earlier version kept in its own slot stays there on testnet, for the build\'s network', () async {
+      SharedPreferences.setMockInitialValues({'active_swap_v1': jsonEncode(swap.toJson())});
+
+      final onTestnet = await startedOn(testnet);
+      expect(onTestnet.getActiveSwaps(), isEmpty);
+      expect((await SharedPreferences.getInstance()).getString('active_swap_v1'), isNotNull);
+
+      expect((await startedOn(null)).getActiveSwaps().map((s) => s.id), [swap.id]);
+      expect((await SharedPreferences.getInstance()).getString('active_swap_v1'), isNull);
+    });
+
+    test('the accounts are the same on every network', () async {
+      final onTestnet = await startedOn(testnet);
+      await onTestnet.saveAccounts([first, second]);
+
+      expect((await (await startedOn(null)).getAccounts()).map((a) => a.accountId), [
+        first.accountId,
+        second.accountId,
+      ]);
+    });
+
+    test('a reset wipes what every network kept', () async {
+      final settings = await startedOn(null);
+      await settings.saveAccounts([first]);
+      await settings.addMultisigAccount(vault);
+      final onTestnet = await startedOn(testnet);
+      await onTestnet.addMultisigAccount(vault);
+      await onTestnet.saveActiveSwap(swap);
+
+      await onTestnet.clearAll();
+
+      expect(await storedKeys(), isEmpty);
+    });
+  });
 }

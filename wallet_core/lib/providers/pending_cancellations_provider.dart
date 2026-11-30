@@ -11,7 +11,8 @@ final pendingCancellationsProvider = StateNotifierProvider<PendingCancellationsN
 });
 
 class PendingCancellationsNotifier extends StateNotifier<Set<String>> {
-  static const String _key = 'pending_cancellations';
+  /// A cancellation is of one chain's transaction: each network keeps its own.
+  static String get _key => ActiveNetwork.key('pending_cancellations');
   static const Duration _expireDuration = Duration(minutes: 5);
 
   PendingCancellationsNotifier() : super(<String>{}) {
