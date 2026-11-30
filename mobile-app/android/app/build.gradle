@@ -79,7 +79,7 @@ android {
 }
 
 tasks.register('generateVersion', Exec) {
-    commandLine '/bin/sh', "${rootProject.projectDir}/../tool/generate_version.sh"
+    commandLine '/bin/sh', "${rootProject.projectDir}/../../scripts/generate_version.sh", "${rootProject.projectDir}/.."
 }
 
 afterEvaluate {
