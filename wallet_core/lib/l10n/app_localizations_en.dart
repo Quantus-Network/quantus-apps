@@ -3842,4 +3842,97 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get desktopNetworkGroup => 'Developer';
+
+  @override
+  String get desktopNetworkTitle => 'Network';
+
+  @override
+  String get desktopNetworkCustom => 'Custom';
+
+  @override
+  String get desktopNetworkTestnetName => 'Planck testnet';
+
+  @override
+  String get desktopNetworkLineNetwork => 'NETWORK';
+
+  @override
+  String get desktopNetworkLineRpc => 'RPC';
+
+  @override
+  String get desktopNetworkLineIndexer => 'INDEXER';
+
+  @override
+  String get desktopNetworkLineState => 'STATE';
+
+  @override
+  String get desktopNetworkInUse => 'in use';
+
+  @override
+  String desktopNetworkNotInUse(String network) {
+    return 'not in use · $network is';
+  }
+
+  @override
+  String get desktopNetworkRelaunchNote =>
+      'Quantus closes and opens again on the network you choose. Your wallets and accounts stay; multisigs, activity and swaps are kept apart for each network.';
+
+  @override
+  String get desktopNetworkRelaunch => 'Relaunch';
+
+  @override
+  String desktopNetworkRelaunchOn(String network) {
+    return 'Relaunch on $network';
+  }
+
+  @override
+  String get desktopNetworkRpcUrl => 'RPC URL';
+
+  @override
+  String get desktopNetworkIndexerUrl => 'Indexer URL';
+
+  @override
+  String get desktopNetworkRpcUrlInvalid => 'Enter the RPC URL, starting with http:// or https://';
+
+  @override
+  String get desktopNetworkIndexerUrlInvalid => 'Enter the indexer URL, starting with http:// or https://';
+
+  @override
+  String desktopNetworkCheckNoAnswer(String host) {
+    return 'no answer from $host  [FAILED]';
+  }
+
+  @override
+  String desktopNetworkCheckNode(String chain, String block) {
+    return '$chain · block $block  [OK]';
+  }
+
+  @override
+  String get desktopNetworkCheckIndexer => 'answers  [OK]';
+
+  @override
+  String get desktopNetworkNotChecked => 'not checked';
+
+  @override
+  String get desktopNetworkChecking => 'checking…';
+
+  @override
+  String get desktopNetworkBusy => 'Something is still under way. Relaunch once it has finished.';
+
+  @override
+  String desktopNetworkSaveFailed(String error) {
+    return 'Couldn’t save the network: $error';
+  }
+
+  @override
+  String desktopNetworkRelaunchFailed(String network) {
+    return '$network is saved, but Quantus couldn’t relaunch itself. Quit it and open it again.';
+  }
+
+  @override
+  String desktopNetworkFooterCustom(String host) {
+    return 'Custom · $host';
+  }
 }
