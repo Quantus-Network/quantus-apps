@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:quantus_desktop_wallet/models/network_settings.dart';
+import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/notification_click_provider.dart';
 import 'package:quantus_desktop_wallet/providers/notifications_provider.dart';
 import 'package:quantus_desktop_wallet/services/mac_push.dart';
@@ -105,7 +107,8 @@ List<Map<String, Map<String, dynamic>>> _asked(_Mac mac) => [
 
 /// A wallet of Main, Savings and an Encrypted account, with the Team
 /// multisig, on a Mac whose notifications the person answered as [grants]
-/// says. Nothing watches the registration unless [synced].
+/// says. Nothing watches the registration unless [synced]. The app runs on
+/// [network], or on the build's.
 Future<_Mac> _open(
   WidgetTester tester, {
   bool grants = true,
@@ -118,6 +121,7 @@ Future<_Mac> _open(
   int senotiAnswers = 202,
   FakeMacPushStore? store,
   bool registrationAnswersLost = false,
+  NetworkSettings? network,
 }) async {
   SharedPreferences.setMockInitialValues({});
   _senotiAnswers = senotiAnswers;
@@ -139,6 +143,7 @@ Future<_Mac> _open(
       telemetryProvider.overrideWithValue(telemetry),
       macPushProvider.overrideWithValue(mac),
       macPushStoreProvider.overrideWithValue(store ?? FakeMacPushStore()),
+      if (network != null) networkInUseProvider.overrideWithValue(network),
       notificationClickProvider.overrideWith(_RecordingClick.new),
       pushRegistrationProvider.overrideWith((ref) => ref.watch(macPushRegistrationProvider)),
       senotiClientProvider.overrideWithValue(
@@ -686,5 +691,62 @@ void main() {
       expect(mac.push.tokenRequests, 0);
       expect(() => mac.push.click('{}'), throwsStateError, reason: 'nothing listens for a pushed click there');
     }, platform: TargetPlatform.windows);
+  });
+
+  group('on the network the app runs on', () {
+    // The push service follows the built-in networks; what happens on a chain
+    // of the person's own it cannot tell of.
+    const custom = NetworkSettings(
+      kind: NetworkKind.custom,
+      custom: CustomNetwork(rpcUrl: 'http://127.0.0.1:9944', indexerUrl: 'http://127.0.0.1:4350/v1/graphql'),
+    );
+
+    _test('on a custom network the Mac is not registered, and Apple is not asked for its token', (tester) async {
+      final mac = await _open(tester, synced: true, network: custom);
+
+      expect(mac.senoti, isEmpty);
+      expect(mac.push.tokenRequests, 0);
+    });
+
+    _test('on a custom network notifications are not wanted of the push service, allowed as they are', (tester) async {
+      final mac = await _open(tester, network: custom);
+
+      expect(mac.container.read(macPushRegistrationProvider).isWanted, isFalse);
+      expect(await mac.container.read(macPushRegistrationProvider).register(), isFalse);
+      await mac.container.read(pushRegistrationProvider).registerDevice();
+      expect(mac.senoti, isEmpty);
+    });
+
+    _test('on a custom network a registration held from before is removed at the start', (tester) async {
+      final store = FakeMacPushStore(const MacPushHold(token: 'mac-token'));
+      final mac = await _open(tester, synced: true, network: custom, store: store);
+
+      expect(_asked(mac), [_removal]);
+      expect(store.hold.token, isNull);
+      expect(store.hold.removalOwed, isFalse);
+    });
+
+    _test('on a custom network a change of accounts still registers nothing', (tester) async {
+      final mac = await _open(tester, synced: true, network: custom);
+
+      _accountsChanged(mac);
+      await _settle(tester);
+      await _switchNotifications(mac, on: false);
+      await _settle(tester);
+      await _switchNotifications(mac, on: true);
+      await _settle(tester);
+
+      expect(mac.senoti, isEmpty);
+    });
+
+    for (final kind in [NetworkKind.mainnet, NetworkKind.testnet]) {
+      _test('on ${kind.name} the Mac is registered', (tester) async {
+        final mac = await _open(tester, synced: true, network: NetworkSettings(kind: kind));
+
+        expect(_asked(mac), [
+          {'POST /api/devices': _registration},
+        ]);
+      });
+    }
   });
 }
