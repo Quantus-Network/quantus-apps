@@ -73,8 +73,19 @@ fi
 [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' macos/Runner/Release.entitlements)" = "true" ] \
   || fail "macos/Runner/Release.entitlements is not sandboxed; the Mac App Store takes only sandboxed apps."
 
-# Until the build is committed, a stop at any step puts the version back.
-trap 'git checkout -- "${VERSION_FILES[@]}"' EXIT
+# Until the build is committed, a stop at any step puts the repository back as
+# it was: the version files as in $START, in the index and checked out, and on
+# $BRANCH without the release branch this run made.
+START=$(git rev-parse HEAD)
+CREATED_BRANCH=false
+roll_back() {
+  git checkout -q "$START" -- "${VERSION_FILES[@]}"
+  if [ "$CREATED_BRANCH" = true ]; then
+    git switch -q "$BRANCH"
+    git branch -q -D "$RELEASE_BRANCH"
+  fi
+}
+trap roll_back EXIT
 trap 'exit 130' INT TERM
 VERSION=$(sh ../scripts/bump_version.sh . "${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"}")
 TAG="desktop-v$VERSION"
@@ -122,7 +133,10 @@ PKGS=("$EXPORT"/*.pkg)
 [ ${#PKGS[@]} -eq 1 ] && [ -f "${PKGS[0]}" ] || fail "Expected one package in $EXPORT; found: $(ls "$EXPORT")"
 PKG="${PKGS[0]}"
 
-[ "$RELEASE_BRANCH" = "$BRANCH" ] || git switch -c "$RELEASE_BRANCH"
+if [ "$RELEASE_BRANCH" != "$BRANCH" ]; then
+  git switch -c "$RELEASE_BRANCH"
+  CREATED_BRANCH=true
+fi
 git add -- "${VERSION_FILES[@]}"
 git commit -m "Desktop: version $VERSION"
 trap - EXIT
