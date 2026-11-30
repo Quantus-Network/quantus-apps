@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
 import 'package:quantus_desktop_wallet/providers/approval_providers.dart';
 import 'package:quantus_desktop_wallet/providers/background_mode_provider.dart';
+import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/ui/components/settings_group.dart';
 import 'package:quantus_desktop_wallet/ui/settings/keyboard_shortcuts_step.dart';
 import 'package:quantus_desktop_wallet/ui/settings/language_pop_up.dart';
+import 'package:quantus_desktop_wallet/ui/settings/network_step.dart';
 import 'package:quantus_desktop_wallet/ui/settings/notifications_row.dart';
 import 'package:quantus_desktop_wallet/ui/settings/recovery_phrase_steps.dart';
 import 'package:quantus_desktop_wallet/ui/settings/reset_wallet_step.dart';
@@ -15,11 +17,11 @@ import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 /// The steps of the Settings sheet. Each but the list has a way back.
-enum _Step { list, phraseWallets, phraseCaution, phraseWords, reset, shortcuts }
+enum _Step { list, phraseWallets, phraseCaution, phraseWords, reset, shortcuts, network }
 
 /// The Settings sheet: the list of settings, and the steps its rows open in
-/// the same sheet (the recovery phrase, resetting the wallet, and the
-/// keyboard shortcuts).
+/// the same sheet (the recovery phrase, resetting the wallet, the keyboard
+/// shortcuts, and the network).
 ///
 /// Both wallet rows hand the wallet over, so they need the system's approval
 /// ([UserApproval]); where it cannot be asked for, they are unavailable and
@@ -31,6 +33,7 @@ class SettingsSheet extends ConsumerStatefulWidget {
   static const resetRowKey = Key('settings-reset-wallet');
   static const languageKey = Key('settings-language');
   static const keyboardShortcutsRowKey = Key('settings-keyboard-shortcuts');
+  static const networkRowKey = Key('settings-network');
   static const continueKey = Key('settings-continue');
   static const cancelKey = Key('settings-cancel');
   static const alreadyBackedUpKey = Key('settings-already-backed-up');
@@ -121,6 +124,7 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
       _Step.phraseWords => throw StateError('The recovery phrase step has no words.'),
       _Step.reset => (l10n.settingsResetTitle, ResetWalletStep(onCancel: () => _go(_Step.list))),
       _Step.shortcuts => (l10n.settingsKeyboardShortcuts, const KeyboardShortcutsStep()),
+      _Step.network => (l10n.desktopNetworkTitle, NetworkStep(onCancel: () => _go(_Step.list))),
     };
 
     final isList = _step == _Step.list;
@@ -235,6 +239,21 @@ class _SettingsListState extends ConsumerState<_SettingsList> {
         if (languageError != null) ...[
           const SizedBox(height: 12),
           Text(languageError, style: context.themeTextV3.body.copyWith(color: context.colorsV3.semanticEmber)),
+        ],
+        // Hidden on mainnet until revealed: it is for those who run a chain.
+        if (ref.watch(networkSettingShownProvider)) ...[
+          const SizedBox(height: 22),
+          SettingsGroup(
+            label: l10n.desktopNetworkGroup,
+            rows: [
+              SettingsRow.action(
+                key: SettingsSheet.networkRowKey,
+                title: l10n.desktopNetworkTitle,
+                subtitle: networkKindName(l10n, ref.watch(networkInUseProvider).kind),
+                onPressed: () => widget.onOpen(_Step.network),
+              ),
+            ],
+          ),
         ],
       ],
     );

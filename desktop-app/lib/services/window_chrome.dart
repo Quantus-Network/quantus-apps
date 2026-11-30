@@ -35,4 +35,8 @@ class WindowChrome {
   /// Shows the window, minimized or hidden as it may be, in front of the
   /// other apps' windows.
   Future<void> bringToFront() => channel.invokeMethod<void>('bringToFront');
+
+  /// Opens another instance of the app beside this one; macOS only. Completes
+  /// once the system has opened it, and throws when it could not.
+  Future<void> openNewInstance() => channel.invokeMethod<void>('openNewInstance');
 }

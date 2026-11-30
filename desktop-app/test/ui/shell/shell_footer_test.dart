@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/generated/version.g.dart';
-import 'package:quantus_desktop_wallet/providers/chain_status_providers.dart';
+import 'package:flutter/widgets.dart';
+import 'package:quantus_desktop_wallet/models/network_settings.dart';
+import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/sync_status_provider.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
@@ -25,7 +27,7 @@ Finder _text(String text) => _inFooter(find.text(text));
 /// one token.
 Future<void> _open(
   WidgetTester tester, {
-  bool testnet = false,
+  NetworkSettings inUse = const NetworkSettings(kind: NetworkKind.mainnet),
   FakeNetwork? network,
   FakeSendChain? chain,
   Future<BigInt> Function(String accountId)? balanceOf,
@@ -44,7 +46,7 @@ Future<void> _open(
       chain: chain,
     ),
     currentTimeProvider.overrideWithValue(() => _now),
-    isTestnetProvider.overrideWithValue(testnet),
+    networkInUseProvider.overrideWithValue(inUse),
   ],
 );
 
@@ -81,11 +83,52 @@ void main() {
     expect(tester.getTopRight(version).dx, 1200 - ShellFooter.edgePadding);
   });
 
-  testOnMac('a testnet build says Testnet', (tester) async {
-    await _open(tester, testnet: true);
+  testOnMac('on the test network it says Testnet', (tester) async {
+    await _open(tester, inUse: const NetworkSettings(kind: NetworkKind.testnet));
 
     expect(_text('Testnet'), findsOneWidget);
     expect(_text('Mainnet'), findsNothing);
+  });
+
+  testOnMac('on a custom network it says Custom and the node it reads, by host and port', (tester) async {
+    await _open(
+      tester,
+      inUse: const NetworkSettings(
+        kind: NetworkKind.custom,
+        custom: CustomNetwork(rpcUrl: 'http://127.0.0.1:9944', indexerUrl: 'http://127.0.0.1:4350/v1/graphql'),
+      ),
+    );
+
+    expect(_text('Custom · 127.0.0.1:9944'), findsOneWidget);
+    expect(_text('Mainnet'), findsNothing);
+    expect(_text('Testnet'), findsNothing);
+  });
+
+  testOnMac('the network\'s dot is green on mainnet, sand on testnet and lilac on a custom network', (tester) async {
+    Color dot() {
+      final dot = find.descendant(of: find.byKey(ShellFooter.networkDotKey), matching: find.byType(Container));
+      return (tester.widget<Container>(dot).decoration as BoxDecoration).color!;
+    }
+
+    AppColorsV3 colors() => tester.element(find.byType(ShellFooter)).colorsV3;
+
+    await _open(tester);
+    expect(dot(), colors().semanticSage);
+
+    await tester.pumpWidget(const SizedBox());
+    await _open(tester, inUse: const NetworkSettings(kind: NetworkKind.testnet));
+    expect(dot(), colors().semanticSand);
+
+    await tester.pumpWidget(const SizedBox());
+    await _open(
+      tester,
+      inUse: const NetworkSettings(
+        kind: NetworkKind.custom,
+        custom: CustomNetwork(rpcUrl: 'https://node.example.com', indexerUrl: 'https://indexer.example.com'),
+      ),
+    );
+    expect(dot(), colors().semanticLilac);
+    expect(_text('Custom · node.example.com'), findsOneWidget);
   });
 
   testOnMac('offline it says Offline and how long ago it last synced, and leaves the block out', (tester) async {

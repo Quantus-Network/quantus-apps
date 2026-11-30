@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:quantus_desktop_wallet/bootstrap/app_bootstrap.dart';
+import 'package:quantus_desktop_wallet/models/network_settings.dart';
 import 'package:quantus_desktop_wallet/providers/notifications_provider.dart';
 import 'package:quantus_desktop_wallet/services/desktop_push_registration.dart';
 import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
 import 'package:quantus_desktop_wallet/services/mac_push_registration.dart';
 import 'package:quantus_desktop_wallet/services/telemetry_user_store.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
+import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/services/local_notifications.dart';
 import 'package:wallet_core/services/swap_harness_service.dart';
@@ -81,6 +83,62 @@ void main() {
 
     expect(container.read(userApprovalProvider), same(container.read(systemApprovalProvider)));
     expect(container.read(userApprovalProvider), isA<LocalAuthApproval>());
+  });
+
+  group('the network the app starts on, from the stored choice', () {
+    const local = CustomNetwork(rpcUrl: 'http://127.0.0.1:9944', indexerUrl: 'http://127.0.0.1:4350/v1/graphql');
+
+    test('mainnet: its two nodes and its indexer, stored under today\'s keys', () {
+      final network = chainNetworkOf(const NetworkSettings(kind: NetworkKind.mainnet), buildKind: NetworkKind.mainnet);
+
+      expect(network.rpcEndpoints, ['https://rpc1-mainnet.quantus.com', 'https://rpc2-mainnet.quantus.com']);
+      expect(network.graphQlEndpoints, ['https://sqm.quantus.com/v1/graphql']);
+      expect(network.storageScope, isEmpty);
+    });
+
+    test('testnet: its two nodes and its indexer, stored apart', () {
+      final network = chainNetworkOf(const NetworkSettings(kind: NetworkKind.testnet), buildKind: NetworkKind.mainnet);
+
+      expect(network.rpcEndpoints, ['https://a1-planck.quantus.cat', 'https://a2-planck.quantus.cat']);
+      expect(network.graphQlEndpoints, ['https://sub2.quantus.com/v1/graphql']);
+      expect(network.storageScope, 'testnet');
+    });
+
+    test('custom: its one node and its one indexer, stored apart', () {
+      final network = chainNetworkOf(
+        const NetworkSettings(kind: NetworkKind.custom, custom: local),
+        buildKind: NetworkKind.mainnet,
+      );
+
+      expect(network.rpcEndpoints, ['http://127.0.0.1:9944']);
+      expect(network.graphQlEndpoints, ['http://127.0.0.1:4350/v1/graphql']);
+      expect(network.storageScope, 'custom');
+    });
+
+    test('a built-in network keeps its own endpoints whatever custom URLs are kept', () {
+      final network = chainNetworkOf(
+        const NetworkSettings(kind: NetworkKind.testnet, custom: local),
+        buildKind: NetworkKind.mainnet,
+      );
+
+      expect(network.rpcEndpoints, ['https://a1-planck.quantus.cat', 'https://a2-planck.quantus.cat']);
+    });
+
+    test('in a build made for the test network, testnet keeps today\'s keys and mainnet is stored apart', () {
+      NetworkSettings on(NetworkKind kind) => NetworkSettings(kind: kind, custom: local);
+
+      expect(chainNetworkOf(on(NetworkKind.testnet), buildKind: NetworkKind.testnet).storageScope, isEmpty);
+      expect(chainNetworkOf(on(NetworkKind.mainnet), buildKind: NetworkKind.testnet).storageScope, 'mainnet');
+      expect(chainNetworkOf(on(NetworkKind.custom), buildKind: NetworkKind.testnet).storageScope, 'custom');
+    });
+
+    test('with nothing stored it is the network the SDK takes for the build', () {
+      final network = chainNetworkOf(NetworkSettings.ofBuild);
+
+      expect(network.rpcEndpoints, ChainNetwork.ofBuild.rpcEndpoints);
+      expect(network.graphQlEndpoints, ChainNetwork.ofBuild.graphQlEndpoints);
+      expect(network.storageScope, ChainNetwork.ofBuild.storageScope);
+    });
   });
 
   group('the swap test harness (SWAP_HARNESS)', () {

@@ -19,14 +19,20 @@ import 'package:quantus_desktop_wallet/ui/activity/open_proposals_panel.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/activity/wormhole_batches.dart';
 import 'package:quantus_desktop_wallet/models/app_command.dart';
+import 'package:quantus_desktop_wallet/models/network_settings.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
+import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/providers/sync_status_provider.dart';
+import 'package:quantus_desktop_wallet/services/app_relaunch.dart';
+import 'package:quantus_desktop_wallet/services/background_mode.dart';
 import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
 import 'package:quantus_desktop_wallet/services/login_password.dart';
+import 'package:quantus_desktop_wallet/services/network_probe.dart';
+import 'package:quantus_desktop_wallet/services/network_settings_store.dart';
 import 'package:quantus_desktop_wallet/services/notification_plugin.dart';
 import 'package:quantus_desktop_wallet/services/qr_scan_source.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
@@ -46,6 +52,7 @@ import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/settings/keyboard_shortcuts_step.dart';
+import 'package:quantus_desktop_wallet/ui/settings/network_step.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/activity/proposal_action_sheet.dart';
@@ -72,6 +79,7 @@ import 'package:wallet_core/send/send_strategy.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../test/fakes.dart';
+import '../test/services/fake_network_settings.dart';
 import '../test/services/fake_notification_plugin.dart';
 import 'support.dart';
 
@@ -988,6 +996,93 @@ void main() {
     await _tapAndSettle(tester, find.text("I've backed up my recovery phrase"));
   });
 
+  _scene('settings_network_row', (tester) async {
+    await _openSettings(
+      tester,
+      overrides: [
+        networkInUseProvider.overrideWithValue(const NetworkSettings(kind: NetworkKind.mainnet, isRevealed: true)),
+      ],
+    );
+  });
+
+  _scene('network_in_use', (tester) async {
+    await _openNetworkStep(tester);
+  });
+
+  _scene('network_testnet', (tester) async {
+    await _openNetworkStep(tester);
+    await _tapAndSettle(tester, find.text('Testnet'));
+  });
+
+  _scene('network_work_under_way', (tester) async {
+    await _openNetworkStep(tester, workUnderWay: true);
+    await _tapAndSettle(tester, find.text('Testnet'));
+  });
+
+  _scene('network_relaunch_failed', (tester) async {
+    await _openNetworkStep(tester, relaunchFailure: PlatformException(code: 'relaunch'));
+    await _tapAndSettle(tester, find.text('Testnet'));
+    await _tapAndSettle(tester, find.byKey(NetworkStep.relaunchKey));
+  });
+
+  _scene('network_custom_empty', (tester) async {
+    await _openNetworkStep(tester);
+    await _tapAndSettle(tester, find.text('Custom'));
+  });
+
+  _scene('network_custom_failed', (tester) async {
+    await _openNetworkStep(tester, probe: FakeNetworkProbe(nodeDown));
+    await _relaunchOnLocalNetwork(tester);
+    await tester.pumpAndSettle();
+  });
+
+  _scene('network_custom_indexer_failed', (tester) async {
+    await _openNetworkStep(tester, probe: FakeNetworkProbe(indexerDown));
+    await _relaunchOnLocalNetwork(tester);
+    await tester.pumpAndSettle();
+  });
+
+  _scene('network_custom_checking', (tester) async {
+    await _openNetworkStep(tester, probe: FakeNetworkProbe()..hold = Completer<void>());
+    await _relaunchOnLocalNetwork(tester);
+  });
+
+  _scene('network_custom_ok', (tester) async {
+    await _openNetworkStep(tester);
+    await _relaunchOnLocalNetwork(tester);
+  });
+
+  _scene('network_custom_in_use', (tester) async {
+    await _openNetworkStep(
+      tester,
+      inUse: const NetworkSettings(kind: NetworkKind.custom, custom: _localNetwork),
+    );
+  });
+
+  _scene('network_custom_errors_smallest_window', (tester) async {
+    await _openNetworkStep(tester, workUnderWay: false);
+    await _tapAndSettle(tester, find.text('Custom'));
+    await _tapAndSettle(tester, find.byKey(NetworkStep.relaunchKey));
+    tester.view.physicalSize = const Size(960, 640) * _pixelRatio;
+    await tester.pumpAndSettle();
+  });
+
+  _scene('network_footer_custom', (tester) async {
+    await _openAccounts(
+      tester,
+      overrides: [
+        networkInUseProvider.overrideWithValue(const NetworkSettings(kind: NetworkKind.custom, custom: _localNetwork)),
+      ],
+    );
+  });
+
+  _scene('network_footer_testnet', (tester) async {
+    await _openAccounts(
+      tester,
+      overrides: [networkInUseProvider.overrideWithValue(const NetworkSettings(kind: NetworkKind.testnet))],
+    );
+  });
+
   for (final platform in [TargetPlatform.macOS, TargetPlatform.windows]) {
     final suffix = platform == TargetPlatform.macOS ? '' : '_windows';
     _scene('settings_shortcuts$suffix', (tester) async {
@@ -1300,6 +1395,7 @@ Future<void> _openSettings(
   WidgetTester tester, {
   FakeLoginPassword? loginPassword,
   FakeNotificationPlugin? notifications,
+  List<Override> overrides = const [],
 }) async {
   await _open(
     tester,
@@ -1312,6 +1408,7 @@ Future<void> _openSettings(
       else
         systemApprovalProvider.overrideWithValue(FakeUserApproval()),
       sensitiveClipboardProvider.overrideWithValue(FakeSensitiveClipboard()),
+      ...overrides,
     ],
   );
   await tester.pumpAndSettle();
@@ -1319,6 +1416,48 @@ Future<void> _openSettings(
     tester.element(find.byType(DesktopShell)),
   ).read(shellSheetProvider.notifier).open(ShellSheet.settings);
   await tester.pumpAndSettle();
+}
+
+const _localNetwork = CustomNetwork(rpcUrl: 'http://127.0.0.1:9944', indexerUrl: 'http://127.0.0.1:4350/v1/graphql');
+
+/// Opens Settings with the app running on [inUse], then its Network step.
+/// The custom network's node and indexer answer as [probe] does; with
+/// [workUnderWay] a send is still being followed.
+Future<void> _openNetworkStep(
+  WidgetTester tester, {
+  NetworkSettings inUse = const NetworkSettings(kind: NetworkKind.mainnet, isRevealed: true),
+  FakeNetworkProbe? probe,
+  Object? relaunchFailure,
+  bool workUnderWay = false,
+}) async {
+  await _openSettings(
+    tester,
+    overrides: [
+      networkInUseProvider.overrideWithValue(inUse),
+      networkSettingsStoreProvider.overrideWithValue(FakeNetworkSettingsStore(inUse)),
+      networkProbeProvider.overrideWithValue(probe ?? FakeNetworkProbe()),
+      appRelaunchProvider.overrideWithValue(() async {
+        if (relaunchFailure != null) throw relaunchFailure;
+      }),
+      pendingWorkProvider.overrideWithValue(workUnderWay),
+    ],
+  );
+  await _tapAndSettle(tester, find.byKey(SettingsSheet.networkRowKey));
+}
+
+/// Chooses Custom, types [_localNetwork]'s URLs, and presses Relaunch.
+Future<void> _relaunchOnLocalNetwork(WidgetTester tester) async {
+  await _tapAndSettle(tester, find.text('Custom'));
+  await tester.enterText(
+    find.descendant(of: find.byKey(NetworkStep.rpcFieldKey), matching: find.byType(EditableText)),
+    _localNetwork.rpcUrl,
+  );
+  await tester.enterText(
+    find.descendant(of: find.byKey(NetworkStep.indexerFieldKey), matching: find.byType(EditableText)),
+    _localNetwork.indexerUrl,
+  );
+  await tester.pumpAndSettle();
+  await _press(tester, find.byKey(NetworkStep.relaunchKey));
 }
 
 /// The addresses paid before, with the checkphrases the pictures give them.

@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:quantus_desktop_wallet/app.dart';
 import 'package:quantus_desktop_wallet/constants.dart';
+import 'package:quantus_desktop_wallet/models/network_settings.dart';
+import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/notifications_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/services/desktop_push_registration.dart';
 import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
 import 'package:quantus_desktop_wallet/services/mac_push_registration.dart';
+import 'package:quantus_desktop_wallet/services/network_settings_store.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/models/swap_preflight.dart';
@@ -19,10 +22,14 @@ import 'package:wallet_core/providers/wallet_core_overrides.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/swap_harness_service.dart';
 
-/// Initializes everything the app needs before [buildApp] can run. A build
-/// made with the swap preflight's stand-in for QTC, or with the swap test
-/// harness, starts only as a debug build.
-Future<void> bootstrap() async {
+/// Initializes everything the app needs before [buildApp] can run, and
+/// answers with the network settings it started on. A build made with the swap
+/// preflight's stand-in for QTC, or with the swap test harness, starts only as
+/// a debug build.
+///
+/// The network is the one stored, set before the SDK first reads it: every
+/// endpoint and every per-network store of this run follows from it.
+Future<NetworkSettings> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   checkSwapPreflightDefines(
     assetId: AppConstants.swapPreflightAssetId,
@@ -30,7 +37,34 @@ Future<void> bootstrap() async {
     isDebugBuild: kDebugMode,
   );
   checkSwapHarnessDefine(enabled: swapHarnessDefine, isDebugBuild: kDebugMode);
+  final network = await FileNetworkSettingsStore().read();
+  ActiveNetwork.use(chainNetworkOf(network));
   await QuantusSdk.init();
+  return network;
+}
+
+/// The endpoints [settings] chooses, and where what belongs to that chain is
+/// stored: under today's keys for the network the build was made for
+/// ([buildKind]), so nothing stored before moves, and apart for any other.
+ChainNetwork chainNetworkOf(NetworkSettings settings, {NetworkKind buildKind = NetworkSettings.buildKind}) {
+  final scope = settings.kind == buildKind ? '' : settings.kind.name;
+  return switch (settings.kind) {
+    NetworkKind.mainnet => ChainNetwork(
+      rpcEndpoints: AppConstants.mainnetRpcEndpoints,
+      graphQlEndpoints: AppConstants.mainnetGraphQlEndpoints,
+      storageScope: scope,
+    ),
+    NetworkKind.testnet => ChainNetwork(
+      rpcEndpoints: AppConstants.testnetRpcEndpoints,
+      graphQlEndpoints: AppConstants.testnetGraphQlEndpoints,
+      storageScope: scope,
+    ),
+    NetworkKind.custom => ChainNetwork(
+      rpcEndpoints: [settings.custom!.rpcUrl],
+      graphQlEndpoints: [settings.custom!.indexerUrl],
+      storageScope: scope,
+    ),
+  };
 }
 
 /// Stops an app from starting with the swap test harness ([swapHarnessDefine])
@@ -69,8 +103,16 @@ List<Override> desktopWalletCoreOverrides({bool swapHarness = swapHarnessDefine}
   ),
 ];
 
-/// The root widget tree shared by production and tests. Tests pass
+/// The root widget tree shared by production and tests, on the [network] the
+/// app started on ([bootstrap]); the build's when not given. Tests pass
 /// [overrides] to stand in for the device and the chain.
-Widget buildApp({List<Override> overrides = const []}) {
-  return ProviderScope(overrides: [...desktopWalletCoreOverrides(), ...overrides], child: const QuantusDesktopApp());
+Widget buildApp({NetworkSettings? network, List<Override> overrides = const []}) {
+  return ProviderScope(
+    overrides: [
+      ...desktopWalletCoreOverrides(),
+      if (network != null) networkInUseProvider.overrideWithValue(network),
+      ...overrides,
+    ],
+    child: const QuantusDesktopApp(),
+  );
 }

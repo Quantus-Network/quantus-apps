@@ -111,6 +111,8 @@ class MainFlutterWindow: NSWindow {
         }
         self?.setStayAwake(isAwake)
         result(nil)
+      case "openNewInstance":
+        MainFlutterWindow.openNewInstance(result: result)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -298,6 +300,25 @@ class MainFlutterWindow: NSWindow {
       NSApp.activate(ignoringOtherApps: true)
     }
     windowChannel?.invokeMethod("windowDidOpen", arguments: nil)
+  }
+
+  /// Opens another instance of this app beside the running one, and answers
+  /// once the system has opened it: the app then quits, so that the new one
+  /// takes its place (a relaunch). An error is answered when it could not be
+  /// opened, and the app stays.
+  private static func openNewInstance(result: @escaping FlutterResult) {
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.createsNewApplicationInstance = true
+    NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, error in
+      // The system answers off the main thread; Flutter is answered on it.
+      DispatchQueue.main.async {
+        if let error = error {
+          result(FlutterError(code: "relaunch", message: error.localizedDescription, details: nil))
+        } else {
+          result(nil)
+        }
+      }
+    }
   }
 
   /// Moves the window with the mouse press the app's header just received.
