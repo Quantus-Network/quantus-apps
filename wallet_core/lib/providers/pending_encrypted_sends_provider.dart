@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// An Encrypted send of this session that its account's history may not
 /// hold yet: listed as [event] from the moment it starts until the history
-/// holds every transaction it handed to the chain.
+/// holds every transaction it handed to the chain, or for at most
+/// [EncryptedAccountService.pendingSpendExpiry] after it ended, when its
+/// spend is taken to have failed.
 @immutable
 class PendingEncryptedSend {
   const PendingEncryptedSend({
@@ -31,8 +35,9 @@ class PendingEncryptedSend {
   String get id => event.id;
 }
 
-/// The Encrypted sends of this session on their way, oldest first. A wallet
-/// reset empties it.
+/// The Encrypted sends of this session on their way, oldest first: each is
+/// removed [EncryptedAccountService.pendingSpendExpiry] after it ended. A
+/// wallet reset empties it.
 final pendingEncryptedSendsProvider = NotifierProvider<PendingEncryptedSendsNotifier, List<PendingEncryptedSend>>(
   PendingEncryptedSendsNotifier.new,
 );
@@ -41,8 +46,18 @@ final pendingEncryptedSendsProvider = NotifierProvider<PendingEncryptedSendsNoti
 /// has replaced this list with an empty one: a change for the list it was
 /// made in is then dropped, its rows having gone with it.
 class PendingEncryptedSendsNotifier extends Notifier<List<PendingEncryptedSend>> {
+  /// The removal of each send that ended, by its id.
+  final _removals = <String, Timer>{};
+
   @override
-  List<PendingEncryptedSend> build() => const [];
+  List<PendingEncryptedSend> build() {
+    ref.onDispose(() {
+      for (final removal in _removals.values) {
+        removal.cancel();
+      }
+    });
+    return const [];
+  }
 
   /// Lists a send of [amount] and [fee] from the Encrypted account
   /// [accountId] of wallet [walletIndex] to [recipient], starting now, and
@@ -82,16 +97,15 @@ class PendingEncryptedSendsNotifier extends Notifier<List<PendingEncryptedSend>>
 
   /// Notes that the send [id] hands over nothing more: [txHashes] went out,
   /// paying [amount] for [fee]. With none, nothing went out, and it is no
-  /// longer listed.
+  /// longer listed; otherwise it is removed once
+  /// [EncryptedAccountService.pendingSpendExpiry] has passed.
   void end(String id, {required List<String> txHashes, required BigInt amount, required BigInt fee}) {
     if (!ref.mounted) return;
     if (txHashes.isEmpty) {
-      state = [
-        for (final send in state)
-          if (send.id != id) send,
-      ];
+      _remove(id);
       return;
     }
+    _removals[id] = Timer(EncryptedAccountService.pendingSpendExpiry, () => _remove(id));
     _change(
       id,
       (send) => PendingEncryptedSend(
@@ -106,6 +120,15 @@ class PendingEncryptedSendsNotifier extends Notifier<List<PendingEncryptedSend>>
         hasEnded: true,
       ),
     );
+  }
+
+  void _remove(String id) {
+    if (!ref.mounted) return;
+    _removals.remove(id);
+    state = [
+      for (final send in state)
+        if (send.id != id) send,
+    ];
   }
 
   void _change(String id, PendingEncryptedSend Function(PendingEncryptedSend send) change) {

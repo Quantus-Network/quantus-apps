@@ -94,7 +94,10 @@ class EncryptedAccountState {
 /// lifetime is kept function-local (no fields, no caches) — that is the best
 /// Dart allows.
 class EncryptedAccountService {
-  static const Duration _pendingSpendExpiry = Duration(hours: 1);
+  /// How long a spend handed to the chain is held back from the spendable
+  /// balance while the chain does not show it; after that it is taken to have
+  /// failed and its inputs count as spendable again.
+  static const Duration pendingSpendExpiry = Duration(hours: 1);
 
   final int walletIndex;
   final MnemonicGetter _getMnemonic;
@@ -410,7 +413,7 @@ class EncryptedAccountService {
         final age = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(record.createdAtMs));
         if (allSpent && changeArrived) {
           _log('Pending spend confirmed on-chain, pruning (${record.nullifiers.length} nullifiers)');
-        } else if (age > _pendingSpendExpiry) {
+        } else if (age > pendingSpendExpiry) {
           _log('ERROR: pending spend expired unconfirmed after $age, dropping: ${record.toJson()}');
         } else {
           kept.add(record);
