@@ -1,14 +1,25 @@
 #!/bin/bash
 
-## Archive the macOS app for the Mac App Store (TestFlight) and open the
-## package in Transporter to upload it.
+## Raise the version, archive the macOS app for the Mac App Store (TestFlight),
+## tag and push the commit it was built from, open a pull request for it, and
+## open the package in Transporter to upload it.
 ##
 ##   ./upload_macos_build.sh --testnet
-##   ./upload_macos_build.sh --mainnet
+##   ./upload_macos_build.sh --mainnet --version 0.2.0
+##   ./upload_macos_build.sh --testnet --no-pr
 ##
-## The version and build number are pubspec.yaml's (`version: 0.1.0+2` is
-## version 0.1.0, build 2): raise the build number before every upload, as App
-## Store Connect refuses one it has seen.
+## Every run raises pubspec.yaml's build number by one (`version: 0.1.0+2` is
+## version 0.1.0, build 2), as App Store Connect refuses a build number it has
+## seen; --version also sets the version. Once the package is built, the new
+## version is committed, tagged desktop-v<version> and pushed:
+##
+## - on main, to a new branch release/desktop-v<version>, as main takes only
+##   pull requests; local main must be origin's main;
+## - on any other branch, to that branch.
+##
+## A pull request to main is then opened for the branch, unless it has one or
+## --no-pr is given. Merge it before the next build from main, or that build
+## comes to the same version and stops at its tag.
 ##
 ## Signing is Xcode's, as for the phone: sign into Xcode (Settings › Accounts)
 ## with an Apple account on team 8BRRAHLVW5 that may distribute, and Xcode
@@ -20,31 +31,77 @@ cd "$(dirname "$0")"
 
 ARCHIVE="build/macos/Quantus Wallet.xcarchive"
 EXPORT="build/macos/app-store"
+VERSION_FILES=(pubspec.yaml lib/generated/version.g.dart)
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
 # The network is always named: a build without RUN_ON_TESTNET is on mainnet.
 NETWORK=""
-for arg in "$@"; do
-  case "$arg" in
+VERSION_ARGS=()
+OPEN_PR=true
+while [ $# -gt 0 ]; do
+  case "$1" in
     --testnet | --mainnet)
       [ -z "$NETWORK" ] || fail "Give --testnet or --mainnet once."
-      NETWORK="${arg#--}"
+      NETWORK="${1#--}"
+      shift
       ;;
-    *) fail "Unknown option: $arg" ;;
+    --version)
+      [ $# -ge 2 ] || fail "--version needs a version, e.g. --version 0.2.0"
+      VERSION_ARGS=(--version "$2")
+      shift 2
+      ;;
+    --no-pr)
+      OPEN_PR=false
+      shift
+      ;;
+    *) fail "Unknown option: $1" ;;
   esac
 done
 [ -n "$NETWORK" ] || fail "Say which network the build is for: --testnet or --mainnet."
 
 # What is uploaded must be a commit that can be found again.
 git diff --quiet HEAD || fail "There are uncommitted changes. Commit or stash them first."
-COMMIT=$(git rev-parse --short HEAD)
+BRANCH=$(git symbolic-ref --short -q HEAD) || fail "HEAD is not on a branch. Switch to main or to a branch first."
+
+if [ "$BRANCH" = "main" ]; then
+  git fetch origin main
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] \
+    || fail "Local main is not origin's main. Run 'git pull --ff-only' (or move your commits to a branch) first."
+fi
 
 [ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' macos/Runner/Release.entitlements)" = "true" ] \
   || fail "macos/Runner/Release.entitlements is not sandboxed; the Mac App Store takes only sandboxed apps."
 
-VERSION=$(sed -n 's/^version: //p' pubspec.yaml)
-echo "Archiving $VERSION on $NETWORK from $COMMIT"
+# Until the build is committed, a stop at any step puts the version back.
+trap 'git checkout -- "${VERSION_FILES[@]}"' EXIT
+trap 'exit 130' INT TERM
+VERSION=$(sh ../scripts/bump_version.sh . "${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"}")
+TAG="desktop-v$VERSION"
+
+# Whether origin has a ref: exit 2 from ls-remote is "no such ref", anything
+# else but 0 is not being able to ask.
+on_origin() {
+  local status=0
+  git ls-remote --exit-code origin "$1" > /dev/null || status=$?
+  case "$status" in
+    0) return 0 ;;
+    2) return 1 ;;
+    *) fail "Could not ask origin for $1 (git ls-remote exited $status)." ;;
+  esac
+}
+
+git rev-parse -q --verify "refs/tags/$TAG" > /dev/null && fail "Tag $TAG already exists here."
+on_origin "refs/tags/$TAG" && fail "Tag $TAG already exists on origin. Is the pull request of the last build merged?"
+if [ "$BRANCH" = "main" ]; then
+  RELEASE_BRANCH="release/$TAG"
+  git rev-parse -q --verify "refs/heads/$RELEASE_BRANCH" > /dev/null && fail "Branch $RELEASE_BRANCH already exists here."
+  on_origin "refs/heads/$RELEASE_BRANCH" && fail "Branch $RELEASE_BRANCH already exists on origin."
+else
+  RELEASE_BRANCH="$BRANCH"
+fi
+
+echo "Archiving $VERSION on $NETWORK from $(git rev-parse --short HEAD), to commit on $RELEASE_BRANCH"
 
 flutter pub get --enforce-lockfile
 # Leftovers of earlier builds must not end up in the package.
@@ -64,6 +121,30 @@ xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" \
 PKGS=("$EXPORT"/*.pkg)
 [ ${#PKGS[@]} -eq 1 ] && [ -f "${PKGS[0]}" ] || fail "Expected one package in $EXPORT; found: $(ls "$EXPORT")"
 PKG="${PKGS[0]}"
-echo "Built $PKG: Quantus Wallet $VERSION, $NETWORK, commit $COMMIT."
+
+[ "$RELEASE_BRANCH" = "$BRANCH" ] || git switch -c "$RELEASE_BRANCH"
+git add -- "${VERSION_FILES[@]}"
+git commit -m "Desktop: version $VERSION"
+trap - EXIT
+git tag -a "$TAG" -m "Quantus Desktop $VERSION ($NETWORK)"
+COMMIT=$(git rev-parse --short HEAD)
+echo "Built $PKG: Quantus Wallet $VERSION, $NETWORK, commit $COMMIT, tagged $TAG."
+
+git push --atomic -u origin "$RELEASE_BRANCH" "refs/tags/$TAG" \
+  || fail "The push failed. Run 'git push --atomic -u origin $RELEASE_BRANCH refs/tags/$TAG', then upload $PKG in Transporter."
+
+if [ "$OPEN_PR" = true ]; then
+  PR=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url --jq '.[0].url // empty') \
+    || fail "Could not look up the pull request of $RELEASE_BRANCH. Open one yourself, then upload $PKG in Transporter."
+  if [ -n "$PR" ]; then
+    echo "The push updated the open pull request $PR"
+  else
+    gh pr create --base main --head "$RELEASE_BRANCH" --reviewer n13 \
+      --title "Desktop: version $VERSION" \
+      --body "Raises the desktop app to $VERSION, the version of the $NETWORK build for TestFlight tagged \`$TAG\`." \
+      || fail "Could not open a pull request for $RELEASE_BRANCH. Open one yourself, then upload $PKG in Transporter."
+  fi
+fi
+
 echo "Opening Transporter"
 open -a "Transporter" "$PKG"

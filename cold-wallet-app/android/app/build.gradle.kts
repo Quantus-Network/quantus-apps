@@ -67,7 +67,7 @@ kotlin {
 }
 
 val generateVersion = tasks.register<Exec>("generateVersion") {
-    commandLine("/bin/sh", "${rootProject.projectDir}/../../mobile-app/tool/generate_version.sh", "${rootProject.projectDir}/..")
+    commandLine("/bin/sh", "${rootProject.projectDir}/../../scripts/generate_version.sh", "${rootProject.projectDir}/..")
 }
 
 afterEvaluate {
