@@ -7,6 +7,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_executions_provider.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
@@ -101,6 +102,25 @@ void main() {
     await settle(tester);
 
     expect(markOf(container, savingsAccount.accountId), const AccountMark(inProgress: 1));
+    expect(markOf(container, mainAccount.accountId), const AccountMark());
+    await close(tester, container);
+  });
+
+  testWidgets('an Encrypted send on its way counts for the Encrypted account, and for no other', (tester) async {
+    final container = await wallet(tester, FakeSendChain());
+
+    container
+        .read(pendingEncryptedSendsProvider.notifier)
+        .add(
+          walletIndex: encryptedAccount.walletIndex,
+          accountId: encryptedAccount.accountId,
+          recipient: 'qzPayee',
+          amount: oneToken,
+          fee: FakeSendChain.usualFee,
+        );
+    await settle(tester);
+
+    expect(markOf(container, encryptedAccount.accountId), const AccountMark(inProgress: 1));
     expect(markOf(container, mainAccount.accountId), const AccountMark());
     await close(tester, container);
   });

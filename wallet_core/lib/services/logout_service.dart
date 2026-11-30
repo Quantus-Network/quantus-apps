@@ -8,6 +8,7 @@ import 'package:wallet_core/providers/mining_rewards_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/notification_config_provider.dart';
 import 'package:wallet_core/providers/notification_provider.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_cancellations_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_creations_provider.dart';
@@ -72,6 +73,8 @@ class LogoutService {
     // wallet's list would be saved back with the next notification.
     _ref.invalidate(notificationProvider);
     _ref.read(pendingTransactionsProvider.notifier).clear();
+    // A send still proving then changes nothing: its list is gone.
+    _ref.invalidate(pendingEncryptedSendsProvider);
     await _ref.read(pendingMultisigCreationsProvider.notifier).clear();
     _ref.read(pendingMultisigProposalsProvider.notifier).clear();
     _ref.read(pendingMultisigApprovalsProvider.notifier).clear();

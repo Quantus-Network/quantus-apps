@@ -9,6 +9,7 @@ import 'package:wallet_core/models/combined_transactions_list.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/filtered_all_transactions_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_executions_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
@@ -61,8 +62,9 @@ final stillScheduledTransfersProvider = FutureProvider<List<ReversibleTransferEv
 ///
 /// What is in progress is counted as the account's panels list it: what it
 /// has pending, with what is still scheduled to or from it; the Encrypted
-/// account's, from what its last scan holds. A multisig's open proposals are
-/// read again each time the wallet syncs; one waits for this wallet's
+/// account's, from what its last scan holds and its sends on their way. A
+/// multisig's open proposals are read again each time the wallet syncs; one
+/// waits for this wallet's
 /// signature while it is not expired (at the latest block, when that is
 /// known) and either is active, with a signer here that has neither approved
 /// it nor an approval on its way, or is ready to execute, with a signer here
@@ -92,7 +94,11 @@ final accountMarksProvider = Provider<Map<String, AccountMark>>((ref) {
     final CombinedTransactionsList data;
     if (account is Account && isEncryptedAccount(account)) {
       final history = ref.watch(encryptedHistoryProvider(account.walletIndex)).value ?? const <TransactionEvent>[];
-      data = CombinedTransactionsList.empty.copyWith(otherTransfers: history);
+      final activity = encryptedActivityOf(account.walletIndex, history, ref.watch(pendingEncryptedSendsProvider));
+      data = CombinedTransactionsList.empty.copyWith(
+        pendingTransactions: activity.pending,
+        otherTransfers: activity.settled,
+      );
     } else {
       final id = account.accountId;
       data = combinedTransactionsOf(
