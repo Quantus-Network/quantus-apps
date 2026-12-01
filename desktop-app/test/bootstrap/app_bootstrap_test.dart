@@ -112,7 +112,38 @@ void main() {
 
       expect(network.rpcEndpoints, ['http://127.0.0.1:9944']);
       expect(network.graphQlEndpoints, ['http://127.0.0.1:4350/v1/graphql']);
-      expect(network.storageScope, 'custom');
+      expect(network.storageScope, matches(RegExp(r'^custom-[0-9a-f]{16}$')));
+    });
+
+    group('each custom chain is stored apart, known by its node', () {
+      String scopeOf(String rpcUrl, {String indexerUrl = 'http://127.0.0.1:4350/v1/graphql'}) => chainNetworkOf(
+        NetworkSettings(
+          kind: NetworkKind.custom,
+          custom: CustomNetwork(rpcUrl: rpcUrl, indexerUrl: indexerUrl),
+        ),
+        buildKind: NetworkKind.mainnet,
+      ).storageScope;
+
+      test('another node is another chain', () {
+        expect(scopeOf('http://127.0.0.1:9955'), isNot(scopeOf('http://127.0.0.1:9944')));
+        expect(scopeOf('http://127.0.0.1:9944/rpc'), isNot(scopeOf('http://127.0.0.1:9944')));
+        expect(scopeOf('https://127.0.0.1:9944'), isNot(scopeOf('http://127.0.0.1:9944')));
+        expect(scopeOf('http://node.example.com'), isNot(scopeOf('http://127.0.0.1:9944')));
+      });
+
+      test('the same node is the same chain, at every launch and whatever indexer it is paired with', () {
+        expect(scopeOf('http://127.0.0.1:9944'), scopeOf('http://127.0.0.1:9944'));
+        expect(
+          scopeOf('http://127.0.0.1:9944', indexerUrl: 'http://127.0.0.1:4351/graphql'),
+          scopeOf('http://127.0.0.1:9944'),
+        );
+      });
+
+      test('the same node written differently is the same chain: the host\'s case, the default port, a last slash', () {
+        expect(scopeOf('http://Node.Example.com'), scopeOf('http://node.example.com'));
+        expect(scopeOf('http://node.example.com:80'), scopeOf('http://node.example.com'));
+        expect(scopeOf('https://node.example.com:443/'), scopeOf('https://node.example.com'));
+      });
     });
 
     test('a built-in network keeps its own endpoints whatever custom URLs are kept', () {
@@ -129,7 +160,10 @@ void main() {
 
       expect(chainNetworkOf(on(NetworkKind.testnet), buildKind: NetworkKind.testnet).storageScope, isEmpty);
       expect(chainNetworkOf(on(NetworkKind.mainnet), buildKind: NetworkKind.testnet).storageScope, 'mainnet');
-      expect(chainNetworkOf(on(NetworkKind.custom), buildKind: NetworkKind.testnet).storageScope, 'custom');
+      expect(
+        chainNetworkOf(on(NetworkKind.custom), buildKind: NetworkKind.testnet).storageScope,
+        chainNetworkOf(on(NetworkKind.custom), buildKind: NetworkKind.mainnet).storageScope,
+      );
     });
 
     test('with nothing stored it is the network the SDK takes for the build', () {
