@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantus_desktop_wallet/models/network_settings.dart';
 import 'package:quantus_desktop_wallet/models/notification_status.dart';
+import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/notification_click_provider.dart';
 import 'package:quantus_desktop_wallet/providers/notifications_provider.dart';
 import 'package:quantus_desktop_wallet/services/mac_push.dart';
@@ -22,9 +24,11 @@ final senotiClientProvider = Provider<SenotiAuthClient>((ref) => SenotiAuthClien
 /// Registers this Mac with the push service, which then has Apple show what
 /// the wallet's accounts receive while the app is closed.
 ///
-/// Only while the person wants notifications and macOS allows them, and only
-/// from a build signed to receive pushes: any other registers nothing, as
-/// Windows and Linux do. A reset removes the Mac whatever they are set to.
+/// Only while the person wants notifications and macOS allows them, only on a
+/// network the push service follows (Mainnet and Testnet, not a custom one),
+/// and only from a build signed to receive pushes: any other registers
+/// nothing, as Windows and Linux do. A reset removes the Mac whatever they
+/// are set to.
 ///
 /// What is asked of the push service is sent one request at a time, in the
 /// order asked, whoever asks: a reset's removal goes after a registration
@@ -63,9 +67,12 @@ class MacPushRegistration implements PushRegistration {
     await _ref.read(macPushStoreProvider).write(hold);
   }
 
-  /// Whether the person wants notifications, macOS allows them, and remote
-  /// notifications are on for everyone.
+  /// Whether the person wants notifications, macOS allows them, remote
+  /// notifications are on for everyone, and the app runs on a network the
+  /// push service follows: of a custom one it could tell nothing, and would
+  /// tell of the same addresses on the network it does follow.
   bool get isWanted =>
+      _ref.read(networkInUseProvider).kind != NetworkKind.custom &&
       _ref.read(notificationConfigProvider).enabled &&
       _ref.read(desktopLocalNotificationsProvider) is NotificationsAllowed &&
       _ref.read(remoteConfigProvider).enableRemoteNotifications;
@@ -201,7 +208,8 @@ final macPushRegistrationProvider = Provider<MacPushRegistration>(MacPushRegistr
 
 /// Keeps this Mac's registration as the person's choices and the wallet's
 /// accounts are: registered while notifications are wanted and allowed, for
-/// the accounts the wallet has now, and removed once they are switched off.
+/// the accounts the wallet has now, and removed once they are switched off,
+/// or at the start of a run on a custom network.
 /// Clicks on what was pushed open what it was about.
 class MacPushSync {
   MacPushSync(this._ref) {
