@@ -162,6 +162,76 @@ void main() {
     expect(list.otherTransfers.map((tx) => tx.id), ['r1']);
   });
 
+  test(
+    'a history row that merged an earlier send with batches of one on its way lists the earlier send alone',
+    () async {
+      // A send cancelled after one batch, then a retry to the same recipient
+      // within minutes: the history merges them into one row.
+      final earlier = WormholeSendBatch(
+        extrinsicId: '0xold',
+        blockHeight: 7,
+        timestamp: DateTime(2026, 1, 1, 10),
+        inputs: const [],
+        sentToken: BigInt.from(70),
+        changeToken: BigInt.zero,
+        feeToken: BigInt.from(3),
+      );
+      final merged = WormholeTransferEvent(
+        id: '0xb1',
+        from: encrypted.accountId,
+        to: _recipient,
+        amount: BigInt.from(71),
+        timestamp: DateTime(2026, 1, 1, 10, 3),
+        fee: BigInt.from(3),
+        extrinsicHash: '0xb1',
+        blockNumber: 9,
+        batches: [earlier, batch('0xb1')],
+      );
+      final container = wallet(encrypted, history: [merged, received]);
+      send(container, handedOver: ['0xold'], ends: true);
+      final retry = send(container, handedOver: ['0xb1', '0xb2'], ends: true);
+
+      final list = await listed(container);
+
+      expect(list.pendingTransactions.map((tx) => tx.id), [retry]);
+      expect(list.otherTransfers.map((tx) => tx.id), ['0xold', 'r1']);
+      final row = list.otherTransfers.first as WormholeTransferEvent;
+      expect(row.extrinsicHash, '0xold');
+      expect(row.to, _recipient);
+      expect(row.amount, BigInt.from(70));
+      expect(row.fee, BigInt.from(3));
+      expect(row.timestamp, DateTime(2026, 1, 1, 10));
+      expect(row.blockNumber, 7);
+      expect(row.batches.map((b) => b.extrinsicId), ['0xold']);
+    },
+  );
+
+  test('a receipt in the same transaction as a batch of a send on its way is listed', () async {
+    // The block author's share of the fee, when this wallet mined the block.
+    final feeShare = WormholeTransferEvent(
+      id: 'share',
+      from: 'qzsender',
+      to: encrypted.accountId,
+      amount: BigInt.one,
+      timestamp: DateTime(2026),
+      fee: BigInt.zero,
+      extrinsicHash: '0xa',
+      blockNumber: 1,
+    );
+    final container = wallet(
+      encrypted,
+      history: [
+        sent(['0xa']),
+        feeShare,
+      ],
+    );
+    send(container, handedOver: ['0xa']);
+
+    final list = await listed(container);
+
+    expect(list.otherTransfers.map((tx) => tx.id), ['share']);
+  });
+
   test("another wallet's Encrypted send is not listed", () async {
     final container = wallet(encrypted, history: [received]);
     send(container, walletIndex: 1);

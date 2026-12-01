@@ -139,8 +139,8 @@ class PendingEncryptedSendsNotifier extends Notifier<List<PendingEncryptedSend>>
 
 /// What the Encrypted account of wallet [walletIndex] lists: its [history],
 /// and its [sends] the history does not hold whole yet, as pending
-/// transactions. A history row made of batches of such a send is not listed
-/// while the send's own row stands for it.
+/// transactions. While a send's own row stands for its batches, a history
+/// row is listed without them: of its other batches alone, or not at all.
 ({List<PendingTransactionEvent> pending, List<TransactionEvent> settled}) encryptedActivityOf(
   int walletIndex,
   List<TransactionEvent> history,
@@ -158,9 +158,29 @@ class PendingEncryptedSendsNotifier extends Notifier<List<PendingEncryptedSend>>
   final standingFor = {for (final send in pending) ...send.txHashes};
   return (
     pending: [for (final send in pending) send.event],
-    settled: [
-      for (final tx in history)
-        if (!hashesOf(tx).any(standingFor.contains)) tx,
-    ],
+    settled: [for (final tx in history) ?_without(tx, standingFor)],
+  );
+}
+
+/// [tx] without the batches in [standingFor]: itself when it has none of
+/// them, null when it is all of them, and otherwise a row of the rest, as the
+/// history lists a send of those batches alone.
+TransactionEvent? _without(TransactionEvent tx, Set<String> standingFor) {
+  if (tx is! WormholeTransferEvent || !tx.batches.any((batch) => standingFor.contains(batch.extrinsicId))) return tx;
+  final rest = [
+    for (final batch in tx.batches)
+      if (!standingFor.contains(batch.extrinsicId)) batch,
+  ];
+  if (rest.isEmpty) return null;
+  return WormholeTransferEvent(
+    id: rest.last.extrinsicId,
+    from: tx.from,
+    to: tx.to,
+    amount: rest.fold(BigInt.zero, (sum, batch) => sum + batch.sentToken),
+    timestamp: rest.last.timestamp,
+    fee: rest.fold(BigInt.zero, (sum, batch) => sum + batch.feeToken),
+    extrinsicHash: rest.last.extrinsicId,
+    blockNumber: rest.last.blockHeight,
+    batches: rest,
   );
 }
