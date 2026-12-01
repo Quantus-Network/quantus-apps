@@ -1,0 +1,232 @@
+// Runs build_linux_packages.sh against a stand-in app and reads the .deb and
+// .rpm it makes with the real dpkg and rpm tools, which only Linux has:
+//
+//   flutter test tool/build_linux_packages_test.dart
+//
+// It needs dpkg-dev, rpm and a C compiler. CI runs it on its Linux runner
+// (.github/workflows/desktop_linux_build.yml).
+//
+// The script runs in a throwaway copy of desktop-app holding the real
+// packaging files. `flutter` is a stand-in on PATH that writes each call to
+// calls.log and, for `build linux`, compiles a small program linked against a
+// library of its own in lib/, laid out as Flutter lays out its bundle.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+const _deb = 'build/linux/packages/quantus-wallet_0.1.0+2_amd64.deb';
+const _rpm = 'build/linux/packages/quantus-wallet-0.1.0-2.x86_64.rpm';
+
+const _flutterBuilds = r'''#!/bin/sh
+echo "flutter $*" >> "$LOG/calls.log"
+if [ "$1 $2" = "build linux" ]; then
+  bundle=build/linux/x64/release/bundle
+  mkdir -p "$bundle/lib" "$bundle/data/flutter_assets"
+  printf 'int bundled(void) { return 0; }\n' > "$LOG/bundled.c"
+  printf 'int bundled(void);\nint main(void) { return bundled(); }\n' > "$LOG/main.c"
+  cc -shared -fPIC -Wl,-soname,libbundled.so -o "$bundle/lib/libbundled.so" "$LOG/bundled.c"
+  cc -o "$bundle/quantus_desktop_wallet" "$LOG/main.c" -L"$bundle/lib" -lbundled -Wl,-rpath,'$ORIGIN/lib'
+  echo '{}' > "$bundle/data/flutter_assets/AssetManifest.json"
+  # Flutter installs the bundle's libraries without the execute bit.
+  chmod 644 "$bundle/lib/libbundled.so"
+fi
+''';
+
+const _flutterBuildsNothing = r'''#!/bin/sh
+echo "flutter $*" >> "$LOG/calls.log"
+''';
+
+class _Run {
+  _Run(this.dir, this.result);
+
+  final Directory dir;
+  final ProcessResult result;
+
+  String get calls {
+    final file = File('${dir.path}/calls.log');
+    return file.existsSync() ? file.readAsStringSync() : '';
+  }
+
+  List<String> get packages {
+    final out = Directory('${dir.path}/app/build/linux/packages');
+    if (!out.existsSync()) return [];
+    return out.listSync().map((e) => e.uri.pathSegments.last).toList()..sort();
+  }
+
+  String run(String executable, List<String> args) {
+    final result = Process.runSync(executable, args, workingDirectory: '${dir.path}/app');
+    expect(result.exitCode, 0, reason: '$executable ${args.join(' ')}: ${result.stderr}');
+    return (result.stdout as String).trim();
+  }
+}
+
+/// Copies what the script reads into a throwaway desktop-app and runs it with
+/// [flutter] as the stand-in Flutter tool.
+_Run _runScript({required String flutter, String version = '0.1.0+2', List<String> args = const []}) {
+  final dir = Directory.systemTemp.createTempSync('linux_packages_');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  final app = Directory('${dir.path}/app')..createSync();
+
+  File('build_linux_packages.sh').copySync('${app.path}/build_linux_packages.sh');
+  Process.runSync('chmod', ['+x', '${app.path}/build_linux_packages.sh']);
+  final packaging = Directory('${app.path}/linux/packaging/pam.d')..createSync(recursive: true);
+  File(
+    'linux/packaging/com.quantus.desktop-wallet.desktop',
+  ).copySync('${packaging.parent.path}/com.quantus.desktop-wallet.desktop');
+  File('linux/packaging/pam.d/quantus-wallet').copySync('${packaging.path}/quantus-wallet');
+  File('${app.path}/pubspec.yaml').writeAsStringSync('name: quantus_desktop_wallet\nversion: $version\n');
+
+  final bin = Directory('${dir.path}/bin')..createSync();
+  File('${bin.path}/flutter').writeAsStringSync(flutter);
+  Process.runSync('chmod', ['+x', '${bin.path}/flutter']);
+
+  final result = Process.runSync(
+    '${app.path}/build_linux_packages.sh',
+    args,
+    workingDirectory: app.path,
+    environment: {'PATH': '${bin.path}:${Platform.environment['PATH']}', 'LOG': dir.path},
+  );
+  return _Run(dir, result);
+}
+
+void main() {
+  setUpAll(() {
+    if (!Platform.isLinux) fail('This reads the packages with dpkg and rpm, which only Linux has.');
+  });
+
+  group('a build', () {
+    late _Run run;
+
+    setUpAll(() {
+      run = _runScript(flutter: _flutterBuilds);
+      expect(run.result.exitCode, 0, reason: '${run.result.stdout}\n${run.result.stderr}');
+    });
+
+    test('builds the release app from the lockfile, then makes one .deb and one .rpm', () {
+      expect(run.calls, 'flutter pub get --enforce-lockfile\nflutter build linux --release\n');
+      expect(run.packages, ['quantus-wallet-0.1.0-2.x86_64.rpm', 'quantus-wallet_0.1.0+2_amd64.deb']);
+    });
+
+    group('the .deb', () {
+      test('holds the app in /opt, a command on the PATH, the launcher entry and the PAM service', () {
+        final contents = run.run('dpkg-deb', ['--contents', _deb]);
+
+        for (final path in [
+          './opt/quantus-wallet/quantus_desktop_wallet',
+          './opt/quantus-wallet/lib/libbundled.so',
+          './opt/quantus-wallet/data/flutter_assets/AssetManifest.json',
+          './usr/bin/quantus-wallet -> /opt/quantus-wallet/quantus_desktop_wallet',
+          './usr/share/applications/com.quantus.desktop-wallet.desktop',
+          './etc/pam.d/quantus-wallet',
+        ]) {
+          expect(contents, contains(path));
+        }
+        for (final line in contents.split('\n')) {
+          expect(line, contains('root/root'), reason: 'every file is root\'s: $line');
+        }
+      });
+
+      test('the launcher entry and the PAM service are the ones in linux/packaging', () {
+        final root = '${run.dir.path}/deb-extracted';
+        run.run('dpkg-deb', ['--extract', _deb, root]);
+
+        expect(
+          File('$root/usr/share/applications/com.quantus.desktop-wallet.desktop').readAsStringSync(),
+          File('linux/packaging/com.quantus.desktop-wallet.desktop').readAsStringSync(),
+        );
+        expect(
+          File('$root/etc/pam.d/quantus-wallet').readAsStringSync(),
+          File('linux/packaging/pam.d/quantus-wallet').readAsStringSync(),
+        );
+      });
+
+      test('is quantus-wallet 0.1.0+2 for amd64, keeping a changed PAM service on update', () {
+        expect(run.run('dpkg-deb', ['--field', _deb, 'Package']), 'quantus-wallet');
+        expect(run.run('dpkg-deb', ['--field', _deb, 'Version']), '0.1.0+2');
+        expect(run.run('dpkg-deb', ['--field', _deb, 'Architecture']), 'amd64');
+        expect(run.run('dpkg-deb', ['--field', _deb, 'Maintainer']), 'Quantus Labs <security@quantus.com>');
+        expect(run.run('dpkg-deb', ['--info', _deb, 'conffiles']), '/etc/pam.d/quantus-wallet');
+      });
+
+      test('depends on the system libraries the app uses, not on those it carries', () {
+        final depends = run.run('dpkg-deb', ['--field', _deb, 'Depends']);
+
+        expect(depends, contains('libc6'));
+        expect(depends, isNot(contains('bundled')));
+        expect(depends, isNot(contains('quantus-wallet')));
+        expect(run.run('dpkg-deb', ['--field', _deb, 'Recommends']), 'gnome-keyring | kwalletmanager');
+      });
+    });
+
+    group('the .rpm', () {
+      test('holds the same files', () {
+        final files = run.run('rpm', ['-qpl', _rpm]).split('\n');
+
+        expect(
+          files,
+          containsAll([
+            '/opt/quantus-wallet/quantus_desktop_wallet',
+            '/opt/quantus-wallet/lib/libbundled.so',
+            '/opt/quantus-wallet/data/flutter_assets/AssetManifest.json',
+            '/usr/bin/quantus-wallet',
+            '/usr/share/applications/com.quantus.desktop-wallet.desktop',
+            '/etc/pam.d/quantus-wallet',
+          ]),
+        );
+        expect(
+          run.run('rpm', ['-qp', '--queryformat', '[%{FILENAMES} %{FILELINKTOS}\n]', _rpm]),
+          contains('/usr/bin/quantus-wallet /opt/quantus-wallet/quantus_desktop_wallet'),
+        );
+      });
+
+      test('is quantus-wallet 0.1.0, release 2, for x86_64, keeping a changed PAM service on update', () {
+        expect(
+          run.run('rpm', ['-qp', '--queryformat', '%{NAME} %{VERSION} %{RELEASE} %{ARCH}', _rpm]),
+          'quantus-wallet 0.1.0 2 x86_64',
+        );
+        expect(run.run('rpm', ['-qp', '--queryformat', '%{PACKAGER}', _rpm]), 'Quantus Labs <security@quantus.com>');
+        expect(
+          run.run('rpm', ['-qp', '--queryformat', '[%{FILENAMES} %{FILEFLAGS:fflags}\n]', _rpm]),
+          contains('/etc/pam.d/quantus-wallet cn'),
+        );
+      });
+
+      test('requires the system libraries the app uses, and neither needs nor offers those it carries', () {
+        final requires = run.run('rpm', ['-qpR', _rpm]);
+        final provides = run.run('rpm', ['-qp', '--provides', _rpm]);
+
+        expect(requires, contains('libc.so.6()(64bit)'));
+        expect(requires, isNot(contains('libbundled')));
+        expect(provides, isNot(contains('libbundled')));
+      });
+    });
+  });
+
+  group('the script stops and makes no package', () {
+    test('when the build leaves no app', () {
+      final run = _runScript(flutter: _flutterBuildsNothing);
+
+      expect(run.result.exitCode, isNot(0));
+      expect(run.result.stderr, contains('quantus_desktop_wallet'));
+      expect(run.packages, isEmpty);
+    });
+
+    test('when pubspec.yaml has no X.Y.Z+N version', () {
+      final run = _runScript(flutter: _flutterBuilds, version: '0.1.0');
+
+      expect(run.result.exitCode, isNot(0));
+      expect(run.result.stderr, contains('X.Y.Z+N'));
+      expect(run.calls, isEmpty);
+      expect(run.packages, isEmpty);
+    });
+
+    test('when given an option it does not know', () {
+      final run = _runScript(flutter: _flutterBuilds, args: ['--testnet']);
+
+      expect(run.result.exitCode, isNot(0));
+      expect(run.result.stderr, contains('--testnet'));
+      expect(run.calls, isEmpty);
+      expect(run.packages, isEmpty);
+    });
+  });
+}

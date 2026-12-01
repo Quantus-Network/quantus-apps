@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Quantus Wallet
+GenericName=Wallet
+Comment=Hold, send and receive Quantus
+Exec=quantus-wallet
+Icon=com.quantus.desktop-wallet
+Terminal=false
+Categories=Office;Finance;
+Keywords=Quantus;QTC;Crypto;Wallet;
+StartupNotify=true
+StartupWMClass=com.quantus.desktop-wallet
