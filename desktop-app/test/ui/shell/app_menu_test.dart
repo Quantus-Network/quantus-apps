@@ -23,6 +23,7 @@ import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 import '../../fakes.dart';
+import '../../services/fake_app_updates.dart';
 
 /// The native menus the macOS app hands to the system.
 List<PlatformMenu> _nativeMenus(WidgetTester tester) =>
@@ -194,6 +195,24 @@ void main() {
         _nativeItem(tester, 'Quantus Wallet', 'Settings…').shortcut,
         _isShortcut(LogicalKeyboardKey.comma, meta: true),
       );
+    });
+
+    testOnMac('with an updater (the DMG build), Check for Updates… follows About and starts a check', (tester) async {
+      final updates = FakeAppUpdates(isAvailableNow: true);
+      await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)), appUpdates: updates);
+
+      final appMenu = _nativeMenu(tester, 'Quantus Wallet');
+      expect(
+        [for (final entry in appMenu.menus.take(2)) (entry as PlatformMenuItemGroup).members.map((item) => item.label)],
+        [
+          ['About Quantus Wallet', 'Check for Updates…'],
+          ['Settings…'],
+        ],
+      );
+
+      _nativeItem(tester, 'Quantus Wallet', 'Check for Updates…').onSelected!();
+      await tester.pump();
+      expect(updates.checks, 1);
     });
 
     testOnMac('the View and Window menus carry the system\'s full screen, minimize and zoom items', (tester) async {

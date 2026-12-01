@@ -153,8 +153,15 @@ DEFINES=()
 [ "$NETWORK" = "testnet" ] && DEFINES+=(--dart-define=RUN_ON_TESTNET=true)
 flutter build macos --release --config-only "${DEFINES[@]+"${DEFINES[@]}"}"
 
+# Without Sparkle, which only the DMG build has (build_macos_dmg.sh): the Mac
+# App Store takes no app that updates itself. Again after the step above, as
+# the pods may still hold it from a DMG built on this Mac.
+(cd macos && env -u QUANTUS_SPARKLE pod install)
+
 xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release \
   -archivePath "$ARCHIVE" -allowProvisioningUpdates archive
+[ ! -e "$ARCHIVE/Products/Applications/Quantus Wallet.app/Contents/Frameworks/Sparkle.framework" ] \
+  || fail "The archive has Sparkle in it; the Mac App Store takes no app that updates itself. Run 'cd macos && pod install' without QUANTUS_SPARKLE, then try again."
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" \
   -exportOptionsPlist macos/ExportOptions.plist -allowProvisioningUpdates
 

@@ -15,6 +15,7 @@ import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_slots_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shortcut_bindings_provider.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_presence_provider.dart';
+import 'package:quantus_desktop_wallet/services/app_updates.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/background_mode.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/account_menu_entries.dart';
@@ -378,6 +379,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       onRefresh: hasWallet ? () => unawaited(refreshWallet(ref)) : null,
       onCloseWindow: () => unawaited(ref.read(backgroundModeProvider).closeWindow()),
       onOpenLink: (url) => unawaited(ref.read(openExternalUrlProvider)(url)),
+      onCheckForUpdates: read(hasAppUpdatesProvider).value == true
+          ? () => unawaited(ref.read(appUpdatesProvider).checkForUpdates())
+          : null,
     );
   }
 

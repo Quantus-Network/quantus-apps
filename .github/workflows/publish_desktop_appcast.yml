@@ -1,0 +1,157 @@
+name: Desktop - Publish Update Feed
+
+# Offers a published desktop release to the DMG installs: when a desktop-v*
+# release is published (by hand, from the draft publish_desktop_release.yml
+# makes), signs its DMG with the Sparkle key and writes appcast.xml to the
+# release desktop-appcast, the feed every DMG build reads (SPARKLE_FEED in
+# desktop-app/build_macos_dmg.sh). Drafts never reach it. Run it by hand with
+# a tag to write the feed of that release again.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The desktop-v<version> release to offer, e.g. desktop-v0.1.0+3'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-appcast
+  cancel-in-progress: false
+
+env:
+  # The Sparkle the DMG is built with (desktop-app/macos/Sparkle.podspec),
+  # for its sign_update.
+  SPARKLE_VERSION: '2.10.1'
+  SPARKLE_SHA256: '1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27'
+  FEED_TAG: desktop-appcast
+
+jobs:
+  appcast:
+    name: Write the update feed
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'desktop-v')
+    # sign_update is a macOS tool.
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch the release and its DMG
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^desktop-v([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)$ ]]; then
+            echo "::error::$TAG is not desktop-vX.Y.Z+N."
+            exit 1
+          fi
+          VERSION="${BASH_REMATCH[1]}"
+          BUILD="${BASH_REMATCH[2]}"
+
+          RELEASE="$RUNNER_TEMP/release.json"
+          gh release view "$TAG" --repo "$REPO" --json isDraft,publishedAt,body,assets > "$RELEASE"
+          if [ "$(jq -r .isDraft "$RELEASE")" != false ]; then
+            echo "::error::$TAG is a draft; the feed offers published releases only."
+            exit 1
+          fi
+          if [ "$(jq '[.assets[] | select(.name | endswith(".dmg"))] | length' "$RELEASE")" -ne 1 ]; then
+            echo "::error::Expected one DMG in $TAG."
+            exit 1
+          fi
+          NAME=$(jq -r '.assets[] | select(.name | endswith(".dmg")) | .name' "$RELEASE")
+          URL=$(jq -r '.assets[] | select(.name | endswith(".dmg")) | .url' "$RELEASE")
+
+          mkdir -p "$RUNNER_TEMP/dmg"
+          gh release download "$TAG" --repo "$REPO" --pattern "$NAME" --dir "$RUNNER_TEMP/dmg"
+          jq -r '.body // ""' "$RELEASE" > "$RUNNER_TEMP/notes.md"
+          PUBLISHED=$(jq -r .publishedAt "$RELEASE")
+          DATE=$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$PUBLISHED" '+%a, %d %b %Y %H:%M:%S +0000')
+          {
+            echo "version=$VERSION"
+            echo "build=$BUILD"
+            echo "url=$URL"
+            echo "dmg=$RUNNER_TEMP/dmg/$NAME"
+            echo "date=$DATE"
+          } >> "$GITHUB_OUTPUT"
+
+      # Never offer an older build than the feed does: publishing an old
+      # release after a newer one must not take installs back.
+      - name: Check the feed offers nothing newer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BUILD: ${{ steps.release.outputs.build }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$FEED_TAG" --repo "$REPO" > /dev/null 2>&1; then
+            echo "No feed yet."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/feed"
+          if ! gh release download "$FEED_TAG" --repo "$REPO" --pattern appcast.xml --dir "$RUNNER_TEMP/feed"; then
+            echo "::error::The release $FEED_TAG has no appcast.xml."
+            exit 1
+          fi
+          OFFERED=$(xmllint --xpath 'string(//*[local-name()="version"])' "$RUNNER_TEMP/feed/appcast.xml")
+          if [ "$OFFERED" -gt "$BUILD" ]; then
+            echo "::error::The feed offers build $OFFERED, newer than $BUILD."
+            exit 1
+          fi
+
+      - name: Get Sparkle's sign_update
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/Sparkle-$SPARKLE_VERSION.tar.xz"
+          curl -fsSL -o "$ARCHIVE" \
+            "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+          echo "$SPARKLE_SHA256  $ARCHIVE" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          tar -xf "$ARCHIVE" -C "$RUNNER_TEMP/sparkle" ./bin/sign_update
+
+      - name: Sign the DMG and write the feed
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.DESKTOP_SPARKLE_PRIVATE_KEY }}
+          VERSION: ${{ steps.release.outputs.version }}
+          BUILD: ${{ steps.release.outputs.build }}
+          URL: ${{ steps.release.outputs.url }}
+          DMG: ${{ steps.release.outputs.dmg }}
+          DATE: ${{ steps.release.outputs.date }}
+        run: |
+          set -euo pipefail
+          if [ -z "$SPARKLE_PRIVATE_KEY" ]; then
+            echo "::error::The secret DESKTOP_SPARKLE_PRIVATE_KEY is missing."
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/sparkle-key"
+          (umask 077 && printf '%s' "$SPARKLE_PRIVATE_KEY" > "$KEY")
+          SIGNED=$("$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file "$KEY" "$DMG")
+          rm -f "$KEY"
+          # sign_update prints: sparkle:edSignature="..." length="..."
+          SIGNATURE=$(printf '%s' "$SIGNED" | sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p')
+          LENGTH=$(printf '%s' "$SIGNED" | sed -n 's/.*length="\([0-9]*\)".*/\1/p')
+          desktop-app/make_appcast.sh --version "$VERSION" --build "$BUILD" --url "$URL" \
+            --length "$LENGTH" --signature "$SIGNATURE" --notes-file "$RUNNER_TEMP/notes.md" --date "$DATE" \
+            > "$RUNNER_TEMP/appcast.xml"
+          cat "$RUNNER_TEMP/appcast.xml"
+
+      - name: Publish the feed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$FEED_TAG" --repo "$REPO" > /dev/null 2>&1; then
+            gh release create "$FEED_TAG" --repo "$REPO" --target main --latest=false \
+              --title "Quantus Wallet for macOS: update feed" \
+              --notes "The update feed the Quantus Wallet DMG reads. Written by publish_desktop_appcast.yml; not a release to download."
+          fi
+          gh release upload "$FEED_TAG" --repo "$REPO" --clobber "$RUNNER_TEMP/appcast.xml"

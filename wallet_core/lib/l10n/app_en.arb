@@ -5541,6 +5541,10 @@
     "@desktopMenuWebsite": {
       "description": "Desktop Help menu: opens quantus.com"
     },
+    "desktopMenuCheckForUpdates": "Check for Updates…",
+    "@desktopMenuCheckForUpdates": {
+      "description": "Desktop macOS app-menu item, after About, in the build from the website (DMG): checks for a new version now"
+    },
     "desktopMenuAbout": "About {app}",
     "@desktopMenuAbout": {
       "description": "Desktop menu item that opens the About sheet: in the app menu on macOS, at the end of the Help menu elsewhere",

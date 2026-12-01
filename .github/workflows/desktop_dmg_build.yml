@@ -15,7 +15,11 @@ on:
     paths:
       - 'desktop-app/build_macos_dmg.sh'
       - 'desktop-app/macos/Runner/Release.entitlements'
+      - 'desktop-app/macos/Runner/Info.plist'
+      - 'desktop-app/macos/Runner/AppUpdates.swift'
       - 'desktop-app/macos/Runner.xcodeproj/project.pbxproj'
+      - 'desktop-app/macos/Podfile'
+      - 'desktop-app/macos/Sparkle.podspec'
       - '.github/workflows/desktop_dmg_build.yml'
       - '.github/workflows/publish_desktop_release.yml'
 

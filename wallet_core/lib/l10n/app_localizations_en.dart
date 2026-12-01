@@ -3783,6 +3783,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopMenuWebsite => 'Quantus Website';
 
   @override
+  String get desktopMenuCheckForUpdates => 'Check for Updates…';
+
+  @override
   String desktopMenuAbout(String app) {
     return 'About $app';
   }

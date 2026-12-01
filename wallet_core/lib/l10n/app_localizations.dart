@@ -6758,6 +6758,12 @@ abstract class AppLocalizations {
   /// **'Quantus Website'**
   String get desktopMenuWebsite;
 
+  /// Desktop macOS app-menu item, after About, in the build from the website (DMG): checks for a new version now
+  ///
+  /// In en, this message translates to:
+  /// **'Check for Updates…'**
+  String get desktopMenuCheckForUpdates;
+
   /// Desktop menu item that opens the About sheet: in the app menu on macOS, at the end of the Help menu elsewhere
   ///
   /// In en, this message translates to:
