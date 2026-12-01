@@ -1,0 +1,45 @@
+name: Desktop Release Signing
+
+# Checks desktop-app/release/sign_desktop_release.sh, which signs a desktop
+# release's SHA256SUMS, and manage_release_key.sh, which looks after the key,
+# with the real gpg and throwaway keys. The release key itself is not used.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'desktop-app/release/**'
+      - 'desktop-app/tool/gpg_support.dart'
+      - 'desktop-app/tool/sign_desktop_release_test.dart'
+      - 'desktop-app/tool/manage_release_key_test.dart'
+      - '.github/workflows/desktop_release_signing.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the signing scripts
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version-file: .fvmrc
+          cache: true
+
+      # Fails if a package no longer matches the hash in the committed lockfile.
+      - name: Get dependencies
+        run: flutter pub get --enforce-lockfile
+        working-directory: ./desktop-app
+
+      - name: Show the gpg the scripts run with
+        run: gpg --version | head -n 2
+
+      - name: Check signing a release and looking after the key
+        run: flutter test tool/sign_desktop_release_test.dart tool/manage_release_key_test.dart
+        working-directory: ./desktop-app
