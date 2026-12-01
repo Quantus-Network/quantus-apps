@@ -1,0 +1,134 @@
+name: Desktop Linux Packages
+
+# Builds the desktop app's .deb and .rpm with
+# desktop-app/build_linux_packages.sh, then installs them on every system they
+# support. They are built on Ubuntu 22.04, the oldest of those, so that they
+# run on the newer ones too. A pull request that changes the Linux app, its
+# packaging or its dependencies runs it, and its packages can be downloaded
+# from the run to try by hand.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to build'
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - 'desktop-app/build_linux_packages.sh'
+      - 'desktop-app/tool/build_linux_packages_test.dart'
+      - 'desktop-app/linux/**'
+      - 'desktop-app/pubspec.lock'
+      - '.github/workflows/desktop_linux_build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the .deb and .rpm
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    concurrency:
+      group: desktop-linux-${{ inputs.ref || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            liblzma-dev \
+            libsecret-1-dev \
+            libjsoncpp-dev \
+            dpkg-dev \
+            rpm
+
+      - name: Enable Linux desktop
+        run: flutter config --enable-linux-desktop
+
+      # Fails if a package no longer matches the hash in the committed lockfile.
+      - name: Get dependencies
+        run: flutter pub get --enforce-lockfile
+        working-directory: ./desktop-app
+
+      - name: Check the packaging script
+        run: flutter test tool/build_linux_packages_test.dart
+        working-directory: ./desktop-app
+
+      - name: Build the packages
+        run: ./build_linux_packages.sh
+        working-directory: ./desktop-app
+
+      - name: Upload the packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux-packages
+          path: desktop-app/build/linux/packages/
+          if-no-files-found: error
+
+  install:
+    name: Install on ${{ matrix.image }}
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Fedora is whichever release is current, as people install it.
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12', 'debian:13', 'fedora:latest']
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-linux-packages
+          path: packages
+
+      - name: Install the package with the system's package manager
+        run: |
+          set -eu
+          if command -v apt-get > /dev/null; then
+            apt-get update -y
+            DEBIAN_FRONTEND=noninteractive apt-get install -y ./packages/*.deb desktop-file-utils
+          else
+            dnf install -y ./packages/*.rpm desktop-file-utils
+          fi
+
+      # The app's own libraries are found next to it, as when it runs; the Rust
+      # library is opened by the app at run time, so each library is checked
+      # as well as the app.
+      - name: Check every library the app needs is there
+        run: |
+          set -eu
+          missing=0
+          for file in /opt/quantus-wallet/quantus_desktop_wallet /opt/quantus-wallet/lib/*.so*; do
+            if LD_LIBRARY_PATH=/opt/quantus-wallet/lib ldd "$file" | grep 'not found'; then
+              echo "::error::$file needs a library the system does not have."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Check the launcher entry, the command and the PAM service
+        run: |
+          set -eu
+          desktop-file-validate /usr/share/applications/com.quantus.desktop-wallet.desktop
+          test "$(readlink -f /usr/bin/quantus-wallet)" = /opt/quantus-wallet/quantus_desktop_wallet
+          test -f /etc/pam.d/quantus-wallet

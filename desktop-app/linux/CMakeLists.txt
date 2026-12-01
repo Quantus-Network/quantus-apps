@@ -50,6 +50,11 @@ endfunction()
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# The jni package (from path_provider_android) builds a JVM bridge, linked to
+# libjvm.so, whenever this machine has a JDK. The app never calls Java and the
+# computers it runs on have no JVM, so it is never built.
+set(CMAKE_DISABLE_FIND_PACKAGE_JNI TRUE)
+
 # System-level dependencies.
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GTK REQUIRED IMPORTED_TARGET gtk+-3.0)
