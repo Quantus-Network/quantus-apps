@@ -38,7 +38,7 @@ class GraphQlEndpointService extends RedundantEndpointService {
   factory GraphQlEndpointService() => _instance;
 
   GraphQlEndpointService._internal()
-    : super(endpoints: AppConstants.graphQlEndpoints.map((e) => Endpoint(url: e)).toList());
+    : super(endpoints: ActiveNetwork.current.graphQlEndpoints.map((e) => Endpoint(url: e)).toList());
 
   /// A non-shared instance for a specific indexer, e.g. the chain a miner selected.
   GraphQlEndpointService.forUrls(List<String> urls, {super.client})
@@ -110,7 +110,8 @@ class RpcEndpointService extends RedundantEndpointService {
 
   factory RpcEndpointService() => _instance;
 
-  RpcEndpointService._internal() : super(endpoints: AppConstants.rpcEndpoints.map((e) => Endpoint(url: e)).toList());
+  RpcEndpointService._internal()
+    : super(endpoints: ActiveNetwork.current.rpcEndpoints.map((e) => Endpoint(url: e)).toList());
 
   /// A non-shared instance for a specific node, e.g. the chain a miner selected.
   RpcEndpointService.forUrls(List<String> urls, {super.client})

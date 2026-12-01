@@ -14,7 +14,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Maximum number of notifications to keep (FIFO)
 const int maxNotifications = 64;
 
-/// Key for storing notifications in shared preferences
+/// Key for storing notifications in shared preferences, on the network the
+/// build was made for. They tell of one chain's transactions, so another
+/// network keeps its own ([ActiveNetwork.key]).
 const String notificationsStorageKey = 'notifications';
 
 /// Notification provider that manages the notification state
@@ -114,7 +116,7 @@ class NotificationNotifier extends StateNotifier<List<NotificationData>> {
   Future<void> _loadPersistedNotifications() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final notificationsJson = prefs.getStringList(notificationsStorageKey) ?? [];
+      final notificationsJson = prefs.getStringList(ActiveNetwork.key(notificationsStorageKey)) ?? [];
 
       final notifications = notificationsJson
           .map((json) => NotificationData.fromJson(jsonDecode(json)))
@@ -185,7 +187,7 @@ class NotificationNotifier extends StateNotifier<List<NotificationData>> {
         .map((notification) => jsonEncode(notification.toJson()))
         .toList();
 
-    await prefs.setStringList(notificationsStorageKey, notificationsJson);
+    await prefs.setStringList(ActiveNetwork.key(notificationsStorageKey), notificationsJson);
   }
 
   /// Add a new notification

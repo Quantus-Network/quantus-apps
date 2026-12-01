@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/src/services/account_discovery_service.dart';
 import 'package:quantus_sdk/src/services/encrypted_account_service.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
+import 'package:quantus_sdk/src/services/network/active_network.dart';
 import 'package:quantus_sdk/src/services/wormhole_coin_selection.dart';
 import 'package:quantus_sdk/src/services/wormhole_send_service.dart';
 import 'package:quantus_sdk/src/services/wormhole_utxo_service.dart';
@@ -935,6 +936,38 @@ void main() {
       );
       final liveSecret = sendService.capturedBatches![0][0].secret;
       expect(liveSecret.every((b) => b == 0), isTrue);
+    });
+  });
+
+  group('kept per network', () {
+    const testnet = ChainNetwork(
+      rpcEndpoints: ['https://node.test'],
+      graphQlEndpoints: ['https://indexer.test'],
+      storageScope: 'testnet',
+    );
+    File testnetFile() => File('${tempDir.path}/encrypted_account_w0@testnet.json');
+
+    tearDown(() => ActiveNetwork.debugSet(null));
+
+    test('on testnet the state is kept in a file of its own, and the build\'s network\'s is left alone', () async {
+      await seedState(nextIndex: 5, nextChangeIndex: 3);
+      ActiveNetwork.debugSet(testnet);
+      discovery.used = {0, 1};
+
+      final state = await service.load();
+
+      expect(state.nextIndex, 2);
+      expect((jsonDecode(await testnetFile().readAsString()) as Map<String, dynamic>)['nextIndex'], 2);
+      expect((await readStateFile())['nextIndex'], 5);
+    });
+
+    test('a reset deletes the state of every network', () async {
+      await seedState(nextIndex: 5);
+      await testnetFile().writeAsString('{}');
+
+      await EncryptedAccountService.clearAllPersistedState();
+
+      expect(tempDir.listSync(), isEmpty);
     });
   });
 

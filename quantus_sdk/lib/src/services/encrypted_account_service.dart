@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:quantus_sdk/src/models/transaction_event.dart';
 import 'package:quantus_sdk/src/services/account_discovery_service.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
+import 'package:quantus_sdk/src/services/network/active_network.dart';
 import 'package:quantus_sdk/src/services/substrate_service.dart' show getAccountId32;
 import 'package:quantus_sdk/src/services/wormhole_coin_selection.dart';
 import 'package:quantus_sdk/src/services/wormhole_history.dart';
@@ -568,7 +569,7 @@ class EncryptedAccountService {
 
   Future<File> _stateFile() async {
     final dir = await getApplicationSupportDirectory();
-    return File('${dir.path}/encrypted_account_w$walletIndex.json');
+    return File('${dir.path}/${ActiveNetwork.fileName('encrypted_account_w$walletIndex', '.json')}');
   }
 
   /// Deletes every wallet's encrypted-account state file (next-index / pending

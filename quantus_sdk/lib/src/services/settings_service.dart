@@ -8,6 +8,7 @@ import 'package:quantus_sdk/src/models/display_account.dart';
 import 'package:quantus_sdk/src/models/multisig_account.dart';
 import 'package:quantus_sdk/src/rust/api/crypto.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
+import 'package:quantus_sdk/src/services/network/active_network.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -35,17 +36,21 @@ class SettingsService {
 
   // New keys for multi-account support
   static const String _accountsKey = 'accounts_v5';
-  static const String _multisigAccountsKey = 'multisig_accounts_v1';
   static const String _addressBookKey = 'address_book';
 
   static const String _activeAccountIndexKey = 'active_account_index';
   static const String _activeAccountIdKey = 'active_account_id';
   static const String _activeDisplayAccountKey = 'active_display_account';
+
+  // What belongs to one chain is kept under a key of the network the app is
+  // on: a multisig or a swap of one chain is not on another.
+  static String get _multisigAccountsKey => ActiveNetwork.key('multisig_accounts_v1');
+  static String get _activeSwapsKey => ActiveNetwork.key('active_swaps_v1');
+
   static const String _balanceHiddenKey = 'balance_hidden';
   static const String _currencyFlippedKey = 'currency_flipped';
   static const String _selectedFiatCurrencyKey = 'selected_fiat_currency';
   static const String _selectedAppLocaleKey = 'selected_app_locale';
-  static const String _activeSwapsKey = 'active_swaps_v1';
   static const String _legacyActiveSwapKey = 'active_swap_v1';
 
   // referral status
@@ -65,8 +70,11 @@ class SettingsService {
     await _migrateActiveSwap();
   }
 
-  /// Moves the one swap an earlier version kept in its own slot into the list.
+  /// Moves the one swap an earlier version kept in its own slot into the
+  /// list. That version knew the build's network only, so on another the
+  /// swap stays in its slot, for the run that is on the build's.
   Future<void> _migrateActiveSwap() async {
+    if (ActiveNetwork.current.storageScope.isNotEmpty) return;
     final json = _prefs.getString(_legacyActiveSwapKey);
     if (json == null) return;
     await saveActiveSwap(ActiveSwap.fromJson(jsonDecode(json) as Map<String, dynamic>));
@@ -359,10 +367,8 @@ class SettingsService {
   }
 
   Future<DisplayAccount?> getActiveAccount() async {
-    final jsonStr = _prefs.getString(_activeDisplayAccountKey);
-    if (jsonStr != null) {
-      return DisplayAccount.fromJson(jsonDecode(jsonStr));
-    }
+    final stored = await _storedActiveAccount();
+    if (stored != null) return stored;
     final activeAccountId = await _getActiveAccountId();
     final accounts = await getAccounts();
     final ix = accounts.indexWhere((a) => a.accountId == activeAccountId);
@@ -377,10 +383,24 @@ class SettingsService {
     return null;
   }
 
+  /// The active account as it was stored; null when none was, or when it is
+  /// a multisig the network the app is on does not have. The active account
+  /// is the same on every network, and a multisig is on one chain only: on
+  /// another, the account to show is found as if none had been stored, and
+  /// the multisig is the active account again back on its own.
+  Future<DisplayAccount?> _storedActiveAccount() async {
+    final jsonStr = _prefs.getString(_activeDisplayAccountKey);
+    if (jsonStr == null) return null;
+    final active = DisplayAccount.fromJson(jsonDecode(jsonStr));
+    if (active is! MultisigDisplayAccount) return active;
+    final multisigs = await getMultisigAccounts();
+    return multisigs.any((m) => m.accountId == active.account.accountId) ? active : null;
+  }
+
   /// The id of the active account, as [getActiveAccount] reads it.
   Future<String?> _getActiveAccountId() async {
-    final jsonStr = _prefs.getString(_activeDisplayAccountKey);
-    if (jsonStr != null) return DisplayAccount.fromJson(jsonDecode(jsonStr)).account.accountId;
+    final stored = await _storedActiveAccount();
+    if (stored != null) return stored.account.accountId;
 
     final id = _prefs.getString(_activeAccountIdKey);
     if (id != null && id.isNotEmpty) return id;

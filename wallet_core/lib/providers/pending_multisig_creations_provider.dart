@@ -8,7 +8,8 @@ import 'package:wallet_core/models/pending_multisig_creation_record.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PendingMultisigCreationsNotifier extends StateNotifier<List<PendingMultisigCreationEvent>> {
-  static const String _key = 'pending_multisig_creations';
+  /// A creation waits on one chain: each network keeps its own.
+  static String get _key => ActiveNetwork.key('pending_multisig_creations');
   static const Duration expireDuration = Duration(minutes: 5);
 
   final Map<String, PendingMultisigCreationRecord> _recordsByAddress = {};
