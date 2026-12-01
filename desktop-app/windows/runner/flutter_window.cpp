@@ -47,10 +47,11 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   // A secret the app copied leaves with the app, unless something else has
   // been copied over it since. Done while the window, which opens the
-  // clipboard, is still there.
+  // clipboard, is still there, and tried for a moment more when the clipboard
+  // is busy, as nothing can try again after this.
   if (sensitive_clipboard_) {
     std::string error;
-    if (!sensitive_clipboard_->ClearIfUnchanged(&error)) {
+    if (!sensitive_clipboard_->ClearIfUnchangedBeforeClosing(&error)) {
       std::cerr << "Clearing the copied secret from the clipboard failed: " << error << std::endl;
     }
     sensitive_clipboard_ = nullptr;

@@ -15,6 +15,7 @@ import 'package:wallet_core/providers/global_toast_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/notification_config_provider.dart';
 import 'package:wallet_core/providers/notification_provider.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_creations_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_proposals_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
@@ -204,6 +205,19 @@ void main() {
     await tester.pump();
 
     expect(container.read(notificationConfigProvider).enabled, isTrue);
+    container.dispose();
+  });
+
+  testWidgets('a reset empties the Encrypted sends on their way', (tester) async {
+    final container = ProviderContainer(overrides: WalletTestBed().overrides);
+    container
+        .read(pendingEncryptedSendsProvider.notifier)
+        .add(walletIndex: 0, accountId: 'qzEncrypted', recipient: 'qzTo', amount: BigInt.one, fee: BigInt.zero);
+
+    await container.read(logoutServiceProvider).logout();
+    await tester.pump();
+
+    expect(container.read(pendingEncryptedSendsProvider), isEmpty);
     container.dispose();
   });
 

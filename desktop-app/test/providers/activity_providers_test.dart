@@ -6,6 +6,7 @@ import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/telemetry.dart';
 
@@ -162,6 +163,77 @@ void main() {
 
       await close(tester, container);
     });
+  });
+
+  testWidgets('an Encrypted send is in progress until it settles, and once opened is followed there by its hash', (
+    tester,
+  ) async {
+    var history = <TransactionEvent>[];
+    final container = ProviderContainer(
+      overrides: [
+        ...shellOverrides(
+          accounts: const [mainAccount, encryptedAccount],
+          settings: FakeSettingsService(activeAccount: const RegularAccount(encryptedAccount)),
+          balances: oneTokenEach,
+        ),
+        encryptedHistoryProvider.overrideWith((ref, walletIndex) => AsyncValue.data(history)),
+      ],
+    );
+    container.listen(activityViewProvider, (_, _) {});
+    container.listen(openedActivityViewProvider, (_, _) {});
+    final sends = container.read(pendingEncryptedSendsProvider.notifier);
+    final id = sends.add(
+      walletIndex: encryptedAccount.walletIndex,
+      accountId: encryptedAccount.accountId,
+      recipient: 'qzBob',
+      amount: oneToken,
+      fee: FakeSendChain.usualFee,
+    );
+    sends
+      ..handedOver(id, '0xsent')
+      ..end(id, txHashes: const ['0xsent'], amount: oneToken, fee: FakeSendChain.usualFee);
+    for (var i = 0; i < 100 && container.read(activityViewProvider).value == null; i++) {
+      await tester.pump();
+    }
+
+    final sending = container.read(activityViewProvider).requireValue;
+    expect(sending.inProgress.map((tx) => tx.id), [id]);
+    expect(sending.settled, isEmpty);
+    container.read(openedActivityProvider.notifier).open(OpenedTransaction(sending.inProgress.single));
+
+    history = [
+      WormholeTransferEvent(
+        id: '0xsent',
+        from: encryptedAccount.accountId,
+        to: 'qzBob',
+        amount: oneToken,
+        timestamp: DateTime.now(),
+        fee: FakeSendChain.usualFee,
+        extrinsicHash: '0xsent',
+        blockNumber: 1,
+        batches: [
+          WormholeSendBatch(
+            extrinsicId: '0xsent',
+            blockHeight: 1,
+            timestamp: DateTime.now(),
+            inputs: const [],
+            sentToken: oneToken,
+            changeToken: BigInt.zero,
+            feeToken: FakeSendChain.usualFee,
+          ),
+        ],
+      ),
+    ];
+    container.invalidate(encryptedHistoryProvider);
+    await tester.pump();
+
+    final settled = container.read(activityViewProvider).requireValue;
+    expect(settled.inProgress, isEmpty);
+    expect(settled.settled.map((tx) => tx.id), ['0xsent']);
+    expect(container.read(openedActivityViewProvider)?.id, '0xsent');
+    // Inside the test, so nothing it started is still waiting when it ends.
+    container.dispose();
+    await tester.pump(const Duration(minutes: 1));
   });
 
   testWidgets('rows are kept over a reload only for their own account: one still loading shows as loading', (

@@ -34,6 +34,18 @@ class SensitiveClipboard {
   // then stays tracked, so a later call tries again.
   bool ClearIfUnchanged(std::string* error);
 
+  // How long closing the window keeps trying to empty the clipboard:
+  // kClosingClearAttempts tries, kClosingClearRetryDelayMs apart.
+  static constexpr int kClosingClearAttempts = 20;
+  static constexpr DWORD kClosingClearRetryDelayMs = 50;
+
+  // ClearIfUnchanged for the closing window, after which nothing is left to
+  // try again. So while the clipboard cannot be emptied, as when another
+  // program has it open for a moment, this waits and tries again, for under a
+  // second in all. Returns false, and says in |error| why, when that was not
+  // enough; the copy is then left on the clipboard.
+  bool ClearIfUnchangedBeforeClosing(std::string* error);
+
  private:
   // Copies |utf8_text|, or says in |error| why it could not.
   bool Copy(const std::string& utf8_text, std::string* error);
