@@ -1,5 +1,6 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <shobjidl.h>
 #include <windows.h>
 
 #include "flutter_window.h"
@@ -23,6 +24,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
       GetCommandLineArguments();
 
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
+
+  // The app ID of the installer's shortcuts and of the app's notifications
+  // (DesktopLocalNotifications.windowsAppUserModelId), so the taskbar groups
+  // this window with a pinned shortcut. Only grouping is lost if it fails.
+  ::SetCurrentProcessExplicitAppUserModelID(L"Quantus.DesktopWallet");
 
   FlutterWindow window(project);
   Win32Window::Point origin(10, 10);
