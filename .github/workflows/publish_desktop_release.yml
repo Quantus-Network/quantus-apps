@@ -1,0 +1,99 @@
+name: Desktop - Publish Release
+
+# Merging a pull request labelled desktop-release, which
+# `desktop-app/upload_macos_build.sh` opens for a mainnet build unless given
+# --no-release, builds the notarized DMG of the commit tagged
+# desktop-v<version> (the commit the TestFlight build came from) and drafts
+# its GitHub Release. Publish the draft by hand once the DMG has been tried on
+# a clean Mac.
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-publish-release
+  cancel-in-progress: false
+
+jobs:
+  find-tag:
+    name: Find the tagged commit
+    if: github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'desktop-release')
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      sha: ${{ steps.tag.outputs.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # The pull request's last commit, which upload_macos_build.sh tagged
+      # desktop-v<version> when it uploaded it: the TestFlight build the DMG is
+      # for. Not its title, which another upload or a person may have left
+      # behind.
+      - name: Find the tag of the pull request's last commit
+        id: tag
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          TAG=$(desktop-app/release_tag_of.sh "$HEAD_SHA")
+          {
+            echo "tag=$TAG"
+            echo "version=${TAG#desktop-v}"
+            echo "sha=$HEAD_SHA"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build the DMG
+    needs: find-tag
+    uses: ./.github/workflows/desktop_dmg_build.yml
+    with:
+      # The commit, never the bare tag name: checkout resolves branches before
+      # tags, so a same-named branch could shadow the release.
+      ref: ${{ needs.find-tag.outputs.sha }}
+    secrets: inherit
+
+  create-release:
+    name: Draft the GitHub Release
+    needs: [find-tag, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the DMG
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-macos-dmg
+          path: dmg
+
+      - name: Draft the release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.find-tag.outputs.tag }}
+          VERSION: ${{ needs.find-tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          DMGS=(dmg/*.dmg)
+          if [ ${#DMGS[@]} -ne 1 ]; then
+            echo "::error::Expected one DMG; found ${#DMGS[@]}."
+            exit 1
+          fi
+
+          # A re-run after a failure replaces the DMG of the release it made.
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$REPO" --clobber "${DMGS[0]}"
+            exit 0
+          fi
+
+          gh release create "$TAG" --repo "$REPO" --verify-tag --draft \
+            --title "Quantus Wallet ${VERSION%+*} for macOS" \
+            --notes "Quantus Wallet $VERSION for macOS 12 or later, on mainnet. Open the DMG and drag Quantus Wallet to Applications." \
+            "${DMGS[0]}"
