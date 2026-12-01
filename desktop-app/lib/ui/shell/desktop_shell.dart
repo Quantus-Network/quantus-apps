@@ -28,6 +28,7 @@ import 'package:quantus_desktop_wallet/ui/shell/app_menu.dart';
 import 'package:quantus_desktop_wallet/ui/shell/app_menu_bar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/live_data_scope.dart';
 import 'package:quantus_desktop_wallet/ui/shell/missing_phrase_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/shell/network_reveal.dart';
 import 'package:quantus_desktop_wallet/ui/shell/panel_widths.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_footer.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
@@ -293,7 +294,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         resolveMenus: () => _menus(ref.read, useNativeMenuBar: useNativeMenuBar, answersKeys: true),
         child: switch (presence) {
           AsyncError(:final error) => _StartFailure(error: error),
-          AsyncValue(value: WalletPresence.present) => LiveDataScope(child: _wallet(isSidebarVisible)),
+          AsyncValue(value: WalletPresence.present) => LiveDataScope(
+            child: NetworkReveal(child: _wallet(isSidebarVisible)),
+          ),
           AsyncValue(value: WalletPresence.none) => AnimatedSwitcher(
             duration: _introFade,
             child: _isIntroPlaying

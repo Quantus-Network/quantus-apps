@@ -5628,5 +5628,147 @@
           "type": "int"
         }
       }
+    },
+    "desktopNetworkGroup": "Developer",
+    "@desktopNetworkGroup": {
+      "description": "Desktop Settings: the label of the group that holds the Network row, shown only once revealed or off mainnet"
+    },
+    "desktopNetworkTitle": "Network",
+    "@desktopNetworkTitle": {
+      "description": "Desktop Settings: the row that opens the network step, and that step's title"
+    },
+    "desktopNetworkCustom": "Custom",
+    "@desktopNetworkCustom": {
+      "description": "Desktop Network step: the name of a network of the person's own, in the segments and the Settings row"
+    },
+    "desktopNetworkTestnetName": "Planck testnet",
+    "@desktopNetworkTestnetName": {
+      "description": "Desktop Network step: the test network's full name on the NETWORK line; Planck is its proper name"
+    },
+    "desktopNetworkLineNetwork": "NETWORK",
+    "@desktopNetworkLineNetwork": {
+      "description": "Desktop Network step: terminal-style label of the line naming the network, in capitals"
+    },
+    "desktopNetworkLineRpc": "RPC",
+    "@desktopNetworkLineRpc": {
+      "description": "Desktop Network step: terminal-style label of the lines listing the network's RPC nodes"
+    },
+    "desktopNetworkLineIndexer": "INDEXER",
+    "@desktopNetworkLineIndexer": {
+      "description": "Desktop Network step: terminal-style label of the line giving the network's indexer"
+    },
+    "desktopNetworkLineState": "STATE",
+    "@desktopNetworkLineState": {
+      "description": "Desktop Network step: terminal-style label of the line saying whether the app is running on the network shown"
+    },
+    "desktopNetworkInUse": "in use",
+    "@desktopNetworkInUse": {
+      "description": "Desktop Network step: STATE line when the app is running on the network shown, lowercase"
+    },
+    "desktopNetworkNotInUse": "not in use · {network} is",
+    "@desktopNetworkNotInUse": {
+      "description": "Desktop Network step: STATE line when the app is running on another network, which it names",
+      "placeholders": {
+        "network": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNetworkRelaunchNote": "Quantus closes and opens again on the network you choose. Your wallets and accounts stay; multisigs, activity and swaps are kept apart for each network.",
+    "@desktopNetworkRelaunchNote": {
+      "description": "Desktop Network step: what choosing another network does, above the buttons"
+    },
+    "desktopNetworkRelaunch": "Relaunch",
+    "@desktopNetworkRelaunch": {
+      "description": "Desktop Network step: the main button while the network shown is the one in use, when it is disabled"
+    },
+    "desktopNetworkRelaunchOn": "Relaunch on {network}",
+    "@desktopNetworkRelaunchOn": {
+      "description": "Desktop Network step: the main button, naming the network the app will reopen on",
+      "placeholders": {
+        "network": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNetworkRpcUrl": "RPC URL",
+    "@desktopNetworkRpcUrl": {
+      "description": "Desktop Network step: label of the field for a custom network's node"
+    },
+    "desktopNetworkIndexerUrl": "Indexer URL",
+    "@desktopNetworkIndexerUrl": {
+      "description": "Desktop Network step: label of the field for a custom network's indexer"
+    },
+    "desktopNetworkRpcUrlInvalid": "Enter the RPC URL, starting with http:// or https://",
+    "@desktopNetworkRpcUrlInvalid": {
+      "description": "Desktop Network step: error under the RPC URL field when it is empty or not an http(s) URL"
+    },
+    "desktopNetworkIndexerUrlInvalid": "Enter the indexer URL, starting with http:// or https://",
+    "@desktopNetworkIndexerUrlInvalid": {
+      "description": "Desktop Network step: error under the indexer URL field when it is empty or not an http(s) URL"
+    },
+    "desktopNetworkCheckNoAnswer": "no answer from {host}  [FAILED]",
+    "@desktopNetworkCheckNoAnswer": {
+      "description": "Desktop Network step: terminal-style line when a custom network's node or indexer did not answer; host is its host and port",
+      "placeholders": {
+        "host": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNetworkCheckNode": "{chain} · block {block}  [OK]",
+    "@desktopNetworkCheckNode": {
+      "description": "Desktop Network step: terminal-style line when a custom network's node answered, with its chain name and its latest block already formatted",
+      "placeholders": {
+        "chain": {
+          "type": "String"
+        },
+        "block": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNetworkCheckIndexer": "answers  [OK]",
+    "@desktopNetworkCheckIndexer": {
+      "description": "Desktop Network step: terminal-style line when a custom network's indexer answered"
+    },
+    "desktopNetworkNotChecked": "not checked",
+    "@desktopNetworkNotChecked": {
+      "description": "Desktop Network step: terminal-style line for a node or indexer that has not been asked"
+    },
+    "desktopNetworkChecking": "checking…",
+    "@desktopNetworkChecking": {
+      "description": "Desktop Network step: terminal-style line while a node or indexer is being asked"
+    },
+    "desktopNetworkBusy": "Something is still under way. Relaunch once it has finished.",
+    "@desktopNetworkBusy": {
+      "description": "Desktop Network step: why Relaunch is disabled while a send or a multisig action is still being followed"
+    },
+    "desktopNetworkSaveFailed": "Couldn’t save the network: {error}",
+    "@desktopNetworkSaveFailed": {
+      "description": "Desktop Network step: error when the chosen network could not be stored; the app stays as it is",
+      "placeholders": {
+        "error": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNetworkRelaunchFailed": "{network} is saved, but Quantus couldn’t relaunch itself. Quit it and open it again.",
+    "@desktopNetworkRelaunchFailed": {
+      "description": "Desktop Network step: error when the choice was stored and the app could not start itself again",
+      "placeholders": {
+        "network": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNetworkFooterCustom": "Custom · {host}",
+    "@desktopNetworkFooterCustom": {
+      "description": "Desktop footer: the network item on a custom network, naming its node's host and port",
+      "placeholders": {
+        "host": {
+          "type": "String"
+        }
+      }
     }
 }

@@ -3847,4 +3847,97 @@ class AppLocalizationsId extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get desktopNetworkGroup => 'Pengembang';
+
+  @override
+  String get desktopNetworkTitle => 'Jaringan';
+
+  @override
+  String get desktopNetworkCustom => 'Kustom';
+
+  @override
+  String get desktopNetworkTestnetName => 'Testnet Planck';
+
+  @override
+  String get desktopNetworkLineNetwork => 'JARINGAN';
+
+  @override
+  String get desktopNetworkLineRpc => 'RPC';
+
+  @override
+  String get desktopNetworkLineIndexer => 'INDEXER';
+
+  @override
+  String get desktopNetworkLineState => 'STATUS';
+
+  @override
+  String get desktopNetworkInUse => 'digunakan';
+
+  @override
+  String desktopNetworkNotInUse(String network) {
+    return 'tidak digunakan · $network yang digunakan';
+  }
+
+  @override
+  String get desktopNetworkRelaunchNote =>
+      'Quantus akan ditutup dan dibuka kembali di jaringan yang Anda pilih. Dompet dan akun Anda tetap ada; multisig, aktivitas, dan swap disimpan terpisah untuk setiap jaringan.';
+
+  @override
+  String get desktopNetworkRelaunch => 'Buka Ulang';
+
+  @override
+  String desktopNetworkRelaunchOn(String network) {
+    return 'Buka Ulang di $network';
+  }
+
+  @override
+  String get desktopNetworkRpcUrl => 'URL RPC';
+
+  @override
+  String get desktopNetworkIndexerUrl => 'URL Indexer';
+
+  @override
+  String get desktopNetworkRpcUrlInvalid => 'Masukkan URL RPC, diawali http:// atau https://';
+
+  @override
+  String get desktopNetworkIndexerUrlInvalid => 'Masukkan URL indexer, diawali http:// atau https://';
+
+  @override
+  String desktopNetworkCheckNoAnswer(String host) {
+    return 'tidak ada jawaban dari $host  [GAGAL]';
+  }
+
+  @override
+  String desktopNetworkCheckNode(String chain, String block) {
+    return '$chain · blok $block  [OK]';
+  }
+
+  @override
+  String get desktopNetworkCheckIndexer => 'menjawab  [OK]';
+
+  @override
+  String get desktopNetworkNotChecked => 'belum diperiksa';
+
+  @override
+  String get desktopNetworkChecking => 'memeriksa…';
+
+  @override
+  String get desktopNetworkBusy => 'Masih ada proses yang berjalan. Buka ulang setelah selesai.';
+
+  @override
+  String desktopNetworkSaveFailed(String error) {
+    return 'Tidak dapat menyimpan jaringan: $error';
+  }
+
+  @override
+  String desktopNetworkRelaunchFailed(String network) {
+    return '$network sudah disimpan, tetapi Quantus tidak dapat membuka ulang sendiri. Keluar lalu buka kembali.';
+  }
+
+  @override
+  String desktopNetworkFooterCustom(String host) {
+    return 'Kustom · $host';
+  }
 }

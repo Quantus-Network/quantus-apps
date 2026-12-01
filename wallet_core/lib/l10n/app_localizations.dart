@@ -6847,6 +6847,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{{wallet}’s account leaves this app} other{{wallet}’s {count} accounts leave this app}}'**
   String desktopDisconnectWalletAccounts(String wallet, int count);
+
+  /// Desktop Settings: the label of the group that holds the Network row, shown only once revealed or off mainnet
+  ///
+  /// In en, this message translates to:
+  /// **'Developer'**
+  String get desktopNetworkGroup;
+
+  /// Desktop Settings: the row that opens the network step, and that step's title
+  ///
+  /// In en, this message translates to:
+  /// **'Network'**
+  String get desktopNetworkTitle;
+
+  /// Desktop Network step: the name of a network of the person's own, in the segments and the Settings row
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get desktopNetworkCustom;
+
+  /// Desktop Network step: the test network's full name on the NETWORK line; Planck is its proper name
+  ///
+  /// In en, this message translates to:
+  /// **'Planck testnet'**
+  String get desktopNetworkTestnetName;
+
+  /// Desktop Network step: terminal-style label of the line naming the network, in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'NETWORK'**
+  String get desktopNetworkLineNetwork;
+
+  /// Desktop Network step: terminal-style label of the lines listing the network's RPC nodes
+  ///
+  /// In en, this message translates to:
+  /// **'RPC'**
+  String get desktopNetworkLineRpc;
+
+  /// Desktop Network step: terminal-style label of the line giving the network's indexer
+  ///
+  /// In en, this message translates to:
+  /// **'INDEXER'**
+  String get desktopNetworkLineIndexer;
+
+  /// Desktop Network step: terminal-style label of the line saying whether the app is running on the network shown
+  ///
+  /// In en, this message translates to:
+  /// **'STATE'**
+  String get desktopNetworkLineState;
+
+  /// Desktop Network step: STATE line when the app is running on the network shown, lowercase
+  ///
+  /// In en, this message translates to:
+  /// **'in use'**
+  String get desktopNetworkInUse;
+
+  /// Desktop Network step: STATE line when the app is running on another network, which it names
+  ///
+  /// In en, this message translates to:
+  /// **'not in use · {network} is'**
+  String desktopNetworkNotInUse(String network);
+
+  /// Desktop Network step: what choosing another network does, above the buttons
+  ///
+  /// In en, this message translates to:
+  /// **'Quantus closes and opens again on the network you choose. Your wallets and accounts stay; multisigs, activity and swaps are kept apart for each network.'**
+  String get desktopNetworkRelaunchNote;
+
+  /// Desktop Network step: the main button while the network shown is the one in use, when it is disabled
+  ///
+  /// In en, this message translates to:
+  /// **'Relaunch'**
+  String get desktopNetworkRelaunch;
+
+  /// Desktop Network step: the main button, naming the network the app will reopen on
+  ///
+  /// In en, this message translates to:
+  /// **'Relaunch on {network}'**
+  String desktopNetworkRelaunchOn(String network);
+
+  /// Desktop Network step: label of the field for a custom network's node
+  ///
+  /// In en, this message translates to:
+  /// **'RPC URL'**
+  String get desktopNetworkRpcUrl;
+
+  /// Desktop Network step: label of the field for a custom network's indexer
+  ///
+  /// In en, this message translates to:
+  /// **'Indexer URL'**
+  String get desktopNetworkIndexerUrl;
+
+  /// Desktop Network step: error under the RPC URL field when it is empty or not an http(s) URL
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the RPC URL, starting with http:// or https://'**
+  String get desktopNetworkRpcUrlInvalid;
+
+  /// Desktop Network step: error under the indexer URL field when it is empty or not an http(s) URL
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the indexer URL, starting with http:// or https://'**
+  String get desktopNetworkIndexerUrlInvalid;
+
+  /// Desktop Network step: terminal-style line when a custom network's node or indexer did not answer; host is its host and port
+  ///
+  /// In en, this message translates to:
+  /// **'no answer from {host}  [FAILED]'**
+  String desktopNetworkCheckNoAnswer(String host);
+
+  /// Desktop Network step: terminal-style line when a custom network's node answered, with its chain name and its latest block already formatted
+  ///
+  /// In en, this message translates to:
+  /// **'{chain} · block {block}  [OK]'**
+  String desktopNetworkCheckNode(String chain, String block);
+
+  /// Desktop Network step: terminal-style line when a custom network's indexer answered
+  ///
+  /// In en, this message translates to:
+  /// **'answers  [OK]'**
+  String get desktopNetworkCheckIndexer;
+
+  /// Desktop Network step: terminal-style line for a node or indexer that has not been asked
+  ///
+  /// In en, this message translates to:
+  /// **'not checked'**
+  String get desktopNetworkNotChecked;
+
+  /// Desktop Network step: terminal-style line while a node or indexer is being asked
+  ///
+  /// In en, this message translates to:
+  /// **'checking…'**
+  String get desktopNetworkChecking;
+
+  /// Desktop Network step: why Relaunch is disabled while a send or a multisig action is still being followed
+  ///
+  /// In en, this message translates to:
+  /// **'Something is still under way. Relaunch once it has finished.'**
+  String get desktopNetworkBusy;
+
+  /// Desktop Network step: error when the chosen network could not be stored; the app stays as it is
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save the network: {error}'**
+  String desktopNetworkSaveFailed(String error);
+
+  /// Desktop Network step: error when the choice was stored and the app could not start itself again
+  ///
+  /// In en, this message translates to:
+  /// **'{network} is saved, but Quantus couldn’t relaunch itself. Quit it and open it again.'**
+  String desktopNetworkRelaunchFailed(String network);
+
+  /// Desktop footer: the network item on a custom network, naming its node's host and port
+  ///
+  /// In en, this message translates to:
+  /// **'Custom · {host}'**
+  String desktopNetworkFooterCustom(String host);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

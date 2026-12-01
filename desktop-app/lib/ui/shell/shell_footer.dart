@@ -4,9 +4,12 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/generated/version.g.dart';
+import 'package:quantus_desktop_wallet/models/network_settings.dart';
 import 'package:quantus_desktop_wallet/providers/chain_status_providers.dart';
+import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/sync_status_provider.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
+import 'package:quantus_desktop_wallet/utils/network_urls.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/connectivity_provider.dart';
@@ -14,7 +17,8 @@ import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
 /// The line along the window's foot: the network, how current the wallet
-/// is, the chain's latest block, and at the right the app's version.
+/// is, the chain's latest block, and at the right the app's version. A custom
+/// network is named by the node it reads.
 ///
 /// Offline, it says so, keeps how long ago the wallet last synced, and
 /// leaves the block out: there is no network to read it from.
@@ -26,6 +30,8 @@ class ShellFooter extends ConsumerStatefulWidget {
 
   /// The space between its ends and what it holds.
   static const double edgePadding = 18;
+
+  static const networkDotKey = Key('shell-footer-network-dot');
 
   /// How often "how long ago" is worked out again.
   static const tick = Duration(seconds: 30);
@@ -61,7 +67,7 @@ class _ShellFooterState extends ConsumerState<ShellFooter> {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
     final isOnline = ref.watch(isOnlineProvider);
-    final isTestnet = ref.watch(isTestnetProvider);
+    final network = ref.watch(networkInUseProvider);
     final sync = ref.watch(syncStatusProvider);
     final block = ref.watch(latestBlockProvider);
     final now = ref.watch(currentTimeProvider)();
@@ -70,17 +76,22 @@ class _ShellFooterState extends ConsumerState<ShellFooter> {
     final items = <Widget>[
       _Item(
         mark: _Dot(
+          key: ShellFooter.networkDotKey,
           color: !isOnline
               ? colors.semanticEmber
-              : isTestnet
-              ? colors.semanticSand
-              : colors.semanticSage,
+              : switch (network.kind) {
+                  NetworkKind.mainnet => colors.semanticSage,
+                  NetworkKind.testnet => colors.semanticSand,
+                  NetworkKind.custom => colors.semanticLilac,
+                },
         ),
         label: !isOnline
             ? l10n.desktopFooterOffline
-            : isTestnet
-            ? l10n.desktopFooterTestnet
-            : l10n.desktopFooterMainnet,
+            : switch (network.kind) {
+                NetworkKind.mainnet => l10n.desktopFooterMainnet,
+                NetworkKind.testnet => l10n.desktopFooterTestnet,
+                NetworkKind.custom => l10n.desktopNetworkFooterCustom(networkHostAndPort(network.custom!.rpcUrl)),
+              },
         color: isOnline ? null : colors.semanticEmber,
       ),
       if (isOnline && sync.isSyncing)
@@ -180,7 +191,7 @@ class _Symbol extends StatelessWidget {
 
 /// The network's mark: a small round dot.
 class _Dot extends StatelessWidget {
-  const _Dot({required this.color});
+  const _Dot({super.key, required this.color});
 
   final Color color;
 
