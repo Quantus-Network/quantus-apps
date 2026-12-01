@@ -110,6 +110,17 @@ jobs:
             -o "$RUNNER_TEMP/camera_linux_open_test"
           "$RUNNER_TEMP/camera_linux_open_test"
 
+      # The Windows runner clears a copied recovery phrase as its window
+      # closes, and keeps trying while another program has the clipboard open.
+      - name: Check the Windows clipboard clear on closing under the sanitizers
+        working-directory: ./desktop-app
+        run: |
+          clang++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+            -I test/native/fake_windows -I test/native/fake_flutter -I windows/runner \
+            test/native/sensitive_clipboard_test.cpp windows/runner/sensitive_clipboard.cpp \
+            -o "$RUNNER_TEMP/sensitive_clipboard_test"
+          "$RUNNER_TEMP/sensitive_clipboard_test"
+
       # The only run of the login password check against a real libpam. The
       # app's PAM service is installed as its package will install it, and the
       # runner's throwaway user is given a password to check.

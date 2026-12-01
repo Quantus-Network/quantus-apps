@@ -178,3 +178,15 @@ bool SensitiveClipboard::ClearIfUnchanged(std::string* error) {
   copied_sequence_.reset();
   return true;
 }
+
+bool SensitiveClipboard::ClearIfUnchangedBeforeClosing(std::string* error) {
+  // Every try checks again that the clipboard still holds the copy, so what
+  // another program copied during the wait is left alone.
+  for (int attempt = 1; !ClearIfUnchanged(error); ++attempt) {
+    if (attempt == kClosingClearAttempts) {
+      return false;
+    }
+    Sleep(kClosingClearRetryDelayMs);
+  }
+  return true;
+}
