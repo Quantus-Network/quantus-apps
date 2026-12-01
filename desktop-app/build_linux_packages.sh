@@ -34,6 +34,9 @@ fail() { echo "Error: $*" >&2; exit 1; }
 
 [ $# -eq 0 ] || fail "Unknown option: $1"
 
+# A failed run must not leave the packages of an earlier one behind.
+rm -rf "$OUT" "$WORK"
+
 VERSION_LINE=$(sed -n -E 's/^version: *([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+) *$/\1 \2/p' pubspec.yaml)
 [ -n "$VERSION_LINE" ] || fail "pubspec.yaml has no version X.Y.Z+N."
 read -r VERSION BUILD <<< "$VERSION_LINE"
@@ -43,8 +46,14 @@ for tool in flutter dpkg-deb dpkg-shlibdeps rpmbuild; do
   command -v "$tool" > /dev/null || fail "$tool is not installed."
 done
 
-# A failed run must not leave the packages of an earlier one behind.
-rm -rf "$OUT" "$WORK"
+# The app icon in the hicolor theme, at each size tool/flat_app_icons.swift
+# draws.
+ICONS=()
+for size in 16 24 32 48 64 128 256 512; do
+  icon="icons/hicolor/${size}x$size/apps/$APP_ID.png"
+  [ -f "linux/packaging/$icon" ] || fail "linux/packaging/$icon is missing; run swift tool/flat_app_icons.swift."
+  ICONS+=("$icon")
+done
 
 flutter pub get --enforce-lockfile
 flutter build linux --release
@@ -65,6 +74,9 @@ find "$ROOT$PREFIX/lib" -type f -name '*.so*' -exec chmod 755 {} +
 ln -s "$PREFIX/$BINARY" "$ROOT/usr/bin/$NAME"
 install -D -m 644 "linux/packaging/$APP_ID.desktop" "$ROOT/usr/share/applications/$APP_ID.desktop"
 install -D -m 644 "linux/packaging/pam.d/$NAME" "$ROOT/etc/pam.d/$NAME"
+for icon in "${ICONS[@]}"; do
+  install -D -m 644 "linux/packaging/$icon" "$ROOT/usr/share/$icon"
+done
 
 # The app and the libraries it carries, whose own needs make the packages'
 # dependencies.
@@ -124,6 +136,8 @@ cat > "$RPM_TOP/SPECS/$NAME.spec" <<EOF
 %global debug_package %{nil}
 %global __os_install_post %{nil}
 %define _build_id_links none
+# SHA-256 file digests, as Fedora expects.
+%define _binary_filedigest_algorithm 8
 %global __provides_exclude_from ^$PREFIX/.*\$
 %global __requires_exclude ^($BUNDLED)
 
@@ -148,6 +162,7 @@ cp -a "$ROOT/." "%{buildroot}/"
 $PREFIX
 /usr/bin/$NAME
 /usr/share/applications/$APP_ID.desktop
+$(printf '/usr/share/%s\n' "${ICONS[@]}")
 %config(noreplace) /etc/pam.d/$NAME
 EOF
 

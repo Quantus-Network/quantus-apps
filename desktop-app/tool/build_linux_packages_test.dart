@@ -12,10 +12,17 @@
 // library of its own in lib/, laid out as Flutter lays out its bundle.
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _deb = 'build/linux/packages/quantus-wallet_0.1.0+2_amd64.deb';
 const _rpm = 'build/linux/packages/quantus-wallet-0.1.0-2.x86_64.rpm';
+
+const _iconSizes = [16, 24, 32, 48, 64, 128, 256, 512];
+
+/// An app icon's path in the hicolor theme, under linux/packaging/ in the
+/// repository and under /usr/share/ once installed.
+String _icon(int size) => 'icons/hicolor/${size}x$size/apps/com.quantus.desktop-wallet.png';
 
 const _flutterBuilds = r'''#!/bin/sh
 echo "flutter $*" >> "$LOG/calls.log"
@@ -62,7 +69,8 @@ class _Run {
 
 /// Copies what the script reads into a throwaway desktop-app and runs it with
 /// [flutter] as the stand-in Flutter tool.
-_Run _runScript({required String flutter, String version = '0.1.0+2', List<String> args = const []}) {
+/// Without [missingIcon], the size of an icon it leaves out.
+_Run _runScript({required String flutter, String version = '0.1.0+2', List<String> args = const [], int? missingIcon}) {
   final dir = Directory.systemTemp.createTempSync('linux_packages_');
   addTearDown(() => dir.deleteSync(recursive: true));
   final app = Directory('${dir.path}/app')..createSync();
@@ -74,6 +82,11 @@ _Run _runScript({required String flutter, String version = '0.1.0+2', List<Strin
     'linux/packaging/com.quantus.desktop-wallet.desktop',
   ).copySync('${packaging.parent.path}/com.quantus.desktop-wallet.desktop');
   File('linux/packaging/pam.d/quantus-wallet').copySync('${packaging.path}/quantus-wallet');
+  final copied = Process.runSync('cp', ['-R', 'linux/packaging/icons', '${packaging.parent.path}/icons']);
+  expect(copied.exitCode, 0, reason: '${copied.stderr}');
+  if (missingIcon != null) {
+    File('${packaging.parent.path}/${_icon(missingIcon)}').deleteSync();
+  }
   File('${app.path}/pubspec.yaml').writeAsStringSync('name: quantus_desktop_wallet\nversion: $version\n');
 
   final bin = Directory('${dir.path}/bin')..createSync();
@@ -140,6 +153,19 @@ void main() {
         );
       });
 
+      test('holds the app icon at each size in the hicolor theme, as in linux/packaging', () {
+        final root = '${run.dir.path}/deb-icons';
+        run.run('dpkg-deb', ['--extract', _deb, root]);
+
+        for (final size in _iconSizes) {
+          expect(
+            File('$root/usr/share/${_icon(size)}').readAsBytesSync(),
+            File('linux/packaging/${_icon(size)}').readAsBytesSync(),
+            reason: '$size px',
+          );
+        }
+      });
+
       test('is quantus-wallet 0.1.0+2 for amd64, keeping a changed PAM service on update', () {
         expect(run.run('dpkg-deb', ['--field', _deb, 'Package']), 'quantus-wallet');
         expect(run.run('dpkg-deb', ['--field', _deb, 'Version']), '0.1.0+2');
@@ -171,12 +197,24 @@ void main() {
             '/usr/bin/quantus-wallet',
             '/usr/share/applications/com.quantus.desktop-wallet.desktop',
             '/etc/pam.d/quantus-wallet',
+            for (final size in _iconSizes) '/usr/share/${_icon(size)}',
           ]),
         );
         expect(
           run.run('rpm', ['-qp', '--queryformat', '[%{FILENAMES} %{FILELINKTOS}\n]', _rpm]),
           contains('/usr/bin/quantus-wallet /opt/quantus-wallet/quantus_desktop_wallet'),
         );
+      });
+
+      test('its icons are the ones in linux/packaging', () {
+        // 8 is SHA-256.
+        expect(run.run('rpm', ['-qp', '--queryformat', '%{FILEDIGESTALGO}', _rpm]), '8');
+        final digests = run.run('rpm', ['-qp', '--queryformat', '[%{FILENAMES} %{FILEDIGESTS}\n]', _rpm]);
+
+        for (final size in _iconSizes) {
+          final source = sha256.convert(File('linux/packaging/${_icon(size)}').readAsBytesSync());
+          expect(digests, contains('/usr/share/${_icon(size)} $source'), reason: '$size px');
+        }
       });
 
       test('is quantus-wallet 0.1.0, release 2, for x86_64, keeping a changed PAM service on update', () {
@@ -208,6 +246,14 @@ void main() {
 
       expect(run.result.exitCode, isNot(0));
       expect(run.result.stderr, contains('quantus_desktop_wallet'));
+      expect(run.packages, isEmpty);
+    });
+
+    test('when an icon size is missing', () {
+      final run = _runScript(flutter: _flutterBuilds, missingIcon: 64);
+
+      expect(run.result.exitCode, isNot(0));
+      expect(run.result.stderr, contains(_icon(64)));
       expect(run.packages, isEmpty);
     });
 

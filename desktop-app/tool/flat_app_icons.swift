@@ -1,14 +1,16 @@
-// Makes the Windows app icon, windows/runner/resources/app_icon.ico, from the
-// macOS icon's sources: the Q of macos/Runner/AppIcon.icon and its background
-// fill. Windows draws its own app icons flat, so the Q sits on a plain rounded
-// square, a sixteenth of the canvas in from each edge, without the glass and
-// shadow macOS adds.
+// Makes the flat app icons of Windows and Linux from the macOS icon's
+// sources, the Q of macos/Runner/AppIcon.icon and its background fill:
+// windows/runner/resources/app_icon.ico, and the PNGs of the hicolor icon
+// theme in linux/packaging/icons/. Both draw app icons flat, so the Q sits on
+// a plain rounded square, a sixteenth of the canvas in from each edge, without
+// the glass and shadow macOS adds.
 //
 // From desktop-app/, after changing AppIcon.icon:
 //
-//   swift tool/windows_app_icon.swift
+//   swift tool/flat_app_icons.swift
 //
-// test/windows_app_icon_test.dart checks the result.
+// test/windows_app_icon_test.dart and test/linux_app_icon_test.dart check the
+// results.
 
 import AppKit
 
@@ -17,6 +19,12 @@ let output = "windows/runner/resources/app_icon.ico"
 // 16, 32 and 48 px at Windows' 100, 125, 150 and 200 % scaling, and 256 for
 // Explorer's large views.
 let sizes = [16, 20, 24, 32, 40, 48, 64, 96, 256]
+// The hicolor theme's app icons, named after the GTK application ID: 48 and
+// up for GNOME's launcher and dock, the small ones for menus, KDE and window
+// switchers.
+let linuxIcons = "linux/packaging/icons/hicolor"
+let linuxIconName = "com.quantus.desktop-wallet.png"
+let linuxSizes = [16, 24, 32, 48, 64, 128, 256, 512]
 let marginShare = 1.0 / 16.0
 let cornerShare = 0.16  // of the plate's width
 let qShare = 0.6  // of the plate's width
@@ -102,3 +110,16 @@ do {
   fail("Could not write \(output): \(error.localizedDescription)")
 }
 print("Wrote \(output): \(sizes.map { "\($0)" }.joined(separator: ", ")) px.")
+
+// The theme holds only these sizes: an old one would still be installed.
+try? FileManager.default.removeItem(atPath: linuxIcons)
+for size in linuxSizes {
+  let directory = "\(linuxIcons)/\(size)x\(size)/apps"
+  do {
+    try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+    try png(size: size).write(to: URL(fileURLWithPath: "\(directory)/\(linuxIconName)"))
+  } catch {
+    fail("Could not write \(directory)/\(linuxIconName): \(error.localizedDescription)")
+  }
+}
+print("Wrote \(linuxIcons): \(linuxSizes.map { "\($0)" }.joined(separator: ", ")) px.")
