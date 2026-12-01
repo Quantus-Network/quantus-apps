@@ -11,6 +11,10 @@ const _xcodebuildExports = '''#!/bin/sh
 while [ \$# -gt 0 ]; do [ "\$1" = -exportPath ] && mkdir -p "\$2" && touch "\$2/Quantus Wallet.pkg"; shift; done
 ''';
 const _xcodebuildFails = '#!/bin/sh\necho "archive failed" >&2\nexit 65\n';
+// Writes each call to flutter.log.
+const _flutter = r'''#!/bin/sh
+echo "flutter $*" >> "$LOG/flutter.log"
+''';
 // Writes each call to gh.log; `pr list` answers with open-pr, if there is one.
 const _gh = r'''#!/bin/sh
 echo "gh $*" >> "$LOG/gh.log"
@@ -46,10 +50,16 @@ void main() {
   ProcessResult upload(List<String> args) =>
       Process.runSync('desktop-app/upload_macos_build.sh', args, workingDirectory: repo, environment: env);
 
-  List<String> ghCalls() {
-    final file = File('$log/gh.log');
+  List<String> calls(String tool) {
+    final file = File('$log/$tool.log');
     return file.existsSync() ? file.readAsLinesSync() : [];
   }
+
+  List<String> ghCalls() => calls('gh');
+
+  String configCall() => calls('flutter').singleWhere((call) => call.startsWith('flutter build macos'));
+
+  List<String> labelCalls() => ghCalls().where((call) => call.contains('desktop-release')).toList();
 
   void rejectCommits() =>
       writeExecutable('$repo/.git/hooks/pre-commit', '#!/bin/sh\necho "hook rejects" >&2\nexit 1\n');
@@ -69,9 +79,8 @@ void main() {
     log = '${root.path}/log';
     Directory(log).createSync();
     final bin = '${root.path}/bin';
-    for (final tool in ['flutter', 'open']) {
-      writeExecutable('$bin/$tool', '#!/bin/sh\nexit 0\n');
-    }
+    writeExecutable('$bin/open', '#!/bin/sh\nexit 0\n');
+    writeExecutable('$bin/flutter', _flutter);
     writeExecutable('$bin/gh', _gh);
     writeExecutable('$bin/xcodebuild', _xcodebuildExports);
     env = {
@@ -148,37 +157,67 @@ void main() {
       expect(gitOut(['ls-remote', 'origin', 'refs/tags/desktop-v0.1.0+2']), isNotEmpty);
     });
 
-    test('--release labels the pull request it opens desktop-release', () {
-      final result = upload(['--mainnet', '--release']);
+    test('without flags builds for mainnet', () {
+      final result = upload([]);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(configCall(), contains('--config-only'));
+      expect(configCall(), isNot(contains('RUN_ON_TESTNET')));
+    });
+
+    test('without flags labels the pull request it opens desktop-release', () {
+      final result = upload([]);
 
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
       final create = ghCalls().singleWhere((call) => call.startsWith('gh pr create'));
       expect(create, contains('--label desktop-release'));
     });
 
-    test('--release labels the open pull request of the branch desktop-release', () {
+    test('without flags labels the open pull request of the branch desktop-release', () {
       git(['switch', '-q', '-c', 'some-branch']);
       File('$log/open-pr').writeAsStringSync('https://github.com/example/repo/pull/7\n');
 
-      final result = upload(['--mainnet', '--release']);
+      final result = upload([]);
 
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
       expect(ghCalls().where((call) => call.startsWith('gh pr create')), isEmpty);
       expect(ghCalls(), contains('gh pr edit https://github.com/example/repo/pull/7 --add-label desktop-release'));
     });
 
-    test('--release refuses --testnet and --no-pr, leaving the repository as it was', () {
+    test('--no-release opens the pull request without the label', () {
+      final result = upload(['--no-release']);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(ghCalls().where((call) => call.startsWith('gh pr create')), hasLength(1));
+      expect(labelCalls(), isEmpty);
+    });
+
+    test('--testnet builds for testnet and opens the pull request without the label, saying why', () {
+      final result = upload(['--testnet']);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(configCall(), contains('--dart-define=RUN_ON_TESTNET=true'));
+      expect(ghCalls().where((call) => call.startsWith('gh pr create')), hasLength(1));
+      expect(labelCalls(), isEmpty);
+      expect(result.stdout, contains('not labelled desktop-release'));
+    });
+
+    test('--no-pr opens no pull request and adds no label', () {
+      final result = upload(['--no-pr']);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(ghCalls(), isEmpty);
+      expect(result.stdout, contains('not labelled desktop-release'));
+    });
+
+    test('refuses --testnet with --mainnet, leaving the repository as it was', () {
       final before = state();
 
-      for (final args in [
-        ['--testnet', '--release'],
-        ['--mainnet', '--release', '--no-pr'],
-      ]) {
-        final result = upload(args);
-        expect(result.exitCode, isNot(0), reason: args.join(' '));
-        expect(result.stderr, isNotEmpty, reason: args.join(' '));
-        expect(state(), before, reason: args.join(' '));
-      }
+      final result = upload(['--testnet', '--mainnet']);
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, isNotEmpty);
+      expect(state(), before);
       expect(ghCalls(), isEmpty);
     });
   });

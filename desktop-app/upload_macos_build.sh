@@ -4,10 +4,11 @@
 ## tag and push the commit it was built from, open a pull request for it, and
 ## open the package in Transporter to upload it.
 ##
+##   ./upload_macos_build.sh
+##   ./upload_macos_build.sh --version 0.2.0
 ##   ./upload_macos_build.sh --testnet
-##   ./upload_macos_build.sh --mainnet --version 0.2.0
-##   ./upload_macos_build.sh --testnet --no-pr
-##   ./upload_macos_build.sh --mainnet --release
+##   ./upload_macos_build.sh --no-release
+##   ./upload_macos_build.sh --no-pr
 ##
 ## Every run raises pubspec.yaml's build number by one (`version: 0.1.0+2` is
 ## version 0.1.0, build 2), as App Store Connect refuses a build number it has
@@ -22,9 +23,11 @@
 ## --no-pr is given. Merge it before the next build from main, or that build
 ## comes to the same version and stops at its tag.
 ##
-## --release (mainnet only) labels the pull request desktop-release: merging it
-## then builds the notarized DMG of the tagged commit in CI and drafts its
-## GitHub Release (.github/workflows/publish_desktop_release.yml).
+## The build is for mainnet unless --testnet is given. A mainnet build's pull
+## request is labelled desktop-release, unless --no-release is given: merging
+## it then builds the notarized DMG of the tagged commit in CI and drafts its
+## GitHub Release (.github/workflows/publish_desktop_release.yml). A testnet
+## build is never labelled, as the DMG is always on mainnet.
 ##
 ## Signing is Xcode's, as for the phone: sign into Xcode (Settings › Accounts)
 ## with an Apple account on team 8BRRAHLVW5 that may distribute, and Xcode
@@ -40,11 +43,10 @@ VERSION_FILES=(pubspec.yaml lib/generated/version.g.dart)
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
-# The network is always named: a build without RUN_ON_TESTNET is on mainnet.
 NETWORK=""
 VERSION_ARGS=()
 OPEN_PR=true
-RELEASE=false
+RELEASE=true
 while [ $# -gt 0 ]; do
   case "$1" in
     --testnet | --mainnet)
@@ -61,18 +63,24 @@ while [ $# -gt 0 ]; do
       OPEN_PR=false
       shift
       ;;
-    --release)
-      RELEASE=true
+    --no-release)
+      RELEASE=false
       shift
       ;;
     *) fail "Unknown option: $1" ;;
   esac
 done
-[ -n "$NETWORK" ] || fail "Say which network the build is for: --testnet or --mainnet."
-if [ "$RELEASE" = true ]; then
-  [ "$NETWORK" = "mainnet" ] || fail "--release is for mainnet builds: the DMG it releases is on mainnet."
-  [ "$OPEN_PR" = true ] || fail "--release labels the pull request, so it cannot go with --no-pr."
+# A build without RUN_ON_TESTNET is on mainnet.
+NETWORK="${NETWORK:-mainnet}"
+NOT_RELEASED=""
+if [ "$NETWORK" = "testnet" ]; then
+  NOT_RELEASED="a testnet build; the DMG is always on mainnet"
+elif [ "$OPEN_PR" = false ]; then
+  NOT_RELEASED="--no-pr, so there is no pull request to label"
+elif [ "$RELEASE" = false ]; then
+  NOT_RELEASED="--no-release"
 fi
+[ -z "$NOT_RELEASED" ] || RELEASE=false
 
 # What is uploaded must be a commit that can be found again.
 git diff --quiet HEAD || fail "There are uncommitted changes. Commit or stash them first."
@@ -127,6 +135,11 @@ else
 fi
 
 echo "Archiving $VERSION on $NETWORK from $(git rev-parse --short HEAD), to commit on $RELEASE_BRANCH"
+if [ "$RELEASE" = true ]; then
+  echo "Its pull request will be labelled desktop-release: merging it releases the DMG."
+else
+  echo "This build is not labelled desktop-release ($NOT_RELEASED), so it releases no DMG."
+fi
 
 flutter pub get --enforce-lockfile
 # Leftovers of earlier builds must not end up in the package.

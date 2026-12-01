@@ -1,10 +1,11 @@
 name: Desktop - Publish Release
 
 # Merging a pull request labelled desktop-release, which
-# `desktop-app/upload_macos_build.sh --mainnet --release` opens, builds the
-# notarized DMG of the commit tagged desktop-v<version> (the commit the
-# TestFlight build came from) and drafts its GitHub Release. Publish the draft
-# by hand once the DMG has been tried on a clean Mac.
+# `desktop-app/upload_macos_build.sh` opens for a mainnet build unless given
+# --no-release, builds the notarized DMG of the commit tagged
+# desktop-v<version> (the commit the TestFlight build came from) and drafts
+# its GitHub Release. Publish the draft by hand once the DMG has been tried on
+# a clean Mac.
 on:
   pull_request:
     types: [closed]
