@@ -87,7 +87,9 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
     final custom = ref.read(networkSettingsProvider).custom;
     _rpc = TextEditingController(text: custom?.rpcUrl);
     _indexer = TextEditingController(text: custom?.indexerUrl);
-    if (inUse.kind == NetworkKind.custom) _checkInUse(inUse.custom!);
+    // Only when the fields show it: after a relaunch that failed they show
+    // the custom network saved for the next launch instead.
+    if (inUse.kind == NetworkKind.custom && custom == inUse.custom) _checkInUse(inUse.custom!);
   }
 
   /// Asks the custom network the app runs on, so its lines say how it

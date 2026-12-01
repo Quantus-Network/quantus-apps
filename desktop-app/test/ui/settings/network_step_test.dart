@@ -478,6 +478,30 @@ void main() {
         expect(_line('not checked'), findsNWidgets(2));
         expect(_line('Quantus Local · block 1,204  [OK]'), findsNothing);
       });
+
+      testOnMac('another custom network saved but not relaunched on: reopened, the step shows its URLs and asks '
+          'nothing, so no answer of the one in use is shown beside them', (tester) async {
+        const other = CustomNetwork(rpcUrl: 'http://127.0.0.1:9955', indexerUrl: 'http://127.0.0.1:4351/v1/graphql');
+        final app = _App(inUse)..relaunchFailure = PlatformException(code: 'relaunch');
+        await app.openStep(tester);
+        await _type(tester, NetworkStep.rpcFieldKey, other.rpcUrl);
+        await _type(tester, NetworkStep.indexerFieldKey, other.indexerUrl);
+        await _tap(tester, find.byKey(NetworkStep.relaunchKey));
+        expect(app.store.writes, [const NetworkSettings(kind: NetworkKind.custom, custom: other)]);
+        expect(app.relaunches, 0);
+
+        await _tap(tester, find.byKey(NetworkStep.cancelKey));
+        await _tap(tester, find.byKey(SettingsSheet.networkRowKey));
+
+        expect(_typedIn(tester, NetworkStep.rpcFieldKey), other.rpcUrl);
+        expect(_typedIn(tester, NetworkStep.indexerFieldKey), other.indexerUrl);
+        // Asked as the step first opened, then for the other one on Relaunch;
+        // not again on reopening.
+        expect(app.probe.checked, [_local, other]);
+        expect(_line('not checked'), findsNWidgets(2));
+        expect(_line('Quantus Local · block 1,204  [OK]'), findsNothing);
+        expect(_line('not in use · Custom is'), findsOneWidget);
+      });
     });
 
     testOnMac('not in use: nothing is asked as the step opens, nor when Custom is picked with its URLs stored', (
