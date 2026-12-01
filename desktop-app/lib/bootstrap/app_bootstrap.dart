@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,25 +49,43 @@ Future<NetworkSettings> bootstrap() async {
 /// The endpoints [settings] chooses, and where what belongs to that chain is
 /// stored: under today's keys for the network the build was made for
 /// ([buildKind]), so nothing stored before moves, and apart for any other.
+/// Each custom chain is stored apart from the others ([customChainScope]).
 ChainNetwork chainNetworkOf(NetworkSettings settings, {NetworkKind buildKind = NetworkSettings.buildKind}) {
-  final scope = settings.kind == buildKind ? '' : settings.kind.name;
   return switch (settings.kind) {
     NetworkKind.mainnet => ChainNetwork(
       rpcEndpoints: AppConstants.mainnetRpcEndpoints,
       graphQlEndpoints: AppConstants.mainnetGraphQlEndpoints,
-      storageScope: scope,
+      storageScope: buildKind == NetworkKind.mainnet ? '' : NetworkKind.mainnet.name,
     ),
     NetworkKind.testnet => ChainNetwork(
       rpcEndpoints: AppConstants.testnetRpcEndpoints,
       graphQlEndpoints: AppConstants.testnetGraphQlEndpoints,
-      storageScope: scope,
+      storageScope: buildKind == NetworkKind.testnet ? '' : NetworkKind.testnet.name,
     ),
     NetworkKind.custom => ChainNetwork(
       rpcEndpoints: [settings.custom!.rpcUrl],
       graphQlEndpoints: [settings.custom!.indexerUrl],
-      storageScope: scope,
+      storageScope: customChainScope(settings.custom!.rpcUrl),
     ),
   };
+}
+
+/// Where a custom chain's own data is stored: apart for each node, so that
+/// one chain's multisigs, swaps and Encrypted account state never show on
+/// another. A node is known by its URL, written in any of the ways that name
+/// the same address (the host's case, a default port, a last slash).
+///
+/// The same chain reached through another node is kept apart too: what it
+/// misses there is still kept for the first. A node whose URL now serves
+/// another chain is not told apart.
+String customChainScope(String rpcUrl) {
+  final uri = Uri.parse(rpcUrl);
+  var path = uri.path;
+  while (path.endsWith('/')) {
+    path = path.substring(0, path.length - 1);
+  }
+  final node = '${uri.scheme}://${uri.host}:${uri.port}$path${uri.hasQuery ? '?${uri.query}' : ''}';
+  return 'custom-${sha256.convert(utf8.encode(node)).toString().substring(0, 16)}';
 }
 
 /// Stops an app from starting with the swap test harness ([swapHarnessDefine])

@@ -115,6 +115,58 @@ void main() {
     expect(() => const NetworkSettings(kind: NetworkKind.testnet).choosing(NetworkKind.custom), throwsArgumentError);
   });
 
+  group('a save that fails partway leaves what was stored before', () {
+    /// A store whose writes stop halfway through, as when the disk fills or
+    /// the app is killed: half the text is on the disk, then it throws.
+    FileNetworkSettingsStore interrupted() => FileNetworkSettingsStore(
+      directory: () async => folder,
+      writeContents: (file, contents) async {
+        await file.writeAsString(contents.substring(0, contents.length ~/ 2), flush: true);
+        throw FileSystemException('No space left on device', file.path);
+      },
+    );
+
+    test('replacing a stored choice: the one before is still read', () async {
+      await store().write(const NetworkSettings(kind: NetworkKind.mainnet, isRevealed: true));
+
+      await expectLater(
+        interrupted().write(const NetworkSettings(kind: NetworkKind.custom, custom: _local, isRevealed: true)),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(await store().read(), const NetworkSettings(kind: NetworkKind.mainnet, isRevealed: true));
+    });
+
+    test('the first save: nothing is stored, and the build\'s network is read', () async {
+      await expectLater(
+        interrupted().write(const NetworkSettings(kind: NetworkKind.testnet)),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      expect(await file().exists(), isFalse);
+      expect(await store().read(), const NetworkSettings(kind: NetworkKind.mainnet));
+    });
+
+    test('a later save goes through, over what the failed one left', () async {
+      await expectLater(
+        interrupted().write(const NetworkSettings(kind: NetworkKind.testnet)),
+        throwsA(isA<FileSystemException>()),
+      );
+
+      await store().write(const NetworkSettings(kind: NetworkKind.testnet, isRevealed: true));
+
+      expect(await store().read(), const NetworkSettings(kind: NetworkKind.testnet, isRevealed: true));
+    });
+  });
+
+  test('a save that goes through leaves only the network file in the folder', () async {
+    await store().write(const NetworkSettings(kind: NetworkKind.testnet));
+    await store().write(const NetworkSettings(kind: NetworkKind.custom, custom: _local));
+
+    expect(await store().read(), const NetworkSettings(kind: NetworkKind.custom, custom: _local));
+    expect([for (final entry in folder.listSync()) entry.uri.pathSegments.last], ['network.json']);
+  });
+
   test('a wallet reset, which clears the wallet\'s preferences, leaves the choice and the reveal', () async {
     await store().write(const NetworkSettings(kind: NetworkKind.testnet, isRevealed: true));
     final prefs = await SharedPreferences.getInstance();

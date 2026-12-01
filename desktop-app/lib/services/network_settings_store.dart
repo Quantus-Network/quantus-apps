@@ -20,11 +20,19 @@ class FileNetworkSettingsStore implements NetworkSettingsStore {
   FileNetworkSettingsStore({
     Future<Directory> Function() directory = getApplicationSupportDirectory,
     NetworkKind buildKind = NetworkSettings.buildKind,
+    Future<void> Function(File file, String contents) writeContents = _writeAndFlush,
   }) : _directory = directory,
-       _buildKind = buildKind;
+       _buildKind = buildKind,
+       _writeContents = writeContents;
 
   final Future<Directory> Function() _directory;
   final NetworkKind _buildKind;
+
+  /// Writes [contents] into a file and onto the disk; tests make it fail
+  /// partway.
+  final Future<void> Function(File file, String contents) _writeContents;
+
+  static Future<void> _writeAndFlush(File file, String contents) => file.writeAsString(contents, flush: true);
 
   Future<File> _file() async => File('${(await _directory()).path}/network.json');
 
@@ -39,11 +47,16 @@ class FileNetworkSettingsStore implements NetworkSettingsStore {
     return NetworkSettings.fromJson(json);
   }
 
+  /// Writes a file beside the network file, then puts it in that file's place
+  /// in one step, only once all of it is on the disk: a save that fails or is
+  /// cut short leaves what was stored before, which the next start reads.
   @override
   Future<void> write(NetworkSettings settings) async {
     final file = await _file();
-    await file.create(recursive: true);
-    await file.writeAsString(jsonEncode(settings.toJson()), flush: true);
+    final draft = File('${file.path}.tmp');
+    await draft.create(recursive: true);
+    await _writeContents(draft, jsonEncode(settings.toJson()));
+    await draft.rename(file.path);
   }
 }
 
