@@ -419,6 +419,103 @@ void main() {
       expect(_relaunchButton(tester).isDisabled, isFalse);
     });
 
+    group('in use: its node and indexer are asked as the step opens', () {
+      const inUse = NetworkSettings(kind: NetworkKind.custom, custom: _local);
+
+      testOnMac('both lines say how they answered, and nothing else changes', (tester) async {
+        final app = _App(inUse);
+        await app.openStep(tester);
+
+        expect(app.probe.checked, [_local]);
+        expect(_line('Quantus Local · block 1,204  [OK]'), findsOneWidget);
+        expect(_line('answers  [OK]'), findsOneWidget);
+        expect(_line('in use'), findsOneWidget);
+        expect(_relaunchButton(tester).isDisabled, isTrue);
+        expect(app.store.writes, isEmpty);
+        expect(app.relaunches, 0);
+      });
+
+      testOnMac(
+        'while they are asked the lines say "checking…", and the fields, segments and button stay as they are',
+        (tester) async {
+          final app = _App(inUse)..probe.hold = Completer<void>();
+          await app.openStep(tester);
+
+          expect(_line('checking…'), findsNWidgets(2));
+          expect(tester.widget<EditableText>(_fieldOf(NetworkStep.rpcFieldKey)).readOnly, isFalse);
+          expect(tester.widget<EditableText>(_fieldOf(NetworkStep.indexerFieldKey)).readOnly, isFalse);
+          expect(
+            tester.widget<SegmentedControl<NetworkKind>>(find.byKey(NetworkStep.segmentsKey)).onChanged,
+            isNotNull,
+          );
+          expect(_relaunchButton(tester).isLoading, isFalse);
+
+          app.probe.hold!.complete();
+          await tester.pumpAndSettle();
+          expect(_line('answers  [OK]'), findsOneWidget);
+        },
+      );
+
+      testOnMac('a node that does not answer: [FAILED] on its line, the indexer not checked, nothing stored, no '
+          'relaunch', (tester) async {
+        final app = _App(inUse)..probe.answer = nodeDown;
+        await app.openStep(tester);
+
+        expect(_line('no answer from 127.0.0.1:9944  [FAILED]'), findsOneWidget);
+        expect(_line('not checked'), findsOneWidget);
+        expect(app.store.writes, isEmpty);
+        expect(app.relaunches, 0);
+      });
+
+      testOnMac('a URL changed while they are asked: their answer comes too late and is not shown', (tester) async {
+        final app = _App(inUse)..probe.hold = Completer<void>();
+        await app.openStep(tester);
+
+        await _type(tester, NetworkStep.rpcFieldKey, 'http://127.0.0.1:9955');
+        app.probe.hold!.complete();
+        await tester.pumpAndSettle();
+
+        expect(_line('not checked'), findsNWidgets(2));
+        expect(_line('Quantus Local · block 1,204  [OK]'), findsNothing);
+      });
+
+      testOnMac('another custom network saved but not relaunched on: reopened, the step shows its URLs and asks '
+          'nothing, so no answer of the one in use is shown beside them', (tester) async {
+        const other = CustomNetwork(rpcUrl: 'http://127.0.0.1:9955', indexerUrl: 'http://127.0.0.1:4351/v1/graphql');
+        final app = _App(inUse)..relaunchFailure = PlatformException(code: 'relaunch');
+        await app.openStep(tester);
+        await _type(tester, NetworkStep.rpcFieldKey, other.rpcUrl);
+        await _type(tester, NetworkStep.indexerFieldKey, other.indexerUrl);
+        await _tap(tester, find.byKey(NetworkStep.relaunchKey));
+        expect(app.store.writes, [const NetworkSettings(kind: NetworkKind.custom, custom: other)]);
+        expect(app.relaunches, 0);
+
+        await _tap(tester, find.byKey(NetworkStep.cancelKey));
+        await _tap(tester, find.byKey(SettingsSheet.networkRowKey));
+
+        expect(_typedIn(tester, NetworkStep.rpcFieldKey), other.rpcUrl);
+        expect(_typedIn(tester, NetworkStep.indexerFieldKey), other.indexerUrl);
+        // Asked as the step first opened, then for the other one on Relaunch;
+        // not again on reopening.
+        expect(app.probe.checked, [_local, other]);
+        expect(_line('not checked'), findsNWidgets(2));
+        expect(_line('Quantus Local · block 1,204  [OK]'), findsNothing);
+        expect(_line('not in use · Custom is'), findsOneWidget);
+      });
+    });
+
+    testOnMac('not in use: nothing is asked as the step opens, nor when Custom is picked with its URLs stored', (
+      tester,
+    ) async {
+      final app = _App(const NetworkSettings(kind: NetworkKind.mainnet, custom: _local, isRevealed: true));
+      await app.openStep(tester);
+
+      await _choose(tester, 'Custom');
+
+      expect(app.probe.checked, isEmpty);
+      expect(_line('not checked'), findsNWidgets(2));
+    });
+
     testOnMac('a URL that is not valid shows its error under its field, and nothing is asked', (tester) async {
       final app = _App(_mainnetRevealed);
       await app.openStep(tester);

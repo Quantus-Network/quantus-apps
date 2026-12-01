@@ -69,4 +69,51 @@ void main() {
 
     expect(await _multisigsOn(_customChain('http://localhost:9944/')), ['qzOnA']);
   });
+
+  group('in a build made for the test network, its multisigs stay on Testnet', () {
+    final testnet = chainNetworkOf(const NetworkSettings(kind: NetworkKind.testnet), buildKind: NetworkKind.testnet);
+
+    /// A custom chain reached through one of Testnet's own nodes: the
+    /// chain is the same, the app cannot know it, so it keeps it apart.
+    final throughTestnetNode = chainNetworkOf(
+      const NetworkSettings(
+        kind: NetworkKind.custom,
+        custom: CustomNetwork(
+          rpcUrl: 'https://a1-planck.quantus.cat',
+          indexerUrl: 'https://sub2.quantus.com/v1/graphql',
+        ),
+      ),
+      buildKind: NetworkKind.testnet,
+    );
+
+    test('a Testnet multisig is not listed on a custom chain, not even one reached through Testnet\'s node, and is '
+        'listed again back on Testnet', () async {
+      await (await _startedOn(testnet)).addMultisigAccount(_multisig('qzOnTestnet'));
+
+      expect(await _multisigsOn(_chainA), isEmpty);
+      expect(await _multisigsOn(throughTestnetNode), isEmpty);
+      expect(await _multisigsOn(testnet), ['qzOnTestnet']);
+    });
+
+    test('a multisig active on Testnet is not active on a custom chain, the first account is, and it is active '
+        'again back on Testnet', () async {
+      const first = Account(walletIndex: 0, index: 0, name: 'Account 1', accountId: 'qzFirst');
+      const second = Account(walletIndex: 0, index: 1, name: 'Account 2', accountId: 'qzSecond');
+      final vault = _multisig('qzOnTestnet');
+      final onTestnet = await _startedOn(testnet);
+      await onTestnet.saveAccounts([first, second]);
+      await onTestnet.addMultisigAccount(vault);
+      await onTestnet.setActiveAccount(MultisigDisplayAccount(vault));
+
+      for (final custom in [_chainA, throughTestnetNode]) {
+        final opened = (await (await _startedOn(custom)).getActiveAccount())!;
+        expect(opened, isA<RegularAccount>(), reason: custom.rpcEndpoints.single);
+        expect(opened.account.accountId, first.accountId, reason: custom.rpcEndpoints.single);
+      }
+
+      final back = (await (await _startedOn(testnet)).getActiveAccount())!;
+      expect(back, isA<MultisigDisplayAccount>());
+      expect(back.account.accountId, vault.accountId);
+    });
+  });
 }
