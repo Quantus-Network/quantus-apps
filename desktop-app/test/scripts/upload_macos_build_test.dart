@@ -11,10 +11,16 @@ const _xcodebuildExports = '''#!/bin/sh
 while [ \$# -gt 0 ]; do [ "\$1" = -exportPath ] && mkdir -p "\$2" && touch "\$2/Quantus Wallet.pkg"; shift; done
 ''';
 const _xcodebuildFails = '#!/bin/sh\necho "archive failed" >&2\nexit 65\n';
+// Writes each call to gh.log; `pr list` answers with open-pr, if there is one.
+const _gh = r'''#!/bin/sh
+echo "gh $*" >> "$LOG/gh.log"
+if [ "$1 $2" = "pr list" ] && [ -f "$LOG/open-pr" ]; then cat "$LOG/open-pr"; fi
+''';
 
 void main() {
   late Directory root;
   late String repo;
+  late String log;
   late Map<String, String> env;
 
   ProcessResult git(List<String> args) {
@@ -40,6 +46,11 @@ void main() {
   ProcessResult upload(List<String> args) =>
       Process.runSync('desktop-app/upload_macos_build.sh', args, workingDirectory: repo, environment: env);
 
+  List<String> ghCalls() {
+    final file = File('$log/gh.log');
+    return file.existsSync() ? file.readAsLinesSync() : [];
+  }
+
   void rejectCommits() =>
       writeExecutable('$repo/.git/hooks/pre-commit', '#!/bin/sh\necho "hook rejects" >&2\nexit 1\n');
 
@@ -55,14 +66,18 @@ void main() {
   setUp(() {
     root = Directory.systemTemp.createTempSync('upload-macos-build');
     repo = '${root.path}/repo';
+    log = '${root.path}/log';
+    Directory(log).createSync();
     final bin = '${root.path}/bin';
-    for (final tool in ['flutter', 'gh', 'open']) {
+    for (final tool in ['flutter', 'open']) {
       writeExecutable('$bin/$tool', '#!/bin/sh\nexit 0\n');
     }
+    writeExecutable('$bin/gh', _gh);
     writeExecutable('$bin/xcodebuild', _xcodebuildExports);
     env = {
       'PATH': '$bin:${Platform.environment['PATH']}',
       'HOME': root.path,
+      'LOG': log,
       'GIT_CONFIG_GLOBAL': '/dev/null',
       'GIT_CONFIG_NOSYSTEM': '1',
     };
@@ -131,6 +146,40 @@ void main() {
       expect(gitOut(['log', '-1', '--format=%s']), 'Desktop: version 0.1.0+2');
       expect(File('$repo/desktop-app/pubspec.yaml').readAsStringSync(), contains('version: 0.1.0+2'));
       expect(gitOut(['ls-remote', 'origin', 'refs/tags/desktop-v0.1.0+2']), isNotEmpty);
+    });
+
+    test('--release labels the pull request it opens desktop-release', () {
+      final result = upload(['--mainnet', '--release']);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      final create = ghCalls().singleWhere((call) => call.startsWith('gh pr create'));
+      expect(create, contains('--label desktop-release'));
+    });
+
+    test('--release labels the open pull request of the branch desktop-release', () {
+      git(['switch', '-q', '-c', 'some-branch']);
+      File('$log/open-pr').writeAsStringSync('https://github.com/example/repo/pull/7\n');
+
+      final result = upload(['--mainnet', '--release']);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(ghCalls().where((call) => call.startsWith('gh pr create')), isEmpty);
+      expect(ghCalls(), contains('gh pr edit https://github.com/example/repo/pull/7 --add-label desktop-release'));
+    });
+
+    test('--release refuses --testnet and --no-pr, leaving the repository as it was', () {
+      final before = state();
+
+      for (final args in [
+        ['--testnet', '--release'],
+        ['--mainnet', '--release', '--no-pr'],
+      ]) {
+        final result = upload(args);
+        expect(result.exitCode, isNot(0), reason: args.join(' '));
+        expect(result.stderr, isNotEmpty, reason: args.join(' '));
+        expect(state(), before, reason: args.join(' '));
+      }
+      expect(ghCalls(), isEmpty);
     });
   });
 }

@@ -7,6 +7,7 @@
 ##   ./upload_macos_build.sh --testnet
 ##   ./upload_macos_build.sh --mainnet --version 0.2.0
 ##   ./upload_macos_build.sh --testnet --no-pr
+##   ./upload_macos_build.sh --mainnet --release
 ##
 ## Every run raises pubspec.yaml's build number by one (`version: 0.1.0+2` is
 ## version 0.1.0, build 2), as App Store Connect refuses a build number it has
@@ -20,6 +21,10 @@
 ## A pull request to main is then opened for the branch, unless it has one or
 ## --no-pr is given. Merge it before the next build from main, or that build
 ## comes to the same version and stops at its tag.
+##
+## --release (mainnet only) labels the pull request desktop-release: merging it
+## then builds the notarized DMG of the tagged commit in CI and drafts its
+## GitHub Release (.github/workflows/publish_desktop_release.yml).
 ##
 ## Signing is Xcode's, as for the phone: sign into Xcode (Settings › Accounts)
 ## with an Apple account on team 8BRRAHLVW5 that may distribute, and Xcode
@@ -39,6 +44,7 @@ fail() { echo "Error: $*" >&2; exit 1; }
 NETWORK=""
 VERSION_ARGS=()
 OPEN_PR=true
+RELEASE=false
 while [ $# -gt 0 ]; do
   case "$1" in
     --testnet | --mainnet)
@@ -55,10 +61,18 @@ while [ $# -gt 0 ]; do
       OPEN_PR=false
       shift
       ;;
+    --release)
+      RELEASE=true
+      shift
+      ;;
     *) fail "Unknown option: $1" ;;
   esac
 done
 [ -n "$NETWORK" ] || fail "Say which network the build is for: --testnet or --mainnet."
+if [ "$RELEASE" = true ]; then
+  [ "$NETWORK" = "mainnet" ] || fail "--release is for mainnet builds: the DMG it releases is on mainnet."
+  [ "$OPEN_PR" = true ] || fail "--release labels the pull request, so it cannot go with --no-pr."
+fi
 
 # What is uploaded must be a commit that can be found again.
 git diff --quiet HEAD || fail "There are uncommitted changes. Commit or stash them first."
@@ -150,10 +164,16 @@ git push --atomic -u origin "$RELEASE_BRANCH" "refs/tags/$TAG" \
 if [ "$OPEN_PR" = true ]; then
   PR=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url --jq '.[0].url // empty') \
     || fail "Could not look up the pull request of $RELEASE_BRANCH. Open one yourself, then upload $PKG in Transporter."
+  LABEL_ARGS=()
+  [ "$RELEASE" = true ] && LABEL_ARGS=(--label desktop-release)
   if [ -n "$PR" ]; then
     echo "The push updated the open pull request $PR"
+    if [ "$RELEASE" = true ]; then
+      gh pr edit "$PR" --add-label desktop-release \
+        || fail "Could not label $PR desktop-release. Label it yourself, then upload $PKG in Transporter."
+    fi
   else
-    gh pr create --base main --head "$RELEASE_BRANCH" --reviewer n13 \
+    gh pr create --base main --head "$RELEASE_BRANCH" --reviewer n13 "${LABEL_ARGS[@]+"${LABEL_ARGS[@]}"}" \
       --title "Desktop: version $VERSION" \
       --body "Raises the desktop app to $VERSION, the version of the $NETWORK build for TestFlight tagged \`$TAG\`." \
       || fail "Could not open a pull request for $RELEASE_BRANCH. Open one yourself, then upload $PKG in Transporter."
