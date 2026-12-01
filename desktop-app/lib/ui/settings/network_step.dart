@@ -27,7 +27,8 @@ String networkKindName(AppLocalizations l10n, NetworkKind kind) => switch (kind)
 /// The Network step of Settings: the network the app runs on, and the others
 /// it can be relaunched on. Mainnet and Testnet list their nodes and indexer;
 /// Custom takes one node and one indexer, which are asked before the app
-/// relaunches on them.
+/// relaunches on them; when the app runs on a custom network, its node and
+/// indexer are asked as the step opens.
 ///
 /// Nothing changes until Relaunch is pressed: the choice is then stored and
 /// the app starts again on it. It is not offered for the network in use, nor
@@ -67,17 +68,46 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
   /// null until it is, and again once a URL is changed.
   ({CustomNetwork network, NetworkCheck check})? _checked;
 
+  /// Whether the custom network in use is being asked, as the step opened.
+  bool _isCheckingInUse = false;
+
+  /// Counts the checks begun and the URL changes made, so that an answer
+  /// for URLs no longer typed is not shown.
+  int _round = 0;
+
   bool _isBusy = false;
   String? _failure;
 
   @override
   void initState() {
     super.initState();
-    _shown = ref.read(networkInUseProvider).kind;
+    final inUse = ref.read(networkInUseProvider);
+    _shown = inUse.kind;
     // The custom network last entered, whichever network was then chosen.
     final custom = ref.read(networkSettingsProvider).custom;
     _rpc = TextEditingController(text: custom?.rpcUrl);
     _indexer = TextEditingController(text: custom?.indexerUrl);
+    if (inUse.kind == NetworkKind.custom) _checkInUse(inUse.custom!);
+  }
+
+  /// Asks the custom network the app runs on, so its lines say how it
+  /// answers rather than "not checked". Nothing is locked meanwhile.
+  Future<void> _checkInUse(CustomNetwork network) async {
+    final round = ++_round;
+    _isCheckingInUse = true;
+    final check = await ref.read(networkProbeProvider).check(network);
+    if (!mounted || round != _round) return;
+    setState(() {
+      _isCheckingInUse = false;
+      _checked = (network: network, check: check);
+    });
+  }
+
+  /// A URL was changed: what was asked of the ones before no longer holds.
+  void _forgetCheck() {
+    _round++;
+    _isCheckingInUse = false;
+    _checked = null;
   }
 
   @override
@@ -119,9 +149,9 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
     }
 
     setState(() {
+      _forgetCheck();
       _isBusy = true;
       _failure = null;
-      _checked = null;
     });
     if (custom != null) {
       final check = await ref.read(networkProbeProvider).check(custom);
@@ -195,7 +225,7 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
               error: _isRpcRefused ? l10n.desktopNetworkRpcUrlInvalid : null,
               onChanged: (_) => setState(() {
                 _isRpcRefused = false;
-                _checked = null;
+                _forgetCheck();
               }),
             ),
             const SizedBox(height: 10),
@@ -210,7 +240,7 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
               error: _isIndexerRefused ? l10n.desktopNetworkIndexerUrlInvalid : null,
               onChanged: (_) => setState(() {
                 _isIndexerRefused = false;
-                _checked = null;
+                _forgetCheck();
               }),
             ),
           ],
@@ -281,7 +311,7 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
     final passed = colors.semanticSage;
 
     final ((rpcText, rpcColor), (indexerText, indexerColor)) = switch (_checked) {
-      _ when _isBusy && _checked == null => (
+      _ when (_isBusy || _isCheckingInUse) && _checked == null => (
         (l10n.desktopNetworkChecking, colors.textMuted),
         (l10n.desktopNetworkChecking, colors.textMuted),
       ),
