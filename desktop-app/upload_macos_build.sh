@@ -4,9 +4,11 @@
 ## tag and push the commit it was built from, open a pull request for it, and
 ## open the package in Transporter to upload it.
 ##
+##   ./upload_macos_build.sh
+##   ./upload_macos_build.sh --version 0.2.0
 ##   ./upload_macos_build.sh --testnet
-##   ./upload_macos_build.sh --mainnet --version 0.2.0
-##   ./upload_macos_build.sh --testnet --no-pr
+##   ./upload_macos_build.sh --no-release
+##   ./upload_macos_build.sh --no-pr
 ##
 ## Every run raises pubspec.yaml's build number by one (`version: 0.1.0+2` is
 ## version 0.1.0, build 2), as App Store Connect refuses a build number it has
@@ -20,6 +22,14 @@
 ## A pull request to main is then opened for the branch, unless it has one or
 ## --no-pr is given. Merge it before the next build from main, or that build
 ## comes to the same version and stops at its tag.
+##
+## The build is for mainnet unless --testnet is given. A mainnet build's pull
+## request is labelled desktop-release, unless --no-release is given: merging
+## it then builds the notarized DMG of the tagged commit in CI and drafts its
+## GitHub Release (.github/workflows/publish_desktop_release.yml). A testnet
+## build is never labelled, as the DMG is always on mainnet. On a branch that
+## already has an open pull request, even with --no-pr, the label is put on or
+## taken off to match the run.
 ##
 ## Signing is Xcode's, as for the phone: sign into Xcode (Settings › Accounts)
 ## with an Apple account on team 8BRRAHLVW5 that may distribute, and Xcode
@@ -35,10 +45,10 @@ VERSION_FILES=(pubspec.yaml lib/generated/version.g.dart)
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
-# The network is always named: a build without RUN_ON_TESTNET is on mainnet.
 NETWORK=""
 VERSION_ARGS=()
 OPEN_PR=true
+RELEASE=true
 while [ $# -gt 0 ]; do
   case "$1" in
     --testnet | --mainnet)
@@ -55,10 +65,24 @@ while [ $# -gt 0 ]; do
       OPEN_PR=false
       shift
       ;;
+    --no-release)
+      RELEASE=false
+      shift
+      ;;
     *) fail "Unknown option: $1" ;;
   esac
 done
-[ -n "$NETWORK" ] || fail "Say which network the build is for: --testnet or --mainnet."
+# A build without RUN_ON_TESTNET is on mainnet.
+NETWORK="${NETWORK:-mainnet}"
+NOT_RELEASED=""
+if [ "$NETWORK" = "testnet" ]; then
+  NOT_RELEASED="a testnet build; the DMG is always on mainnet"
+elif [ "$OPEN_PR" = false ]; then
+  NOT_RELEASED="--no-pr"
+elif [ "$RELEASE" = false ]; then
+  NOT_RELEASED="--no-release"
+fi
+[ -z "$NOT_RELEASED" ] || RELEASE=false
 
 # What is uploaded must be a commit that can be found again.
 git diff --quiet HEAD || fail "There are uncommitted changes. Commit or stash them first."
@@ -113,6 +137,11 @@ else
 fi
 
 echo "Archiving $VERSION on $NETWORK from $(git rev-parse --short HEAD), to commit on $RELEASE_BRANCH"
+if [ "$RELEASE" = true ]; then
+  echo "Its pull request will be labelled desktop-release: merging it releases the DMG."
+else
+  echo "This build is not labelled desktop-release ($NOT_RELEASED), so it releases no DMG."
+fi
 
 flutter pub get --enforce-lockfile
 # Leftovers of earlier builds must not end up in the package.
@@ -124,8 +153,15 @@ DEFINES=()
 [ "$NETWORK" = "testnet" ] && DEFINES+=(--dart-define=RUN_ON_TESTNET=true)
 flutter build macos --release --config-only "${DEFINES[@]+"${DEFINES[@]}"}"
 
+# Without Sparkle, which only the DMG build has (build_macos_dmg.sh): the Mac
+# App Store takes no app that updates itself. Again after the step above, as
+# the pods may still hold it from a DMG built on this Mac.
+(cd macos && env -u QUANTUS_SPARKLE pod install)
+
 xcodebuild -workspace macos/Runner.xcworkspace -scheme Runner -configuration Release \
   -archivePath "$ARCHIVE" -allowProvisioningUpdates archive
+[ ! -e "$ARCHIVE/Products/Applications/Quantus Wallet.app/Contents/Frameworks/Sparkle.framework" ] \
+  || fail "The archive has Sparkle in it; the Mac App Store takes no app that updates itself. Run 'cd macos && pod install' without QUANTUS_SPARKLE, then try again."
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" \
   -exportOptionsPlist macos/ExportOptions.plist -allowProvisioningUpdates
 
@@ -147,13 +183,36 @@ echo "Built $PKG: Quantus Wallet $VERSION, $NETWORK, commit $COMMIT, tagged $TAG
 git push --atomic -u origin "$RELEASE_BRANCH" "refs/tags/$TAG" \
   || fail "The push failed. Run 'git push --atomic -u origin $RELEASE_BRANCH refs/tags/$TAG', then upload $PKG in Transporter."
 
-if [ "$OPEN_PR" = true ]; then
-  PR=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url --jq '.[0].url // empty') \
-    || fail "Could not look up the pull request of $RELEASE_BRANCH. Open one yourself, then upload $PKG in Transporter."
+# A branch that was there before this run may have an open pull request, even
+# with --no-pr; its desktop-release label must say what this run says.
+if [ "$OPEN_PR" = true ] || [ "$RELEASE_BRANCH" = "$BRANCH" ]; then
+  # The open pull request's url, title and whether it is labelled
+  # desktop-release, a tab apart; nothing without one.
+  PR_ROW=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url,title,labels \
+    --jq '.[0] // empty | [.url, .title, (any(.labels[]; .name == "desktop-release") | tostring)] | @tsv') \
+    || fail "Could not look up the pull request of $RELEASE_BRANCH. See to it yourself (label desktop-release only to release the DMG), then upload $PKG in Transporter."
+  PR=""
+  PR_TITLE=""
+  PR_LABELLED=false
+  [ -z "$PR_ROW" ] || IFS=$'\t' read -r PR PR_TITLE PR_LABELLED <<< "$PR_ROW"
   if [ -n "$PR" ]; then
     echo "The push updated the open pull request $PR"
-  else
-    gh pr create --base main --head "$RELEASE_BRANCH" --reviewer n13 \
+    if [ "$RELEASE" = true ] && [ "$PR_LABELLED" != true ]; then
+      gh pr edit "$PR" --add-label desktop-release \
+        || fail "Could not label $PR desktop-release. Label it yourself, then upload $PKG in Transporter."
+    elif [ "$RELEASE" = false ] && [ "$PR_LABELLED" = true ]; then
+      gh pr edit "$PR" --remove-label desktop-release \
+        || fail "Could not take the desktop-release label off $PR; merging it would release the DMG. Take it off yourself, then upload $PKG in Transporter."
+    fi
+    # A title this script gave names the version it uploaded; keep it current.
+    if [[ "$PR_TITLE" =~ ^Desktop:\ version\ [0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] && [ "$PR_TITLE" != "Desktop: version $VERSION" ]; then
+      gh pr edit "$PR" --title "Desktop: version $VERSION" \
+        || fail "Could not rename $PR to 'Desktop: version $VERSION'. Rename it yourself, then upload $PKG in Transporter."
+    fi
+  elif [ "$OPEN_PR" = true ]; then
+    LABEL_ARGS=()
+    [ "$RELEASE" = true ] && LABEL_ARGS=(--label desktop-release)
+    gh pr create --base main --head "$RELEASE_BRANCH" --reviewer n13 "${LABEL_ARGS[@]+"${LABEL_ARGS[@]}"}" \
       --title "Desktop: version $VERSION" \
       --body "Raises the desktop app to $VERSION, the version of the $NETWORK build for TestFlight tagged \`$TAG\`." \
       || fail "Could not open a pull request for $RELEASE_BRANCH. Open one yourself, then upload $PKG in Transporter."

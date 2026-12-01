@@ -120,6 +120,7 @@ class MainFlutterWindow: NSWindow {
     windowChannel = channel
 
     SensitiveClipboard.shared.register(with: flutterViewController.engine.binaryMessenger)
+    AppUpdates.shared.register(with: flutterViewController.engine.binaryMessenger)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 

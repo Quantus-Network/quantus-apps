@@ -1,0 +1,112 @@
+name: Desktop DMG Build
+
+# Builds the notarized Developer ID DMG of the desktop app with
+# desktop-app/build_macos_dmg.sh. publish_desktop_release.yml calls it for a
+# release; a pull request that changes the DMG build or the app's signing runs
+# it too, without a release, so a broken signature shows before it merges.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to build'
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - 'desktop-app/build_macos_dmg.sh'
+      - 'desktop-app/macos/Runner/Release.entitlements'
+      - 'desktop-app/macos/Runner/Info.plist'
+      - 'desktop-app/macos/Runner/AppUpdates.swift'
+      - 'desktop-app/macos/Runner.xcodeproj/project.pbxproj'
+      - 'desktop-app/macos/Podfile'
+      - 'desktop-app/macos/Sparkle.podspec'
+      - '.github/workflows/desktop_dmg_build.yml'
+      - '.github/workflows/publish_desktop_release.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-dmg:
+    name: Build the notarized DMG
+    # Pull requests from forks get no secrets, so they cannot sign.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-26
+    timeout-minutes: 120
+    concurrency:
+      group: desktop-dmg-${{ inputs.ref || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Enable macOS desktop
+        run: flutter config --enable-macos-desktop
+
+      # The CocoaPods gem preinstalled on the macos-26 runner image is broken
+      # (built against a different Ruby), so Flutter skips `pod install` and the
+      # build aborts with "CocoaPods not installed or not in valid state".
+      # Homebrew's CocoaPods ships with its own Ruby and takes PATH precedence.
+      - name: Install working CocoaPods
+        run: |
+          brew install cocoapods || brew reinstall cocoapods
+          pod --version
+
+      - name: Import the Developer ID Application certificate
+        uses: apple-actions/import-codesign-certs@v3
+        with:
+          p12-file-base64: ${{ secrets.MACOS_CERTIFICATE }}
+          p12-password: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+
+      - name: Write the Developer ID provisioning profile
+        env:
+          PROFILE_BASE64: ${{ secrets.DESKTOP_MACOS_DEVELOPER_ID_PROFILE }}
+        run: |
+          set -euo pipefail
+          if [ -z "$PROFILE_BASE64" ]; then
+            echo "::error::The secret DESKTOP_MACOS_DEVELOPER_ID_PROFILE is missing."
+            exit 1
+          fi
+          printf '%s' "$PROFILE_BASE64" | base64 --decode > "$RUNNER_TEMP/desktop-developer-id.provisionprofile"
+
+      # Saved as the notarytool profile quantus-notary, in a keychain of its own
+      # put in the search list, where notarytool looks for the profile.
+      - name: Save the notarization login
+        env:
+          APPLE_ID: ${{ secrets.MACOS_NOTARIZATION_APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.MACOS_NOTARIZATION_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.MACOS_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/notary.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 16)
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          # shellcheck disable=SC2046 # one keychain path per word
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          xcrun notarytool store-credentials quantus-notary \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+            --keychain "$KEYCHAIN"
+
+      - name: Build, notarize and staple the DMG
+        run: |
+          ./desktop-app/build_macos_dmg.sh \
+            --profile "$RUNNER_TEMP/desktop-developer-id.provisionprofile" \
+            --notary-profile quantus-notary
+
+      - name: Upload the DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos-dmg
+          path: desktop-app/build/macos/dmg/*.dmg
+          if-no-files-found: error
