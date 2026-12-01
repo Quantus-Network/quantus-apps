@@ -1,0 +1,69 @@
+name: Desktop Windows Installer Build
+
+# Builds the Windows installer of the desktop app with
+# desktop-app/build_windows_installer.sh. The release workflow calls it for a
+# release; a pull request that changes the Windows app or its installer runs it
+# too, so a broken installer shows before it merges. Not signed yet.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to build'
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - 'desktop-app/build_windows_installer.sh'
+      - 'desktop-app/windows/**'
+      - '.github/workflows/desktop_windows_installer_build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-installer:
+    name: Build the Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    concurrency:
+      group: desktop-windows-installer-${{ inputs.ref || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    steps:
+      # Git on the Windows runner checks text out with CRLF line endings, which
+      # bash cannot run.
+      - name: Check out with LF line endings
+        run: git config --global core.autocrlf false
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version-file: .fvmrc
+          cache: true
+
+      - name: Enable Windows desktop
+        run: flutter config --enable-windows-desktop
+
+      # Fails if a package no longer matches the hash in the committed lockfile.
+      - name: Get dependencies
+        run: flutter pub get --enforce-lockfile
+        working-directory: ./desktop-app
+
+      - name: Install Inno Setup 6
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build the installer
+        shell: bash
+        run: bash desktop-app/build_windows_installer.sh
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows-installer
+          path: desktop-app/build/windows/installer/*.exe
+          if-no-files-found: error
