@@ -7,7 +7,7 @@
 ##   ./manage_release_key.sh create --backup <folder>
 ##   ./manage_release_key.sh status
 ##   ./manage_release_key.sh extend
-##   ./manage_release_key.sh rotate
+##   ./manage_release_key.sh rotate --backup <folder>
 ##   ./manage_release_key.sh revoke-subkey <subkey fingerprint>
 ##   ./manage_release_key.sh revoke-key <quantus-release-key-REVOKE.rev>
 ##   ./manage_release_key.sh ci-secret
@@ -21,7 +21,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 PUBLIC_KEY=$HERE/quantus-desktop-release-key.asc
 KEY_NAME="Quantus Labs Desktop Releases <security@quantus.com>"
 REPO=Quantus-Network/quantus-apps
-USAGE="Usage: manage_release_key.sh create --backup <folder> | status | extend | rotate | revoke-subkey <fingerprint> | revoke-key <file.rev> | ci-secret"
+USAGE="Usage: manage_release_key.sh create --backup <folder> | status | extend | rotate --backup <folder> | revoke-subkey <fingerprint> | revoke-key <file.rev> | ci-secret"
 
 fail() { echo "Error: $*" >&2; exit 1; }
 
@@ -30,7 +30,15 @@ command -v gpg > /dev/null || fail "gpg is not installed (brew install gnupg)."
 if [ -t 0 ]; then GPG_TTY=$(tty); export GPG_TTY; fi
 
 TMPFILE=""
-trap '[ -z "$TMPFILE" ] || rm -f "$TMPFILE"' EXIT
+CHECK_HOME=""
+cleanup() {
+  [ -z "$TMPFILE" ] || rm -f "$TMPFILE"
+  if [ -n "$CHECK_HOME" ]; then
+    gpgconf --homedir "$CHECK_HOME" --kill all 2> /dev/null || true
+    rm -rf "$CHECK_HOME"
+  fi
+}
+trap cleanup EXIT
 
 # gpg for what needs the key's passphrase: from QUANTUS_RELEASE_KEY_PASSPHRASE
 # when it is set (the tests set it), otherwise from gpg's own prompt.
@@ -71,6 +79,28 @@ signing_subkey() {
   subkeys "$1" | awk '$2 != "r" && $2 != "e" && $5 ~ /s/ && $3 >= newest { newest = $3; fpr = $1 } END { if (fpr != "") print fpr }'
 }
 
+# Whether the keyring in GnuPG home $1 holds the secret of subkey $3 of key
+# $2. gpg's colon listing leaves field 15 empty for a secret that is there; it
+# holds "#" for a stub without it, or a card's serial number.
+has_secret() {
+  { gpg --homedir "$1" --batch --with-colons --fixed-list-mode --list-secret-keys "$2" 2> /dev/null || true; } \
+    | awk -F: -v want="$3" '/^ssb:/ { in_sub = 1; token = $15; next }
+        in_sub && /^fpr:/ { if ($10 == want && (token == "" || token == "+")) found = 1; in_sub = 0 }
+        END { exit !found }'
+}
+
+# The GnuPG home this script works in: GNUPGHOME or ~/.gnupg.
+gpg_home() { gpgconf --list-dirs homedir; }
+
+# The secret key file a backup holds: the main key and every subkey, each
+# with its secret.
+write_backup() {
+  (
+    umask 077
+    run_gpg --armor --export-secret-keys "$1" > "$2/quantus-release-key-SECRET.asc"
+  )
+}
+
 day_of() { date -u -r "$1" +%F 2> /dev/null || date -u -d "@$1" +%F; }
 
 write_public() {
@@ -97,9 +127,9 @@ cmd_create() {
 
   revocation="$(gpgconf --list-dirs homedir)/openpgp-revocs.d/$fpr.rev"
   [ -f "$revocation" ] || fail "gpg made no revocation certificate at $revocation."
+  write_backup "$fpr" "$backup"
   (
     umask 077
-    run_gpg --armor --export-secret-keys "$fpr" > "$backup/quantus-release-key-SECRET.asc"
     cp "$revocation" "$backup/quantus-release-key-REVOKE.rev"
   )
   write_public "$fpr"
@@ -141,18 +171,26 @@ cmd_extend() {
   fpr=$(release_key)
   sub=$(signing_subkey "$fpr")
   [ -n "$sub" ] || fail "No valid signing subkey to extend: run rotate."
+  has_secret "$(gpg_home)" "$fpr" "$sub" \
+    || fail "The secret of signing subkey $sub is not here, so CI could not be given it again: import the backup written by the rotate that made it (quantus-release-key-SECRET.asc), or run rotate --backup <folder>."
   run_gpg --quick-set-expire "$fpr" 2y "$sub"
   write_public "$fpr"
   echo "Subkey $sub now expires in 2 years. Run ci-secret: CI's copy still carries the old date."
 }
 
 cmd_rotate() {
-  [ $# -eq 0 ] || fail "$USAGE"
-  local fpr
+  [ $# -eq 2 ] && [ "$1" = --backup ] \
+    || fail "Usage: manage_release_key.sh rotate --backup <folder for the new secret key backup>"
+  local backup=$2 fpr
+  [ -d "$backup" ] || fail "No such folder: $backup"
+  [ ! -e "$backup/quantus-release-key-SECRET.asc" ] || fail "$backup already holds a key's backup."
   fpr=$(release_key)
   run_gpg --quick-add-key "$fpr" ed25519 sign 2y
+  # The new subkey's secret is only here until it is backed up.
+  write_backup "$fpr" "$backup"
   write_public "$fpr"
-  echo "New signing subkey $(signing_subkey "$fpr"). Run ci-secret to give it to CI."
+  echo "New signing subkey $(signing_subkey "$fpr")."
+  echo "Replace the offline backup's quantus-release-key-SECRET.asc with $backup/quantus-release-key-SECRET.asc (the revocation certificate stays), then run ci-secret."
 }
 
 cmd_revoke_subkey() {
@@ -200,12 +238,21 @@ cmd_ci_secret() {
   fpr=$(release_key)
   sub=$(signing_subkey "$fpr")
   [ -n "$sub" ] || fail "No valid signing subkey to give CI: run rotate first."
+  has_secret "$(gpg_home)" "$fpr" "$sub" \
+    || fail "The secret of signing subkey $sub is not here: import the backup written by the rotate that made it (quantus-release-key-SECRET.asc). CI's secret is unchanged."
 
   TMPFILE=$(mktemp)
   chmod 600 "$TMPFILE"
   # The "!" exports that subkey alone, without the main key's secret.
   run_gpg --armor --export-secret-subkeys "$sub!" > "$TMPFILE"
-  grep -q -- '-----BEGIN PGP PRIVATE KEY BLOCK-----' "$TMPFILE" || fail "gpg exported nothing for subkey $sub."
+  # What CI is given must hold that subkey's secret: read it back in a
+  # throwaway keyring before either secret is changed.
+  CHECK_HOME=$(mktemp -d)
+  chmod 700 "$CHECK_HOME"
+  gpg --homedir "$CHECK_HOME" --batch --quiet --import "$TMPFILE" 2> /dev/null \
+    || fail "gpg's export of subkey $sub cannot be read back. CI's secret is unchanged."
+  has_secret "$CHECK_HOME" "$fpr" "$sub" \
+    || fail "gpg's export of subkey $sub holds no secret for it. CI's secret is unchanged."
   gh secret set DESKTOP_RELEASE_GPG_KEY --repo "$REPO" < "$TMPFILE"
   rm -f "$TMPFILE"
   echo "Sent signing subkey $sub as DESKTOP_RELEASE_GPG_KEY. Now paste the key's passphrase for DESKTOP_RELEASE_GPG_PASSPHRASE:"

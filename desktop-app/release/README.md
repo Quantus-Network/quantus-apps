@@ -28,14 +28,16 @@ The main key only certifies (5 years); a signing subkey signs (2 years). A leake
 
 ## Looking after the key
 
-Run `manage_release_key.sh` in a Terminal on the Mac, from this folder. Everything except `status` and `ci-secret` needs the main key's secret: if it is in the offline backup, first `gpg --import quantus-release-key-SECRET.asc`, and delete it from the Mac again (`gpg --delete-secret-keys <fingerprint>`, then `gpg --import` the public key file) when done. gpg asks for the key's passphrase as it needs it. Every command that changes the key rewrites `quantus-desktop-release-key.asc`: commit it.
+Run `manage_release_key.sh` in a Terminal on the Mac, from this folder. gpg asks for the key's passphrase as it needs it. Every command that changes the key rewrites `quantus-desktop-release-key.asc`: commit it.
+
+The offline backup's `quantus-release-key-SECRET.asc` must always be the newest one: `create` writes it, and `rotate` writes a new one holding the new signing subkey, whose secret exists nowhere else. To work on the key, `gpg --import` that file. When done, and only once the offline backup holds the newest `quantus-release-key-SECRET.asc`, delete the secrets from the Mac with `gpg --delete-secret-keys <fingerprint>`. `extend` and `ci-secret` refuse when the signing subkey's secret is not on the Mac, so an older backup can never replace CI's working secret with an unusable one.
 
 | When | Run |
 |---|---|
 | To see the key, its subkeys, their expiry, and whether the committed public key is current | `./manage_release_key.sh status` |
 | The signing subkey expires within a few months | `./manage_release_key.sh extend`, then `ci-secret` |
-| Routinely, or to stop using the current signing subkey | `./manage_release_key.sh rotate`, then `ci-secret` |
-| The CI secret or a signing subkey leaked | `./manage_release_key.sh revoke-subkey <its fingerprint>`, then `rotate`, then `ci-secret` |
+| Routinely, or to stop using the current signing subkey | `./manage_release_key.sh rotate --backup <folder>`, replace the offline `quantus-release-key-SECRET.asc` with the one it writes, then `ci-secret` |
+| The CI secret or a signing subkey leaked | `./manage_release_key.sh revoke-subkey <its fingerprint>`, then `rotate --backup <folder>` as above, then `ci-secret` |
 | The main key's secret is lost or leaked | `./manage_release_key.sh revoke-key <quantus-release-key-REVOKE.rev>`, then `create` a new key and announce its fingerprint |
 | There is no release key yet | `./manage_release_key.sh create --backup <folder>`, move the two files it writes to offline storage, then `ci-secret` |
 

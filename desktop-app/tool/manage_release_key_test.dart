@@ -72,6 +72,20 @@ class _Owner {
     return backup;
   }
 
+  /// Adds a signing subkey with `rotate`, the new backup in a throwaway folder.
+  Directory rotate() {
+    final backup = tempDir('backup_');
+    ok(['rotate', '--backup', backup.path]);
+    return backup;
+  }
+
+  /// Removes every secret key from the keyring, as the README asks once the
+  /// backup is safe, leaving the public key.
+  void deleteSecrets() {
+    keyring.gpg(['--yes', '--delete-secret-keys', keyring.keys().primary]);
+    expect(keyring.gpg(['--with-colons', '--list-secret-keys']).trim(), isEmpty);
+  }
+
   List<({String args, String stdin})> get ghCalls {
     final calls = log.listSync().map((e) => e.path).where((p) => p.endsWith('.args')).toList()..sort();
     return [
@@ -179,7 +193,7 @@ void main() {
     owner.create();
     final old = owner.keyring.keys().subkeys.single.fingerprint;
 
-    owner.ok(['rotate']);
+    owner.rotate();
 
     final subkeys = owner.keyring.keys().subkeys;
     expect(subkeys, hasLength(2));
@@ -189,11 +203,85 @@ void main() {
     expect(keyFile(owner.publicKey).subkeys.map((s) => s.fingerprint), subkeys.map((s) => s.fingerprint));
   });
 
+  // The new subkey's secret exists only on this Mac until it is backed up: a
+  // backup made before rotate cannot give it to CI later.
+  group('rotate\'s backup', () {
+    test('holds the main key and every subkey with their secrets', () {
+      final owner = _Owner();
+      owner.create();
+
+      final backup = owner.rotate();
+
+      final restored = GpgHome();
+      restored.gpg(['--import', '${backup.path}/quantus-release-key-SECRET.asc']);
+      final secret = restored.keys(secret: true);
+      expect(secret.primary, owner.keyring.keys().primary);
+      expect(secret.secretToken, isNot('#'));
+      expect(secret.subkeys.map((s) => s.fingerprint), owner.keyring.keys().subkeys.map((s) => s.fingerprint));
+      expect(secret.subkeys.map((s) => s.secretToken), everyElement(isNot('#')));
+    });
+
+    test('is required: rotate without --backup adds no subkey', () {
+      final owner = _Owner();
+      owner.create();
+
+      final result = owner.run(['rotate']);
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('--backup'));
+      expect(owner.keyring.keys().subkeys, hasLength(1));
+    });
+  });
+
+  // The README's routine: secrets are deleted from the Mac once backed up, and
+  // a backup is imported to work on the key later.
+  group('restored from a backup', () {
+    test('made before the newest subkey, extend and ci-secret refuse and CI keeps its secret', () {
+      final owner = _Owner();
+      final before = owner.create();
+      owner.rotate();
+      final newest = owner.keyring.keys().subkeys.last.fingerprint;
+      owner.deleteSecrets();
+      owner.keyring.gpg(['--import', '${before.path}/quantus-release-key-SECRET.asc']);
+      final expiry = owner.keyring.keys().subkeys.last.expires;
+
+      final extend = owner.run(['extend']);
+      final ciSecret = owner.run(['ci-secret']);
+
+      expect(extend.exitCode, isNot(0));
+      expect(extend.stderr, contains(newest));
+      expect(owner.keyring.keys().subkeys.last.expires, expiry);
+      expect(ciSecret.exitCode, isNot(0));
+      expect(ciSecret.stderr, contains(newest));
+      expect(ciSecret.stderr, contains('backup'));
+      expect(owner.ghCalls, isEmpty);
+      expect(owner.tmp.listSync(), isEmpty);
+    });
+
+    test('made by the rotate that made the newest subkey, extend and ci-secret work', () {
+      final owner = _Owner();
+      owner.create();
+      final after = owner.rotate();
+      final newest = owner.keyring.keys().subkeys.last.fingerprint;
+      owner.deleteSecrets();
+      owner.keyring.gpg(['--import', '${after.path}/quantus-release-key-SECRET.asc']);
+
+      owner.ok(['extend']);
+      owner.ok(['ci-secret']);
+
+      final ci = GpgHome();
+      ci.gpg(['--import', (File('${ci.path}/secret.asc')..writeAsStringSync(owner.ghCalls.first.stdin)).path]);
+      final withSecret = ci.keys(secret: true).subkeys.where((s) => s.secretToken != '#');
+      expect(withSecret.map((s) => s.fingerprint), [newest]);
+      expect(owner.tmp.listSync(), isEmpty);
+    });
+  });
+
   group('revoke-subkey', () {
     test('revokes the subkey in the keyring and the repository', () {
       final owner = _Owner();
       owner.create();
-      owner.ok(['rotate']);
+      owner.rotate();
       final first = owner.keyring.keys().subkeys.first.fingerprint;
 
       owner.ok(['revoke-subkey', first]);
@@ -233,7 +321,7 @@ void main() {
     test('gives CI only the newest signing subkey, then its passphrase, and leaves no file behind', () {
       final owner = _Owner();
       owner.create();
-      owner.ok(['rotate']);
+      owner.rotate();
       final key = owner.keyring.keys();
 
       owner.ok(['ci-secret']);
@@ -270,7 +358,7 @@ void main() {
   test('after rotate and ci-secret, sign_desktop_release.sh signs with the new subkey', () {
     final owner = _Owner();
     owner.create();
-    owner.ok(['rotate']);
+    owner.rotate();
     owner.ok(['ci-secret']);
     final key = owner.keyring.keys();
     final folder = tempDir('release_files_');
