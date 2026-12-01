@@ -7,6 +7,7 @@ import 'package:wallet_core/providers/account_id_list_cache.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/controllers/unified_pagination_controller.dart';
 import 'package:wallet_core/providers/filtered_all_transactions_provider.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
 /// Null for encrypted accounts: their history is rebuilt whole from the
@@ -57,9 +58,15 @@ final activeAccountTransactionsProvider = Provider.family<AsyncValue<CombinedTra
       }
       final account = activeAccount.account;
       if (isEncryptedAccount(account)) {
-        return ref
-            .watch(encryptedHistoryProvider((account as Account).walletIndex))
-            .whenData((history) => CombinedTransactionsList.empty.copyWith(otherTransfers: history));
+        final walletIndex = (account as Account).walletIndex;
+        final sends = ref.watch(pendingEncryptedSendsProvider);
+        return ref.watch(encryptedHistoryProvider(walletIndex)).whenData((history) {
+          final activity = encryptedActivityOf(walletIndex, history, sends);
+          return CombinedTransactionsList.empty.copyWith(
+            pendingTransactions: activity.pending,
+            otherTransfers: activity.settled,
+          );
+        });
       }
       final params = activeAccountFilteredParams(activeAccount, filter)!;
       return ref.watch(filteredTransactionsProviderFamily(params));

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/utils/recipient_rememberer.dart';
 
@@ -125,6 +126,24 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
     _service = service;
     final rememberRecipient = recipientRememberer(ref.read);
 
+    // The send is in its account's activity from now until the history holds
+    // it. Its row follows the operation even past this controller's end.
+    final rows = ref.read(pendingEncryptedSendsProvider.notifier);
+    final row = rows.add(
+      walletIndex: walletIndex,
+      accountId: account.accountId,
+      recipient: recipientAddress,
+      amount: amount,
+      fee: plan.feeToken,
+    );
+    final submitted = <String>[];
+
+    /// Ends the row with what the first [count] batches paid.
+    void endRowAfter(int count, List<String> txHashes) {
+      final (paid, fee) = _paidBy(plan, count);
+      rows.end(row, txHashes: txHashes, amount: paid, fee: fee);
+    }
+
     try {
       // The plan pays exactly its own amountToken — refuse to prove a plan
       // that doesn't match the amount the user confirmed at review.
@@ -139,6 +158,7 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
       final fresh = await _recentState(walletIndex);
       if (_stopRequested) throw const ClaimCancelled();
       if (!fresh.canSpend(plan)) {
+        endRowAfter(0, const []);
         if (!ref.mounted) return;
         state = state.copyWith(phase: EncryptedSendPhase.planStale);
         return;
@@ -151,6 +171,8 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
         circuitBinsDir: circuitDir,
         isCancelled: () => _stopRequested,
         onTransactionSubmitted: (txHash) {
+          submitted.add(txHash);
+          rows.handedOver(row, txHash);
           if (!ref.mounted) return;
           state = state.copyWith(txHashes: [...state.txHashes, txHash]);
         },
@@ -163,6 +185,11 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
         },
       );
 
+      if (result.cancelled) {
+        endRowAfter(result.txHashes.length, result.txHashes);
+      } else {
+        rows.end(row, txHashes: result.txHashes, amount: amount, fee: plan.feeToken);
+      }
       if (!ref.mounted) return;
       ref.invalidate(encryptedStateProvider(walletIndex));
       if (result.cancelled) {
@@ -180,15 +207,31 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
       state = state.copyWith(phase: EncryptedSendPhase.succeeded, txHashes: result.txHashes);
     } on ClaimCancelled {
       // Nothing was submitted.
+      endRowAfter(submitted.length, submitted);
       if (!ref.mounted) return;
       ref.invalidate(encryptedStateProvider(walletIndex));
       state = state.copyWith(phase: EncryptedSendPhase.cancelled);
     } catch (e) {
       quantusPrint('[EncryptedSend] Send failed: $e');
+      // Some batches may have paid out before the failure.
+      endRowAfter(submitted.length, submitted);
       if (!ref.mounted) return;
       ref.invalidate(encryptedStateProvider(walletIndex));
       state = state.copyWith(phase: EncryptedSendPhase.failed, errorMessage: e.toString());
     }
+  }
+
+  /// What the first [count] batches of [plan] pay the recipient, and the fee
+  /// they cost: their inputs less what they pay and return as change.
+  static (BigInt, BigInt) _paidBy(WormholeSpendPlan plan, int count) {
+    if (count > plan.batches.length) {
+      throw StateError('$count transactions were handed over for a plan of ${plan.batches.length} batches');
+    }
+    final assignments = plan.batches.take(count).expand((batch) => batch);
+    final paid = wormholeTokenFromScaled(assignments.fold(0, (sum, a) => sum + a.recipientScaled));
+    final change = wormholeTokenFromScaled(assignments.fold(0, (sum, a) => sum + a.changeScaled));
+    final inputs = assignments.fold(BigInt.zero, (sum, a) => sum + a.utxo.amount);
+    return (paid, inputs - paid - change);
   }
 
   /// The provider's snapshot when it is younger than [maxStateAge], the

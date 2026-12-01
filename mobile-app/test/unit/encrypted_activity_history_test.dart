@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_account_transactions_provider.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
 import '../fakes.dart';
@@ -58,5 +59,36 @@ void main() {
     expect(rows.single.to, account.accountId);
     expect(rows.single.amount, received.amount);
     expect(container.read(activeAccountPaginationProvider(TransactionFilter.all)), isNull);
+  });
+
+  test('an encrypted account lists its send on its way as pending, next to its history', () async {
+    final settings = FakeSettingsService(activeAccount: RegularAccount(account));
+    final container = ProviderContainer(
+      overrides: [
+        settingsServiceProvider.overrideWithValue(settings),
+        activeAccountProvider.overrideWith((ref) => ActiveAccountNotifier(settings)),
+        encryptedStateProvider.overrideWith((ref, walletIndex) async => state),
+      ],
+    );
+    addTearDown(container.dispose);
+    final id = container
+        .read(pendingEncryptedSendsProvider.notifier)
+        .add(
+          walletIndex: account.walletIndex,
+          accountId: account.accountId,
+          recipient: 'qzrecipient',
+          amount: BigInt.one,
+          fee: BigInt.zero,
+        );
+    final sub = container.listen(activeAccountTransactionsProvider(TransactionFilter.all), (_, _) {});
+
+    while (!sub.read().hasValue) {
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    final listed = sub.read().requireValue;
+    expect(listed.pendingTransactions.map((e) => e.id), [id]);
+    expect(listed.pendingTransactions.single.from, account.accountId);
+    expect(listed.otherTransfers.map((e) => e.id), ['r1']);
   });
 }

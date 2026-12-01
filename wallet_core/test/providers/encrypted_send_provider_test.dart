@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
+import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/wallet_session.dart';
 
@@ -129,6 +130,10 @@ void main() {
   final amount = wormholeTokenFromScaled(400);
   final utxos = [_utxo(1000)];
   final plan = selectWormholeInputs(utxos: utxos, amountToken: amount);
+  // Ten small deposits: a send of most of them is proved in two batches.
+  final smallUtxos = [for (var scaled = 101; scaled <= 110; scaled++) _utxo(scaled)];
+  final twoBatchAmount = wormholeTokenFromScaled(900);
+  final twoBatchPlan = selectWormholeInputs(utxos: smallUtxos, amountToken: twoBatchAmount);
   late Directory tempDir;
   late _FakeEncryptedAccountService service;
 
@@ -173,6 +178,10 @@ void main() {
   Future<void> start(ProviderContainer container) => container
       .read(encryptedSendControllerProvider.notifier)
       .start(account: account, plan: plan, amount: amount, recipientAddress: _recipient);
+
+  Future<void> startTwoBatches(ProviderContainer container) => container
+      .read(encryptedSendControllerProvider.notifier)
+      .start(account: account, plan: twoBatchPlan, amount: twoBatchAmount, recipientAddress: _recipient);
 
   Future<void> cancel(ProviderContainer container) => container.read(encryptedSendControllerProvider.notifier).cancel();
 
@@ -324,13 +333,13 @@ void main() {
   });
 
   test('a send that fails after some transactions keeps the hashes of those', () async {
-    final container = await containerWith([Future.value(_state(utxos))]);
+    final container = await containerWith([Future.value(_state(smallUtxos))]);
     final send = container.listen(encryptedSendControllerProvider, (_, _) {});
     service
       ..submitsAtOnce = const ['0xfirst', '0xsecond']
       ..failsWith = StateError('2/3 batches were submitted and paid out before this failure');
 
-    await start(container);
+    await startTwoBatches(container);
 
     expect(send.read().phase, EncryptedSendPhase.failed);
     expect(send.read().txHashes, ['0xfirst', '0xsecond']);
@@ -351,5 +360,174 @@ void main() {
     expect(service.cancels, 1);
     expect(service.sentPlans, [plan]);
     expect(send.read().phase, EncryptedSendPhase.cancelled);
+  });
+
+  group("its row in the account's activity", () {
+    List<PendingEncryptedSend> rows(ProviderContainer container) => container.read(pendingEncryptedSendsProvider);
+
+    /// What the first [count] batches of [sent] pay the recipient, and the
+    /// fee they cost: their inputs less what they pay and return as change.
+    (BigInt, BigInt) paidBy(WormholeSpendPlan sent, int count) {
+      final assignments = sent.batches.take(count).expand((batch) => batch).toList();
+      final paid = wormholeTokenFromScaled(assignments.fold(0, (sum, a) => sum + a.recipientScaled));
+      final change = wormholeTokenFromScaled(assignments.fold(0, (sum, a) => sum + a.changeScaled));
+      final inputs = assignments.fold(BigInt.zero, (sum, a) => sum + a.utxo.amount);
+      return (paid, inputs - paid - change);
+    }
+
+    test('the two-batch plan of these tests has two batches', () {
+      expect(twoBatchPlan.batches, hasLength(2));
+    });
+
+    test('a send is listed as soon as it starts, from the Encrypted account, before anything is handed over', () async {
+      service.startup = Completer<void>();
+      final container = await containerWith([Future.value(_state(utxos))]);
+      container.listen(encryptedSendControllerProvider, (_, _) {});
+
+      final finished = start(container);
+      await service.reachedStartup.future;
+
+      final row = rows(container).single;
+      expect(row.walletIndex, account.walletIndex);
+      expect(row.event.from, account.accountId);
+      expect(row.event.to, _recipient);
+      expect(row.event.amount, amount);
+      expect(row.event.fee, plan.feeToken);
+      expect(row.event.extrinsicHash, isNull);
+      expect(row.event.transactionState, isNot(TransactionState.failed));
+      expect(row.txHashes, isEmpty);
+      expect(row.hasEnded, isFalse);
+
+      service.startup!.complete();
+      await finished;
+    });
+
+    test('each transaction handed over is added to the row, which goes by the latest', () async {
+      final container = await containerWith([Future.value(_state(smallUtxos))]);
+      container.listen(encryptedSendControllerProvider, (_, _) {});
+      service
+        ..submitsAtOnce = const ['0xfirst', '0xsecond']
+        ..runsUntilCancelled = true;
+
+      final finished = startTwoBatches(container);
+      await service.started.future;
+      await pumpEventQueue();
+
+      final row = rows(container).single;
+      expect(row.txHashes, ['0xfirst', '0xsecond']);
+      expect(row.event.extrinsicHash, '0xsecond');
+      expect(row.hasEnded, isFalse);
+
+      await cancel(container);
+      await finished;
+    });
+
+    test('a finished send stays listed, ended, with every transaction it handed over', () async {
+      final container = await containerWith([Future.value(_state(utxos))]);
+      container.listen(encryptedSendControllerProvider, (_, _) {});
+      service.txHashes = const ['0xonly'];
+
+      await start(container);
+
+      final row = rows(container).single;
+      expect(row.hasEnded, isTrue);
+      expect(row.txHashes, ['0xonly']);
+      expect(row.event.extrinsicHash, '0xonly');
+      expect(row.event.amount, amount);
+      expect(row.event.fee, plan.feeToken);
+    });
+
+    test('a send cancelled before anything was handed over is no longer listed', () async {
+      final refresh = Completer<EncryptedAccountState>();
+      final container = await containerWith([Future.value(oldSnapshot()), refresh.future]);
+      container.listen(encryptedSendControllerProvider, (_, _) {});
+
+      final finished = start(container);
+      await pumpEventQueue();
+      expect(rows(container), hasLength(1));
+      await cancel(container);
+      refresh.complete(_state(utxos));
+      await finished;
+
+      expect(rows(container), isEmpty);
+    });
+
+    test('a send whose plan turned stale is no longer listed', () async {
+      final container = await containerWith([
+        Future.value(oldSnapshot()),
+        Future.value(_state([_utxo(900)])),
+      ]);
+      final send = container.listen(encryptedSendControllerProvider, (_, _) {});
+
+      await start(container);
+
+      expect(send.read().phase, EncryptedSendPhase.planStale);
+      expect(rows(container), isEmpty);
+    });
+
+    test('a send that fails before anything was handed over is no longer listed', () async {
+      final container = await containerWith([Future.value(_state(utxos))]);
+      final send = container.listen(encryptedSendControllerProvider, (_, _) {});
+      service.failsWith = StateError('the proof could not be built');
+
+      await start(container);
+
+      expect(send.read().phase, EncryptedSendPhase.failed);
+      expect(rows(container), isEmpty);
+    });
+
+    test('a send cancelled after some batches stays listed with what those paid', () async {
+      final container = await containerWith([Future.value(_state(smallUtxos))]);
+      container.listen(encryptedSendControllerProvider, (_, _) {});
+      service
+        ..submitsAtOnce = const ['0xfirst']
+        ..txHashes = const ['0xfirst']
+        ..endsCancelled = true;
+
+      await startTwoBatches(container);
+
+      final row = rows(container).single;
+      final (paid, fee) = paidBy(twoBatchPlan, 1);
+      expect(paid, lessThan(twoBatchAmount));
+      expect(row.hasEnded, isTrue);
+      expect(row.txHashes, ['0xfirst']);
+      expect(row.event.amount, paid);
+      expect(row.event.fee, fee);
+    });
+
+    test('a send that fails after some batches stays listed with what those paid', () async {
+      final container = await containerWith([Future.value(_state(smallUtxos))]);
+      container.listen(encryptedSendControllerProvider, (_, _) {});
+      service
+        ..submitsAtOnce = const ['0xfirst']
+        ..failsWith = StateError('1/2 batches were submitted and paid out before this failure');
+
+      await startTwoBatches(container);
+
+      final row = rows(container).single;
+      final (paid, fee) = paidBy(twoBatchPlan, 1);
+      expect(row.hasEnded, isTrue);
+      expect(row.txHashes, ['0xfirst']);
+      expect(row.event.amount, paid);
+      expect(row.event.fee, fee);
+    });
+
+    test('a send that ends after a wallet reset lists nothing again', () async {
+      service
+        ..startup = Completer<void>()
+        ..submitsAtOnce = const ['0xonly']
+        ..txHashes = const ['0xonly'];
+      final container = await containerWith([Future.value(_state(utxos))]);
+      container.listen(encryptedSendControllerProvider, (_, _) {});
+
+      final finished = start(container);
+      await service.reachedStartup.future;
+      // What a wallet reset does to the list.
+      container.invalidate(pendingEncryptedSendsProvider);
+      service.startup!.complete();
+      await finished;
+
+      expect(rows(container), isEmpty);
+    });
   });
 }
