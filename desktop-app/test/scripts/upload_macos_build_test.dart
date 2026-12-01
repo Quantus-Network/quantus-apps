@@ -15,7 +15,8 @@ const _xcodebuildFails = '#!/bin/sh\necho "archive failed" >&2\nexit 65\n';
 const _flutter = r'''#!/bin/sh
 echo "flutter $*" >> "$LOG/flutter.log"
 ''';
-// Writes each call to gh.log; `pr list` answers with open-pr, if there is one.
+// Writes each call to gh.log; `pr list` answers with open-pr, if there is one:
+// the open pull request's url and title, a tab apart, as the script asks for.
 const _gh = r'''#!/bin/sh
 echo "gh $*" >> "$LOG/gh.log"
 if [ "$1 $2" = "pr list" ] && [ -f "$LOG/open-pr" ]; then cat "$LOG/open-pr"; fi
@@ -58,6 +59,9 @@ void main() {
   List<String> ghCalls() => calls('gh');
 
   String configCall() => calls('flutter').singleWhere((call) => call.startsWith('flutter build macos'));
+
+  void openPr(String title) =>
+      File('$log/open-pr').writeAsStringSync('https://github.com/example/repo/pull/7\t$title\n');
 
   List<String> labelCalls() => ghCalls().where((call) => call.contains('desktop-release')).toList();
 
@@ -175,13 +179,33 @@ void main() {
 
     test('without flags labels the open pull request of the branch desktop-release', () {
       git(['switch', '-q', '-c', 'some-branch']);
-      File('$log/open-pr').writeAsStringSync('https://github.com/example/repo/pull/7\n');
+      openPr('Desktop: something');
 
       final result = upload([]);
 
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
       expect(ghCalls().where((call) => call.startsWith('gh pr create')), isEmpty);
       expect(ghCalls(), contains('gh pr edit https://github.com/example/repo/pull/7 --add-label desktop-release'));
+    });
+
+    test("renames the branch's open pull request it made to the new version", () {
+      git(['switch', '-q', '-c', 'release/desktop-v0.1.0+1']);
+      openPr('Desktop: version 0.1.0+1');
+
+      final result = upload([]);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(ghCalls(), contains('gh pr edit https://github.com/example/repo/pull/7 --title Desktop: version 0.1.0+2'));
+    });
+
+    test("keeps the title of the branch's open pull request it did not make", () {
+      git(['switch', '-q', '-c', 'some-branch']);
+      openPr('Desktop: a feature');
+
+      final result = upload([]);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(ghCalls().where((call) => call.contains('--title')), isEmpty);
     });
 
     test('--no-release opens the pull request without the label', () {

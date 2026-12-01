@@ -175,8 +175,12 @@ git push --atomic -u origin "$RELEASE_BRANCH" "refs/tags/$TAG" \
   || fail "The push failed. Run 'git push --atomic -u origin $RELEASE_BRANCH refs/tags/$TAG', then upload $PKG in Transporter."
 
 if [ "$OPEN_PR" = true ]; then
-  PR=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url --jq '.[0].url // empty') \
+  # The open pull request's url and title, a tab apart; nothing without one.
+  PR_ROW=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url,title --jq '.[0] // empty | [.url, .title] | @tsv') \
     || fail "Could not look up the pull request of $RELEASE_BRANCH. Open one yourself, then upload $PKG in Transporter."
+  PR=""
+  PR_TITLE=""
+  [ -z "$PR_ROW" ] || IFS=$'\t' read -r PR PR_TITLE <<< "$PR_ROW"
   LABEL_ARGS=()
   [ "$RELEASE" = true ] && LABEL_ARGS=(--label desktop-release)
   if [ -n "$PR" ]; then
@@ -184,6 +188,11 @@ if [ "$OPEN_PR" = true ]; then
     if [ "$RELEASE" = true ]; then
       gh pr edit "$PR" --add-label desktop-release \
         || fail "Could not label $PR desktop-release. Label it yourself, then upload $PKG in Transporter."
+    fi
+    # A title this script gave names the version it uploaded; keep it current.
+    if [[ "$PR_TITLE" =~ ^Desktop:\ version\ [0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] && [ "$PR_TITLE" != "Desktop: version $VERSION" ]; then
+      gh pr edit "$PR" --title "Desktop: version $VERSION" \
+        || fail "Could not rename $PR to 'Desktop: version $VERSION'. Rename it yourself, then upload $PKG in Transporter."
     fi
   else
     gh pr create --base main --head "$RELEASE_BRANCH" --reviewer n13 "${LABEL_ARGS[@]+"${LABEL_ARGS[@]}"}" \

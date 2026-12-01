@@ -32,27 +32,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # The title is the one upload_macos_build.sh gives: "Desktop: version X.Y.Z+N".
-      - name: Find the tag from the pull request title
+      # The pull request's last commit, which upload_macos_build.sh tagged
+      # desktop-v<version> when it uploaded it: the TestFlight build the DMG is
+      # for. Not its title, which another upload or a person may have left
+      # behind.
+      - name: Find the tag of the pull request's last commit
         id: tag
         env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          VERSION=$(printf '%s' "$PR_TITLE" | sed -n -E 's/^Desktop: version ([0-9]+\.[0-9]+\.[0-9]+\+[0-9]+)$/\1/p')
-          if [ -z "$VERSION" ]; then
-            echo "::error::The title \"$PR_TITLE\" is not \"Desktop: version X.Y.Z+N\"."
-            exit 1
-          fi
-          TAG="desktop-v$VERSION"
-          if ! git fetch --no-tags origin "refs/tags/$TAG:refs/tags/$TAG"; then
-            echo "::error::The tag $TAG is not on origin."
-            exit 1
-          fi
+          TAG=$(desktop-app/release_tag_of.sh "$HEAD_SHA")
           {
             echo "tag=$TAG"
-            echo "version=$VERSION"
-            echo "sha=$(git rev-parse "$TAG^{commit}")"
+            echo "version=${TAG#desktop-v}"
+            echo "sha=$HEAD_SHA"
           } >> "$GITHUB_OUTPUT"
 
   build:
