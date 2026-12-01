@@ -26,6 +26,21 @@ Map<String, String> _desktopEntry(File file) {
 }
 
 void main() {
+  // The jni package, which path_provider_android brings in, builds its JVM
+  // bridge on Linux whenever the build machine has a JDK, linked to libjvm.so.
+  // The desktop app never calls Java, and people's machines have no JVM, so
+  // the bridge must never be built, whatever the build machine has.
+  test('the Linux build never builds the JVM bridge of the jni package', () {
+    final cmake = File('linux/CMakeLists.txt').readAsStringSync();
+
+    expect(cmake, contains('set(CMAKE_DISABLE_FIND_PACKAGE_JNI TRUE)'));
+    expect(
+      cmake.indexOf('set(CMAKE_DISABLE_FIND_PACKAGE_JNI TRUE)'),
+      lessThan(cmake.indexOf('include(flutter/generated_plugins.cmake)')),
+      reason: 'it must be set before the plugins are added',
+    );
+  });
+
   // What the desktop's launcher shows, and how it finds the open window: both
   // GNOME and KDE match a window to the .desktop file named after its app ID.
   group('Linux .desktop file', () {
