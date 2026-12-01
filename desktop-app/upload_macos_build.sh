@@ -27,7 +27,9 @@
 ## request is labelled desktop-release, unless --no-release is given: merging
 ## it then builds the notarized DMG of the tagged commit in CI and drafts its
 ## GitHub Release (.github/workflows/publish_desktop_release.yml). A testnet
-## build is never labelled, as the DMG is always on mainnet.
+## build is never labelled, as the DMG is always on mainnet. On a branch that
+## already has an open pull request, even with --no-pr, the label is put on or
+## taken off to match the run.
 ##
 ## Signing is Xcode's, as for the phone: sign into Xcode (Settings › Accounts)
 ## with an Apple account on team 8BRRAHLVW5 that may distribute, and Xcode
@@ -76,7 +78,7 @@ NOT_RELEASED=""
 if [ "$NETWORK" = "testnet" ]; then
   NOT_RELEASED="a testnet build; the DMG is always on mainnet"
 elif [ "$OPEN_PR" = false ]; then
-  NOT_RELEASED="--no-pr, so there is no pull request to label"
+  NOT_RELEASED="--no-pr"
 elif [ "$RELEASE" = false ]; then
   NOT_RELEASED="--no-release"
 fi
@@ -174,27 +176,35 @@ echo "Built $PKG: Quantus Wallet $VERSION, $NETWORK, commit $COMMIT, tagged $TAG
 git push --atomic -u origin "$RELEASE_BRANCH" "refs/tags/$TAG" \
   || fail "The push failed. Run 'git push --atomic -u origin $RELEASE_BRANCH refs/tags/$TAG', then upload $PKG in Transporter."
 
-if [ "$OPEN_PR" = true ]; then
-  # The open pull request's url and title, a tab apart; nothing without one.
-  PR_ROW=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url,title --jq '.[0] // empty | [.url, .title] | @tsv') \
-    || fail "Could not look up the pull request of $RELEASE_BRANCH. Open one yourself, then upload $PKG in Transporter."
+# A branch that was there before this run may have an open pull request, even
+# with --no-pr; its desktop-release label must say what this run says.
+if [ "$OPEN_PR" = true ] || [ "$RELEASE_BRANCH" = "$BRANCH" ]; then
+  # The open pull request's url, title and whether it is labelled
+  # desktop-release, a tab apart; nothing without one.
+  PR_ROW=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url,title,labels \
+    --jq '.[0] // empty | [.url, .title, (any(.labels[]; .name == "desktop-release") | tostring)] | @tsv') \
+    || fail "Could not look up the pull request of $RELEASE_BRANCH. See to it yourself (label desktop-release only to release the DMG), then upload $PKG in Transporter."
   PR=""
   PR_TITLE=""
-  [ -z "$PR_ROW" ] || IFS=$'\t' read -r PR PR_TITLE <<< "$PR_ROW"
-  LABEL_ARGS=()
-  [ "$RELEASE" = true ] && LABEL_ARGS=(--label desktop-release)
+  PR_LABELLED=false
+  [ -z "$PR_ROW" ] || IFS=$'\t' read -r PR PR_TITLE PR_LABELLED <<< "$PR_ROW"
   if [ -n "$PR" ]; then
     echo "The push updated the open pull request $PR"
-    if [ "$RELEASE" = true ]; then
+    if [ "$RELEASE" = true ] && [ "$PR_LABELLED" != true ]; then
       gh pr edit "$PR" --add-label desktop-release \
         || fail "Could not label $PR desktop-release. Label it yourself, then upload $PKG in Transporter."
+    elif [ "$RELEASE" = false ] && [ "$PR_LABELLED" = true ]; then
+      gh pr edit "$PR" --remove-label desktop-release \
+        || fail "Could not take the desktop-release label off $PR; merging it would release the DMG. Take it off yourself, then upload $PKG in Transporter."
     fi
     # A title this script gave names the version it uploaded; keep it current.
     if [[ "$PR_TITLE" =~ ^Desktop:\ version\ [0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] && [ "$PR_TITLE" != "Desktop: version $VERSION" ]; then
       gh pr edit "$PR" --title "Desktop: version $VERSION" \
         || fail "Could not rename $PR to 'Desktop: version $VERSION'. Rename it yourself, then upload $PKG in Transporter."
     fi
-  else
+  elif [ "$OPEN_PR" = true ]; then
+    LABEL_ARGS=()
+    [ "$RELEASE" = true ] && LABEL_ARGS=(--label desktop-release)
     gh pr create --base main --head "$RELEASE_BRANCH" --reviewer n13 "${LABEL_ARGS[@]+"${LABEL_ARGS[@]}"}" \
       --title "Desktop: version $VERSION" \
       --body "Raises the desktop app to $VERSION, the version of the $NETWORK build for TestFlight tagged \`$TAG\`." \

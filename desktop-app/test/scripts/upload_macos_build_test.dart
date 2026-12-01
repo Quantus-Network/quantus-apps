@@ -16,7 +16,8 @@ const _flutter = r'''#!/bin/sh
 echo "flutter $*" >> "$LOG/flutter.log"
 ''';
 // Writes each call to gh.log; `pr list` answers with open-pr, if there is one:
-// the open pull request's url and title, a tab apart, as the script asks for.
+// the open pull request's url, title and whether it is labelled
+// desktop-release, a tab apart, as the script asks for.
 const _gh = r'''#!/bin/sh
 echo "gh $*" >> "$LOG/gh.log"
 if [ "$1 $2" = "pr list" ] && [ -f "$LOG/open-pr" ]; then cat "$LOG/open-pr"; fi
@@ -60,10 +61,15 @@ void main() {
 
   String configCall() => calls('flutter').singleWhere((call) => call.startsWith('flutter build macos'));
 
-  void openPr(String title) =>
-      File('$log/open-pr').writeAsStringSync('https://github.com/example/repo/pull/7\t$title\n');
+  void openPr(String title, {bool labelled = false}) =>
+      File('$log/open-pr').writeAsStringSync('https://github.com/example/repo/pull/7\t$title\t$labelled\n');
 
-  List<String> labelCalls() => ghCalls().where((call) => call.contains('desktop-release')).toList();
+  const removeLabel = 'gh pr edit https://github.com/example/repo/pull/7 --remove-label desktop-release';
+
+  /// The calls that put the desktop-release label on a pull request.
+  List<String> labelCalls() => ghCalls()
+      .where((call) => call.contains('--label desktop-release') || call.contains('--add-label desktop-release'))
+      .toList();
 
   void rejectCommits() =>
       writeExecutable('$repo/.git/hooks/pre-commit', '#!/bin/sh\necho "hook rejects" >&2\nexit 1\n');
@@ -232,6 +238,29 @@ void main() {
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
       expect(ghCalls(), isEmpty);
       expect(result.stdout, contains('not labelled desktop-release'));
+    });
+
+    for (final optOut in ['--no-release', '--testnet', '--no-pr']) {
+      test('$optOut takes the label off the open pull request of the branch', () {
+        git(['switch', '-q', '-c', 'some-branch']);
+        openPr('Desktop: a feature', labelled: true);
+
+        final result = upload([optOut]);
+
+        expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+        expect(ghCalls(), contains(removeLabel));
+        expect(ghCalls().where((call) => call.contains('--add-label') || call.startsWith('gh pr create')), isEmpty);
+      });
+    }
+
+    test('without flags keeps the label on an open pull request that has it', () {
+      git(['switch', '-q', '-c', 'some-branch']);
+      openPr('Desktop: a feature', labelled: true);
+
+      final result = upload([]);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(ghCalls(), isNot(contains(removeLabel)));
     });
 
     test('refuses --testnet with --mainnet, leaving the repository as it was', () {
