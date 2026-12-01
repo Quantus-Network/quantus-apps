@@ -15,8 +15,10 @@ import 'package:wallet_core/utils/account_actions.dart';
 /// With [useNativeMenuBar] (macOS) they include the items the system supplies
 /// (Hide, Quit, full screen, the Window menu). Elsewhere those items are left
 /// out. About opens the app's own About sheet: from the app menu on macOS, at
-/// the end of the Help menu elsewhere. The Help menu opens Help & Support and
-/// Quantus's pages, the last through [onOpenLink]. The items' keys are [shortcuts]; with none, as while a new
+/// the end of the Help menu elsewhere. On macOS Check for Updates… follows
+/// it when the app has its own updater ([onCheckForUpdates], the DMG build).
+/// The Help menu opens Help & Support and Quantus's pages, the last through
+/// [onOpenLink]. The items' keys are [shortcuts]; with none, as while a new
 /// shortcut is being recorded, no item has keys.
 ///
 /// An item whose `onSelected` is null is disabled. The items that open a sheet
@@ -76,6 +78,7 @@ List<PlatformMenu> buildAppMenus({
   required VoidCallback? onRefresh,
   required VoidCallback onCloseWindow,
   required ValueChanged<Uri> onOpenLink,
+  required VoidCallback? onCheckForUpdates,
 }) {
   SingleActivator? keysOf(AppCommand command) => shortcuts?[command]?.activator;
 
@@ -102,7 +105,11 @@ List<PlatformMenu> buildAppMenus({
       PlatformMenuItemGroup(members: [for (final type in types) PlatformProvidedMenuItem(type: type)]);
 
   final about = PlatformMenuItemGroup(
-    members: [PlatformMenuItem(label: l10n.desktopMenuAbout(appTitle), onSelected: opens(ShellSheet.about))],
+    members: [
+      PlatformMenuItem(label: l10n.desktopMenuAbout(appTitle), onSelected: opens(ShellSheet.about)),
+      if (onCheckForUpdates != null)
+        PlatformMenuItem(label: l10n.desktopMenuCheckForUpdates, onSelected: onCheckForUpdates),
+    ],
   );
 
   return [

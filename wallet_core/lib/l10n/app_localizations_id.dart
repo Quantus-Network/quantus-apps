@@ -3789,6 +3789,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopMenuWebsite => 'Situs Web Quantus';
 
   @override
+  String get desktopMenuCheckForUpdates => 'Periksa Pembaruan…';
+
+  @override
   String desktopMenuAbout(String app) {
     return 'Tentang $app';
   }
