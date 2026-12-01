@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantus_desktop_wallet/services/app_updates.dart';
 import 'package:quantus_desktop_wallet/bootstrap/app_bootstrap.dart';
 import 'package:quantus_desktop_wallet/providers/boot_intro_provider.dart';
 import 'package:quantus_desktop_wallet/providers/keystone_signing_providers.dart';
@@ -43,6 +44,7 @@ import 'package:wallet_core/services/telemetry.dart';
 import 'package:wallet_core/services/transaction_submission_service.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
+import 'services/fake_app_updates.dart';
 import 'services/fake_background_window.dart';
 import 'services/fake_mac_push.dart';
 import 'services/fake_notification_plugin.dart';
@@ -2309,6 +2311,7 @@ Future<void> pumpShell(
   FakeNetwork? network,
   FakeNotificationPlugin? notifications,
   FakeBackgroundWindow? backgroundWindow,
+  FakeAppUpdates? appUpdates,
   RecordingTelemetry? telemetry,
   bool settle = true,
   bool reduceMotion = true,
@@ -2333,6 +2336,8 @@ Future<void> pumpShell(
         // pushes, which registers nothing.
         macPushProvider.overrideWithValue(FakeMacPush(environmentOfBuild: null)),
         backgroundWindowProvider.overrideWithValue(backgroundWindow ?? FakeBackgroundWindow()),
+        // Never the Mac's own updater: none, unless a test gives one.
+        appUpdatesProvider.overrideWithValue(appUpdates ?? FakeAppUpdates()),
         // Never TelemetryDeck.
         desktopTelemetryProvider.overrideWithValue(telemetry ?? RecordingTelemetry()),
       ],

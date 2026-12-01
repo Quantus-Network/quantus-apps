@@ -7,8 +7,24 @@ import 'package:flutter_test/flutter_test.dart';
 // real. The script reads the sandbox setting with macOS's PlistBuddy.
 
 const _pubspec = 'name: some_app\nversion: 0.1.0+1\n';
-const _xcodebuildExports = '''#!/bin/sh
-while [ \$# -gt 0 ]; do [ "\$1" = -exportPath ] && mkdir -p "\$2" && touch "\$2/Quantus Wallet.pkg"; shift; done
+// Archives an app, with Sparkle in it when sparkle-in-archive exists, and
+// exports a package.
+const _xcodebuildExports = r'''#!/bin/sh
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -archivePath)
+      app="$2/Products/Applications/Quantus Wallet.app"
+      mkdir -p "$app/Contents/Frameworks"
+      if [ -f "$LOG/sparkle-in-archive" ]; then mkdir -p "$app/Contents/Frameworks/Sparkle.framework"; fi
+      ;;
+    -exportPath) mkdir -p "$2" && touch "$2/Quantus Wallet.pkg" ;;
+  esac
+  shift
+done
+''';
+// Writes each call to pod.log, with the folder and QUANTUS_SPARKLE.
+const _pod = r'''#!/bin/sh
+echo "pod $* in $(basename "$PWD") QUANTUS_SPARKLE=${QUANTUS_SPARKLE:-}" >> "$LOG/pod.log"
 ''';
 const _xcodebuildFails = '#!/bin/sh\necho "archive failed" >&2\nexit 65\n';
 // Writes each call to flutter.log.
@@ -92,6 +108,7 @@ void main() {
     writeExecutable('$bin/open', '#!/bin/sh\nexit 0\n');
     writeExecutable('$bin/flutter', _flutter);
     writeExecutable('$bin/gh', _gh);
+    writeExecutable('$bin/pod', _pod);
     writeExecutable('$bin/xcodebuild', _xcodebuildExports);
     env = {
       'PATH': '$bin:${Platform.environment['PATH']}',
@@ -261,6 +278,25 @@ void main() {
 
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
       expect(ghCalls(), isNot(contains(removeLabel)));
+    });
+
+    test('installs the pods without Sparkle before archiving', () {
+      final result = upload([]);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(calls('pod'), ['pod install in macos QUANTUS_SPARKLE=']);
+    });
+
+    test('fails when the archived app has Sparkle in it, leaving the repository as it was', () {
+      File('$log/sparkle-in-archive').writeAsStringSync('');
+      final before = state();
+
+      final result = upload([]);
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('Sparkle'));
+      expect(state(), before);
+      expect(ghCalls(), isEmpty);
     });
 
     test('refuses --testnet with --mainnet, leaving the repository as it was', () {

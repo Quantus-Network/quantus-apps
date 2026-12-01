@@ -16,6 +16,14 @@
 ## The App Store build signs automatically; for this build the script signs
 ## Runner manually with the profile, and puts the project back when it ends.
 ## The DMG is build/macos/dmg/Quantus-Wallet-<X.Y.Z>.dmg.
+##
+## Unlike the App Store build, it updates itself with Sparkle: the script adds
+## Sparkle to the pods (QUANTUS_SPARKLE=1, see macos/Podfile), its settings to
+## Info.plist and the sandbox exceptions its installer needs to the
+## entitlements, all for this build only. Sparkle reads the feed that
+## .github/workflows/publish_desktop_appcast.yml writes when a release is
+## published, and trusts only updates signed with the private key of
+## SPARKLE_PUBLIC_KEY.
 
 set -euo pipefail
 
@@ -25,6 +33,9 @@ BUNDLE_ID=com.quantus.desktop-wallet
 TEAM=8BRRAHLVW5
 APP_NAME="Quantus Wallet"
 PROJECT=macos/Runner.xcodeproj/project.pbxproj
+INFO_PLIST=macos/Runner/Info.plist
+SPARKLE_FEED=https://github.com/Quantus-Network/quantus-apps/releases/download/desktop-appcast/appcast.xml
+SPARKLE_PUBLIC_KEY=J+GqcMd7OpLTUWqjAWqhYuEOF7kUAQosFFAfZTOc/u8=
 ARCHIVE="build/macos/$APP_NAME.xcarchive"
 EXPORT=build/macos/developer-id
 DMG_DIR=build/macos/dmg
@@ -66,11 +77,12 @@ VERSION=$(sed -n -E 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' pubspec
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/build-macos-dmg.XXXXXX")
 DMG="$DMG_DIR/Quantus-Wallet-$VERSION.dmg"
-# On any end: the project as committed, no work files; on a failure also no
-# DMG, so one that is not notarized cannot be shipped by mistake.
+# On any end: the project and Info.plist as committed, no work files; on a
+# failure also no DMG, so one that is not notarized cannot be shipped by
+# mistake.
 clean_up() {
   local status=$?
-  git checkout -q HEAD -- "$PROJECT"
+  git checkout -q HEAD -- "$PROJECT" "$INFO_PLIST"
   rm -rf "$WORK"
   [ "$status" -eq 0 ] || rm -f "$DMG"
 }
@@ -109,9 +121,27 @@ rm -rf build/macos
 # DMG starts on mainnet.
 flutter build macos --release --config-only
 
+# With Sparkle; again after the step above, which may install the pods
+# without it.
+(cd macos && QUANTUS_SPARKLE=1 pod install)
+
+# Sparkle's settings: check once a day, and ask before installing. The
+# installer runs as a service of Sparkle's own, as a sandboxed app needs.
+for SETTING in "SUFeedURL string $SPARKLE_FEED" "SUPublicEDKey string $SPARKLE_PUBLIC_KEY" \
+  'SUEnableAutomaticChecks bool true' 'SUScheduledCheckInterval integer 86400' \
+  'SUAutomaticallyUpdate bool false' 'SUEnableInstallerLauncherService bool true'; do
+  /usr/libexec/PlistBuddy -c "Add :$SETTING" "$INFO_PLIST"
+done
+
 # The profile gives production push; the entitlements must say the same.
 cp macos/Runner/Release.entitlements "$WORK/DeveloperID.entitlements"
 /usr/libexec/PlistBuddy -c 'Set :com.apple.developer.aps-environment production' "$WORK/DeveloperID.entitlements"
+# Sparkle's installer service, which the sandbox would otherwise keep the app
+# from reaching.
+EXCEPTIONS=com.apple.security.temporary-exception.mach-lookup.global-name
+/usr/libexec/PlistBuddy -c "Add :$EXCEPTIONS array" \
+  -c "Add :$EXCEPTIONS: string $BUNDLE_ID-spks" -c "Add :$EXCEPTIONS: string $BUNDLE_ID-spki" \
+  "$WORK/DeveloperID.entitlements"
 
 # Runner only: a setting given to xcodebuild would reach the pods too, which
 # take no provisioning profile.
@@ -160,6 +190,7 @@ xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$EXPORT" -exportO
 APP="$EXPORT/$APP_NAME.app"
 [ -d "$APP" ] || fail "The export made no $APP."
 [ -f "$APP/Contents/embedded.provisionprofile" ] || fail "$APP has no provisioning profile; macOS would not launch it with push."
+[ -d "$APP/Contents/Frameworks/Sparkle.framework" ] || fail "$APP has no Sparkle; it could not update itself."
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 # macOS refuses a wrongly signed app only when it starts: start it once.

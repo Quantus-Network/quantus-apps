@@ -29,6 +29,7 @@
 		4A7E2C1D2F7A4B0C00C0FFEE /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 4A7E2C1D2F7A4B0B00C0FFEE /* AppIcon.icon */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		4A7E2C1D2F7A4B0200C0FFEE /* SensitiveClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A7E2C1D2F7A4B0100C0FFEE /* SensitiveClipboard.swift */; };
+		4A7E2C1D2F7A4B2200C0FFEE /* AppUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A7E2C1D2F7A4B2100C0FFEE /* AppUpdates.swift */; };
 		4A7E2C1D2F7A4B0400C0FFEE /* BackgroundStatusItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A7E2C1D2F7A4B0300C0FFEE /* BackgroundStatusItem.swift */; };
 		4A7E2C1D2F7A4B0600C0FFEE /* PushNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A7E2C1D2F7A4B0500C0FFEE /* PushNotifications.swift */; };
 		4A7E2C1D2F7A4B0800C0FFEE /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 4A7E2C1D2F7A4B0700C0FFEE /* Localizable.strings */; };
@@ -80,6 +81,7 @@
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
 		33CC11122044BFA00003C045 /* MainFlutterWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainFlutterWindow.swift; sourceTree = "<group>"; };
 		4A7E2C1D2F7A4B0100C0FFEE /* SensitiveClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensitiveClipboard.swift; sourceTree = "<group>"; };
+		4A7E2C1D2F7A4B2100C0FFEE /* AppUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdates.swift; sourceTree = "<group>"; };
 		4A7E2C1D2F7A4B0300C0FFEE /* BackgroundStatusItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundStatusItem.swift; sourceTree = "<group>"; };
 		4A7E2C1D2F7A4B0500C0FFEE /* PushNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotifications.swift; sourceTree = "<group>"; };
 		4A7E2C1D2F7A4B0900C0FFEE /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -195,6 +197,7 @@
 				33CC10F02044A3C60003C045 /* AppDelegate.swift */,
 				33CC11122044BFA00003C045 /* MainFlutterWindow.swift */,
 				4A7E2C1D2F7A4B0100C0FFEE /* SensitiveClipboard.swift */,
+				4A7E2C1D2F7A4B2100C0FFEE /* AppUpdates.swift */,
 				4A7E2C1D2F7A4B0300C0FFEE /* BackgroundStatusItem.swift */,
 				4A7E2C1D2F7A4B0500C0FFEE /* PushNotifications.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
@@ -468,6 +471,7 @@
 			files = (
 				33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */,
 				4A7E2C1D2F7A4B0200C0FFEE /* SensitiveClipboard.swift in Sources */,
+				4A7E2C1D2F7A4B2200C0FFEE /* AppUpdates.swift in Sources */,
 				4A7E2C1D2F7A4B0400C0FFEE /* BackgroundStatusItem.swift in Sources */,
 				4A7E2C1D2F7A4B0600C0FFEE /* PushNotifications.swift in Sources */,
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,

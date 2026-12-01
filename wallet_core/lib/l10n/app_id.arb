@@ -1065,6 +1065,7 @@
   "desktopMenuHelpSupport": "Bantuan & Dukungan…",
   "desktopMenuPrivacyPolicy": "Kebijakan Privasi",
   "desktopMenuWebsite": "Situs Web Quantus",
+  "desktopMenuCheckForUpdates": "Periksa Pembaruan…",
   "desktopMenuAbout": "Tentang {app}",
   "desktopSendRecentsCount": "Terbaru ({count})",
   "desktopActivityBatches": "Batch ({count})",

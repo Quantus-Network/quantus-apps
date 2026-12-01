@@ -3,9 +3,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 // build_macos_dmg.sh, run in a throwaway repository holding the real Xcode
-// project file and entitlements. flutter, xcodebuild, security, codesign,
-// hdiutil, xcrun and spctl are stand-ins on PATH that write each call to
-// calls.log; git, PlistBuddy, perl and plutil are real.
+// project file, Info.plist and entitlements. flutter, pod, xcodebuild,
+// security, codesign, hdiutil, xcrun and spctl are stand-ins on PATH that
+// write each call to calls.log; git, PlistBuddy, perl and plutil are real.
 
 const _uuid = '11111111-2222-3333-4444-555555555555';
 const _dmg = 'desktop-app/build/macos/dmg/Quantus-Wallet-0.1.0.dmg';
@@ -50,11 +50,15 @@ const _stubs = {
   'flutter': r'''#!/bin/sh
 echo "flutter $*" >> "$LOG/calls.log"
 ''',
+  'pod': r'''#!/bin/sh
+echo "pod $* in $(basename "$PWD") QUANTUS_SPARKLE=${QUANTUS_SPARKLE:-}" >> "$LOG/calls.log"
+''',
   'xcodebuild': r'''#!/bin/sh
 echo "xcodebuild $*" >> "$LOG/calls.log"
 case " $* " in
   *" archive "*)
     cp macos/Runner.xcodeproj/project.pbxproj "$LOG/archive.pbxproj"
+    cp macos/Runner/Info.plist "$LOG/archive-Info.plist"
     ent=$(sed -n 's/.*CODE_SIGN_ENTITLEMENTS = "\(.*\)";/\1/p' macos/Runner.xcodeproj/project.pbxproj | head -n 1)
     if [ -n "$ent" ]; then cp "$ent" "$LOG/archive.entitlements"; fi
     ;;
@@ -66,6 +70,7 @@ while [ $# -gt 0 ]; do
       app="$2/Quantus Wallet.app"
       mkdir -p "$app/Contents/MacOS"
       touch "$app/Contents/embedded.provisionprofile"
+      if [ ! -f "$LOG/no-sparkle" ]; then mkdir -p "$app/Contents/Frameworks/Sparkle.framework"; fi
       cp "$LOG/app" "$app/Contents/MacOS/Quantus Wallet"
       chmod +x "$app/Contents/MacOS/Quantus Wallet"
       ;;
@@ -159,11 +164,13 @@ void main() {
     return (result.stdout as String).trim();
   }
 
-  /// The commit and the changed tracked files, the project file's text included.
+  /// The commit and the changed tracked files, the project file's and
+  /// Info.plist's text included.
   Map<String, String> state() => {
     'head': gitOut(['rev-parse', 'HEAD']),
     'changes': gitOut(['status', '--porcelain', '--untracked-files=no']),
     'project': File('$repo/desktop-app/macos/Runner.xcodeproj/project.pbxproj').readAsStringSync(),
+    'infoPlist': File('$repo/desktop-app/macos/Runner/Info.plist').readAsStringSync(),
   };
 
   void expectRefusedBeforeBuilding(ProcessResult result) {
@@ -197,6 +204,7 @@ void main() {
     copyIn('build_macos_dmg.sh', 'desktop-app/build_macos_dmg.sh');
     copyIn('macos/Runner/Release.entitlements', 'desktop-app/macos/Runner/Release.entitlements');
     copyIn('macos/Runner.xcodeproj/project.pbxproj', 'desktop-app/macos/Runner.xcodeproj/project.pbxproj');
+    copyIn('macos/Runner/Info.plist', 'desktop-app/macos/Runner/Info.plist');
     Process.runSync('chmod', ['+x', '$repo/desktop-app/build_macos_dmg.sh']);
     File('$repo/desktop-app/pubspec.yaml').writeAsStringSync('name: some_app\nversion: 0.1.0+3\n');
     git(['add', '-A']);
@@ -331,6 +339,55 @@ void main() {
 
       expect(result.exitCode, isNot(0));
       expect(calls().where((call) => call.startsWith('xcrun stapler')), isEmpty);
+      expect(File('$repo/$_dmg').existsSync(), isFalse);
+    });
+
+    test('installs the pods with Sparkle after writing the Xcode settings and before archiving', () {
+      final result = build();
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      final all = calls();
+      final config = all.indexWhere((call) => call.startsWith('flutter build macos'));
+      final pods = all.indexWhere((call) => call.startsWith('pod install'));
+      final archive = all.indexWhere((call) => call.startsWith('xcodebuild ') && call.endsWith(' archive'));
+      expect(config < pods && pods < archive, isTrue, reason: all.join('\n'));
+      expect(all[pods], endsWith('in macos QUANTUS_SPARKLE=1'));
+    });
+
+    test("archives with Sparkle's settings in Info.plist", () {
+      final result = build();
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      final info = '$log/archive-Info.plist';
+      expect(
+        plistValue(info, 'SUFeedURL'),
+        'https://github.com/Quantus-Network/quantus-apps/releases/download/desktop-appcast/appcast.xml',
+      );
+      expect(plistValue(info, 'SUPublicEDKey'), 'J+GqcMd7OpLTUWqjAWqhYuEOF7kUAQosFFAfZTOc/u8=');
+      expect(plistValue(info, 'SUEnableAutomaticChecks'), 'true');
+      expect(plistValue(info, 'SUScheduledCheckInterval'), '86400');
+      expect(plistValue(info, 'SUAutomaticallyUpdate'), 'false');
+      expect(plistValue(info, 'SUEnableInstallerLauncherService'), 'true');
+    });
+
+    test("archives with the sandbox exceptions Sparkle's installer needs", () {
+      final result = build();
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      final entitlements = '$log/archive.entitlements';
+      expect(plistValue(entitlements, 'com.apple.security.app-sandbox'), 'true');
+      const exceptions = 'com.apple.security.temporary-exception.mach-lookup.global-name';
+      expect(plistValue(entitlements, '$exceptions:0'), 'com.quantus.desktop-wallet-spks');
+      expect(plistValue(entitlements, '$exceptions:1'), 'com.quantus.desktop-wallet-spki');
+    });
+
+    test('fails and makes no DMG when the exported app has no Sparkle', () {
+      File('$log/no-sparkle').writeAsStringSync('');
+
+      final result = build();
+
+      expect(result.exitCode, isNot(0));
+      expect(calls().where((call) => call.startsWith('hdiutil ')), isEmpty);
       expect(File('$repo/$_dmg').existsSync(), isFalse);
     });
 
