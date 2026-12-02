@@ -2,6 +2,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 
 extension HDWalletAccount on Account {
   Future<Keypair> getKeypair() async {
+    requireSupported();
     final path = derivationPath;
     final keyScheme = scheme;
     if (path == null || keyScheme == null) {

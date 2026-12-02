@@ -43,4 +43,23 @@ void main() {
     );
     expect(fee, _expectedPartialFee + lengthFeePerByte * BigInt.from(3));
   });
+
+  test('an account on an unknown scheme gets no cold signing payload', () async {
+    final account = Account.fromJson({
+      'walletIndex': 1,
+      'index': 0,
+      'name': 'Cold',
+      'accountId': 'future',
+      'accountType': 'keystone',
+      'scheme': 'future-scheme-1',
+    });
+    final call = const balances_pallet.Txs().transferAllowDeath(
+      dest: const multi_address.$MultiAddress().id(List<int>.filled(32, 2)),
+      value: _tenQuan,
+    );
+    await expectLater(
+      SubstrateService().getUnsignedTransactionPayload(account, call),
+      throwsA(isA<UnsupportedSchemeException>()),
+    );
+  });
 }

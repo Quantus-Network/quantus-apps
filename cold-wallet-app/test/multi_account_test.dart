@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -125,6 +127,23 @@ void main() {
 
       expect(decoded.mnemonic, mnemonic);
       expect(decoded.accounts.map((a) => a.derivationPath), contents.accounts.map((a) => a.derivationPath));
+    });
+
+    test('keeps an entry with an unknown scheme out of the accounts, and writes everything back in place', () {
+      final stored = <String, dynamic>{
+        'mnemonic': mnemonic,
+        'futureVaultField': 'kept',
+        'accounts': [
+          {'label': 'A', 'index': 0, 'scheme': 'ml-dsa-87'},
+          {'label': 'U', 'path': "m/44'/189189'/0'/0'/7'", 'scheme': 'future-scheme-1'},
+          {'label': 'B', 'index': 0, 'scheme': 'ml-dsa-65'},
+        ],
+      };
+      final decoded = VaultContents.decode(jsonEncode(stored));
+
+      expect(decoded.accounts.map((a) => a.label), ['A', 'B']);
+      expect(decoded.unsupportedAccounts.map((a) => a.label), ['U']);
+      expect(jsonDecode(decoded.encode()), stored);
     });
 
     test('reads a vault written before the account list as one account at index 0', () {

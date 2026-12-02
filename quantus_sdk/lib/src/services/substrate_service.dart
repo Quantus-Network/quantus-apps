@@ -347,6 +347,7 @@ class SubstrateService {
   }
 
   Future<UnsignedTransactionData> getUnsignedTransactionPayload(Account account, RuntimeCall call) async {
+    account.requireSupported();
     final accountIdBytes = crypto.ss58ToAccountId(s: account.accountId);
     final ctx = await _getSigningContext(account.accountId);
     final encodedCall = call.encode();

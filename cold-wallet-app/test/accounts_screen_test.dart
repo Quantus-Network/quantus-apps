@@ -16,12 +16,17 @@ import 'fakes/account_fixtures.dart';
 import 'package:quantus_cold_wallet/components/cold_button.dart';
 import 'package:quantus_cold_wallet/components/cold_dialog.dart';
 
-/// An unlocked wallet holding [accounts], backed by mocked secure storage.
-Future<ProviderContainer> walletWith(List<ColdAccount> accounts) async {
+/// An unlocked wallet holding [accounts], backed by mocked secure storage,
+/// with [unsupported] as the entries this build cannot use.
+Future<ProviderContainer> walletWith(
+  List<ColdAccount> accounts, {
+  List<UnsupportedColdAccount> unsupported = const [],
+}) async {
   FlutterSecureStorage.setMockInitialValues({});
   final container = ProviderContainer(
     overrides: [
       addressesProvider.overrideWith((ref) => {for (final a in ref.watch(accountsProvider)) fakeAddress(a): a}),
+      unsupportedAccountsProvider.overrideWithValue(unsupported),
     ],
   );
   addTearDown(container.dispose);
@@ -247,6 +252,41 @@ void main() {
       expect(find.text('Disconnect Account 1?'), findsNothing);
       expect(find.text('Disconnect account'), findsOneWidget);
       expect(container.read(accountsProvider), hasLength(1));
+    });
+
+    group('an entry this build cannot use', () {
+      final future = UnsupportedColdAccount(const {
+        'label': 'Future',
+        'path': "m/44'/189189'/0'/0'/7'",
+        'scheme': 'future-scheme-1',
+      });
+
+      Future<void> pumpWith(WidgetTester tester, List<ColdAccount> accounts) async {
+        final container = (await tester.runAsync(() => walletWith(accounts, unsupported: [future])))!;
+        await pumpWithWallet(tester, container, const AccountsScreen());
+      }
+
+      testWidgets('is listed after the accounts with the update text and no menu', (tester) async {
+        await pumpWith(tester, [one, two]);
+
+        expect(find.text('Future'), findsOneWidget);
+        expect(find.text('Update Quantus Cold to use this account'), findsOneWidget);
+        expect(find.byType(AccountAvatar), findsNWidgets(3));
+        expect(find.byType(KebabButton), findsNWidgets(2));
+        expect(tester.getTopLeft(find.text('Future')).dy, greaterThan(tester.getTopLeft(find.text('Account 2')).dy));
+
+        await tester.tap(find.text('Future'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ShowKeyScreen), findsNothing);
+      });
+
+      testWidgets('is listed when it is the only entry, with Add Account', (tester) async {
+        await pumpWith(tester, []);
+
+        expect(find.text('Future'), findsOneWidget);
+        expect(find.text('Update Quantus Cold to use this account'), findsOneWidget);
+        expect(find.widgetWithText(QuantusButton, 'Add Account'), findsOneWidget);
+      });
     });
 
     testWidgets('Add Account opens the add screen', (tester) async {

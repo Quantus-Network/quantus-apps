@@ -51,4 +51,157 @@ void main() {
       expect(sorted.map((a) => a.accountId), ['ml-dsa-87_0', 'ml-dsa-87_1', 'ml-dsa-65_0', 'k']);
     });
   });
+
+  group('tryFromStorageName', () {
+    test('null is ML-DSA-87, each known name is its scheme, an unknown name is null', () {
+      expect(DilithiumSchemeExtension.tryFromStorageName(null), DilithiumScheme.mlDsa87);
+      for (final scheme in DilithiumScheme.values) {
+        expect(DilithiumSchemeExtension.tryFromStorageName(scheme.storageName), scheme);
+      }
+      expect(DilithiumSchemeExtension.tryFromStorageName(_futureScheme), isNull);
+    });
+  });
+
+  group('Account with a scheme this build does not know', () {
+    const path = "m/44'/189189'/4'/0'/7'";
+    Map<String, dynamic> stored({bool withPath = true}) => {
+      'walletIndex': 1,
+      'index': 4,
+      'name': 'Account 5',
+      'accountId': 'future-id',
+      'accountType': 'local',
+      'scheme': _futureScheme,
+      if (withPath) 'derivationPath': path,
+    };
+
+    test('loads as unsupported with its address, name, index and stored path', () {
+      final account = Account.fromJson(stored());
+      expect(account.scheme, isNull);
+      expect(account.unsupportedScheme, _futureScheme);
+      expect(account.isSupported, isFalse);
+      expect(account.walletIndex, 1);
+      expect(account.index, 4);
+      expect(account.name, 'Account 5');
+      expect(account.accountId, 'future-id');
+      expect(account.accountType, AccountType.local);
+      expect(account.derivationPath, path);
+    });
+
+    test('loads without a stored path, with a null path', () {
+      final account = Account.fromJson(stored(withPath: false));
+      expect(account.unsupportedScheme, _futureScheme);
+      expect(account.derivationPath, isNull);
+    });
+
+    test('writes its scheme name and path back unchanged', () {
+      expect(Account.fromJson(stored()).toJson(), stored());
+    });
+
+    test('feeSizingScheme throws UnsupportedSchemeException', () {
+      expect(
+        () => Account.fromJson(stored()).feeSizingScheme,
+        throwsA(isA<UnsupportedSchemeException>().having((e) => e.scheme, 'scheme', _futureScheme)),
+      );
+    });
+
+    test('getKeypair throws UnsupportedSchemeException naming the account and the scheme', () async {
+      await expectLater(
+        Account.fromJson(stored()).getKeypair(),
+        throwsA(
+          isA<UnsupportedSchemeException>()
+              .having((e) => e.accountId, 'accountId', 'future-id')
+              .having((e) => e.scheme, 'scheme', _futureScheme),
+        ),
+      );
+    });
+  });
+
+  group('Account fields this build does not know', () {
+    test('round-trip for local, keystone and encrypted accounts and survive a rename', () {
+      final cases = <Map<String, dynamic>>[
+        {
+          'walletIndex': 0,
+          'index': 0,
+          'name': 'Local',
+          'accountId': 'l',
+          'accountType': 'local',
+          'scheme': 'ml-dsa-87',
+          'derivationPath': HdWalletService.pathForIndex(0, DilithiumScheme.mlDsa87),
+          'futureField': {'nested': 1},
+        },
+        {
+          'walletIndex': 1,
+          'index': 0,
+          'name': 'Keystone',
+          'accountId': 'k',
+          'accountType': 'keystone',
+          'futureField': 'x',
+        },
+        {
+          'walletIndex': 0,
+          'index': -1,
+          'name': 'Encrypted',
+          'accountId': 'e',
+          'accountType': 'encrypted',
+          'futureField': [1, 2],
+        },
+      ];
+      for (final json in cases) {
+        final account = Account.fromJson(json);
+        expect(account.toJson(), json, reason: json['name'] as String);
+        final renamed = account.copyWith(name: 'Renamed').toJson();
+        expect(renamed, {...json, 'name': 'Renamed'}, reason: json['name'] as String);
+      }
+    });
+
+    test('a known field wins over an unknown field with the same key on write', () {
+      const account = Account(
+        walletIndex: 0,
+        index: 0,
+        name: 'Real name',
+        accountId: 'id',
+        accountType: AccountType.keystone,
+        unknownFields: {'name': 'Stale name', 'futureField': true},
+      );
+      expect(account.toJson()['name'], 'Real name');
+      expect(account.toJson()['futureField'], isTrue);
+    });
+  });
+
+  group('A keyless account with a stored scheme', () {
+    test('a known scheme is kept in storage and not used', () {
+      final json = {
+        'walletIndex': 1,
+        'index': 0,
+        'name': 'Cold',
+        'accountId': 'k',
+        'accountType': 'keystone',
+        'scheme': 'ml-dsa-65',
+      };
+      final account = Account.fromJson(json);
+      expect(account.scheme, isNull);
+      expect(account.isSupported, isTrue);
+      expect(account.feeSizingScheme, DilithiumScheme.mlDsa87);
+      expect(account.toJson(), json);
+    });
+
+    test('an unknown scheme makes it unsupported and round-trips', () {
+      final json = {
+        'walletIndex': 1,
+        'index': 0,
+        'name': 'Cold',
+        'accountId': 'k',
+        'accountType': 'keystone',
+        'scheme': _futureScheme,
+      };
+      final account = Account.fromJson(json);
+      expect(account.isSupported, isFalse);
+      expect(account.unsupportedScheme, _futureScheme);
+      expect(account.toJson(), json);
+      expect(() => account.feeSizingScheme, throwsA(isA<UnsupportedSchemeException>()));
+    });
+  });
 }
+
+/// A scheme name no build knows yet.
+const _futureScheme = 'future-scheme-1';

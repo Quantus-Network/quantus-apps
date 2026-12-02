@@ -1340,4 +1340,96 @@ void main() {
       expect(await storedKeys(), isEmpty);
     });
   });
+
+  group('an account list with a scheme this build does not know', () {
+    const futureScheme = 'future-scheme-1';
+    final known = <String, dynamic>{
+      'walletIndex': 0,
+      'index': 0,
+      'name': 'Account 1',
+      'accountId': 'known',
+      'accountType': 'local',
+      'scheme': 'ml-dsa-87',
+      'derivationPath': HdWalletService.pathForIndex(0, DilithiumScheme.mlDsa87),
+    };
+    const unsupported = <String, dynamic>{
+      'walletIndex': 0,
+      'index': 0,
+      'name': 'Future',
+      'accountId': 'future',
+      'accountType': 'local',
+      'scheme': futureScheme,
+      'derivationPath': "m/44'/189189'/0'/0'/7'",
+      'futureField': {'kept': true},
+    };
+    const keystone = <String, dynamic>{
+      'walletIndex': 1,
+      'index': 0,
+      'name': 'Cold',
+      'accountId': 'cold',
+      'accountType': 'keystone',
+    };
+
+    late SettingsService settings;
+
+    Future<void> store(List<Map<String, dynamic>> accounts, {Map<String, dynamic>? active}) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('accounts_v5', jsonEncode(accounts));
+      if (active != null) {
+        await prefs.setString('active_display_account', jsonEncode({'type': 'regular', 'account': active}));
+      }
+      SettingsService().resetForTest();
+      settings = SettingsService();
+      await settings.initialize();
+    }
+
+    Future<Map<String, dynamic>?> storedEntry(String accountId) async {
+      final prefs = await SharedPreferences.getInstance();
+      final list = jsonDecode(prefs.getString('accounts_v5')!) as List<dynamic>;
+      return list.cast<Map<String, dynamic>>().where((a) => a['accountId'] == accountId).firstOrNull;
+    }
+
+    test('getAccounts returns every account', () async {
+      await store([known, unsupported, keystone]);
+      final accounts = await settings.getAccounts();
+      expect(accounts.map((a) => a.accountId), unorderedEquals(['known', 'future', 'cold']));
+    });
+
+    test('renaming another account keeps the unsupported entry as stored', () async {
+      await store([known, unsupported, keystone]);
+      final account = (await settings.getAccounts()).firstWhere((a) => a.accountId == 'known');
+      await settings.updateAccount(account.copyWith(name: 'Renamed'));
+      expect((await storedEntry('known'))!['name'], 'Renamed');
+      expect(await storedEntry('future'), unsupported);
+    });
+
+    test('adding an account keeps the unsupported entry as stored', () async {
+      await store([known, unsupported]);
+      await settings.addAccount(
+        Account(
+          walletIndex: 0,
+          index: 1,
+          name: 'Account 2',
+          accountId: 'added',
+          scheme: DilithiumScheme.mlDsa87,
+          derivationPath: HdWalletService.pathForIndex(1, DilithiumScheme.mlDsa87),
+        ),
+      );
+      expect(await storedEntry('added'), isNotNull);
+      expect(await storedEntry('future'), unsupported);
+    });
+
+    test('an unsupported active account loads', () async {
+      await store([known, unsupported], active: unsupported);
+      final active = await settings.getActiveRegularAccount();
+      expect(active?.accountId, 'future');
+      expect(active?.isSupported, isFalse);
+    });
+
+    test('the next free index of a known scheme ignores an unsupported account', () async {
+      await store([unsupported]);
+      expect(await settings.getNextFreeAccountIndex(0, scheme: DilithiumScheme.mlDsa87), 0);
+    });
+  });
 }

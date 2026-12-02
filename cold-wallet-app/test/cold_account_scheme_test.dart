@@ -40,4 +40,39 @@ void main() {
       expect(ColdAccount.schemeOfPath("m/44'/1'/2'"), isNull);
     });
   });
+
+  group('a vault entry with a scheme this build does not know', () {
+    const futureScheme = 'future-scheme-1';
+    const stored = <String, dynamic>{
+      'label': 'Future',
+      'path': "m/44'/189189'/0'/0'/7'",
+      'scheme': futureScheme,
+      'futureField': {'kept': true},
+    };
+
+    test('reads as unsupported with its label and scheme; a known or missing scheme reads as an account', () {
+      final entry = VaultAccount.fromJson(stored);
+      expect(entry, isA<UnsupportedColdAccount>());
+      expect(entry.label, 'Future');
+      expect((entry as UnsupportedColdAccount).scheme, futureScheme);
+
+      expect(VaultAccount.fromJson({'label': 'a', 'index': 0, 'scheme': 'ml-dsa-65'}), isA<ColdAccount>());
+      expect(VaultAccount.fromJson({'label': 'a', 'index': 0}), isA<ColdAccount>());
+    });
+
+    test('is written back exactly as stored', () {
+      expect(VaultAccount.fromJson(stored).toJson(), stored);
+    });
+  });
+
+  test("an account's unknown fields survive a rename, and the new label wins", () {
+    final stored = <String, dynamic>{
+      'label': 'Old',
+      'index': 2,
+      'scheme': 'ml-dsa-87',
+      'futureField': [1, 2],
+    };
+    final renamed = (VaultAccount.fromJson(stored) as ColdAccount).withLabel('New');
+    expect(renamed.toJson(), {...stored, 'label': 'New'});
+  });
 }

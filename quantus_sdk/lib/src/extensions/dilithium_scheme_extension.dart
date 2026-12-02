@@ -25,13 +25,12 @@ extension DilithiumSchemeExtension on DilithiumScheme {
     DilithiumScheme.mlDsa87 => 'ml-dsa-87',
   };
 
-  /// Accounts stored before the scheme was recorded are ML-DSA-87.
-  static DilithiumScheme fromStorageName(String? name) {
+  /// The scheme stored as [name], or null when this build does not know it (a
+  /// newer build wrote it). Accounts stored before the scheme was recorded are
+  /// ML-DSA-87.
+  static DilithiumScheme? tryFromStorageName(String? name) {
     if (name == null) return DilithiumScheme.mlDsa87;
-    return DilithiumScheme.values.firstWhere(
-      (s) => s.storageName == name,
-      orElse: () => throw FormatException('Unknown signature scheme: $name'),
-    );
+    return DilithiumScheme.values.where((s) => s.storageName == name).firstOrNull;
   }
 
   /// Bytes of `signature ++ publicKey`, the payload every signed extrinsic

@@ -52,6 +52,17 @@ void main() {
     expect(storage.data.containsKey(protectedKeyEntry), isFalse);
   }
 
+  test('migration keeps an entry and a top-level field this build does not know', () async {
+    await vault.writeVault(password: 'alpha', contents: vaultWithUnsupportedEntry(testAccounts));
+    final (_, controller) = await boot();
+
+    expect(await controller.migrateLegacy('alpha', protected: true), isTrue);
+
+    final stored = await storedVault(vault);
+    expect(stored['accounts'], [testAccounts.single.toJson(), unsupportedVaultEntry]);
+    expect(stored['futureVaultField'], 'kept');
+  });
+
   test('a password wallet starts in needsMigration', () async {
     await legacyVault();
     final (container, _) = await boot();

@@ -25,6 +25,10 @@ class WalletState {
   final String? mnemonic;
   final List<ColdAccount> accounts;
 
+  /// Vault entries a newer build stored with a scheme this build does not
+  /// know: listed, but they cannot be derived or used here.
+  final List<UnsupportedColdAccount> unsupportedAccounts;
+
   /// A device key entry exists, so the vault opens without a password.
   final bool biometricEnabled;
   final String? error;
@@ -33,6 +37,7 @@ class WalletState {
     required this.status,
     this.mnemonic,
     this.accounts = const [],
+    this.unsupportedAccounts = const [],
     this.biometricEnabled = false,
     this.error,
   });
@@ -41,14 +46,24 @@ class WalletState {
     WalletStatus? status,
     String? mnemonic,
     List<ColdAccount>? accounts,
+    List<UnsupportedColdAccount>? unsupportedAccounts,
     bool? biometricEnabled,
     String? error,
   }) => WalletState(
     status: status ?? this.status,
     mnemonic: mnemonic ?? this.mnemonic,
     accounts: accounts ?? this.accounts,
+    unsupportedAccounts: unsupportedAccounts ?? this.unsupportedAccounts,
     biometricEnabled: biometricEnabled ?? this.biometricEnabled,
     error: error,
+  );
+
+  /// [this] unlocked on [contents].
+  WalletState unlockedWith(VaultContents contents) => copyWith(
+    status: WalletStatus.unlocked,
+    mnemonic: contents.mnemonic,
+    accounts: contents.accounts,
+    unsupportedAccounts: contents.unsupportedAccounts,
   );
 }
 
@@ -73,6 +88,10 @@ class WalletController extends Notifier<WalletState> {
   final VaultService _vault = VaultService();
 
   List<int>? _keyBytes;
+
+  /// The opened vault's contents, held with [_keyBytes]: account changes are
+  /// written over them, so entries this build cannot use are kept.
+  VaultContents? _contents;
 
   VaultService get vault => _vault;
   ColdAuthService get auth => ref.read(coldAuthServiceProvider);
@@ -161,9 +180,10 @@ class WalletController extends Notifier<WalletState> {
     required List<ColdAccount> accounts,
     required bool protected,
   }) async {
+    final contents = VaultContents(mnemonic: mnemonic, accounts: accounts);
     final List<int> keyBytes;
     try {
-      keyBytes = await _writeVault(mnemonic, accounts);
+      keyBytes = await _writeVault(contents);
       await _vault.storeBiometricKey(keyBytes, protected: protected);
     } catch (e, st) {
       debugPrint('Create wallet failed, removing the vault: $e\n$st');
@@ -171,13 +191,14 @@ class WalletController extends Notifier<WalletState> {
       rethrow;
     }
     _keyBytes = keyBytes;
-    state = WalletState(status: WalletStatus.unlocked, mnemonic: mnemonic, accounts: accounts, biometricEnabled: true);
+    _contents = contents;
+    state = const WalletState(status: WalletStatus.unlocked, biometricEnabled: true).unlockedWith(contents);
   }
 
   /// Writes the vault under a fresh internal secret and returns its derived key.
-  Future<List<int>> _writeVault(String mnemonic, List<ColdAccount> accounts) async {
+  Future<List<int>> _writeVault(VaultContents contents) async {
     final secret = VaultService.randomSecret();
-    await _vault.createVault(mnemonic: mnemonic, password: secret, accounts: accounts);
+    await _vault.writeVault(password: secret, contents: contents);
     return (await _vault.unlockWithPassword(secret)).keyBytes;
   }
 
@@ -185,7 +206,8 @@ class WalletController extends Notifier<WalletState> {
     try {
       final result = await _vault.unlockWithPassword(password);
       _keyBytes = result.keyBytes;
-      state = state.copyWith(status: WalletStatus.unlocked, mnemonic: result.mnemonic, accounts: result.accounts);
+      _contents = result.contents;
+      state = state.unlockedWith(result.contents);
       return true;
     } catch (e) {
       debugPrint('Password unlock failed: $e');
@@ -236,7 +258,8 @@ class WalletController extends Notifier<WalletState> {
         return false;
       }
       _keyBytes = result.keyBytes;
-      state = state.copyWith(status: WalletStatus.unlocked, mnemonic: result.mnemonic, accounts: result.accounts);
+      _contents = result.contents;
+      state = state.unlockedWith(result.contents);
       return true;
     } on VaultAccessCancelled {
       state = state.copyWith(error: unlockCancelledError);
@@ -279,10 +302,11 @@ class WalletController extends Notifier<WalletState> {
     await _vault.backupVaultForMigration();
     var keyAttempted = false;
     try {
-      final keyBytes = await _writeVault(legacy.mnemonic, legacy.accounts);
+      final keyBytes = await _writeVault(legacy.contents);
       keyAttempted = true;
       await _vault.storeBiometricKey(keyBytes, protected: protected);
       _keyBytes = keyBytes;
+      _contents = legacy.contents;
     } catch (e, st) {
       debugPrint('Migration failed, restoring the password vault: $e\n$st');
       await _vault.restoreVaultBackupIfPresent();
@@ -290,12 +314,7 @@ class WalletController extends Notifier<WalletState> {
       rethrow;
     }
     await _vault.deleteVaultBackup();
-    state = WalletState(
-      status: WalletStatus.unlocked,
-      mnemonic: legacy.mnemonic,
-      accounts: legacy.accounts,
-      biometricEnabled: true,
-    );
+    state = const WalletState(status: WalletStatus.unlocked, biometricEnabled: true).unlockedWith(legacy.contents);
     return true;
   }
 
@@ -315,41 +334,51 @@ class WalletController extends Notifier<WalletState> {
   }
 
   /// Adds an account derived from the seed already in the vault.
-  Future<void> addAccount(ColdAccount account) => _saveAccounts([...state.accounts, account]);
+  Future<void> addAccount(ColdAccount account) => _saveEntries([..._openContents.entries, account]);
 
   Future<void> renameAccount(ColdAccount account, String label) {
     _requireHeld(account);
-    return _saveAccounts([for (final a in state.accounts) a.derivesSameKey(account) ? a.withLabel(label) : a]);
+    return _saveEntries([
+      for (final entry in _openContents.entries)
+        entry is ColdAccount && entry.derivesSameKey(account) ? entry.withLabel(label) : entry,
+    ]);
   }
 
   /// Drops [account] from the vault. The seed still derives it, so adding the
-  /// same derivation path again brings it back.
+  /// same derivation path again brings it back. The last account this build
+  /// can derive stays, whatever entries it cannot use remain.
   Future<void> removeAccount(ColdAccount account) {
     _requireHeld(account);
-    final accounts = state.accounts.where((a) => !a.derivesSameKey(account)).toList();
-    if (accounts.isEmpty) throw StateError('The last account cannot be removed');
-    return _saveAccounts(accounts);
+    final entries = [
+      for (final entry in _openContents.entries)
+        if (!(entry is ColdAccount && entry.derivesSameKey(account))) entry,
+    ];
+    if (!entries.any((entry) => entry is ColdAccount)) throw StateError('The last account cannot be removed');
+    return _saveEntries(entries);
   }
 
   void _requireHeld(ColdAccount account) {
     if (!state.accounts.any(account.derivesSameKey)) throw StateError('Account ${account.label} is not in this wallet');
   }
 
-  Future<void> _saveAccounts(List<ColdAccount> accounts) async {
-    final mnemonic = state.mnemonic;
-    final keyBytes = _keyBytes;
-    if (mnemonic == null || keyBytes == null) throw StateError('Wallet is locked');
+  VaultContents get _openContents => _contents ?? (throw StateError('Wallet is locked'));
 
-    await _vault.replaceContents(
-      keyBytes: keyBytes,
-      contents: VaultContents(mnemonic: mnemonic, accounts: accounts),
-    );
-    state = state.copyWith(accounts: accounts);
+  /// Stores [entries] as the vault's account list, over the contents it was
+  /// opened with.
+  Future<void> _saveEntries(List<VaultAccount> entries) async {
+    final keyBytes = _keyBytes;
+    if (keyBytes == null) throw StateError('Wallet is locked');
+    final contents = _openContents.withEntries(entries);
+
+    await _vault.replaceContents(keyBytes: keyBytes, contents: contents);
+    _contents = contents;
+    state = state.copyWith(accounts: contents.accounts, unsupportedAccounts: contents.unsupportedAccounts);
   }
 
   void lock() {
     if (state.status != WalletStatus.unlocked) return;
     _keyBytes = null;
+    _contents = null;
     state = WalletState(status: WalletStatus.locked, biometricEnabled: state.biometricEnabled);
   }
 
@@ -365,6 +394,7 @@ class WalletController extends Notifier<WalletState> {
   Future<void> wipe() async {
     await _vault.wipe();
     _keyBytes = null;
+    _contents = null;
     state = const WalletState(status: WalletStatus.needsSetup);
   }
 }
@@ -373,6 +403,11 @@ final walletControllerProvider = NotifierProvider<WalletController, WalletState>
 
 /// Every account, in the order they were added to the wallet.
 final accountsProvider = Provider<List<ColdAccount>>((ref) => ref.watch(walletControllerProvider).accounts);
+
+/// Vault entries this build cannot use, in vault order.
+final unsupportedAccountsProvider = Provider<List<UnsupportedColdAccount>>(
+  (ref) => ref.watch(walletControllerProvider).unsupportedAccounts,
+);
 
 /// Every account's address, resolved once per unlock so a scanned request can
 /// be matched to the account that must sign it. Addresses only — key pairs are

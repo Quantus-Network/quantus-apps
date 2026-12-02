@@ -26,23 +26,51 @@ enum PlainKeyKind { none, legacy, accepted }
 /// Decrypted result of a successful unlock: the vault contents plus the derived
 /// key bytes (so the caller can optionally persist them for biometric unlock).
 class UnlockResult {
-  final String mnemonic;
-  final List<ColdAccount> accounts;
+  final VaultContents contents;
   final List<int> keyBytes;
-  const UnlockResult({required this.mnemonic, required this.accounts, required this.keyBytes});
+  const UnlockResult({required this.contents, required this.keyBytes});
+
+  String get mnemonic => contents.mnemonic;
+  List<ColdAccount> get accounts => contents.accounts;
 }
 
 /// The vault plaintext. A v1 vault stored the bare mnemonic, so plaintext that
 /// is not JSON is read as a single account at index 0.
+///
+/// Entries and top-level fields this build does not understand, written by a
+/// newer build, are kept and written back in place.
 class VaultContents {
   final String mnemonic;
-  final List<ColdAccount> accounts;
 
-  const VaultContents({required this.mnemonic, required this.accounts});
+  /// Every stored account entry, in vault order.
+  final List<VaultAccount> entries;
+
+  /// Top-level stored fields this build does not read.
+  final Map<String, dynamic> unknownFields;
+
+  VaultContents({required this.mnemonic, required List<ColdAccount> accounts})
+    : entries = List.unmodifiable(accounts),
+      unknownFields = const {};
+
+  VaultContents._(this.mnemonic, List<VaultAccount> entries, Map<String, dynamic> unknownFields)
+    : entries = List.unmodifiable(entries),
+      unknownFields = Map.unmodifiable(unknownFields);
+
+  /// The accounts this build can derive, in vault order.
+  List<ColdAccount> get accounts => entries.whereType<ColdAccount>().toList();
+
+  /// The entries a newer build stored with a scheme this build does not know.
+  List<UnsupportedColdAccount> get unsupportedAccounts => entries.whereType<UnsupportedColdAccount>().toList();
+
+  /// These contents with [entries] as the account list.
+  VaultContents withEntries(List<VaultAccount> entries) => VaultContents._(mnemonic, entries, unknownFields);
+
+  static const _readFields = {'mnemonic', 'accounts'};
 
   String encode() => jsonEncode({
+    ...unknownFields,
     'mnemonic': mnemonic,
-    'accounts': [for (final a in accounts) a.toJson()],
+    'accounts': [for (final entry in entries) entry.toJson()],
   });
 
   factory VaultContents.decode(String plaintext) {
@@ -53,9 +81,13 @@ class VaultContents {
       );
     }
     final m = jsonDecode(plaintext) as Map<String, dynamic>;
-    return VaultContents(
-      mnemonic: m['mnemonic'] as String,
-      accounts: [for (final a in m['accounts'] as List) ColdAccount.fromJson(a as Map<String, dynamic>)],
+    return VaultContents._(
+      m['mnemonic'] as String,
+      [for (final a in m['accounts'] as List) VaultAccount.fromJson(a as Map<String, dynamic>)],
+      {
+        for (final entry in m.entries)
+          if (!_readFields.contains(entry.key)) entry.key: entry.value,
+      },
     );
   }
 }
@@ -201,17 +233,18 @@ class VaultService {
   /// Writes only the vault entry. A biometric key stored for a previous vault
   /// stays valid for that vault until the write lands, so callers own keeping
   /// the biometric entry consistent with the vault they committed.
-  Future<void> createVault({
-    required String mnemonic,
-    required String password,
-    required List<ColdAccount> accounts,
-  }) async {
+  Future<void> createVault({required String mnemonic, required String password, required List<ColdAccount> accounts}) =>
+      writeVault(
+        password: password,
+        contents: VaultContents(mnemonic: mnemonic, accounts: accounts),
+      );
+
+  /// [createVault] for contents read from a vault, so its unsupported entries
+  /// and unknown fields are written too.
+  Future<void> writeVault({required String password, required VaultContents contents}) async {
     final salt = _randomBytes(16);
     final key = await _deriveKey(password, salt);
-    final box = await _aead.encrypt(
-      utf8.encode(VaultContents(mnemonic: mnemonic, accounts: accounts).encode()),
-      secretKey: key,
-    );
+    final box = await _aead.encrypt(utf8.encode(contents.encode()), secretKey: key);
     final blob = jsonEncode({
       'v': 1,
       'salt': base64Encode(salt),
@@ -265,7 +298,7 @@ class VaultService {
     final v = await _readVault();
     final key = await _deriveKey(password, v.salt);
     final contents = VaultContents.decode(await _decrypt(v, key));
-    return UnlockResult(mnemonic: contents.mnemonic, accounts: contents.accounts, keyBytes: await key.extractBytes());
+    return UnlockResult(contents: contents, keyBytes: await key.extractBytes());
   }
 
   /// Keeps the derived key in the store [protected] selects, paired with the
@@ -317,7 +350,7 @@ class VaultService {
     final keyBytes = base64Decode(_decodeBioEntry(raw).key);
     try {
       final contents = VaultContents.decode(await _decrypt(await _readVault(), SecretKey(keyBytes)));
-      return UnlockResult(mnemonic: contents.mnemonic, accounts: contents.accounts, keyBytes: keyBytes);
+      return UnlockResult(contents: contents, keyBytes: keyBytes);
     } on SecretBoxAuthenticationError {
       // The key cannot authenticate this vault, so it belongs to a previous
       // one; drop it so the broken unlock option disappears.

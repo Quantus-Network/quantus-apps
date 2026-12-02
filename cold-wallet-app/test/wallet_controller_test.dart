@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:quantus_cold_wallet/models/cold_account.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/services/vault_service.dart';
 
@@ -38,6 +40,78 @@ void main() {
     await awaitInit(c);
     return (c, c.read(walletControllerProvider.notifier));
   }
+
+  group('a vault with an entry this build does not know', () {
+    final a = ColdAccount(label: 'A', index: 0, scheme: DilithiumScheme.mlDsa87);
+    final b = ColdAccount(label: 'B', index: 0, scheme: DilithiumScheme.mlDsa65);
+
+    /// A device-key wallet whose vault a newer build rewrote to
+    /// [A, unsupported, ...rest], then locked.
+    Future<void> newerVault(List<ColdAccount> accounts) async {
+      await createProtected();
+      controller.lock();
+      final keyBytes = (await vault.unlockWithBiometricKey()).keyBytes;
+      await vault.replaceContents(keyBytes: keyBytes, contents: vaultWithUnsupportedEntry(accounts));
+    }
+
+    List<String> storedLabels(Map<String, dynamic> stored) => [
+      for (final entry in stored['accounts'] as List) (entry as Map<String, dynamic>)['label'] as String,
+    ];
+
+    test('unlocks with the device key, listing only the accounts it can derive', () async {
+      await newerVault([a, b]);
+
+      expect(await controller.unlockWithBiometric(), isTrue);
+
+      expect(state().status, WalletStatus.unlocked);
+      expect(state().error, isNull);
+      expect(state().accounts.map((x) => x.label), ['A', 'B']);
+      expect(state().unsupportedAccounts.map((x) => x.label), ['Future']);
+    });
+
+    test('unlocks with a password', () async {
+      await vault.writeVault(password: 'alpha', contents: vaultWithUnsupportedEntry([a, b]));
+
+      expect(await controller.unlockWithPassword('alpha'), isTrue);
+      expect(state().unsupportedAccounts, hasLength(1));
+    });
+
+    test('keeps the entry in place as accounts are added, renamed and removed', () async {
+      await newerVault([a, b]);
+      await controller.unlockWithBiometric();
+      final c = ColdAccount(label: 'C', index: 1, scheme: DilithiumScheme.mlDsa87);
+
+      await controller.addAccount(c);
+      expect(storedLabels(await storedVault(vault)), ['A', 'Future', 'B', 'C']);
+
+      await controller.renameAccount(a, 'A2');
+      expect(storedLabels(await storedVault(vault)), ['A2', 'Future', 'B', 'C']);
+
+      await controller.removeAccount(a);
+      final stored = await storedVault(vault);
+      expect(storedLabels(stored), ['Future', 'B', 'C']);
+      expect((stored['accounts'] as List).first, unsupportedVaultEntry);
+      expect(state().accounts.map((x) => x.label), ['B', 'C']);
+      expect(state().unsupportedAccounts, hasLength(1));
+    });
+
+    test('keeps a top-level field it does not read', () async {
+      await newerVault([a]);
+      await controller.unlockWithBiometric();
+
+      await controller.addAccount(ColdAccount(label: 'C', index: 1, scheme: DilithiumScheme.mlDsa87));
+
+      expect((await storedVault(vault))['futureVaultField'], 'kept');
+    });
+
+    test('refuses to remove the last account it can derive', () async {
+      await newerVault([a]);
+      await controller.unlockWithBiometric();
+
+      expect(() => controller.removeAccount(a), throwsStateError);
+      expect(storedLabels(await storedVault(vault)), ['A', 'Future']);
+    });
+  });
 
   test('starts in needsSetup without a vault', () {
     expect(state().status, WalletStatus.needsSetup);
