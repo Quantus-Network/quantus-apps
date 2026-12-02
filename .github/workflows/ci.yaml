@@ -40,6 +40,9 @@ jobs:
         run: melos exec --concurrency=1 --scope="wallet_core" -- "flutter test"
       - name: Test Mobile App
         run: melos exec --concurrency=1 --scope="resonance_network_wallet" -- "flutter test"
+      # make_appcast_test.dart reads the Sparkle feed back with xmllint.
+      - name: Install xmllint
+        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
       - name: Test Desktop App
         run: melos exec --concurrency=1 --scope="quantus_desktop_wallet" -- "flutter test"
       - name: Test Desktop QR Camera
