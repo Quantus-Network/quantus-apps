@@ -142,6 +142,27 @@ void main() {
       expect(device.storage.hasWalletChecks, 1);
     });
 
+    testOnMac('a check for a wallet that fails at start is reported as an error, once', (tester) async {
+      final telemetry = RecordingTelemetry();
+      final device = FakeWalletDevice()..storage.hasWalletError = Exception('storage is gone');
+      await pumpShell(tester, overrides: device.overrides, telemetry: telemetry);
+
+      expect(telemetry.errors, ['Checking for a wallet at start failed']);
+
+      await tester.pump(const Duration(seconds: 30));
+
+      expect(telemetry.errors, ['Checking for a wallet at start failed']);
+    });
+
+    testOnMac('a check for a wallet that succeeds reports no error', (tester) async {
+      final telemetry = RecordingTelemetry();
+      final device = FakeWalletDevice()..store([_root, _encrypted], mnemonic: _twelveWords);
+      await pumpShell(tester, overrides: device.overrides, telemetry: telemetry);
+
+      expect(_inSidebar('Account 1'), findsOneWidget);
+      expect(telemetry.errors, isEmpty);
+    });
+
     group('a wallet whose recovery phrase cannot be read', () {
       const notice = 'Unable to read your recovery phrase from this device.';
       const confirmTitle = 'Remove all wallets from this device?';
@@ -228,6 +249,19 @@ void main() {
         expect(device.storage.mnemonicReads, greaterThan(reads));
         expect(find.text(notice), findsOneWidget);
         expect(find.byType(Sidebar), findsNothing);
+        expect(device.logouts, 0);
+      });
+
+      testOnMac('Try Again whose read fails says why, and is reported as an error', (tester) async {
+        final telemetry = RecordingTelemetry();
+        final device = await pumpWithoutPhrase(tester, telemetry: telemetry);
+        device.storage.mnemonicReadError = Exception('keychain is locked');
+
+        await tester.tap(_button('Try Again'));
+        await settle(tester);
+
+        expect(find.text('Exception: keychain is locked'), findsOneWidget);
+        expect(telemetry.errors, ['Checking for a wallet again failed']);
         expect(device.logouts, 0);
       });
 

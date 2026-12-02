@@ -155,6 +155,16 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   }
 
   void _onWalletPresence(AsyncValue<WalletPresence>? previous, AsyncValue<WalletPresence> next) {
+    // A check that failed: the one at start, or one asked for again after the
+    // recovery phrase could not be read. Its text is shown, never sent.
+    if (next case AsyncError(:final error)) {
+      ref
+          .read(telemetryProvider)
+          .sendError(
+            previous?.value == null ? 'Checking for a wallet at start failed' : 'Checking for a wallet again failed',
+            error: error,
+          );
+    }
     switch (next.value) {
       case WalletPresence.phraseMissing:
         ref.read(telemetryProvider).sendEvent('user_lost_mnemonic');
