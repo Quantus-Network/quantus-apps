@@ -739,12 +739,6 @@ void main() {
     Future<String?> activeIdIn(SettingsService settings) async =>
         (await settings.getActiveAccount())?.account.accountId;
 
-    final claim = AirdropClaimRecord(
-      claimedAt: DateTime.utc(2026, 11, 1),
-      rewardHundredths: 150,
-      claimAccount: 'id_trading',
-    );
-
     /// Stores the Trading wallet, active, with its phrase and every setting
     /// a wallet keeps, while every write is still stored.
     Future<void> givenTradingWallet() async {
@@ -757,7 +751,6 @@ void main() {
       await pumpEventQueue();
       await settings.setWalletName(1, 'Trading wallet');
       await settings.setPendingAccountScan(1, trading.accountId);
-      await settings.setAirdropClaim(1, claim);
     }
 
     const cold = Account(
@@ -791,7 +784,6 @@ void main() {
       expect(current.recoveryPhraseViewed(1), isTrue);
       expect(current.getWalletName(1), 'Trading wallet');
       expect(current.pendingAccountScan(1), trading.accountId);
-      expect(current.getAirdropClaim(1)?.toJson(), claim.toJson());
     }
 
     final vault = MultisigAccount(
@@ -893,7 +885,6 @@ void main() {
         'wallet_origin_1',
         'recovery_phrase_viewed_1',
         'wallet_name_1',
-        'airdrop_claim_1',
       ]) {
         test('a $how removal of $setting throws and leaves the wallet whole', () async {
           await givenTradingWallet();
@@ -917,6 +908,27 @@ void main() {
           await expectTradingWalletWhole(current);
         }
       });
+
+      for (final setting in [
+        'pending_account_scan_1',
+        'wallet_origin_1',
+        'recovery_phrase_viewed_1',
+        'wallet_name_1',
+      ]) {
+        test(
+          'a $how removal of $setting, removing a wallet\'s last account, throws and leaves the wallet whole',
+          () async {
+            await givenTradingWallet();
+            fail(setting);
+
+            await expectLater(settings.removeAccount(trading), throwsA(anything));
+
+            for (final current in [settings, await restarted()]) {
+              await expectTradingWalletWhole(current);
+            }
+          },
+        );
+      }
 
       for (final write in ['wallet_name_1', 'accounts_v5', 'active_display_account']) {
         test('a $how write of $write, disconnecting a hardware wallet\'s last account, throws and keeps it', () async {
@@ -1030,7 +1042,6 @@ void main() {
         expect(current.recoveryPhraseViewed(1), isFalse);
         expect(current.getWalletName(1), isNull);
         expect(current.pendingAccountScan(1), isNull);
-        expect(current.getAirdropClaim(1), isNull);
       }
     });
 

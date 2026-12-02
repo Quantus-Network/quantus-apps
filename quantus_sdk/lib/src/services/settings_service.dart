@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:quantus_sdk/src/models/account.dart';
 import 'package:quantus_sdk/src/models/active_swap.dart';
-import 'package:quantus_sdk/src/models/airdrop_claim_record.dart';
 import 'package:quantus_sdk/src/models/display_account.dart';
 import 'package:quantus_sdk/src/models/multisig_account.dart';
 import 'package:quantus_sdk/src/rust/api/crypto.dart';
@@ -220,9 +219,11 @@ class SettingsService {
         ? const <String>[]
         : [_pendingAccountScanKey(walletIndex), ..._walletSettingsKeys(walletIndex)];
     final previousSettings = {for (final key in settingsKeys) key: _prefs.get(key)};
+    final touched = <String>[];
     try {
       // First, as in [removeWallet]: a pending account scan adds accounts.
       for (final key in settingsKeys) {
+        touched.add(key);
         if (!await _prefs.remove(key)) throw Exception('Could not remove $key');
       }
       if (account.accountId == await _getActiveAccountId()) {
@@ -235,8 +236,11 @@ class SettingsService {
         rethrow;
       }
     } catch (_) {
-      for (final MapEntry(:key, :value) in previousSettings.entries) {
-        await _putBack(key, value);
+      // Newest first. A refused removal stays in memory and reaches the disk
+      // with the next write that is stored, so the key that refused is put
+      // back before the keys removed ahead of it, whose put-backs store it.
+      for (final key in touched.reversed) {
+        await _putBack(key, previousSettings[key]);
       }
       rethrow;
     }
@@ -248,7 +252,6 @@ class SettingsService {
     _walletOriginKey(walletIndex),
     _recoveryPhraseViewedKey(walletIndex),
     _walletNameKey(walletIndex),
-    _airdropClaimKey(walletIndex),
   ];
 
   /// Picks a replacement active account, avoiding encrypted (wormhole)
@@ -791,19 +794,6 @@ class SettingsService {
 
   void setRecoveryPhraseViewed(int walletIndex) {
     _prefs.setBool(_recoveryPhraseViewedKey(walletIndex), true);
-  }
-
-  String _airdropClaimKey(int walletIndex) => 'airdrop_claim_$walletIndex';
-
-  AirdropClaimRecord? getAirdropClaim(int walletIndex) {
-    final json = _prefs.getString(_airdropClaimKey(walletIndex));
-    return json == null ? null : AirdropClaimRecord.fromJson(jsonDecode(json) as Map<String, dynamic>);
-  }
-
-  Future<void> setAirdropClaim(int walletIndex, AirdropClaimRecord record) async {
-    if (!await _prefs.setString(_airdropClaimKey(walletIndex), jsonEncode(record.toJson()))) {
-      throw Exception('Could not save ${_airdropClaimKey(walletIndex)}');
-    }
   }
 
   String _walletOriginKey(int walletIndex) => 'wallet_origin_$walletIndex';

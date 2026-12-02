@@ -4,7 +4,6 @@ import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
-import 'package:wallet_core/providers/mining_rewards_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/notification_config_provider.dart';
 import 'package:wallet_core/providers/notification_provider.dart';
@@ -83,7 +82,6 @@ class LogoutService {
     _ref.read(accountsProvider.notifier).reset();
     _ref.read(activeAccountProvider.notifier).reset();
     _ref.invalidate(recoveryPhraseViewedProvider);
-    _ref.invalidate(airdropClaimRecordProvider);
     _ref.invalidate(walletOriginProvider);
     // Drop encrypted-account Riverpod state so the next session doesn't show
     // the previous wallet's balance while disk caches are already wiped above.
