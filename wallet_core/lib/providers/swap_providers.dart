@@ -169,6 +169,7 @@ String formatSwapAmount(
 String describeSwapError(AppLocalizations l10n, Object error) => switch (error) {
   SwapApiException e => e.message,
   TimeoutException _ => l10n.swapRequestTimedOut,
+  SwapLiveQuoteWriteException _ => l10n.swapLiveQuoteNotSaved,
   _ => error.toString(),
 };
 

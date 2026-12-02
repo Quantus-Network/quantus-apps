@@ -515,6 +515,67 @@ void main() {
       final service = _service((r) async => http.Response(jsonEncode(_quoteResponse(request: _sentRequest(r))), 200));
       await expectLater(service.createSwap(await _quote(service)), throwsA(isA<StateError>()));
     });
+
+    group('when storage refuses to save the live quote', () {
+      const liveQuotesKey = 'flutter.swap_live_quotes';
+      const earlier = '{"correlationId":"earlier"}';
+
+      SwapService liveService() => _service((r) async {
+        final sent = _sentRequest(r);
+        final dry = sent['dry'] as bool;
+        return http.Response(
+          jsonEncode(_quoteResponse(dry: dry, depositAddress: dry ? null : '0xdeposit', request: sent)),
+          200,
+        );
+      });
+
+      test('the swap is refused, and the saved live quotes stay what storage holds', () async {
+        final store = _useStore({
+          liveQuotesKey: [earlier],
+        });
+        final service = liveService();
+        final quote = await _quote(service);
+        store.isWritable = false;
+
+        await expectLater(service.createSwap(quote), throwsA(isA<SwapLiveQuoteWriteException>()));
+
+        expect(await service.getSavedLiveQuotes(), [
+          {'correlationId': 'earlier'},
+        ]);
+        expect(store.memory, store.disk);
+      });
+
+      test('a first live quote refused leaves nothing saved', () async {
+        final store = _useStore({});
+        final service = liveService();
+        final quote = await _quote(service);
+        store.isWritable = false;
+
+        await expectLater(service.createSwap(quote), throwsA(isA<SwapLiveQuoteWriteException>()));
+
+        expect(await service.getSavedLiveQuotes(), isEmpty);
+        expect(store.memory, isEmpty);
+      });
+
+      test('the next swap saves its live quote first once storage takes writes again', () async {
+        final store = _useStore({
+          liveQuotesKey: [earlier],
+        });
+        final service = liveService();
+        final quote = await _quote(service);
+        store.isWritable = false;
+        await expectLater(service.createSwap(quote), throwsA(isA<SwapLiveQuoteWriteException>()));
+
+        store.isWritable = true;
+        await service.createSwap(quote);
+
+        final saved = await service.getSavedLiveQuotes();
+        expect(saved, hasLength(2));
+        expect((saved.first['quote'] as Map)['depositAddress'], '0xdeposit');
+        expect(saved.last, {'correlationId': 'earlier'});
+        expect(store.disk[liveQuotesKey], hasLength(2));
+      });
+    });
   });
 
   group('getSwapStatus', () {

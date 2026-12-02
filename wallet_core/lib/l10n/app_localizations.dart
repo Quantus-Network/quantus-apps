@@ -3764,6 +3764,12 @@ abstract class AppLocalizations {
   /// **'The request timed out'**
   String get swapRequestTimedOut;
 
+  /// Why a swap was not started: the device refused to store 1Click's signed quote (the record a deposit dispute is settled from), before any deposit; says what to do
+  ///
+  /// In en, this message translates to:
+  /// **'This swap could not be saved on this device, so it was not started and nothing was sent. Free up some storage space on this device, then try again. If it keeps happening, quit and reopen the app.'**
+  String get swapLiveQuoteNotSaved;
+
   /// Notice on the progress screen while the 1Click status poll fails
   ///
   /// In en, this message translates to:

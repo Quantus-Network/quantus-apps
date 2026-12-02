@@ -32,6 +32,15 @@ class SwapSavedAddressesWriteException implements Exception {
   String toString() => 'The change could not be written to storage';
 }
 
+/// A signed live quote that storage did not take. The swap is not started, so
+/// nothing is deposited without the record 1Click settles a dispute from.
+class SwapLiveQuoteWriteException implements Exception {
+  const SwapLiveQuoteWriteException();
+
+  @override
+  String toString() => 'The signed live quote could not be written to storage';
+}
+
 /// Client for the NEAR Intents 1Click API. A quote names a deposit address on
 /// the origin chain; whatever the user sends there before the deadline is
 /// swapped by solvers and paid out to the recipient, or refunded. Nothing in
@@ -187,10 +196,16 @@ class SwapService {
     return [for (final s in prefs.getStringList(_liveQuotesKey) ?? []) jsonDecode(s) as Map<String, dynamic>];
   }
 
+  /// Keeps [json], the signed live quote, first among the saved ones. A write
+  /// storage refuses throws, once what was saved before is put back, as
+  /// [_writeSavedAddresses] does.
   Future<void> _saveLiveQuote(Map<String, dynamic> json) async {
     final prefs = await SharedPreferences.getInstance();
-    final saved = [jsonEncode(json), ...?prefs.getStringList(_liveQuotesKey)];
-    await prefs.setStringList(_liveQuotesKey, saved.take(_maxLiveQuotes).toList());
+    final before = prefs.getStringList(_liveQuotesKey);
+    final saved = [jsonEncode(json), ...?before];
+    if (await prefs.setStringList(_liveQuotesKey, saved.take(_maxLiveQuotes).toList())) return;
+    await (before == null ? prefs.remove(_liveQuotesKey) : prefs.setStringList(_liveQuotesKey, before));
+    throw const SwapLiveQuoteWriteException();
   }
 
   Future<Map<String, dynamic>> _quoteJson({

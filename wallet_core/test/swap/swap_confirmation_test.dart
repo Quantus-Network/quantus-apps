@@ -445,6 +445,20 @@ void main() {
     expect(submission.asked, 0);
   });
 
+  testWidgets('a live quote this device cannot save says what to do, and sends nothing', (tester) async {
+    final quote = _quote();
+    final ref = await pumpReview(tester, quote);
+    oneClick.refusal = const SwapLiveQuoteWriteException();
+
+    final outcome = await confirm(SwapConfirmation(account: account), ref, quote);
+
+    expect(outcome, isA<SwapQuoteRefused>());
+    expect((outcome as SwapQuoteRefused).message, l10n.swapLiveQuoteNotSaved);
+    expect(submission.asked, 0);
+    expect(oneClick.deposits, isEmpty);
+    expect(ref.read(activeSwapsProvider), isEmpty);
+  });
+
   testWidgets('a review gone before approval is given sends nothing', (tester) async {
     final quote = _quote();
     final ref = await pumpReview(tester, quote);
