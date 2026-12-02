@@ -9,7 +9,6 @@ import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i8;
 import 'package:quantus_sdk/quantus_sdk.dart' as _i3;
 import 'package:quantus_sdk/src/models/account.dart' as _i2;
-import 'package:quantus_sdk/src/models/airdrop_claim_record.dart' as _i9;
 import 'package:quantus_sdk/src/models/display_account.dart' as _i5;
 import 'package:quantus_sdk/src/models/multisig_account.dart' as _i7;
 import 'package:quantus_sdk/src/rust/api/crypto.dart' as _i6;
@@ -490,20 +489,6 @@ class MockSettingsService extends _i1.Mock implements _i3.SettingsService {
   @override
   void setRecoveryPhraseViewed(int? walletIndex) =>
       super.noSuchMethod(Invocation.method(#setRecoveryPhraseViewed, [walletIndex]), returnValueForMissingStub: null);
-
-  @override
-  _i9.AirdropClaimRecord? getAirdropClaim(int? walletIndex) =>
-      (super.noSuchMethod(Invocation.method(#getAirdropClaim, [walletIndex]), returnValueForMissingStub: null)
-          as _i9.AirdropClaimRecord?);
-
-  @override
-  _i4.Future<void> setAirdropClaim(int? walletIndex, _i9.AirdropClaimRecord? record) =>
-      (super.noSuchMethod(
-            Invocation.method(#setAirdropClaim, [walletIndex, record]),
-            returnValue: _i4.Future<void>.value(),
-            returnValueForMissingStub: _i4.Future<void>.value(),
-          )
-          as _i4.Future<void>);
 
   @override
   String? pendingAccountScan(int? walletIndex) =>

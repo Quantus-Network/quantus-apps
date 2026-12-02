@@ -37,9 +37,6 @@ class AppConstants {
     defaultValue: 'https://snt.quantus.com/api',
   );
 
-  // Testnet mining rewards claim server (Quantus-Network/airdrop-claim).
-  static const String miningRewardsClaimEndpoint = 'https://airdrop-claim.quantus.com';
-
   static const String explorerEndpoint = 'https://explorer.quantus.com';
 
   // Our proxy in front of the NEAR Intents 1Click swap API (1click.chaindefuser.com); it adds the partner key and the app fee.
@@ -142,10 +139,6 @@ class AppConstants {
 
   // Always show the home backup nudge regardless of viewed state and balance
   static const bool debugAlwaysShowBackupNudge = false;
-
-  // Shows an outcome picker on the Airdrop entry screen in debug builds so
-  // every rewards state can be walked through without a mining wallet.
-  static const bool debugMiningRewards = true;
 
   // Valid SS58 address returned/filled by debug buttons so address-entry flows
   // (send, swap, add hardware account) can be exercised in the simulator where

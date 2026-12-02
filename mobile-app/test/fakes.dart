@@ -75,9 +75,6 @@ class FakeSettingsService extends Fake implements SettingsService {
   String? getWalletName(int walletIndex) => null;
 
   @override
-  AirdropClaimRecord? getAirdropClaim(int walletIndex) => null;
-
-  @override
   String? getString(String key) => null;
 
   @override
