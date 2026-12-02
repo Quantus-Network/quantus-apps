@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crypto agility: system design</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --panel: #ffffff; --ink: #1c1d1f; --muted: #5d6168; --line: #dcdee2;
+    --accent: #2456c8; --accent-soft: #e8eefb; --ok: #1d7a46; --ok-soft: #e4f4ea;
+    --warn: #9a6200; --warn-soft: #fdf1d8; --bad: #b3261e; --bad-soft: #fbe6e4;
+    --code: #f1f2f4; --shadow: 0 1px 2px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141517; --panel: #1c1e21; --ink: #e8e9eb; --muted: #a1a6ae; --line: #33363b;
+      --accent: #86a9ff; --accent-soft: #1f2a44; --ok: #6fd39a; --ok-soft: #17301f;
+      --warn: #f0c060; --warn-soft: #382b10; --bad: #ff8f86; --bad-soft: #3a1b19;
+      --code: #25282c; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 20px 96px; }
+  header h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -.01em; }
+  header p.sub { color: var(--muted); margin: 0 0 14px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+  .chip { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--code); color: var(--muted); border: 1px solid var(--line); }
+  .chip.draft { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+  nav.toc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin-bottom: 28px; box-shadow: var(--shadow); }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 32px; }
+  nav.toc li { break-inside: avoid; margin: 2px 0; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 14px; border-top: 1px solid var(--line); letter-spacing: -.01em; }
+  h3 { font-size: 17px; margin: 28px 0 8px; }
+  h4 { font-size: 14px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  p { margin: 8px 0; } ul, ol { margin: 8px 0; padding-left: 22px; } li { margin: 3px 0; }
+  code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; margin: 10px 0; }
+  pre code { background: none; padding: 0; font-size: 12.5px; }
+  .tablewrap { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--code); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .callout { border: 1px solid var(--line); border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 10px 14px; margin: 14px 0; }
+  .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+  .callout.bad { border-left-color: var(--bad); background: var(--bad-soft); }
+  .callout.ok { border-left-color: var(--ok); background: var(--ok-soft); }
+  .callout strong:first-child { display: block; margin-bottom: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 14px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; box-shadow: var(--shadow); }
+  .card h4 { margin-top: 0; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); } .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.bad { background: var(--bad-soft); color: var(--bad); } .tag.info { background: var(--accent-soft); color: var(--accent); }
+  .tag.mute { background: var(--code); color: var(--muted); }
+  figure { margin: 16px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; box-shadow: var(--shadow); overflow-x: auto; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+  svg { display: block; max-width: 100%; height: auto; min-width: 640px; }
+  svg text { font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: var(--ink); }
+  svg .t-m { fill: var(--muted); } svg .t-b { font-weight: 600; } svg .t-s { font-size: 11px; }
+  svg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+  svg .box-a { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; }
+  svg .box-ok { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.2; }
+  svg .box-w { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.2; }
+  svg .box-b { fill: var(--bad-soft); stroke: var(--bad); stroke-width: 1.2; }
+  svg .band { fill: var(--code); stroke: var(--line); }
+  svg .arr { stroke: var(--muted); stroke-width: 1.4; fill: none; marker-end: url(#ah); }
+  svg .ln { stroke: var(--line); stroke-width: 1.2; fill: none; }
+  .src { font-size: 12.5px; color: var(--muted); }
+  @media (max-width: 720px) { nav.toc ol { columns: 1; } header h1 { font-size: 24px; } }
+  @media print { body { background: #fff; } nav.toc { display: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Crypto agility: system design</h1>
+  <p class="sub">How the Quantus desktop and mobile apps add, choose, retire and move between cryptographic schemes without breaking wallets.</p>
+  <div class="meta">
+    <span class="chip draft">Draft 0.4, for review</span>
+    <span class="chip">2026-12-02</span>
+    <span class="chip">Lane CA · desktop first</span>
+    <span class="chip">Apps: main 8303d38e</span>
+    <span class="chip">Chain: main 75fe2ccc · spec 153 · tx version 6</span>
+    <span class="chip">New scheme: chain PR #746 (open) at 2ca4d009</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <ol>
+    <li><a href="#summary">Summary</a></li>
+    <li><a href="#chain">What the chain does today</a></li>
+    <li><a href="#apps">What the apps do today</a></li>
+    <li><a href="#principles">Design principles</a></li>
+    <li><a href="#arch">Architecture</a></li>
+    <li><a href="#registry">Scheme registry</a></li>
+    <li><a href="#accounts">Account model and storage</a></li>
+    <li><a href="#compat">Chain compatibility guard</a></li>
+    <li><a href="#policy">Policy engine</a></li>
+    <li><a href="#cold">Cold signing formats</a></li>
+    <li><a href="#migration">Migration</a></li>
+    <li><a href="#zk">Hash and ZK versions</a></li>
+    <li><a href="#desktop">Desktop surfaces</a></li>
+    <li><a href="#newscheme">Adding SLH-DSA-SHA2-256s</a></li>
+    <li><a href="#chainasks">Proposals to the chain team</a></li>
+    <li><a href="#phases">Phases</a></li>
+    <li><a href="#open">Open decisions and risks</a></li>
+    <li><a href="#refs">Source references</a></li>
+  </ol>
+</nav>
+
+<!-- ───────────────────────────── 1 ───────────────────────────── -->
+<h2 id="summary">1. Summary</h2>
+
+<p>Crypto agility here covers four things: adding signature schemes beyond ML-DSA-65 and ML-DSA-87, moving an account to a new key or scheme, following a policy on which schemes are allowed, and surviving changes to hashes, address derivation and ZK circuits.</p>
+
+<div class="callout warn">
+  <strong>The main finding</strong>
+  The chain has no dedicated crypto-agility mechanism. The accepted schemes are a compile-time enum in the runtime, an address is the hash of the public key, and there is no key rotation call and no policy storage. Agility on chain today is "ship a runtime upgrade". The apps therefore have to carry most of the agility themselves, and three gaps need help from the chain (section 15).
+</div>
+
+<div class="grid">
+  <div class="card"><h4>Decided</h4>
+    <ul>
+      <li>All four areas are in scope.</li>
+      <li>The apps work with the chain as it is. Section 15 lists what the apps would ask of the chain; nothing there is required.</li>
+      <li>The new scheme is SLH-DSA-SHA2-256s (hash-based, FIPS 205), added by chain PR #746. Adding a scheme is built first.</li>
+      <li>It is planned for all three apps. The cold wallet offers it only after signing time and QR scanning pass a test on real devices.</li>
+      <li>Only our cold wallet app signs offline, so QR formats can be versioned.</li>
+      <li>SLH-DSA is an Advanced choice. ML-DSA-87 stays the default.</li>
+      <li>Policy ships in each release. Remote config can only tighten it.</li>
+      <li><code>DilithiumScheme</code> is renamed to <code>SignatureScheme</code>.</li>
+    </ul>
+  </div>
+  <div class="card"><h4>What the design adds</h4>
+    <ul>
+      <li>One scheme registry in the SDK.</li>
+      <li>Accounts that survive an unknown scheme.</li>
+      <li>A chain compatibility guard.</li>
+      <li>A policy engine with three sources.</li>
+      <li>Tagged cold signing formats.</li>
+      <li>A guided migration to a new account.</li>
+      <li>A versioned profile for hashes and ZK.</li>
+    </ul>
+  </div>
+  <div class="card"><h4>What it does not do</h4>
+    <ul>
+      <li>It does not change an account's key in place. The chain cannot do that.</li>
+      <li>It does not let a server enable a scheme or weaken a default.</li>
+      <li>It does not change the chain. Section 15 lists what to ask for.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ───────────────────────────── 2 ───────────────────────────── -->
+<h2 id="chain">2. What the chain does today</h2>
+
+<div class="tablewrap"><table>
+  <tr><th>Aspect</th><th>Mechanism on chain</th><th>What it means for the apps</th></tr>
+  <tr><td>Signature schemes</td>
+      <td><code>DilithiumSignatureScheme { Dilithium87 = 0, Dilithium65 = 1 }</code>. The variant index is the extrinsic wire format, so variants are append-only. An ML-DSA parameter set is one <code>define_dilithium_scheme!</code> call plus a runtime upgrade (ML-DSA-65 arrived this way in commit eab1aa11). PR #746 appends a third variant (below).</td>
+      <td>A new scheme appears as a new enum variant in the metadata of a new <code>spec_version</code>. A scheme can never be removed from the type, only refused at verification.</td></tr>
+  <tr><td>Address</td>
+      <td><code>AccountId = Poseidon(public key)</code> for every scheme, with no scheme tag and no stored key. The signature carries the public key.</td>
+      <td>A new key or scheme is always a new address. "Migration" can only mean moving to a new account.</td></tr>
+  <tr><td>Key rotation</td>
+      <td>None. No proxy or recovery pallet. A public key cache with signature-only transactions was added (commit 6f7094f0) and reverted (308ba838).</td>
+      <td>Everything bound to an address has to be moved or rebuilt by hand (section 11).</td></tr>
+  <tr><td>Policy</td>
+      <td>Compiled into the runtime. No storage item, constant or runtime API says which schemes are preferred, deprecated or retired.</td>
+      <td>The apps can tell what is accepted from the spec version. They cannot learn "deprecated" from the chain.</td></tr>
+  <tr><td>Upgrades</td>
+      <td>Governance only: a <code>fast_upgrade</code> referendum authorises a code hash (about 30 minutes plus voting), then anyone applies the WASM. No node restart.</td>
+      <td>The accepted set can change while an app is running. <code>spec_version</code> is the signal.</td></tr>
+  <tr><td>Signing context</td>
+      <td>FIPS 204 context <code>QUANTUS_EXTRINSIC</code> since spec 148 (commit 85296439). Node identity keys keep the empty context.</td>
+      <td>The context is part of the signature rules and is selected by spec version. SLH-DSA signs under the same string from its first spec.</td></tr>
+  <tr><td>Versions</td>
+      <td><code>spec_version</code> is raised at release. <code>transaction_version</code> is raised only when the signed payload layout changes, not when a signature rule changes.</td>
+      <td><code>transaction_version</code> alone does not tell the apps that signature rules changed.</td></tr>
+  <tr><td>Hashes</td>
+      <td>Poseidon 3.1.0 for addresses, block hash and the ZK tree. Blake2-256 for the state trie and for multisig addresses (<code>py/mltsg</code>).</td>
+      <td>All fixed per runtime. The testnets changed the address hash five times; the apps only carry the old ones for reward claims.</td></tr>
+  <tr><td>ZK circuits</td>
+      <td>The wormhole verifiers are built into the runtime from <code>qp-wormhole-* =4.3.0</code>. No runtime API or constant exposes a circuit version or verifier digest. The leaf quantum is 10<sup>10</sup> planck and the chain is migrating to 10<sup>8</sup> (<code>TARGET_AMOUNT_SCALE_DOWN_FACTOR</code>); leaves are already capped against the new value.</td>
+      <td>A circuit change arrives with a runtime upgrade and nothing tells a client its prover is stale until a proof is refused.</td></tr>
+</table></div>
+
+<h3>What chain PR #746 adds</h3>
+<p>The PR is open against the chain's main branch. Everything in this document about the new scheme is read from it at commit 2ca4d009 and from the crate revision it pins. It may still change before it merges.</p>
+<div class="tablewrap"><table>
+  <tr><th>Item</th><th>In the PR</th><th>What it means for the apps</th></tr>
+  <tr><td>Scheme</td><td>SLH-DSA-SHA2-256s, final FIPS 205. NIST level 5, the "small" set.</td><td>One new registry entry (section 6). The parameter set is fixed by the chain; the apps do not choose one.</td></tr>
+  <tr><td>Wire format</td><td><code>SlhDsa256s</code>, variant index 2, on both <code>DilithiumSignatureScheme</code> and <code>DilithiumSigner</code>. The body is flat: 29,792 signature bytes, then 64 public key bytes.</td><td>The same shape as the ML-DSA variants, <code>signature ++ publicKey</code>, with a fixed length of 29,856 bytes.</td></tr>
+  <tr><td>Address</td><td>The Poseidon hash of the 64-byte public key, as for every scheme.</td><td>No scheme tag in the address. Moving to SLH-DSA is a new account (section 11).</td></tr>
+  <tr><td>Context</td><td><code>QUANTUS_EXTRINSIC</code>, the FIPS 205 context parameter.</td><td>No spec threshold for this scheme: it never signed without the context.</td></tr>
+  <tr><td>Key derivation</td><td>The HD wallet crate derives 32 bytes at the path, then expands them with SHAKE256 over a domain string, the parameter set name and those bytes into the 96-byte key generation seed. The default path is <code>m/44'/189189'/0'/0'/4'</code>.</td><td>The SDK calls the same crate function, so the expansion is not re-implemented. Test vectors are shared with the chain.</td></tr>
+  <tr><td>Path rule</td><td>An SLH-DSA key is derived only at <code>m/purpose'/189189'/account'/change'/4'</code>. Any other path is refused by the crate. The last element is 2′, 3′ and 4′ for the 128, 192 and 256-bit sets.</td><td>The last element is 4′, not the 2′ earlier drafts assumed. "Add by path" must check the path against the scheme (section 7).</td></tr>
+  <tr><td>Crate</td><td><code>qp-rusty-crystals-sphincs</code> 0.1.0, pinned by git revision 89811565 until a crates.io release. It passes the NIST ACVP vectors. Its README says it has not been audited.</td><td>The SDK cannot depend on it from crates.io yet. The HD wallet crate at that revision also changes its API to write keys into caller-provided storage, so the SDK's existing derivation calls change with the bump.</td></tr>
+  <tr><td>High-security accounts</td><td><code>MAX_HIGH_SECURITY_EXTRINSIC_LEN</code> rises from 10 KiB to 32 KiB so a high-security account can sign with SLH-DSA, including a batch of 16 scheduled transfers.</td><td>An SLH-DSA account can be enrolled as high-security. Nothing to change in the apps.</td></tr>
+  <tr><td>Versions</td><td><code>spec_version</code> stays 153 on the branch (it is raised at release) and <code>transaction_version</code> stays 6. No weight changes.</td><td>The spec version that first accepts the scheme is not known until the release. The apps need it for the guard (section 8).</td></tr>
+  <tr><td>Policy, retirement</td><td>Nothing. The PR adds a scheme and changes no rule for the existing two.</td><td>Deprecation and retirement stay as described in sections 9 and 15.</td></tr>
+</table></div>
+
+<!-- ───────────────────────────── 3 ───────────────────────────── -->
+<h2 id="apps">3. What the apps do today</h2>
+
+<div class="tablewrap"><table>
+  <tr><th>Capability</th><th>Desktop</th><th>Phone</th><th>Cold wallet</th></tr>
+  <tr><td>Scheme of a new account</td><td>ML-DSA-87, fixed</td><td>ML-DSA-87, fixed</td><td>Picker, default 87</td></tr>
+  <tr><td>Scheme stored per account</td><td>Local accounts only</td><td>Local accounts only</td><td>Every account</td></tr>
+  <tr><td>Scheme shown to the user</td><td><span class="tag bad">No</span></td><td><span class="tag bad">No</span></td><td><span class="tag ok">Yes</span> with the path</td></tr>
+  <tr><td>Import finds ML-DSA-65 accounts</td><td><span class="tag ok">Yes</span> via the indexer</td><td><span class="tag ok">Yes</span> via the indexer</td><td>Chosen by hand (offline)</td></tr>
+  <tr><td>Add an account by path or scheme</td><td><span class="tag bad">No</span></td><td><span class="tag bad">No</span></td><td><span class="tag ok">Yes</span></td></tr>
+  <tr><td>Scheme of a cold account known</td><td><span class="tag bad">No</span> (stored as null)</td><td><span class="tag bad">No</span></td><td>n/a</td></tr>
+  <tr><td>Cold signature verified before submit</td><td><span class="tag bad">No</span> (length check only)</td><td><span class="tag bad">No</span></td><td>n/a</td></tr>
+  <tr><td>Reacts to a runtime change</td><td><span class="tag bad">No</span></td><td><span class="tag bad">No</span></td><td>Caption only, still signs</td></tr>
+  <tr><td>Scheme policy, deprecation, migration</td><td><span class="tag bad">None</span></td><td><span class="tag bad">None</span></td><td><span class="tag bad">None</span></td></tr>
+</table></div>
+
+<h3>What quantus-cli already does</h3>
+<p>The CLI is the closest thing to a reference client, and two of this design's parts already exist there. The design follows them where it can.</p>
+<ul>
+  <li><strong>A runtime table.</strong> <code>COMPATIBLE_RUNTIMES</code> lists the spec and transaction versions the CLI was tested with, and what each can do: whether it accepts ML-DSA-65 (from spec 142) and whether it binds the signing context (from spec 148). A newer, unlisted spec is allowed with a warning and assumed to keep those features. An older or unknown one is refused.</li>
+  <li><strong>A verified cold response.</strong> The CLI checks the length, that the public key hashes to the expected account, and that the signature verifies, with a separate error for each. The apps check the length only.</li>
+  <li><strong>The same names and paths.</strong> <code>ml-dsa-65</code>, <code>ml-dsa-87</code>, and the path ending 1′ or 0′. One difference: the CLI's default scheme is ML-DSA-65, the apps' is ML-DSA-87.</li>
+</ul>
+<p class="src">Read from the local quantus-cli checkout (413a6e2, 2026-10-03), which may be behind.</p>
+
+<h3>Where a third scheme breaks things</h3>
+<p>The scheme is already a parameter in most of the SDK, which is a good base. These are the places that still assume the two ML-DSA parameter sets:</p>
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Assumption</th><th>Where</th><th>Effect of a third scheme</th></tr>
+  <tr><td>1</td><td>An unknown stored scheme name throws</td><td><code>DilithiumSchemeExtension.fromStorageName</code></td><td><span class="tag bad">Severe</span> One account written by a newer build stops the whole account list from loading on an older build.</td></tr>
+  <tr><td>2</td><td>Cold signature scheme is guessed from byte length</td><td><code>submitExtrinsicWithExternalSignature</code>, both Keystone views</td><td>Works only while every scheme has a different total length. A response of an unknown length is an unreadable signature, with no hint that the scheme is the cause.</td></tr>
+  <tr><td>3</td><td>The variant byte is hand-kept (0, 1)</td><td><code>signatureTypeByte</code></td><td>A wrong index signs a transaction the chain refuses, with a generic error.</td></tr>
+  <tr><td>4</td><td>The scheme is the last path index (0′, 1′), and any path works with any scheme</td><td><code>HdWalletService.pathForIndex</code>, cold wallet "add by path"</td><td>SLH-DSA-SHA2-256s takes 4′ and its key is derived only at the template path. A free path with this scheme is refused by the crate.</td></tr>
+  <tr><td>5</td><td>ML-DSA-87 is the largest signature</td><td><code>Account.feeSizingScheme</code>, <code>queryDispatchWeight</code></td><td>An SLH-DSA signature with its key is 4.1 times as long, so the fee of a cold account whose scheme is not stored would be under-estimated.</td></tr>
+  <tr><td>6</td><td>Two-arm Rust dispatch on one crate family</td><td><code>dispatch!</code> in <code>api/crypto.rs</code></td><td>SLH-DSA comes from another crate, with other key types and a seed expansion step. It does not fit the macro.</td></tr>
+  <tr><td>7</td><td>QR frame caps sized for 7,219 bytes</td><td><code>MAX_UR_PARTS = 256</code> in <code>api/ur.rs</code></td><td>A 29,856-byte response needs about 600 frames at the 50-byte fragment size, far over the cap (sections 10 and 14).</td></tr>
+  <tr><td>8</td><td>Binary labels and two-item pickers</td><td>Cold wallet <code>scheme_picker.dart</code></td><td>A third scheme is labelled "ML-DSA-87".</td></tr>
+  <tr><td>9</td><td>Bundled metadata is the only truth</td><td><code>lib/generated/bell</code>, spec 153</td><td>The app does not notice that the live runtime accepts more, or less, than it was built for.</td></tr>
+</table></div>
+
+<!-- ───────────────────────────── 4 ───────────────────────────── -->
+<h2 id="principles">4. Design principles</h2>
+<ol>
+  <li><strong>One place per fact.</strong> Everything that depends on a scheme lives in one registry entry. Nothing else switches on the scheme.</li>
+  <li><strong>The chain decides what is valid.</strong> The app signs with a scheme only if its own build supports it and the live runtime accepts it.</li>
+  <li><strong>Fail early and say why.</strong> If the app cannot sign correctly it refuses before signing, with a specific message. It does not submit and wait for a generic node error.</li>
+  <li><strong>Never lose an account.</strong> An account the build does not understand stays visible and read-only. It is never dropped and never blocks other accounts from loading.</li>
+  <li><strong>Remote input only tightens.</strong> A server can warn or restrict. It can never enable a scheme, choose a weaker default or unblock signing.</li>
+  <li><strong>Explicit over inferred.</strong> Formats name their version and scheme. Length is a check, not an identifier.</li>
+  <li><strong>Migration is a new account.</strong> The design does not pretend otherwise. It makes the move guided, resumable and checkable against chain state.</li>
+</ol>
+
+<!-- ───────────────────────────── 5 ───────────────────────────── -->
+<h2 id="arch">5. Architecture</h2>
+
+<figure>
+<svg viewBox="0 0 980 470" role="img" aria-label="Layered architecture: chain, SDK Rust, SDK Dart, wallet_core, apps">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor" style="color:var(--muted)"/></marker></defs>
+
+  <rect class="band" x="10" y="10" width="960" height="78" rx="8"/>
+  <text x="24" y="32" class="t-b">Apps</text><text x="24" y="50" class="t-m t-s">desktop first, then phone</text>
+  <rect class="box" x="250" y="24" width="160" height="50" rx="6"/><text x="262" y="45" class="t-b">Account info</text><text x="262" y="62" class="t-m t-s">signature type, path, status</text>
+  <rect class="box" x="424" y="24" width="160" height="50" rx="6"/><text x="436" y="45" class="t-b">Create / import</text><text x="436" y="62" class="t-m t-s">scheme choice from policy</text>
+  <rect class="box" x="598" y="24" width="170" height="50" rx="6"/><text x="610" y="45" class="t-b">Signing sheets</text><text x="610" y="62" class="t-m t-s">warn, block, update required</text>
+  <rect class="box" x="782" y="24" width="174" height="50" rx="6"/><text x="794" y="45" class="t-b">Migration assistant</text><text x="794" y="62" class="t-m t-s">guided move to a new account</text>
+
+  <rect class="band" x="10" y="104" width="960" height="92" rx="8"/>
+  <text x="24" y="126" class="t-b">wallet_core</text><text x="24" y="144" class="t-m t-s">shared by desktop and phone</text>
+  <rect class="box-a" x="250" y="118" width="220" height="64" rx="6"/><text x="262" y="140" class="t-b">CryptoPolicy</text><text x="262" y="157" class="t-m t-s">status per scheme, default scheme</text><text x="262" y="172" class="t-m t-s">bundled ∩ chain, tightened by remote</text>
+  <rect class="box" x="506" y="118" width="220" height="64" rx="6"/><text x="518" y="140" class="t-b">Remote config (Quersi)</text><text x="518" y="157" class="t-m t-s">advisories: deprecate, stop new</text><text x="518" y="172" class="t-m t-s">accounts, minimum app version</text>
+  <rect class="box-a" x="756" y="118" width="200" height="64" rx="6"/><text x="768" y="140" class="t-b">MigrationPlanner</text><text x="768" y="157" class="t-m t-s">inventory, steps, resume</text><text x="768" y="172" class="t-m t-s">state read back from the chain</text>
+
+  <rect class="band" x="10" y="212" width="960" height="92" rx="8"/>
+  <text x="24" y="234" class="t-b">quantus_sdk (Dart)</text><text x="24" y="252" class="t-m t-s">models, services</text>
+  <rect class="box-a" x="250" y="226" width="170" height="64" rx="6"/><text x="262" y="248" class="t-b">SchemeRegistry</text><text x="262" y="265" class="t-m t-s">one descriptor per scheme</text><text x="262" y="280" class="t-m t-s">tolerant of unknown ids</text>
+  <rect class="box-a" x="434" y="226" width="170" height="64" rx="6"/><text x="446" y="248" class="t-b">ChainCompat</text><text x="446" y="265" class="t-m t-s">live spec and tx version</text><text x="446" y="280" class="t-m t-s">against the build's table</text>
+  <rect class="box-a" x="618" y="226" width="160" height="64" rx="6"/><text x="630" y="248" class="t-b">ZkProfile</text><text x="630" y="265" class="t-m t-s">circuit version, quantum,</text><text x="630" y="280" class="t-m t-s">batch size, fee rate</text>
+  <rect class="box" x="792" y="226" width="164" height="64" rx="6"/><text x="804" y="248" class="t-b">Signing formats</text><text x="804" y="265" class="t-m t-s">extrinsic, cold request,</text><text x="804" y="280" class="t-m t-s">cold response, pairing</text>
+
+  <rect class="band" x="10" y="320" width="960" height="62" rx="8"/>
+  <text x="24" y="342" class="t-b">quantus_sdk (Rust)</text><text x="24" y="360" class="t-m t-s">behind the FFI</text>
+  <rect class="box-a" x="250" y="330" width="170" height="42" rx="6"/><text x="262" y="349" class="t-b">SchemeOps trait</text><text x="262" y="364" class="t-m t-s">one impl per scheme</text>
+  <rect class="box" x="618" y="330" width="338" height="42" rx="6"/><text x="630" y="349" class="t-b">Address, wormhole, proving</text><text x="630" y="364" class="t-m t-s">Poseidon, circuits, signing context table</text>
+
+  <rect class="band" x="10" y="398" width="960" height="62" rx="8"/>
+  <text x="24" y="420" class="t-b">Chain</text><text x="24" y="438" class="t-m t-s">runtime + indexer</text>
+  <rect class="box" x="250" y="408" width="170" height="42" rx="6"/><text x="262" y="427" class="t-b">Account state</text><text x="262" y="442" class="t-m t-s">balances, multisigs</text>
+  <rect class="box" x="434" y="408" width="272" height="42" rx="6"/><text x="446" y="427" class="t-b">Runtime version</text><text x="446" y="442" class="t-m t-s">spec name, spec, tx version</text>
+  <rect class="box-w" x="722" y="408" width="234" height="42" rx="6"/><text x="734" y="427" class="t-b">Policy API (proposed)</text><text x="734" y="442" class="t-m t-s">not on chain today, section 15</text>
+
+  <path class="arr" d="M519 408 L519 292"/>
+  <path class="arr" d="M360 226 L360 184"/>
+  <path class="arr" d="M519 226 L400 184"/>
+  <path class="arr" d="M506 150 L472 150"/>
+  <path class="arr" d="M360 118 L504 76"/>
+  <path class="arr" d="M860 118 L860 76"/>
+  <path class="arr" d="M335 330 L335 292"/>
+</svg>
+<figcaption>Blue boxes are new. Arrows show which component reads which. The policy combines the registry, the live chain and remote advisories; the apps read only the policy.</figcaption>
+</figure>
+
+<!-- ───────────────────────────── 6 ───────────────────────────── -->
+<h2 id="registry">6. Scheme registry</h2>
+
+<p>Today the scheme constants are spread over an extension with seven members and a Rust macro. The registry replaces them with one descriptor per scheme. Adding a scheme becomes "add one entry and one Rust implementation".</p>
+
+<div class="tablewrap"><table>
+  <tr><th>Descriptor field</th><th>ML-DSA-87</th><th>ML-DSA-65</th><th>SLH-DSA-SHA2-256s (PR #746)</th><th>Used by</th></tr>
+  <tr><td><code>id</code> (stored name, stable for ever)</td><td><code>ml-dsa-87</code></td><td><code>ml-dsa-65</code></td><td><code>slh-dsa-sha2-256s</code> (D9)</td><td>Account storage, vault, formats, remote advisories</td></tr>
+  <tr><td><code>chainVariant</code> (name and index)</td><td><code>Dilithium87</code> / 0</td><td><code>Dilithium65</code> / 1</td><td><code>SlhDsa256s</code> / 2</td><td>Extrinsic encoding, checked against metadata</td></tr>
+  <tr><td><code>label</code></td><td>ML-DSA-87</td><td>ML-DSA-65</td><td>SLH-DSA-SHA2-256s</td><td>Every picker and info row</td></tr>
+  <tr><td><code>publicKeyBytes</code>, <code>signatureBytes</code></td><td>2592, 4627</td><td>1952, 3309</td><td>64, 29792</td><td>Fee sizing, response parsing, QR budget</td></tr>
+  <tr><td><code>signatureLength</code></td><td>fixed</td><td>fixed</td><td>fixed</td><td>Whether a blob can be split without a length field</td></tr>
+  <tr><td><code>pathIndex</code> (last hardened element)</td><td>0′</td><td>1′</td><td>4′</td><td>Derivation, discovery, cold wallet path hint</td></tr>
+  <tr><td><code>pathRule</code></td><td colspan="2">Any valid hardened path</td><td>Only <code>m/44'/189189'/{account}'/{change}'/4'</code></td><td>"Add by path" in the cold wallet and on desktop</td></tr>
+  <tr><td><code>contextRule</code></td><td colspan="2">FIPS 204 context, <code>QUANTUS_EXTRINSIC</code> from spec 148</td><td>FIPS 205 context, <code>QUANTUS_EXTRINSIC</code> always</td><td>Signing and verification</td></tr>
+  <tr><td><code>firstSpec</code> (first runtime that accepts it)</td><td>Every supported spec</td><td>142</td><td>Set at the chain release</td><td>The compatibility guard</td></tr>
+  <tr><td><code>securityLevel</code></td><td>NIST 5</td><td>NIST 3</td><td>NIST 5</td><td>Shown in the picker. The default follows the bundled order.</td></tr>
+  <tr><td><code>capabilities</code></td><td>local, cold, reward claim</td><td>local, cold, NEAR</td><td>local; cold after the device test (section 14)</td><td>Hides features a scheme cannot do</td></tr>
+</table></div>
+<p class="src">The SLH-DSA column is PR #746 as it stands. Indices 2′ and 3′ are reserved by the HD wallet crate for the 128 and 192-bit SLH-DSA sets, so the registry never gives them to anything else. All four 256-bit sets share 4′, so the last path element names this scheme only while it is the one 256-bit set in the registry.</p>
+
+<h3>Rules</h3>
+<ul>
+  <li><strong>Sizes and variant indices are checked, not trusted.</strong> At start the registry compares each entry with the bundled metadata (variant name at that index, codec size). A mismatch stops the app in debug and test builds, so it is caught in CI when the metadata is regenerated.</li>
+  <li><strong>Unknown ids do not throw.</strong> Parsing a stored name returns either a known scheme or <code>UnknownScheme(id)</code>. The account becomes read-only (section 7).</li>
+  <li><strong>The Rust side gets a trait.</strong> <code>SchemeOps</code> has keygen from seed, derivation, sign, verify and sizes. The two ML-DSA parameter sets share one generic implementation. SLH-DSA gets its own, over <code>qp-rusty-crystals-sphincs</code> and the HD wallet crate's <code>slh_dsa_sha2_256s</code> module. The FFI enum stays an enum, because the bridge needs one.</li>
+  <li><strong>A path is checked against its scheme.</strong> The entry's <code>pathRule</code> decides whether a typed path is accepted, so a path the crate would refuse is rejected in the form and not at signing.</li>
+  <li><strong>No other switch on the scheme.</strong> A lint-style test greps for <code>switch</code> over the enum outside the registry.</li>
+</ul>
+
+<div class="callout ok">
+  <strong>Naming (decided)</strong>
+  <code>DilithiumScheme</code> is renamed to <code>SignatureScheme</code> in the PR that introduces the registry. SLH-DSA is not a Dilithium scheme, so the old name would be wrong. The stored names (<code>ml-dsa-87</code>) do not change. The chain keeps its own type name, <code>DilithiumSignatureScheme</code>; only the variant name and index reach the apps.
+</div>
+
+<!-- ───────────────────────────── 7 ───────────────────────────── -->
+<h2 id="accounts">7. Account model and storage</h2>
+
+<h3>Crypto profile per account</h3>
+<p>Each account records what is needed to re-derive and to judge its key:</p>
+<div class="tablewrap"><table>
+  <tr><th>Field</th><th>Today</th><th>Proposed</th></tr>
+  <tr><td><code>scheme</code></td><td>Local accounts only. Null for cold accounts.</td><td>Every signing account. For a cold account it is learned at pairing, or from the first verified signature (section 10).</td></tr>
+  <tr><td><code>derivationPath</code></td><td>Local accounts only.</td><td>Unchanged.</td></tr>
+  <tr><td><code>addressScheme</code></td><td>Not stored. Always the current Poseidon hash.</td><td>Stored id, default <code>poseidon-rate8</code>. Lets a future address hash change be told apart per account.</td></tr>
+  <tr><td><code>migratedTo</code> / <code>migratedFrom</code></td><td>None.</td><td>Links the old and the new account of a migration (section 11).</td></tr>
+</table></div>
+
+<h3>Storage that tolerates the future</h3>
+<ul>
+  <li>The account list key stays <code>accounts_v5</code>. New fields are optional, so an older build that ignores them still reads the list.</li>
+  <li>An account with an unknown scheme id loads as <strong>unsupported</strong>: visible, balance and history work (they only need the address), receive works, signing is refused with "Update Quantus to use this account".</li>
+  <li>The unknown id and every field the build does not understand are written back untouched, so an older build never strips a newer build's data.</li>
+  <li>The cold wallet vault gets the same treatment. It is the more important case: the vault is the only copy of which scheme a phrase was used with.</li>
+</ul>
+
+<div class="callout bad">
+  <strong>Order matters</strong>
+  The tolerant parsing has to ship before the first build that can create an SLH-DSA account. Otherwise a user who downgrades, or restores a newer backup on an older build, hits the crash in row 1 of the table in section 3. Phase 1 is this change and it is built (section 16).
+</div>
+
+<h3>Derivation</h3>
+<p>The transparent path stays <code>m/44'/189189'/{account}'/0'/{scheme}'</code>. The registry holds the last element, and for SLH-DSA-SHA2-256s the chain's HD wallet crate fixes it at 4′. That crate derives an SLH-DSA key only at a path of this shape, so the apps' template fits and a free path does not: "add by path" accepts a path for SLH-DSA only when the entry's <code>pathRule</code> allows it. Import discovery keeps scanning every registry scheme with a gap limit of 20, and gains a manual "add by path and scheme" on desktop for accounts the indexer does not know.</p>
+<p>Encrypted accounts are not affected: the wormhole secret has its own coin type and does not depend on the signature scheme.</p>
+
+<!-- ───────────────────────────── 8 ───────────────────────────── -->
+<h2 id="compat">8. Chain compatibility guard</h2>
+
+<p>The app is built against one runtime (spec 153) and talks to whatever is live. <code>ChainCompat</code> compares the two at connect, and again whenever the spec version changes, and gives every signing path one answer.</p>
+
+<div class="tablewrap"><table>
+  <tr><th>Live runtime versus this build</th><th>State</th><th>What the user sees</th></tr>
+  <tr><td>Same spec</td><td><span class="tag ok">Compatible</span></td><td>Nothing.</td></tr>
+  <tr><td>Newer spec than the build knows, same transaction version</td><td><span class="tag ok">Compatible</span></td><td>Nothing. Features are assumed to stay, as the CLI does.</td></tr>
+  <tr><td>An account uses a scheme this build does not know</td><td><span class="tag warn">Account unsupported</span></td><td>That account is read-only: "Update Quantus to use this account".</td></tr>
+  <tr><td>The live spec is older than a scheme's first spec</td><td><span class="tag bad">Signing blocked</span> for that scheme</td><td>"This network does not accept this signature type yet."</td></tr>
+  <tr><td>Different transaction version or signed-extension list</td><td><span class="tag bad">Signing blocked</span></td><td>"Update Quantus to keep sending." Reading still works.</td></tr>
+  <tr><td>The runtime cannot be read</td><td><span class="tag bad">Signing blocked</span></td><td>The existing connection error. The app does not sign on a guess.</td></tr>
+</table></div>
+
+<h3>How the guard knows what the runtime accepts</h3>
+<ul>
+  <li>Each registry entry carries the first spec version that accepts the scheme. A scheme is accepted when the live spec is at or above it. This is the CLI's rule, and it needs only the runtime version the app already fetches.</li>
+  <li>The signature type is append-only on chain, so a scheme never disappears from the metadata. Reading the live metadata would therefore show an addition but never a retirement, and it costs a large download on every new spec. The design does not do it. A retirement reaches the app through a release or an advisory (section 9), and through the chain's own policy if P1 exists.</li>
+  <li>The bundled metadata is still checked against the registry in tests, where a wrong variant index or size is caught when the metadata is regenerated.</li>
+  <li>The runtime version is cached for five minutes today. The guard subscribes to runtime version changes instead, so an upgrade is noticed when it happens and not at the next failed submit.</li>
+  <li>The spec name is checked too. A node that is not a Quantus runtime is refused, as in the CLI.</li>
+</ul>
+
+<h3>Signing context</h3>
+<p>The context is chosen by spec version today (<code>context_for_spec</code>, threshold 148). It becomes a table in the registry entry: <code>(scheme, spec range) → context</code>. SLH-DSA has one row: <code>QUANTUS_EXTRINSIC</code> from its first spec.</p>
+
+<div class="callout">
+  <strong>Cold wallet</strong>
+  The cold wallet is offline and cannot ask the chain. It keeps judging a request by the spec version inside the payload, against its bundled table. Today a payload for an unknown runtime gets a caption and is still signed. With the guard, a payload whose transaction version the build does not know is refused, because a wrong layout cannot be reviewed on screen correctly.
+</div>
+
+<!-- ───────────────────────────── 9 ───────────────────────────── -->
+<h2 id="policy">9. Policy engine</h2>
+
+<figure>
+<svg viewBox="0 0 980 250" role="img" aria-label="Policy resolution from three sources">
+  <rect class="box" x="16" y="20" width="230" height="62" rx="6"/><text x="28" y="42" class="t-b">1 · Build registry</text><text x="28" y="59" class="t-m t-s">schemes this build can sign with,</text><text x="28" y="73" class="t-m t-s">bundled status and preference order</text>
+  <rect class="box" x="16" y="96" width="230" height="62" rx="6"/><text x="28" y="118" class="t-b">2 · Live chain</text><text x="28" y="135" class="t-m t-s">variants the runtime accepts</text><text x="28" y="149" class="t-m t-s">(later: its own policy API)</text>
+  <rect class="box" x="16" y="172" width="230" height="62" rx="6"/><text x="28" y="194" class="t-b">3 · Remote advisories</text><text x="28" y="211" class="t-m t-s">deprecate, stop new accounts,</text><text x="28" y="225" class="t-m t-s">minimum app version</text>
+
+  <rect class="box-a" x="330" y="58" width="190" height="62" rx="6"/><text x="342" y="80" class="t-b">Intersect</text><text x="342" y="97" class="t-m t-s">usable = in the build AND</text><text x="342" y="111" class="t-m t-s">accepted by the chain</text>
+  <rect class="box-a" x="330" y="172" width="190" height="62" rx="6"/><text x="342" y="194" class="t-b">Tighten only</text><text x="342" y="211" class="t-m t-s">a status can go down,</text><text x="342" y="225" class="t-m t-s">never up</text>
+
+  <rect class="box-ok" x="604" y="96" width="170" height="62" rx="6"/><text x="616" y="118" class="t-b">Effective policy</text><text x="616" y="135" class="t-m t-s">status per scheme,</text><text x="616" y="149" class="t-m t-s">default for new accounts</text>
+
+  <rect class="box" x="820" y="20" width="146" height="40" rx="6"/><text x="832" y="45">Create / import</text>
+  <rect class="box" x="820" y="74" width="146" height="40" rx="6"/><text x="832" y="99">Sign</text>
+  <rect class="box" x="820" y="128" width="146" height="40" rx="6"/><text x="832" y="153">Account status</text>
+  <rect class="box" x="820" y="182" width="146" height="40" rx="6"/><text x="832" y="207">Migration prompt</text>
+
+  <path class="arr" d="M246 51 L330 80"/><path class="arr" d="M246 127 L330 98"/>
+  <path class="arr" d="M246 203 L330 203"/>
+  <path class="arr" d="M520 89 L604 118"/><path class="arr" d="M520 203 L604 140"/>
+  <path class="arr" d="M774 112 L820 42"/><path class="arr" d="M774 122 L820 96"/><path class="arr" d="M774 132 L820 148"/><path class="arr" d="M774 142 L820 200"/>
+</svg>
+<figcaption>The build and the chain decide what is possible. Remote advisories can only reduce it.</figcaption>
+</figure>
+
+<h3>Statuses and what each allows</h3>
+<div class="tablewrap"><table>
+  <tr><th>Status</th><th>Meaning</th><th>New account</th><th>Import / discover</th><th>Sign</th><th>Shown as</th></tr>
+  <tr><td><span class="tag ok">Preferred</span></td><td>The default for new accounts.</td><td>Yes, default</td><td>Yes</td><td>Yes</td><td>Plain</td></tr>
+  <tr><td><span class="tag info">Allowed</span></td><td>Fully supported, not the default.</td><td>Yes, by choice</td><td>Yes</td><td>Yes</td><td>Plain</td></tr>
+  <tr><td><span class="tag warn">Deprecated</span></td><td>Still accepted. Will be retired.</td><td>No</td><td>Yes</td><td>Yes, with a notice</td><td>Notice, "Move funds"</td></tr>
+  <tr><td><span class="tag bad">Retired</span></td><td>The chain no longer accepts it.</td><td>No</td><td>Yes, read-only</td><td>No</td><td>Read-only, explains why</td></tr>
+  <tr><td><span class="tag mute">Unknown</span></td><td>This build does not know the scheme.</td><td>No</td><td>Kept if present</td><td>No</td><td>Read-only, "Update Quantus"</td></tr>
+</table></div>
+
+<h3>Resolution rules</h3>
+<ol>
+  <li>A scheme is usable only if the build has it and the live spec is at or above the scheme's first spec.</li>
+  <li>The bundled policy gives each scheme a status and a preference order.</li>
+  <li>A remote advisory may lower a status (Preferred → Allowed → Deprecated) and may add a note and a sunset date. It may not raise a status and may not name a scheme the build does not have.</li>
+  <li>The default for new accounts is the first usable scheme in the bundled order that is not Deprecated. Remote input therefore cannot move the default to a scheme the release ranked lower in security, except by deprecating everything above it. Deprecating the top scheme is the one way to change the default remotely, and it is the case the feature exists for: a break in the default scheme.</li>
+  <li>If no scheme is usable for new accounts, account creation is refused with a clear message. The app does not fall back to a deprecated scheme.</li>
+</ol>
+
+<h3>Remote advisory shape</h3>
+<p>A new optional block in the existing Quersi <code>/configs/wallet</code> response. Older builds ignore unknown keys already.</p>
+<pre><code>"cryptoPolicy": {
+  "issued": "2027-02-01",
+  "minAppVersion": { "desktop": "1.4.0", "mobile": "1.9.0", "cold": "1.3.0" },
+  "schemes": {
+    "ml-dsa-65": { "status": "deprecated", "sunset": "2027-06-01", "noteKey": "policy_note_ml_dsa_65" }
+  }
+}</code></pre>
+<ul>
+  <li>The app keeps the last advisory it accepted and the date it was issued. An advisory is never dropped because a later fetch failed, so losing the connection cannot undo a deprecation.</li>
+  <li>Without any advisory the bundled policy applies. That is the designed base case and not a degraded mode.</li>
+  <li><code>minAppVersion</code> shows "Update Quantus" and stops new signing only when the build is below it. It is the tool for a format or rule change the build cannot detect by itself.</li>
+  <li>The cold wallet has no network. Its policy is the bundled one only.</li>
+</ul>
+
+<!-- ───────────────────────────── 10 ───────────────────────────── -->
+<h2 id="cold">10. Cold signing formats</h2>
+
+<p>Three payloads cross the air gap. None names a scheme today.</p>
+
+<div class="tablewrap"><table>
+  <tr><th>Payload</th><th>Today</th><th>Proposed</th></tr>
+  <tr><td>Pairing (cold → hot)</td><td>The SS58 address as a plain QR.</td><td>Pairing v2: address, scheme id, and the highest request version the cold wallet understands. The plain address QR stays for receiving.</td></tr>
+  <tr><td>Signing request (hot → cold)</td><td><code>{v: 1, signer, payload}</code>, exact keys.</td><td>Request v3 (v2 is NEAR): the same fields plus the expected scheme id. Asks for a tagged response.</td></tr>
+  <tr><td>Signing response (cold → hot)</td><td>Raw <code>signature ++ publicKey</code>. Scheme guessed from the length.</td><td>Tagged: format version, scheme variant, signature length, signature, public key.</td></tr>
+</table></div>
+
+<h3>Which format is used</h3>
+<p>The hot wallet picks the request version from what it learned at pairing, so neither side ever receives a format it cannot read.</p>
+<div class="tablewrap"><table>
+  <tr><th>Cold account paired with</th><th>Request sent</th><th>Response</th><th>Schemes that work</th></tr>
+  <tr><td>Plain address (every pairing made so far)</td><td>v1</td><td>Raw</td><td>ML-DSA-87, ML-DSA-65</td></tr>
+  <tr><td>Pairing v2</td><td>v3</td><td>Tagged</td><td>Every scheme both sides know</td></tr>
+</table></div>
+<ul>
+  <li>An SLH-DSA account can only come from a cold wallet build that knows the scheme, and that build shows pairing v2. So SLH-DSA never travels in the untagged format.</li>
+  <li>An older hot wallet that scans a pairing v2 code says "Update Quantus to connect this wallet" instead of failing on an address check.</li>
+  <li>The raw v1 path stays for existing pairings. It does not need re-pairing.</li>
+</ul>
+
+<h3>Verify before submitting, in both formats</h3>
+<p>Today a response is submitted after a length check, and a wrong signature only fails at the node with "Couldn't read the signature". The hot wallet will check, before submitting:</p>
+<ol>
+  <li>The public key hashes to the account's address.</li>
+  <li>The signature verifies over the payload it asked to be signed, under the scheme's rules.</li>
+  <li>The scheme matches the one stored for the account, if one is stored.</li>
+</ol>
+<p>This is what quantus-cli already does. Each failure gets its own message ("This signature is from a different account", "The signature is not valid for this transaction"). On the first verified response from an account paired by plain address, the scheme is stored on the account. That fixes fee sizing for cold accounts, which assumes ML-DSA-87 today.</p>
+
+<h3>Size budget</h3>
+<p>The animated QR limits were sized for 7,219 bytes (<code>MAX_UR_PARTS = 256</code>, fragments of 50 bytes or more). An SLH-DSA-SHA2-256s response is 29,856 bytes: 598 frames at 50-byte fragments, or fragments of at least 117 bytes to stay within 256 frames. So the signature QR needs larger fragments, a higher frame cap, or both, and which one is decided by a scan test on real cameras (section 14, D11). The frame cap protects the scanner from a hostile sequence, so if it rises it follows the largest response in the registry and no more.</p>
+<p>The registry self-check compares each scheme's response size with the limits, so a scheme that cannot be shown as a QR fails a test and not a user. Until the limits fit it, the SLH-DSA entry does not have the cold capability and the cold wallet does not offer it.</p>
+
+<!-- ───────────────────────────── 11 ───────────────────────────── -->
+<h2 id="migration">11. Migration</h2>
+
+<p>Because an address is the hash of the public key, moving to a new scheme means a new account with a new address. The migration assistant makes that a guided, resumable sequence. It runs while the old scheme is Deprecated and still accepted.</p>
+
+<figure>
+<svg viewBox="0 0 980 200" role="img" aria-label="Migration steps">
+  <rect class="box" x="12" y="60" width="130" height="64" rx="6"/><text x="24" y="84" class="t-b">1 · Plan</text><text x="24" y="101" class="t-m t-s">read what is bound</text><text x="24" y="115" class="t-m t-s">to the old address</text>
+  <rect class="box" x="172" y="60" width="130" height="64" rx="6"/><text x="184" y="84" class="t-b">2 · New account</text><text x="184" y="101" class="t-m t-s">same phrase,</text><text x="184" y="115" class="t-m t-s">target scheme</text>
+  <rect class="box" x="332" y="60" width="130" height="64" rx="6"/><text x="344" y="84" class="t-b">3 · Test transfer</text><text x="344" y="101" class="t-m t-s">small amount, then</text><text x="344" y="115" class="t-m t-s">sign from the new one</text>
+  <rect class="box" x="492" y="60" width="130" height="64" rx="6"/><text x="504" y="84" class="t-b">4 · Move funds</text><text x="504" y="101" class="t-m t-s">all transferable</text><text x="504" y="115" class="t-m t-s">balance</text>
+  <rect class="box-w" x="652" y="60" width="130" height="64" rx="6"/><text x="664" y="84" class="t-b">5 · Rebind</text><text x="664" y="101" class="t-m t-s">guided list, some</text><text x="664" y="115" class="t-m t-s">need other people</text>
+  <rect class="box-ok" x="812" y="60" width="150" height="64" rx="6"/><text x="824" y="84" class="t-b">6 · Old account kept</text><text x="824" y="101" class="t-m t-s">marked "Moved to …",</text><text x="824" y="115" class="t-m t-s">watched for arrivals</text>
+  <path class="arr" d="M142 92 L172 92"/><path class="arr" d="M302 92 L332 92"/><path class="arr" d="M462 92 L492 92"/><path class="arr" d="M622 92 L652 92"/><path class="arr" d="M782 92 L812 92"/>
+  <text x="12" y="158" class="t-m t-s">Every step is checked against the chain when the assistant opens, so closing the app midway is safe: the assistant resumes from what the chain shows.</text>
+  <text x="12" y="176" class="t-m t-s">Step 3 proves the new key can sign before the full balance leaves the old account.</text>
+</svg>
+<figcaption>The amber step is the part the app cannot do alone.</figcaption>
+</figure>
+
+<h3>What is bound to an address</h3>
+<div class="tablewrap"><table>
+  <tr><th>Bound item</th><th>Can the app move it?</th><th>How</th></tr>
+  <tr><td>Free balance</td><td><span class="tag ok">Yes</span></td><td>One transfer, keeping the fee. Signed by the old key.</td></tr>
+  <tr><td>Pending reversible transfers</td><td><span class="tag warn">Wait</span></td><td>They complete or are cancelled first. The assistant lists them and waits.</td></tr>
+  <tr><td>High-security account</td><td><span class="tag warn">Partly</span></td><td>Funds leave only by a delayed <code>schedule_transfer</code>. The new account has to be enrolled again; the guardian link is immutable per account.</td></tr>
+  <tr><td>Guardian of other accounts</td><td><span class="tag bad">No</span></td><td>The guardian of an account cannot be changed. The assistant shows which accounts depend on this one and stops short of calling the migration complete.</td></tr>
+  <tr><td>Multisig membership</td><td><span class="tag bad">Not alone</span></td><td>A multisig address is derived from its signer set, so a signer cannot be swapped. The members create a successor multisig and propose moving the funds. The assistant prepares both.</td></tr>
+  <tr><td>Vesting schedule</td><td><span class="tag bad">No</span></td><td><code>retarget_schedule</code> is admin-only. Claims keep paying the old address. See P4 in section 15.</td></tr>
+  <tr><td>Mining rewards (inner hash)</td><td><span class="tag ok">Not needed</span></td><td>Rewards go to the wormhole address, which does not depend on the signature scheme.</td></tr>
+  <tr><td>Encrypted account</td><td><span class="tag ok">Not needed</span></td><td>Same reason.</td></tr>
+  <tr><td>NEAR key (ML-DSA-65)</td><td><span class="tag bad">No</span></td><td>The NEAR account is controlled by that key. Leaving ML-DSA-65 means rotating the key on NEAR, outside this app today.</td></tr>
+  <tr><td>Swap refund address, open swaps</td><td><span class="tag warn">Wait</span></td><td>The assistant waits for open swaps to settle.</td></tr>
+  <tr><td>Address others hold (exchanges, contacts)</td><td><span class="tag bad">No</span></td><td>The old account stays in the list and is watched, with a prompt to forward anything that arrives.</td></tr>
+  <tr><td>Notifications</td><td><span class="tag ok">Yes</span></td><td>The new address is registered, the old one kept while it is watched.</td></tr>
+</table></div>
+
+<h3>Cold accounts</h3>
+<p>The hot wallet runs the assistant, the cold wallet signs. The new account is created on the cold wallet first (it has the scheme picker), paired with pairing v2, and the transfers are signed over QR as usual.</p>
+
+<div class="callout bad">
+  <strong>After a scheme is retired</strong>
+  Once the chain refuses a scheme, an account that still holds funds on it cannot sign anything, including the transfer out. The app cannot solve this. The chain has to keep an exit open (section 15, P2). Until that exists, the design treats "Deprecated" as the only window, and the migration prompt becomes more insistent as the sunset date approaches.
+</div>
+
+<!-- ───────────────────────────── 12 ───────────────────────────── -->
+<h2 id="zk">12. Hash and ZK versions</h2>
+
+<p>Encrypted accounts depend on a set of constants that the SDK hard-codes and the chain compiles in. They are collected into one <code>ZkProfile</code>, resolved once per runtime.</p>
+
+<div class="tablewrap"><table>
+  <tr><th>Value</th><th>In the SDK today</th><th>Proposed source</th></tr>
+  <tr><td>Circuit version</td><td><code>ZK_CIRCUITS_VERSION = "4.3.0"</code>, a hand-kept string</td><td>A bundled table from spec range to circuit version. A chain constant when one exists (P3).</td></tr>
+  <tr><td>Leaf proofs per batch</td><td><code>DEFAULT_NUM_LEAF_PROOFS = 7</code></td><td>Same table.</td></tr>
+  <tr><td>Amount quantum</td><td><code>SCALE_DOWN_FACTOR = 10^10</code></td><td>Same table. The chain is moving to 10<sup>8</sup>, so this is the first real use.</td></tr>
+  <tr><td>Volume fee rate</td><td>From the bundled metadata</td><td>Same table, keyed by spec. A test compares it with the bundled metadata.</td></tr>
+  <tr><td>Leaf layout offsets</td><td>Fixed byte offsets in <code>wormhole.rs</code></td><td>Tied to the circuit version in the table.</td></tr>
+  <tr><td>Circuit binaries on disk</td><td><code>circuits/v4.3.0</code>, others deleted</td><td>Unchanged. Already keyed by version.</td></tr>
+  <tr><td>Address hash</td><td>Poseidon 3.1.0, one function</td><td>Named by <code>addressScheme</code> on the account (section 7).</td></tr>
+</table></div>
+
+<ul>
+  <li>If the live spec is outside every range in the table, Encrypted sends are refused with "Update Quantus to send from Encrypted accounts". Balances and receiving keep working. Nothing is proved against a circuit the app only guesses at.</li>
+  <li>A circuit change that makes old notes unspendable would need a chain-side migration. The app's part is the prompt to spend before the change, driven by the same advisory channel as scheme deprecation.</li>
+  <li>The five historical address hashes and the keygen eras in <code>airdrop.rs</code> stay where they are. They are the precedent for proving ownership of a key from a retired era, and P2 builds on them.</li>
+</ul>
+
+<!-- ───────────────────────────── 13 ───────────────────────────── -->
+<h2 id="desktop">13. Desktop surfaces</h2>
+
+<p>Each surface gets drawn variants before its test spec, as with every desktop UI change. Feedback is in place, without toasts.</p>
+
+<div class="tablewrap"><table>
+  <tr><th>Surface</th><th>Change</th><th>When</th></tr>
+  <tr><td>Get Info (account)</td><td>Rows "Signature type" and "Derivation path". A status line when Deprecated, Retired or unsupported.</td><td>Phase 2</td></tr>
+  <tr><td>Account list</td><td>A small marker on accounts that need attention. No marker in the normal case.</td><td>Phase 4</td></tr>
+  <tr><td>New Wallet, New Account</td><td>An "Advanced" disclosure with the signature type, only when the policy offers more than one. Default from the policy.</td><td>Phase 4</td></tr>
+  <tr><td>Import</td><td>After the scan, "Add an account by path" for accounts the indexer does not know.</td><td>Phase 4</td></tr>
+  <tr><td>Send, Propose, proposal actions</td><td>A notice line for a Deprecated scheme. A blocked state, with the reason, for Retired, unsupported or an incompatible runtime.</td><td>Phase 3</td></tr>
+  <tr><td>Cold wallet signing sheet</td><td>Specific messages for a signature from another account or an invalid signature.</td><td>Phase 2</td></tr>
+  <tr><td>Connect Cold Wallet</td><td>Reads pairing v2 and shows the signature type on the confirm step.</td><td>Phase 5</td></tr>
+  <tr><td>Shell footer</td><td>"Update required" beside the network and block when the guard blocks signing.</td><td>Phase 3</td></tr>
+  <tr><td>Migration assistant</td><td>A sheet with the steps of section 11.</td><td>Phase 6</td></tr>
+  <tr><td>About, boot intro</td><td>The scheme named in the text comes from the registry and not from a literal.</td><td>Phase 2</td></tr>
+</table></div>
+
+<!-- ───────────────────────────── 14 ───────────────────────────── -->
+<h2 id="newscheme">14. Adding SLH-DSA-SHA2-256s</h2>
+
+<p>The chain adds SLH-DSA-SHA2-256s in PR #746 (section 2). SLH-DSA is the stateless hash-based signature that FIPS 205 standardised from SPHINCS+. Its security rests on hash functions only, so it is the hedge against a break of the lattice schemes. That makes two flows of this design concrete: choosing a scheme for a new account, and moving from an ML-DSA account to an SLH-DSA one.</p>
+
+<div class="callout warn">
+  <strong>Still open on the chain side</strong>
+  The PR is not merged. The spec version that first accepts the scheme is set at release, and the crate is pinned by git revision and not yet on crates.io. The apps can build and test everything before that, but cannot release the scheme switched on.
+</div>
+
+<h3>What is different from ML-DSA</h3>
+<div class="tablewrap"><table>
+  <tr><th>Property</th><th>ML-DSA-87</th><th>SLH-DSA-SHA2-256s</th><th>Effect on the apps</th></tr>
+  <tr><td>Public key</td><td class="num">2,592 bytes</td><td class="num">64 bytes</td><td>Nothing breaks. The response is almost all signature.</td></tr>
+  <tr><td>Signature</td><td class="num">4,627 bytes</td><td class="num">29,792 bytes</td><td>Length fee, QR frames and extrinsic size all grow with it.</td></tr>
+  <tr><td>Signing time</td><td>Milliseconds</td><td>Slow. This is a "small" set, which trades signing time for signature size. Not measured yet.</td><td>Signing runs off the UI thread and every signing surface needs a progress state. It matters most on the cold wallet phone.</td></tr>
+  <tr><td>Key generation</td><td>Milliseconds</td><td>Slower than ML-DSA. Not measured yet.</td><td>Import derives at least 20 keys per scheme for discovery, so it has to be timed.</td></tr>
+  <tr><td>State</td><td>None</td><td>None. It is the stateless hash-based scheme.</td><td>No signature counter to keep, so one phrase on several devices stays safe.</td></tr>
+  <tr><td>Context</td><td>FIPS 204 context</td><td>FIPS 205 context, the same string</td><td>One <code>contextRule</code> row, with no spec threshold.</td></tr>
+  <tr><td>Seed</td><td>32 bytes from the path</td><td>96 bytes, expanded from the 32 path bytes with SHAKE256</td><td>The SDK uses the HD wallet crate's function, the same one the chain uses.</td></tr>
+  <tr><td>Path</td><td>Any valid hardened path</td><td>Only the template shape, ending 4′</td><td>The registry's <code>pathRule</code> (section 6).</td></tr>
+  <tr><td>Randomness</td><td>As today</td><td>The crate signs deterministically or hedged. The chain's own signer is deterministic; FIPS 205 recommends hedged. Both verify the same way.</td><td>A choice for the SDK (D10).</td></tr>
+</table></div>
+
+<h3>What it costs</h3>
+<p class="src">Sizes in bytes, from the crate. QR frames are the response divided by the 50-byte minimum fragment, the same estimate the SDK uses for today's 145 frames.</p>
+<div class="tablewrap"><table>
+  <tr><th>Scheme</th><th>NIST level</th><th>Public key</th><th>Signature</th><th>Signature + key</th><th>Length versus ML-DSA-87</th><th>QR frames at 50 bytes</th><th>Within the 256-frame cap</th></tr>
+  <tr><td>ML-DSA-65</td><td class="num">3</td><td class="num">1,952</td><td class="num">3,309</td><td class="num">5,261</td><td class="num">73%</td><td class="num">106</td><td><span class="tag ok">Yes</span></td></tr>
+  <tr><td>ML-DSA-87 (default)</td><td class="num">5</td><td class="num">2,592</td><td class="num">4,627</td><td class="num">7,219</td><td class="num">100%</td><td class="num">145</td><td><span class="tag ok">Yes</span></td></tr>
+  <tr><td>SLH-DSA-SHA2-256s</td><td class="num">5</td><td class="num">64</td><td class="num">29,792</td><td class="num">29,856</td><td class="num">414%</td><td class="num">598</td><td><span class="tag bad">No</span> Fragments of 117+ bytes</td></tr>
+</table></div>
+
+<ul>
+  <li><strong>Fees.</strong> The length part of the fee grows in the same proportion as the signature, so an SLH-DSA account pays about four times the length fee of an ML-DSA-87 account on every transaction. The fee preview already sizes by scheme, so it stays correct once the registry holds the new sizes. The picker says so before the account is created.</li>
+  <li><strong>Signature QR.</strong> Larger fragments mean denser codes that are harder to scan, and more frames mean a longer scan. Neither the 50-byte fragment nor the 256-frame cap survives this scheme unchanged (section 10).</li>
+  <li><strong>Cold accounts with an unknown scheme.</strong> Fee sizing assumes the largest scheme. That becomes SLH-DSA, which over-estimates four times for every existing cold account, so learning the scheme from the first verified signature (section 10) has to land before SLH-DSA does.</li>
+  <li><strong>High-security accounts.</strong> The chain raises its length limit for them to 32 KiB in the same PR, so an SLH-DSA account can be enrolled and can still batch 16 scheduled transfers.</li>
+</ul>
+
+<h3>The device test (decided)</h3>
+<p>SLH-DSA is planned for all three apps, but the cold wallet offers it only after a test on real devices. The test needs the SDK's Rust implementation and nothing from the chain, so it can run early.</p>
+<div class="tablewrap"><table>
+  <tr><th>Measured</th><th>On</th><th>Decides</th></tr>
+  <tr><td>Signing time for one transfer</td><td>A laptop, a recent phone, an old phone</td><td>Whether a progress state is enough, on the hot wallets and on the cold wallet.</td></tr>
+  <tr><td>Key generation time, for one key and for a discovery scan of 20</td><td>The same three</td><td>Whether import discovery scans SLH-DSA by default or only on request.</td></tr>
+  <tr><td>Scan time and failure rate of the signature QR, at several fragment sizes</td><td>The cold wallet phone showing, a laptop camera and a phone camera scanning</td><td>The fragment size and frame cap (D11), and whether cold signing with SLH-DSA is offered at all.</td></tr>
+</table></div>
+<p>The pass marks are set before the test is run. If the QR part fails, the hot wallets still ship the scheme and the cold wallet does not offer it.</p>
+
+<h3>Where it sits in the policy (decided)</h3>
+<p>SLH-DSA is Allowed: an Advanced choice for a new account, with ML-DSA-87 still the default. The reasons are size, fees and signing time. If the lattice schemes are ever deprecated, the default moves to SLH-DSA by the rules of section 9 without any other change.</p>
+
+<h3>Rollout order</h3>
+<figure>
+<svg viewBox="0 0 980 230" role="img" aria-label="Rollout order for the new scheme">
+  <text x="12" y="24" class="t-b">Before the chain upgrade</text>
+  <rect class="box-a" x="12" y="36" width="210" height="52" rx="6"/><text x="24" y="57" class="t-b">A · Tolerant builds</text><text x="24" y="74" class="t-m t-s">unknown scheme is read-only</text>
+  <rect class="box-a" x="238" y="36" width="210" height="52" rx="6"/><text x="250" y="57" class="t-b">B · Registry + guard</text><text x="250" y="74" class="t-m t-s">no behaviour change</text>
+  <rect class="box-a" x="464" y="36" width="244" height="52" rx="6"/><text x="476" y="57" class="t-b">C · Scheme behind the policy</text><text x="476" y="74" class="t-m t-s">in the build, not yet accepted by the chain</text>
+
+  <rect class="box-w" x="730" y="36" width="120" height="52" rx="6"/><text x="742" y="57" class="t-b">Chain upgrade</text><text x="742" y="74" class="t-m t-s">variant index 2</text>
+
+  <text x="12" y="128" class="t-b">After the chain upgrade</text>
+  <rect class="box-ok" x="12" y="140" width="250" height="52" rx="6"/><text x="24" y="161" class="t-b">D · Scheme becomes Allowed</text><text x="24" y="178" class="t-m t-s">by itself: build and chain both have it</text>
+  <rect class="box-ok" x="278" y="140" width="250" height="52" rx="6"/><text x="290" y="161" class="t-b">E · Later release makes it Preferred</text><text x="290" y="178" class="t-m t-s">a release decision, never remote</text>
+  <rect class="box" x="544" y="140" width="250" height="52" rx="6"/><text x="556" y="161" class="t-b">F · Old scheme Deprecated</text><text x="556" y="178" class="t-m t-s">release or advisory; migration prompts start</text>
+
+  <path class="arr" d="M222 62 L238 62"/><path class="arr" d="M448 62 L464 62"/><path class="arr" d="M708 62 L730 62"/>
+  <path class="arr" d="M790 88 L790 108 L237 108 L237 140"/>
+  <path class="arr" d="M262 166 L278 166"/><path class="arr" d="M528 166 L544 166"/>
+  <text x="12" y="216" class="t-m t-s">Step C needs the spec version that first accepts the scheme. If it is not known at release, the scheme ships switched off and a later release sets it.</text>
+</svg>
+<figcaption>The same build works before and after the upgrade. Steps E and F are possible, not planned.</figcaption>
+</figure>
+
+<h3>Checklist</h3>
+<ol>
+  <li>Chain: PR #746 merged and released. The spec version it ships in becomes the entry's <code>firstSpec</code>.</li>
+  <li>Crates: <code>qp-rusty-crystals-sphincs</code> and the matching HD wallet release are on crates.io, or the SDK pins the same git revision as the chain. The SDK's existing derivation calls move to the HD wallet crate's new in-place API in the same bump.</li>
+  <li>SDK Rust: a <code>SchemeOps</code> implementation. A fixed vector (phrase, path, address, one deterministic signature) checked against the chain's key tool, since neither repository publishes one.</li>
+  <li>SDK Dart: one registry entry. Regenerated metadata with the new variant. The registry self-check passes.</li>
+  <li>Paths: 4′ and the path rule, in discovery, the cold wallet and "add by path".</li>
+  <li>The device test above. Signing off the UI thread, with a progress state wherever it takes longer than a moment.</li>
+  <li>Hot wallets: the Advanced choice, with the cost shown. Bundled policy: SLH-DSA starts as Allowed.</li>
+  <li>Cold wallet, after the device test passes: the picker reads the registry, pairing v2 and the tagged response are in, the QR limits fit the response.</li>
+  <li>Hand test on a testnet that already runs the new runtime.</li>
+</ol>
+
+<!-- ───────────────────────────── 15 ───────────────────────────── -->
+<h2 id="chainasks">15. Proposals to the chain team</h2>
+
+<div class="callout">
+  <strong>Not sent</strong>
+  These are open asks, written against the chain's public main branch. PR #746 adds a scheme and none of the mechanisms below, so the list stands as it was, with one part of P5 done.
+</div>
+<p>The apps work without any of these. Each one closes a gap the apps cannot close themselves.</p>
+
+<div class="tablewrap"><table>
+  <tr><th></th><th>Proposal</th><th>Gap it closes</th><th>After PR #746</th><th>Priority</th></tr>
+  <tr><td>P1</td><td>A runtime API or pallet constants listing each signature variant with a status (active, deprecated with a sunset block, retired).</td><td>Deprecation is invisible on chain. Today it can only come from an app release or remote config.</td><td>Open</td><td><span class="tag warn">High</span></td></tr>
+  <tr><td>P2</td><td>An exit for a retired scheme: it may still sign one call shape, a transfer of everything to another account. The high-security extension already restricts calls per account in the same way.</td><td>Funds on a retired scheme are stuck for anyone who missed the window.</td><td>Open</td><td><span class="tag bad">Needed before any retirement</span></td></tr>
+  <tr><td>P3</td><td>A wormhole pallet constant with the circuit version or verifier digest.</td><td>A client cannot tell its prover is stale until a proof is refused.</td><td>Open</td><td><span class="tag warn">High</span>, before the leaf quantum change</td></tr>
+  <tr><td>P4</td><td>Let a vesting beneficiary retarget its own schedule.</td><td>A vesting account cannot migrate without the admin.</td><td>Open</td><td><span class="tag info">Medium</span></td></tr>
+  <tr><td>P5</td><td>A check of the weight, block and pool limits against an SLH-DSA extrinsic.</td><td>An SLH-DSA transaction is four times as long as an ML-DSA-87 one, so a block holds about a quarter as many.</td><td>Partly done. The high-security length limit is raised to 32 KiB and tested with a batch of 16. The PR changes no weight.</td><td><span class="tag info">With SLH-DSA</span></td></tr>
+  <tr><td>P6</td><td>A note in the release process: a change to signature rules is announced with the spec version it ships in, since <code>transaction_version</code> does not move.</td><td>The apps' tables (first spec, context, circuits) are keyed by spec version.</td><td>Open. The PR itself shows the case: it leaves both versions as they are.</td><td><span class="tag info">Process</span></td></tr>
+</table></div>
+
+<!-- ───────────────────────────── 16 ───────────────────────────── -->
+<h2 id="phases">16. Phases</h2>
+
+<p>Ordered for SLH-DSA arriving. Each phase is one or more PRs with its own test spec. Phases 1 to 3 change shared code, so each needs the phone suite and a phone run.</p>
+
+<div class="tablewrap"><table>
+  <tr><th>Phase</th><th>Content</th><th>Packages</th><th>Behaviour change</th><th>Depends on</th></tr>
+  <tr><td>1 · Tolerant storage <span class="tag ok">Built</span></td><td>Unknown scheme ids load as unsupported accounts in the hot wallets and the cold wallet vault. Unknown fields are written back. Built and tested; the PR is next.</td><td>quantus_sdk, cold-wallet-app</td><td>None for known schemes</td><td>—</td></tr>
+  <tr><td>2 · Registry and visibility</td><td>Scheme registry (Dart and Rust), rename, self-check, path rule. Fee sizing from the registry. Cold signature verified before submit, scheme learned. Desktop Get Info rows.</td><td>quantus_sdk, wallet_core, desktop-app</td><td>Better errors, two new rows</td><td>1</td></tr>
+  <tr><td>3 · Compatibility guard</td><td><code>ChainCompat</code>, runtime table, runtime version subscription, blocked states on desktop.</td><td>quantus_sdk, wallet_core, desktop-app</td><td>Blocks instead of failing late</td><td>2</td></tr>
+  <tr><td>4 · Policy and choice</td><td><code>CryptoPolicy</code> with the bundled policy and remote advisories. Desktop scheme choice, add by path.</td><td>wallet_core, desktop-app, Quersi config</td><td>New Advanced options</td><td>3</td></tr>
+  <tr><td>5 · Cold formats</td><td>Pairing v2, request v3, tagged response, in the cold wallet and both hot wallets.</td><td>quantus_sdk, cold-wallet-app, desktop-app, mobile-app</td><td>New pairings use the new formats</td><td>2</td></tr>
+  <tr><td>N1 · SLH-DSA in the SDK, and the device test</td><td>The Rust implementation and the registry entry, switched off. The device test of section 14.</td><td>quantus_sdk</td><td>None</td><td>2, the crate</td></tr>
+  <tr><td>N2 · SLH-DSA in the hot wallets</td><td>The Advanced choice on desktop, then the phone. Progress state while signing. Discovery with three schemes.</td><td>wallet_core, desktop-app, mobile-app</td><td>A new signature type</td><td>N1, 3, 4, the chain release</td></tr>
+  <tr><td>N3 · SLH-DSA in the cold wallet</td><td>QR limits, the picker entry, the path rule in "add by path".</td><td>quantus_sdk, cold-wallet-app</td><td>A new signature type for cold accounts</td><td>N1 passed, 5</td></tr>
+  <tr><td>6 · Migration assistant</td><td>Planner and desktop sheet, then the phone.</td><td>wallet_core, desktop-app, mobile-app</td><td>New flow</td><td>4</td></tr>
+  <tr><td>7 · ZK profile</td><td><code>ZkProfile</code> table and live fee rate. Blocked state for Encrypted sends.</td><td>quantus_sdk, wallet_core</td><td>Blocks instead of failing late</td><td>3; sooner if the quantum change is dated</td></tr>
+</table></div>
+
+<!-- ───────────────────────────── 17 ───────────────────────────── -->
+<h2 id="open">17. Open decisions and risks</h2>
+
+<div class="tablewrap"><table>
+  <tr><th>#</th><th>Decision</th><th>Status or recommendation</th><th>Owner</th></tr>
+  <tr><td>D1</td><td>Which scheme is coming.</td><td><span class="tag ok">Decided</span> SLH-DSA-SHA2-256s, by chain PR #746.</td><td>—</td></tr>
+  <tr><td>D2</td><td>Rename <code>DilithiumScheme</code> to <code>SignatureScheme</code>.</td><td><span class="tag ok">Decided</span> Yes, in phase 2.</td><td>—</td></tr>
+  <tr><td>D3</td><td>The path index of the new scheme.</td><td><span class="tag ok">Resolved</span> 4′, fixed by the chain's HD wallet crate. Earlier drafts assumed 2′.</td><td>—</td></tr>
+  <tr><td>D4</td><td>May the phone get the info rows and the scheme choice in the same phases, or desktop only first?</td><td>Desktop first for UI. The shared logic reaches the phone anyway.</td><td>Apps</td></tr>
+  <tr><td>D5</td><td>Read the live metadata for the accepted schemes?</td><td><span class="tag ok">Resolved</span> No. A first-spec value per scheme does the job, as in quantus-cli (section 8).</td><td>—</td></tr>
+  <tr><td>D6</td><td>Whether the remote advisory must be signed.</td><td>Not for restrict-only advisories: the worst a forged one can do is warn or stop new accounts. Revisit if advisories ever gain power.</td><td>Apps</td></tr>
+  <tr><td>D7</td><td>The chain proposals.</td><td><span class="tag ok">Decided</span> Kept as open asks in section 15. Not sent.</td><td>—</td></tr>
+  <tr><td>D8</td><td>Is SLH-DSA the default for new accounts, or a choice?</td><td><span class="tag ok">Decided</span> An Advanced choice. ML-DSA-87 stays the default.</td><td>—</td></tr>
+  <tr><td>D9</td><td>The stored id of the new scheme.</td><td><code>slh-dsa-sha2-256s</code>. The chain's node CLI calls it <code>slh-dsa-256s</code> and accepts the long name too. The long name is recommended because the id is kept for ever and a SHAKE set of the same size exists in the crate. To agree with quantus-cli before the first account is stored.</td><td>Apps, quantus-cli</td></tr>
+  <tr><td>D10</td><td>Deterministic or hedged SLH-DSA signing in the SDK.</td><td>Hedged, as FIPS 205 recommends, with the deterministic form used only for the fixed test vector. The chain accepts both.</td><td>Apps</td></tr>
+  <tr><td>D11</td><td>How the SLH-DSA signature QR fits: larger fragments, a higher frame cap, or both.</td><td>Decided by the device test (section 14).</td><td>Apps</td></tr>
+  <tr><td>D12</td><td>Which apps get SLH-DSA.</td><td><span class="tag ok">Decided</span> All three. The cold wallet only after the device test passes.</td><td>—</td></tr>
+</table></div>
+
+<h3>Questions for the chain team</h3>
+<p>Earlier drafts asked eight questions. PR #746 answers four in full and two in part.</p>
+<div class="tablewrap"><table>
+  <tr><th>Question</th><th>Answer</th></tr>
+  <tr><td>Which parameter set?</td><td><span class="tag ok">Answered</span> SLH-DSA-SHA2-256s.</td></tr>
+  <tr><td>Final FIPS 205 or the original SPHINCS+ submission?</td><td><span class="tag ok">Answered</span> FIPS 205. The crate implements nothing else.</td></tr>
+  <tr><td>Which crate, and will it be published?</td><td><span class="tag warn">Partly</span> <code>qp-rusty-crystals-sphincs</code>, pinned by git revision "until the next crates.io release". When is that release, and is an audit planned?</td></tr>
+  <tr><td>The variant name and index, and the spec version it ships in.</td><td><span class="tag warn">Partly</span> <code>SlhDsa256s</code>, index 2. The spec version is still open.</td></tr>
+  <tr><td>Does it sign under <code>QUANTUS_EXTRINSIC</code>?</td><td><span class="tag ok">Answered</span> Yes.</td></tr>
+  <tr><td>How is the seed derived, and at which path?</td><td><span class="tag ok">Answered</span> SHAKE256 expansion in the HD wallet crate, at the template path ending 4′.</td></tr>
+  <tr><td>Is cold signing over QR expected to work with it?</td><td><span class="tag mute">Open</span> The PR does not say. The response is four times today's largest.</td></tr>
+  <tr><td>Does the plan include retiring a scheme, and how would an account on it move its funds?</td><td><span class="tag mute">Open</span> Nothing in the PR.</td></tr>
+</table></div>
+
+<h3>Risks</h3>
+<ul>
+  <li><strong>The PR can still change.</strong> It is open. The variant index, the path element and the sizes are what the apps build on, so the SDK work starts behind a switch and the registry entry is re-checked against the merged code.</li>
+  <li><strong>A new, unaudited crate.</strong> <code>qp-rusty-crystals-sphincs</code> is at version 0.1.0 and its README says it has not been audited. It passes the NIST vectors. The apps use the same code as the chain, so an error would not split them, but keys would be made with it.</li>
+  <li><strong>Signing time on the cold wallet.</strong> The cold wallet is often an old phone. This parameter set may take many seconds to sign there, and its signature takes long to scan back. That is why the cold wallet waits for the device test.</li>
+  <li><strong>A retirement without P2 strands funds.</strong> The app can only warn. This is the largest risk in the whole topic and it sits on the chain side.</li>
+  <li><strong>Version skew across devices.</strong> A phone on an old build and a desktop on a new one share a phrase but not an account list, so phase 1 protects each device separately. The cold wallet vault is the case to test hardest.</li>
+  <li><strong>Discovery cost grows with every scheme.</strong> Each scheme adds a gap-limit scan at import, and SLH-DSA keys are slow to generate. The device test times it.</li>
+  <li><strong>The quantus-cli conventions.</strong> Storage names and scheme ids are shared with the CLI by convention only. The registry should be the written source both follow.</li>
+  <li><strong>Shared code moves the phone.</strong> Phases 1 to 3 touch code the phone ships. The lane rule of one phone-code change at a time applies.</li>
+</ul>
+
+<!-- ───────────────────────────── 18 ───────────────────────────── -->
+<h2 id="refs">18. Source references</h2>
+
+<h4>Chain (Quantus-Network/chain, main 75fe2ccc)</h4>
+<ul class="src">
+  <li><code>primitives/dilithium-crypto/src/types.rs</code> — the signature and signer enums, append-only note.</li>
+  <li><code>primitives/dilithium-crypto/src/scheme_macro.rs</code> — <code>define_dilithium_scheme!</code>, address derivation, signing with context.</li>
+  <li><code>primitives/dilithium-crypto/src/traits.rs</code> — <code>Verify</code> and <code>IdentifyAccount</code>.</li>
+  <li><code>primitives/dilithium-crypto/src/signing_context.rs</code> — <code>QUANTUS_EXTRINSIC</code>.</li>
+  <li><code>runtime/src/lib.rs</code> — <code>Signature</code>, <code>AccountId</code>, version rules (spec 153, transaction version 6).</li>
+  <li><code>runtime/src/configs/mod.rs</code> — block length, <code>MAX_HIGH_SECURITY_EXTRINSIC_LEN</code>.</li>
+  <li><code>docs/RUNTIME_SURFACE.md</code>, <code>docs/RUNTIME_UPDATE.md</code>, <code>docs/RUNTIME_UPGRADE_VIA_GOVERNANCE.md</code> — pallets, extensions, the upgrade flow.</li>
+  <li><code>pallets/wormhole/src/lib.rs</code>, <code>pallets/wormhole/build.rs</code>, <code>docs/wormhole-zk.md</code> — embedded verifiers, constants.</li>
+  <li><code>pallets/zk-tree/src/tree.rs</code> — leaf quantum, the target quantum and the leaf cap.</li>
+  <li><code>pallets/multisig/src/lib.rs</code> — multisig address derivation.</li>
+  <li><code>pallets/vesting/src/lib.rs</code> — <code>retarget_schedule</code>.</li>
+  <li>Commits: eab1aa11 (ML-DSA-65 added), 85296439 (contexts), 6f7094f0 and 308ba838 (public key cache added and reverted).</li>
+</ul>
+
+<h4>Chain PR #746 (branch <code>cursor/add-slh-dsa-256s-signature-scheme-6e0b</code>, 2ca4d009)</h4>
+<ul class="src">
+  <li><code>primitives/dilithium-crypto/src/slh_dsa.rs</code> — the pair, the combined signature and key, seed expansion, default path, tests.</li>
+  <li><code>primitives/dilithium-crypto/src/types.rs</code>, <code>traits.rs</code> — the appended variant, verification, address.</li>
+  <li><code>runtime/src/configs/mod.rs</code>, <code>runtime/tests/transactions/slh_dsa_256s.rs</code> — the high-security length limit and its tests.</li>
+  <li><code>client/cli/src/arg_enums.rs</code> — the CLI scheme names.</li>
+  <li><code>Cargo.toml</code> — the pinned crate revision.</li>
+</ul>
+
+<h4>Other repositories</h4>
+<ul class="src">
+  <li>qp-rusty-crystals (89811565, 2026-11-28): <code>sphincs/README.md</code>, <code>sphincs/src/frontend.rs</code> (sizes, seed length), <code>hdwallet/src/lib.rs</code> (path indices, path rule, seed expansion), <code>hdwallet/src/tests_slh_dsa.rs</code>.</li>
+  <li>quantus-cli (413a6e2, 2026-10-03): <code>src/config/mod.rs</code> (runtime table), <code>src/cli/cold_signing.rs</code> (<code>validate_signature_response</code>), <code>src/wallet/keystore.rs</code> and <code>src/wallet/mod.rs</code> (scheme names, default paths).</li>
+</ul>
+
+<h4>Apps (quantus-apps, main 8303d38e)</h4>
+<ul class="src">
+  <li><code>quantus_sdk/rust/src/api/crypto.rs</code> — <code>DilithiumScheme</code>, <code>dispatch!</code>, keygen, sign, verify.</li>
+  <li><code>quantus_sdk/rust/src/signing_context.rs</code> — context by spec version.</li>
+  <li><code>quantus_sdk/rust/src/api/wormhole.rs</code> — circuit version, quantum, batch size, leaf offsets.</li>
+  <li><code>quantus_sdk/rust/src/api/airdrop.rs</code> — historical address hashes and keygen eras.</li>
+  <li><code>quantus_sdk/rust/src/api/ur.rs</code> — QR frame caps.</li>
+  <li><code>quantus_sdk/lib/src/extensions/dilithium_scheme_extension.dart</code> — every scheme constant on the Dart side.</li>
+  <li><code>quantus_sdk/lib/src/models/account.dart</code>, <code>services/settings_service.dart</code> — account model and storage.</li>
+  <li><code>quantus_sdk/lib/src/services/hd_wallet_service.dart</code>, <code>account_discovery_service.dart</code> — paths and discovery.</li>
+  <li><code>quantus_sdk/lib/src/services/substrate_service.dart</code>, <code>resonance_extrinsic_payload.dart</code> — signing, encoding, fee sizing, external signatures.</li>
+  <li><code>quantus_sdk/lib/src/models/signing_request.dart</code> — cold request envelopes.</li>
+  <li><code>quantus_sdk/lib/src/constants/app_constants.dart</code> — bundled spec and compatible runtimes.</li>
+  <li><code>wallet_core/lib/services/wallet_creation_service.dart</code>, <code>providers/keystone_sign_cache.dart</code>, <code>services/remote_config_service.dart</code>.</li>
+  <li><code>desktop-app/lib/ui/keystone/keystone_signing_view.dart</code>, <code>ui/accounts/account_info_sheet.dart</code>, <code>providers/account_management_providers.dart</code>, <code>ui/onboarding/boot_intro.dart</code>.</li>
+  <li><code>cold-wallet-app/lib/models/cold_account.dart</code>, <code>components/scheme_picker.dart</code>, <code>screens/show_key_screen.dart</code>, <code>screens/sign_transaction_screen.dart</code>, <code>services/vault_service.dart</code>.</li>
+</ul>
+
+</div>
+</body>
+</html>
