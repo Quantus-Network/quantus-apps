@@ -3,7 +3,6 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
-import 'api/airdrop.dart';
 import 'api/crypto.dart';
 import 'api/multisig.dart';
 import 'api/near.dart';
@@ -42,9 +41,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt dco_decode_U128(dynamic raw);
 
   @protected
-  AirdropMatch dco_decode_airdrop_match(dynamic raw);
-
-  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -60,25 +56,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
-  DilithiumClaimBody dco_decode_dilithium_claim_body(dynamic raw);
-
-  @protected
   DilithiumScheme dco_decode_dilithium_scheme(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
-  PlatformInt64 dco_decode_i_64(dynamic raw);
-
-  @protected
   Keypair dco_decode_keypair(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
-
-  @protected
-  List<AirdropMatch> dco_decode_list_airdrop_match(dynamic raw);
 
   @protected
   List<Uint8List> dco_decode_list_list_prim_u_8_strict(dynamic raw);
@@ -153,9 +140,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt dco_decode_usize(dynamic raw);
 
   @protected
-  WormholeClaimBody dco_decode_wormhole_claim_body(dynamic raw);
-
-  @protected
   WormholeResult dco_decode_wormhole_result(dynamic raw);
 
   @protected
@@ -175,9 +159,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt sse_decode_U128(SseDeserializer deserializer);
 
   @protected
-  AirdropMatch sse_decode_airdrop_match(SseDeserializer deserializer);
-
-  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
@@ -193,25 +174,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
-  DilithiumClaimBody sse_decode_dilithium_claim_body(SseDeserializer deserializer);
-
-  @protected
   DilithiumScheme sse_decode_dilithium_scheme(SseDeserializer deserializer);
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
-  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
-
-  @protected
   Keypair sse_decode_keypair(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
-
-  @protected
-  List<AirdropMatch> sse_decode_list_airdrop_match(SseDeserializer deserializer);
 
   @protected
   List<Uint8List> sse_decode_list_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -286,9 +258,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt sse_decode_usize(SseDeserializer deserializer);
 
   @protected
-  WormholeClaimBody sse_decode_wormhole_claim_body(SseDeserializer deserializer);
-
-  @protected
   WormholeResult sse_decode_wormhole_result(SseDeserializer deserializer);
 
   @protected
@@ -310,9 +279,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_U128(BigInt self, SseSerializer serializer);
 
   @protected
-  void sse_encode_airdrop_match(AirdropMatch self, SseSerializer serializer);
-
-  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
@@ -328,25 +294,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
 
   @protected
-  void sse_encode_dilithium_claim_body(DilithiumClaimBody self, SseSerializer serializer);
-
-  @protected
   void sse_encode_dilithium_scheme(DilithiumScheme self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
-  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
-
-  @protected
   void sse_encode_keypair(Keypair self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_list_airdrop_match(List<AirdropMatch> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_list_prim_u_8_strict(List<Uint8List> self, SseSerializer serializer);
@@ -419,9 +376,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_wormhole_claim_body(WormholeClaimBody self, SseSerializer serializer);
 
   @protected
   void sse_encode_wormhole_result(WormholeResult self, SseSerializer serializer);
