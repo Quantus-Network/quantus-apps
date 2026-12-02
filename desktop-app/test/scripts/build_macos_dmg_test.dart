@@ -359,10 +359,7 @@ void main() {
 
       expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
       final info = '$log/archive-Info.plist';
-      expect(
-        plistValue(info, 'SUFeedURL'),
-        'https://github.com/Quantus-Network/quantus-apps/releases/download/desktop-appcast/appcast.xml',
-      );
+      expect(plistValue(info, 'SUFeedURL'), 'https://www.quantus.com/desktop-wallet/appcast.xml');
       expect(plistValue(info, 'SUPublicEDKey'), 'J+GqcMd7OpLTUWqjAWqhYuEOF7kUAQosFFAfZTOc/u8=');
       expect(plistValue(info, 'SUEnableAutomaticChecks'), 'true');
       expect(plistValue(info, 'SUScheduledCheckInterval'), '86400');

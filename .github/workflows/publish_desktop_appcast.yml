@@ -2,10 +2,13 @@ name: Desktop - Publish Update Feed
 
 # Offers a published desktop release to the DMG installs: when a desktop-v*
 # release is published (by hand, from the draft publish_desktop_release.yml
-# makes), signs its DMG with the Sparkle key and writes appcast.xml to the
-# release desktop-appcast, the feed every DMG build reads (SPARKLE_FEED in
-# desktop-app/build_macos_dmg.sh). Drafts never reach it. Run it by hand with
-# a tag to write the feed of that release again.
+# makes), signs its DMG with the Sparkle key and commits appcast.xml to the
+# branch desktop-appcast (desktop-app/push_appcast.sh). Every DMG reads that
+# file through SPARKLE_FEED (desktop-app/build_macos_dmg.sh), an address the
+# website redirects to it. The feed is on a branch because this repository's
+# releases are immutable: a file on a release could never be replaced. Drafts
+# never reach it. Run it by hand with a tag to write the feed of that release
+# again.
 on:
   release:
     types: [published]
@@ -28,7 +31,6 @@ env:
   # for its sign_update.
   SPARKLE_VERSION: '2.10.1'
   SPARKLE_SHA256: '1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27'
-  FEED_TAG: desktop-appcast
 
 jobs:
   appcast:
@@ -37,6 +39,7 @@ jobs:
     # sign_update is a macOS tool.
     runs-on: macos-26
     permissions:
+      # To push the feed's branch.
       contents: write
     steps:
       - name: Checkout repository
@@ -83,30 +86,6 @@ jobs:
             echo "date=$DATE"
           } >> "$GITHUB_OUTPUT"
 
-      # Never offer an older build than the feed does: publishing an old
-      # release after a newer one must not take installs back.
-      - name: Check the feed offers nothing newer
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          BUILD: ${{ steps.release.outputs.build }}
-        run: |
-          set -euo pipefail
-          if ! gh release view "$FEED_TAG" --repo "$REPO" > /dev/null 2>&1; then
-            echo "No feed yet."
-            exit 0
-          fi
-          mkdir -p "$RUNNER_TEMP/feed"
-          if ! gh release download "$FEED_TAG" --repo "$REPO" --pattern appcast.xml --dir "$RUNNER_TEMP/feed"; then
-            echo "::error::The release $FEED_TAG has no appcast.xml."
-            exit 1
-          fi
-          OFFERED=$(xmllint --xpath 'string(//*[local-name()="version"])' "$RUNNER_TEMP/feed/appcast.xml")
-          if [ "$OFFERED" -gt "$BUILD" ]; then
-            echo "::error::The feed offers build $OFFERED, newer than $BUILD."
-            exit 1
-          fi
-
       - name: Get Sparkle's sign_update
         run: |
           set -euo pipefail
@@ -143,15 +122,29 @@ jobs:
             > "$RUNNER_TEMP/appcast.xml"
           cat "$RUNNER_TEMP/appcast.xml"
 
-      - name: Publish the feed
+      # Refuses to offer an older build than the feed does: publishing an old
+      # release after a newer one must not take installs back.
+      - name: Push the feed to its branch
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          desktop-app/push_appcast.sh "$RUNNER_TEMP/appcast.xml"
+
+      # Last, so that the feed is written even when the website is at fault.
+      - name: Check the DMG's feed address leads to the feed
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if ! gh release view "$FEED_TAG" --repo "$REPO" > /dev/null 2>&1; then
-            gh release create "$FEED_TAG" --repo "$REPO" --target main --latest=false \
-              --title "Quantus Wallet for macOS: update feed" \
-              --notes "The update feed the Quantus Wallet DMG reads. Written by publish_desktop_appcast.yml; not a release to download."
+          ADDRESS=$(sed -n 's/^SPARKLE_FEED=//p' desktop-app/build_macos_dmg.sh)
+          if [ -z "$ADDRESS" ]; then
+            echo "::error::desktop-app/build_macos_dmg.sh has no SPARKLE_FEED."
+            exit 1
           fi
-          gh release upload "$FEED_TAG" --repo "$REPO" --clobber "$RUNNER_TEMP/appcast.xml"
+          FEED="https://raw.githubusercontent.com/$REPO/desktop-appcast/appcast.xml"
+          LANDED=$(curl -sSL -o /dev/null -w '%{url_effective}' "$ADDRESS")
+          if [ "$LANDED" != "$FEED" ]; then
+            echo "::error::$ADDRESS leads to $LANDED, not to $FEED: the DMG installs cannot see this update. Fix the redirect on the website."
+            exit 1
+          fi

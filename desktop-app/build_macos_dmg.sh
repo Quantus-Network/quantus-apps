@@ -34,7 +34,10 @@ TEAM=8BRRAHLVW5
 APP_NAME="Quantus Wallet"
 PROJECT=macos/Runner.xcodeproj/project.pbxproj
 INFO_PLIST=macos/Runner/Info.plist
-SPARKLE_FEED=https://github.com/Quantus-Network/quantus-apps/releases/download/desktop-appcast/appcast.xml
+# Every DMG ever shipped reads its updates here, so it can never change. The
+# website redirects it to appcast.xml on this repository's branch
+# desktop-appcast (push_appcast.sh).
+SPARKLE_FEED=https://www.quantus.com/desktop-wallet/appcast.xml
 SPARKLE_PUBLIC_KEY=J+GqcMd7OpLTUWqjAWqhYuEOF7kUAQosFFAfZTOc/u8=
 ARCHIVE="build/macos/$APP_NAME.xcarchive"
 EXPORT=build/macos/developer-id
