@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/services.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:resonance_network_wallet/providers/encrypted_account_renames_provider.dart';
 import 'package:resonance_network_wallet/providers/local_auth_provider.dart';
 import 'package:resonance_network_wallet/v2/screens/home/home_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/welcome/welcome_screen.dart';
@@ -20,6 +22,7 @@ import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/exchange_rate_service.dart';
 import 'package:wallet_core/services/logout_service.dart';
+import 'package:wallet_core/utils/serial_queue.dart';
 
 import '../extensions.dart';
 import '../fakes.dart';
@@ -90,7 +93,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
-  Future<void> pumpStart(WidgetTester tester) async {
+  /// Starts the app; [renames], when given, is the queue its Encrypted
+  /// account renames wait in.
+  Future<void> pumpStart(WidgetTester tester, {SerialQueue? renames}) async {
     await tester.pumpApp(
       const WalletInitializer(),
       overrides: [
@@ -116,6 +121,7 @@ void main() {
           final config = RemoteConfigModel.fromJson({});
           return RemoteConfigNotifier(FakeRemoteConfigService(config, remote: config));
         }),
+        if (renames != null) encryptedAccountRenamesProvider.overrideWithValue(renames),
       ],
     );
     await settle(tester);
@@ -145,7 +151,7 @@ void main() {
     expect(logout.logouts, 0);
   });
 
-  testWidgets('opening the app names an Encrypted account saved in English in the chosen Indonesian', (tester) async {
+  group('an Encrypted account saved in English, with Indonesian chosen', () {
     const encrypted = Account(
       walletIndex: 0,
       index: AppConstants.encryptedAccountIndex,
@@ -153,23 +159,44 @@ void main() {
       accountId: 'qzEncrypted',
       accountType: AccountType.encrypted,
     );
-    final settings = SettingsService();
-    await settings.saveAccounts([root, encrypted]);
-    await settings.setSelectedAppLocale('id');
-    await settings.setMnemonic('a stored recovery phrase', 0);
 
-    await pumpStart(tester);
+    setUp(() async {
+      final settings = SettingsService();
+      await settings.saveAccounts([root, encrypted]);
+      await settings.setSelectedAppLocale('id');
+      await settings.setMnemonic('a stored recovery phrase', 0);
+    });
 
-    expect(find.byType(HomeScreen), findsOneWidget);
-    expect(
-      (await settings.getAccounts()).singleWhere((a) => a.accountId == encrypted.accountId).name,
-      'Akun Terenkripsi',
-    );
-    final container = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
-    container.read(accountsProvider);
-    await tester.pump();
-    final shown = container.read(accountsProvider).value!;
-    expect(shown.singleWhere((a) => a.accountId == encrypted.accountId).name, 'Akun Terenkripsi');
+    Future<String> storedName() async =>
+        (await SettingsService().getAccounts()).singleWhere((a) => a.accountId == encrypted.accountId).name;
+
+    testWidgets('is named in Indonesian when the app opens', (tester) async {
+      await pumpStart(tester);
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(await storedName(), 'Akun Terenkripsi');
+      final container = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+      container.read(accountsProvider);
+      await tester.pump();
+      final shown = container.read(accountsProvider).value!;
+      expect(shown.singleWhere((a) => a.accountId == encrypted.accountId).name, 'Akun Terenkripsi');
+    });
+
+    testWidgets('is renamed at start only once the rename before it has finished', (tester) async {
+      final renames = SerialQueue();
+      final earlier = Completer<bool>();
+      unawaited(renames.run(() => earlier.future));
+
+      await pumpStart(tester, renames: renames);
+
+      expect(find.byType(HomeScreen), findsOneWidget);
+      expect(await storedName(), 'Encrypted Account');
+
+      earlier.complete(false);
+      await settle(tester);
+
+      expect(await storedName(), 'Akun Terenkripsi');
+    });
   });
 
   testWidgets('Try Again with the phrase readable again opens Home and wipes nothing', (tester) async {

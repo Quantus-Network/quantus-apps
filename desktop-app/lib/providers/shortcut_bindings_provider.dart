@@ -4,10 +4,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/models/app_command.dart';
 import 'package:quantus_desktop_wallet/models/shortcut_bindings.dart';
-import 'package:quantus_desktop_wallet/utils/serial_queue.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/telemetry.dart';
+import 'package:wallet_core/utils/serial_queue.dart';
 
 /// The keyboard shortcuts in use, and whether the saved ones could be read.
 @immutable

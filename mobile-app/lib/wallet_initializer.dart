@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
+import 'package:resonance_network_wallet/providers/encrypted_account_renames_provider.dart';
 import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
@@ -74,10 +75,14 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
   }
 
   /// An Encrypted account cannot be renamed: its name follows the language,
-  /// which may have changed since it was saved.
+  /// which may have changed since it was saved. The rename waits for one for
+  /// a language chosen meanwhile ([encryptedAccountRenamesProvider]).
   Future<void> _renameEncryptedAccounts() async {
     try {
-      if (await renameEncryptedAccounts(ref) && mounted) invalidateAccountProviders(ref);
+      final renamed = await ref
+          .read(encryptedAccountRenamesProvider)
+          .run(() async => mounted && await renameEncryptedAccounts(ref));
+      if (renamed && mounted) invalidateAccountProviders(ref);
     } catch (e) {
       quantusPrint('Renaming the Encrypted accounts failed: $e');
       TelemetryService().sendError('Renaming the Encrypted accounts failed', error: e);

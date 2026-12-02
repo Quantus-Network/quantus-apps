@@ -144,20 +144,20 @@ Future<bool> renameEncryptedAccounts(WidgetRef ref) {
 }
 
 /// Makes [locale] the app's language, and the encrypted accounts' names
-/// follow it ([renameEncryptedAccounts]), in [inWalletQueue] when given. The
+/// follow it ([renameEncryptedAccounts]), in [inQueue] when given. The
 /// accounts are refreshed when a name changed, even if the widget of [ref] is
 /// gone by then.
 Future<void> selectAppLocale(
   WidgetRef ref,
   AppLocale locale, {
-  Future<bool> Function(Future<bool> Function() rename)? inWalletQueue,
+  Future<bool> Function(Future<bool> Function() rename)? inQueue,
 }) async {
   final container = ProviderScope.containerOf(ref.context, listen: false);
   await container.read(selectedAppLocaleProvider.notifier).select(locale);
   final name = container.read(l10nProvider).createAccountEncryptedDefaultName;
   final accounts = container.read(accountsServiceProvider);
   Future<bool> rename() => accounts.renameEncryptedAccounts(name: name);
-  if (!await (inWalletQueue == null ? rename() : inWalletQueue(rename))) return;
+  if (!await (inQueue == null ? rename() : inQueue(rename))) return;
   container.invalidate(accountsProvider);
   container.invalidate(activeAccountProvider);
 }

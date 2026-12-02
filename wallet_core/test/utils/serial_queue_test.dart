@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quantus_desktop_wallet/utils/serial_queue.dart';
+import 'package:wallet_core/utils/serial_queue.dart';
 
 void main() {
   test('steps run one at a time, in the order they were added', () async {

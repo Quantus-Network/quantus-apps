@@ -10,7 +10,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 // ignore: implementation_imports
 import 'package:mobile_scanner/src/method_channel/mobile_scanner_method_channel.dart';
 import 'package:quantus_desktop_wallet/services/qr_frame_decoder.dart';
-import 'package:quantus_desktop_wallet/utils/serial_queue.dart';
+import 'package:wallet_core/utils/serial_queue.dart';
 
 /// A camera reading QR codes, the same to the sheet on every platform.
 abstract interface class QrScanSource {

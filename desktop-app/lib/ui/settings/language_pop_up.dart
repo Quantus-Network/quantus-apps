@@ -17,7 +17,7 @@ class LanguagePopUp extends ConsumerWidget {
 
   Future<void> _select(WidgetRef ref, AppLocale locale) async {
     try {
-      await selectAppLocale(ref, locale, inWalletQueue: ref.read(walletSlotsProvider).run);
+      await selectAppLocale(ref, locale, inQueue: ref.read(walletSlotsProvider).run);
     } catch (e) {
       onFailed(e);
     }
