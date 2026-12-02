@@ -3,7 +3,7 @@
 Every desktop release on GitHub carries `SHA256SUMS`, the SHA-256 of each of its files, and `SHA256SUMS.asc`, a GPG signature of that list by the Quantus release key. The release job makes both with `sign_desktop_release.sh`.
 
 Release key: **Quantus Labs Desktop Releases &lt;security@quantus.com&gt;**, fingerprint
-`390F 6BA1 05C3 C362 4A2E  BE31 7AFE 832B BB3D 9D85`.
+`70EB C2D4 BE09 0540 69AA  8468 5098 4C24 8565 3588`.
 
 ## Checking a download
 
