@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_slots_provider.dart';
 import 'package:quantus_desktop_wallet/services/pam/pam_session.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
@@ -21,6 +22,7 @@ import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
@@ -175,6 +177,32 @@ void main() {
         find.descendant(of: find.byKey(SettingsSheet.languageKey), matching: find.text('Bahasa Indonesia')),
         findsOneWidget,
       );
+    });
+
+    testOnMac('choosing Bahasa Indonesia renames the Encrypted account, once no wallet is being added or removed', (
+      tester,
+    ) async {
+      final device = await _openSettings(tester);
+      String encryptedName() => device.storage.accounts.singleWhere((a) => a.accountType == AccountType.encrypted).name;
+      expect(encryptedName(), 'Encrypted Account');
+      final walletChange = Completer<void>();
+      unawaited(
+        ProviderScope.containerOf(
+          tester.element(find.byType(DesktopShell)),
+        ).read(walletSlotsProvider).run(() => walletChange.future),
+      );
+
+      await _tap(tester, find.byKey(SettingsSheet.languageKey));
+      await _tap(tester, find.text('Bahasa Indonesia').last);
+
+      expect(_inSheet(find.text('Pengaturan')), findsOneWidget);
+      expect(encryptedName(), 'Encrypted Account');
+
+      walletChange.complete();
+      await tester.pumpAndSettle();
+
+      expect(encryptedName(), 'Akun Terenkripsi');
+      expect(find.descendant(of: find.byType(Sidebar), matching: find.text('Akun Terenkripsi')), findsOneWidget);
     });
 
     testOnMac('a language that cannot be saved says so and is logged, and the language stays', (tester) async {

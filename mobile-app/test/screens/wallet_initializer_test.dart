@@ -12,6 +12,7 @@ import 'package:resonance_network_wallet/wallet_initializer.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet_core/models/combined_transactions_list.dart';
 import 'package:wallet_core/models/fiat_currency.dart';
+import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_account_transactions_provider.dart';
 import 'package:wallet_core/providers/connectivity_provider.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
@@ -142,6 +143,33 @@ void main() {
 
     expect(find.text(notice), findsOneWidget);
     expect(logout.logouts, 0);
+  });
+
+  testWidgets('opening the app names an Encrypted account saved in English in the chosen Indonesian', (tester) async {
+    const encrypted = Account(
+      walletIndex: 0,
+      index: AppConstants.encryptedAccountIndex,
+      name: 'Encrypted Account',
+      accountId: 'qzEncrypted',
+      accountType: AccountType.encrypted,
+    );
+    final settings = SettingsService();
+    await settings.saveAccounts([root, encrypted]);
+    await settings.setSelectedAppLocale('id');
+    await settings.setMnemonic('a stored recovery phrase', 0);
+
+    await pumpStart(tester);
+
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(
+      (await settings.getAccounts()).singleWhere((a) => a.accountId == encrypted.accountId).name,
+      'Akun Terenkripsi',
+    );
+    final container = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+    container.read(accountsProvider);
+    await tester.pump();
+    final shown = container.read(accountsProvider).value!;
+    expect(shown.singleWhere((a) => a.accountId == encrypted.accountId).name, 'Akun Terenkripsi');
   });
 
   testWidgets('Try Again with the phrase readable again opens Home and wipes nothing', (tester) async {

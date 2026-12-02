@@ -255,15 +255,19 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// Finishes what an earlier run left undone: an import's account scan that
   /// was skipped or interrupted, and a software wallet's encrypted account,
   /// stored once no wallet is being added or removed ([walletSlotsProvider])
-  /// so that a wallet removed meanwhile does not get it back.
+  /// so that a wallet removed meanwhile does not get it back. There too, the
+  /// encrypted accounts take the language's name, which they follow.
   Future<void> _finishWalletSetup() async {
     try {
       final scanned = await ref.read(walletCreationServiceProvider).resumePendingAccountScans();
       if (!mounted) return;
-      final encryptedAdded = await ref
-          .read(walletSlotsProvider)
-          .run(() async => mounted && await ensureEncryptedAccounts(ref));
-      if (mounted && (scanned || encryptedAdded)) invalidateAccountProviders(ref);
+      final encryptedChanged = await ref.read(walletSlotsProvider).run(() async {
+        if (!mounted) return false;
+        final renamed = await renameEncryptedAccounts(ref);
+        final added = mounted && await ensureEncryptedAccounts(ref);
+        return renamed || added;
+      });
+      if (mounted && (scanned || encryptedChanged)) invalidateAccountProviders(ref);
     } catch (e) {
       quantusPrint('Finishing the wallet setup at start failed: $e');
       if (mounted) ref.read(telemetryProvider).sendError('Finishing the wallet setup at start failed', error: e);

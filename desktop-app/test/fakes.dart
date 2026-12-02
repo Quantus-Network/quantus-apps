@@ -224,6 +224,10 @@ class FakeAccountsService extends Fake implements AccountsService {
   /// The shell's wallets come complete: there is nothing to add.
   @override
   Future<bool> ensureEncryptedAccountsForSoftwareWallets({required String name}) async => false;
+
+  /// Nor to rename: what it loads is in the language of the test.
+  @override
+  Future<bool> renameEncryptedAccounts({required String name}) async => false;
 }
 
 /// Stored settings on a slow disk: each write of the active account waits
@@ -546,6 +550,19 @@ class _StoredAccountsService extends Fake implements AccountsService {
 
   @override
   Future<void> updateAccountName(Account account, String name) => storage.updateAccount(account.copyWith(name: name));
+
+  /// As the real service does it: each encrypted account not yet named
+  /// [name] is stored under it.
+  @override
+  Future<bool> renameEncryptedAccounts({required String name}) async {
+    final renamed = (await storage.getAccounts())
+        .where((a) => a.accountType == AccountType.encrypted && a.name != name)
+        .toList();
+    for (final account in renamed) {
+      await storage.updateAccount(account.copyWith(name: name));
+    }
+    return renamed.isNotEmpty;
+  }
 
   /// As the real service does it: the wallets are listed first, then each
   /// one without its encrypted account has its phrase read, the account

@@ -7,6 +7,7 @@ import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/mainnet_migration_provider.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/home/home_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/welcome/mainnet_migration_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/welcome/welcome_screen.dart';
@@ -56,12 +57,31 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
 
   /// Shows the wallet, or Welcome when there is none.
   void _open({required bool hasWallet}) {
-    if (hasWallet) unawaited(_resumePendingAccountScans());
+    if (hasWallet) unawaited(_finishWalletSetup());
     setState(() {
       _walletExists = hasWallet;
       _migrationPending = hasWallet && ref.read(mainnetMigrationPendingProvider);
       _loading = false;
     });
+  }
+
+  /// The Encrypted accounts take the chosen language's name first, then the
+  /// account scans an earlier run left resume: one after the other, as both
+  /// change the stored accounts.
+  Future<void> _finishWalletSetup() async {
+    await _renameEncryptedAccounts();
+    await _resumePendingAccountScans();
+  }
+
+  /// An Encrypted account cannot be renamed: its name follows the language,
+  /// which may have changed since it was saved.
+  Future<void> _renameEncryptedAccounts() async {
+    try {
+      if (await renameEncryptedAccounts(ref) && mounted) invalidateAccountProviders(ref);
+    } catch (e) {
+      quantusPrint('Renaming the Encrypted accounts failed: $e');
+      TelemetryService().sendError('Renaming the Encrypted accounts failed', error: e);
+    }
   }
 
   Future<void> _resumePendingAccountScans() async {

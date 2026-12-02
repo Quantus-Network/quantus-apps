@@ -73,6 +73,21 @@ class AccountsService {
     return created;
   }
 
+  /// Gives every encrypted (wormhole) account [name], the chosen language's
+  /// default name: an encrypted account cannot be renamed, so its name
+  /// follows the language. Returns true if any name changed; when none did,
+  /// nothing is written.
+  Future<bool> renameEncryptedAccounts({required String name}) async {
+    final accounts = await getAccounts();
+    final renamed = accounts.where((a) => a.accountType == AccountType.encrypted && a.name != name).toList();
+    for (final account in renamed) {
+      await _settingsService.updateAccount(account.copyWith(name: name));
+    }
+    if (renamed.isEmpty) return false;
+    onAccountsChanged?.call();
+    return true;
+  }
+
   Future<void> updateAccountName(Account account, String name) async {
     if (name.isEmpty) {
       throw Exception("Account name can't be empty");
