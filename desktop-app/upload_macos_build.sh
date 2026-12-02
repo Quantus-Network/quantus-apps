@@ -25,9 +25,10 @@
 ##
 ## The build is for mainnet unless --testnet is given. A mainnet build's pull
 ## request is labelled desktop-release, unless --no-release is given: merging
-## it then builds the notarized DMG of the tagged commit in CI and drafts its
-## GitHub Release (.github/workflows/publish_desktop_release.yml). A testnet
-## build is never labelled, as the DMG is always on mainnet. On a branch that
+## it then builds the desktop apps of the tagged commit in CI (the notarized
+## DMG, the Windows installer, the .deb and .rpm) and drafts their GitHub
+## Release (.github/workflows/publish_desktop_release.yml). A testnet build is
+## never labelled, as a release is always on mainnet. On a branch that
 ## already has an open pull request, even with --no-pr, the label is put on or
 ## taken off to match the run.
 ##
@@ -76,7 +77,7 @@ done
 NETWORK="${NETWORK:-mainnet}"
 NOT_RELEASED=""
 if [ "$NETWORK" = "testnet" ]; then
-  NOT_RELEASED="a testnet build; the DMG is always on mainnet"
+  NOT_RELEASED="a testnet build; a release is always on mainnet"
 elif [ "$OPEN_PR" = false ]; then
   NOT_RELEASED="--no-pr"
 elif [ "$RELEASE" = false ]; then
@@ -138,9 +139,9 @@ fi
 
 echo "Archiving $VERSION on $NETWORK from $(git rev-parse --short HEAD), to commit on $RELEASE_BRANCH"
 if [ "$RELEASE" = true ]; then
-  echo "Its pull request will be labelled desktop-release: merging it releases the DMG."
+  echo "Its pull request will be labelled desktop-release: merging it drafts the release of the desktop apps (DMG, Windows, Linux)."
 else
-  echo "This build is not labelled desktop-release ($NOT_RELEASED), so it releases no DMG."
+  echo "This build is not labelled desktop-release ($NOT_RELEASED), so it releases no desktop apps."
 fi
 
 flutter pub get --enforce-lockfile
@@ -190,7 +191,7 @@ if [ "$OPEN_PR" = true ] || [ "$RELEASE_BRANCH" = "$BRANCH" ]; then
   # desktop-release, a tab apart; nothing without one.
   PR_ROW=$(gh pr list --head "$RELEASE_BRANCH" --state open --json url,title,labels \
     --jq '.[0] // empty | [.url, .title, (any(.labels[]; .name == "desktop-release") | tostring)] | @tsv') \
-    || fail "Could not look up the pull request of $RELEASE_BRANCH. See to it yourself (label desktop-release only to release the DMG), then upload $PKG in Transporter."
+    || fail "Could not look up the pull request of $RELEASE_BRANCH. See to it yourself (label desktop-release only to release the desktop apps), then upload $PKG in Transporter."
   PR=""
   PR_TITLE=""
   PR_LABELLED=false
@@ -202,7 +203,7 @@ if [ "$OPEN_PR" = true ] || [ "$RELEASE_BRANCH" = "$BRANCH" ]; then
         || fail "Could not label $PR desktop-release. Label it yourself, then upload $PKG in Transporter."
     elif [ "$RELEASE" = false ] && [ "$PR_LABELLED" = true ]; then
       gh pr edit "$PR" --remove-label desktop-release \
-        || fail "Could not take the desktop-release label off $PR; merging it would release the DMG. Take it off yourself, then upload $PKG in Transporter."
+        || fail "Could not take the desktop-release label off $PR; merging it would release the desktop apps. Take it off yourself, then upload $PKG in Transporter."
     fi
     # A title this script gave names the version it uploaded; keep it current.
     if [[ "$PR_TITLE" =~ ^Desktop:\ version\ [0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]] && [ "$PR_TITLE" != "Desktop: version $VERSION" ]; then
