@@ -7,6 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 // the ones make_appcast.sh writes.
 
 const _branch = 'refs/heads/desktop-appcast';
+// The line make_appcast.sh cuts a release's notes at.
+const _marker =
+    "<!-- Write what's new above this line. The Mac app shows only that part when it offers this update. -->";
 
 void main() {
   late Directory root;
@@ -36,7 +39,7 @@ void main() {
 
   /// A feed for [build], as make_appcast.sh writes it, in a file.
   String feed({required String build, String version = '0.1.0', String notes = 'Faster sync.\n'}) {
-    final notesFile = File('${root.path}/notes-$build.md')..writeAsStringSync(notes);
+    final notesFile = File('${root.path}/notes-$build.md')..writeAsStringSync('$notes\n$_marker\n');
     final made = Process.runSync('sh', [
       'make_appcast.sh',
       '--version',

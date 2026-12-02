@@ -3,12 +3,20 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 // make_appcast.sh writes the Sparkle feed of a DMG release; xmllint reads it
-// back as Sparkle would.
+// back as Sparkle would. The notes are a release's, as
+// release/draft_desktop_release.sh drafts them: what's new, the marker line,
+// then how to install each build.
 
 const _url =
     'https://github.com/Quantus-Network/quantus-apps/releases/download/desktop-v0.1.0%2B3/Quantus-Wallet-0.1.0.dmg';
 const _signature = 'pZ2v0yGx0Nw3b3dA3k1Qe9lU8k0Yq6t4z5h9mA1sYbR1qT0wJ2eK8Vn5Lc4XbD7fGh3Jk6Lm9Np2Qr5St8Uv1Ww==';
 const _date = 'Tue, 01 Dec 2026 12:00:00 +0000';
+const _marker =
+    "<!-- Write what's new above this line. The Mac app shows only that part when it offers this update. -->";
+const _install = '**Windows:** `Quantus-Wallet-0.1.0-Setup.exe`. Choose More info, then Run anyway.\n';
+
+/// A release's notes: [whatsNew], the marker line, then the install steps.
+String _notes(String whatsNew) => '$whatsNew\n$_marker\n\n$_install';
 
 void main() {
   late Directory dir;
@@ -17,7 +25,7 @@ void main() {
   setUp(() {
     dir = Directory.systemTemp.createTempSync('make-appcast');
     notes = '${dir.path}/notes.md';
-    File(notes).writeAsStringSync('Faster sync.\nFixes the send sheet.\n');
+    File(notes).writeAsStringSync(_notes('Faster sync.\nFixes the send sheet.\n'));
   });
 
   tearDown(() => dir.deleteSync(recursive: true));
@@ -95,12 +103,45 @@ void main() {
     });
 
     test('keeps &, <, > and ]]> in the notes as text', () {
-      File(notes).writeAsStringSync('Swap A & B <fast> ]]> done\n');
+      File(notes).writeAsStringSync(_notes('Swap A & B <fast> ]]> done\n'));
 
       final result = makeAppcast(args());
 
       expect(result.exitCode, 0, reason: '${result.stderr}');
       expect(element(result.stdout as String, 'description'), '<pre>Swap A &amp; B &lt;fast&gt; ]]&gt; done\n</pre>');
+    });
+
+    test('shows only the notes above the marker line', () {
+      final result = makeAppcast(args());
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      final description = element(result.stdout as String, 'description');
+      expect(description, '<pre>Faster sync.\nFixes the send sheet.\n</pre>');
+      expect(result.stdout, isNot(contains('Run anyway')));
+      expect(result.stdout, isNot(contains('Write what')));
+    });
+
+    test('reads notes with Windows line endings, as GitHub saves them from its editor', () {
+      File(notes).writeAsStringSync(_notes('Faster sync.\nFixes the send sheet.\n').replaceAll('\n', '\r\n'));
+
+      final result = makeAppcast(args());
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(element(result.stdout as String, 'description'), '<pre>Faster sync.\nFixes the send sheet.\n</pre>');
+    });
+
+    test('refuses notes without the marker line', () {
+      File(notes).writeAsStringSync('Faster sync.\n\n$_install');
+
+      expectRefused(makeAppcast(args()));
+    });
+
+    test('refuses notes with nothing above the marker line', () {
+      File(notes).writeAsStringSync(_notes(''));
+      expectRefused(makeAppcast(args()));
+
+      File(notes).writeAsStringSync(_notes(' \n\t\n'));
+      expectRefused(makeAppcast(args()));
     });
 
     test('refuses a version, build, URL, length, signature or date that is not one', () {
