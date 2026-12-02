@@ -114,6 +114,37 @@ void main() {
       expect(signing.primaryDetail, endsWith(' QTC'));
       expect(signing.primaryIsAmount, isTrue);
     });
+
+    testWidgets('of a send smaller than a millionth says it to the digit, as the cold wallet shows it', (tester) async {
+      final ref = await pumpRef(tester, overrides: overrides());
+
+      final outcome = await RegularSendStrategy(account: makeAccount(3, accountType: AccountType.keystone)).submit(
+        ref,
+        recipientAddress: recipient.accountId,
+        amount: _tenMillionth,
+        fee: RegularFee(networkFee: networkFee, amount: _tenMillionth),
+        isPayMode: false,
+      );
+
+      expect((outcome as SendNeedsHardwareSignature).session.primaryDetail, '0.0000001 QTC');
+    });
+  });
+
+  testWidgets('a sent amount smaller than a millionth is said to the digit when the send is done', (tester) async {
+    final ref = await pumpRef(tester, overrides: overrides());
+
+    final outcome = await RegularSendStrategy(account: sender).submit(
+      ref,
+      recipientAddress: recipient.accountId,
+      amount: _tenMillionth,
+      fee: RegularFee(networkFee: networkFee, amount: _tenMillionth),
+      isPayMode: false,
+    );
+
+    expect(
+      (outcome as SendSubmitted).terminal.headline,
+      ref.read(l10nProvider).sendTxSubmittedHeadlineSent('0.0000001', AppConstants.tokenSymbol),
+    );
   });
 
   group('a wallet reset', () {
@@ -328,3 +359,6 @@ void main() {
     });
   });
 }
+
+/// 0.0000001 QTC: past the six decimals a balance is cut to.
+final _tenMillionth = BigInt.from(100000);

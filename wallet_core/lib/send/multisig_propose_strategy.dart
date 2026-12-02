@@ -247,10 +247,7 @@ class MultisigProposeStrategy extends SendStrategy {
         session: KeystoneSigningSession(
           account: signer,
           buildCall: () => _proposeCall(ref, recipient: recipient, amount: amount, expiryBlock: breakdown.expiryBlock),
-          primaryDetail: l10n.commonAmountBalance(
-            fmt.formatBalance(amount, smartDecimals: 4),
-            AppConstants.tokenSymbol,
-          ),
+          primaryDetail: l10n.commonAmountBalance(fmt.formatAmount(amount), AppConstants.tokenSymbol),
           primaryIsAmount: true,
           secondaryDetail: recipient,
           secondaryIsAddress: true,
@@ -344,7 +341,7 @@ class MultisigProposeStrategy extends SendStrategy {
       title: l10n.multisigProposeTitle,
       headline: l10n.multisigProposeDoneHeadline,
       subline: l10n.multisigProposeDoneSubline,
-      amountText: l10n.commonAmountBalance(fmt.formatBalance(amount, smartDecimals: 4), AppConstants.tokenSymbol),
+      amountText: l10n.commonAmountBalance(fmt.formatAmount(amount), AppConstants.tokenSymbol),
       recipientAddress: recipient,
       signaturesLabel: l10n.multisigSignaturesCount(1, msig.threshold),
       doneLabel: l10n.multisigDone,
