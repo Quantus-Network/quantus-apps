@@ -909,6 +909,27 @@ void main() {
         }
       });
 
+      for (final setting in [
+        'pending_account_scan_1',
+        'wallet_origin_1',
+        'recovery_phrase_viewed_1',
+        'wallet_name_1',
+      ]) {
+        test(
+          'a $how removal of $setting, removing a wallet\'s last account, throws and leaves the wallet whole',
+          () async {
+            await givenTradingWallet();
+            fail(setting);
+
+            await expectLater(settings.removeAccount(trading), throwsA(anything));
+
+            for (final current in [settings, await restarted()]) {
+              await expectTradingWalletWhole(current);
+            }
+          },
+        );
+      }
+
       for (final write in ['wallet_name_1', 'accounts_v5', 'active_display_account']) {
         test('a $how write of $write, disconnecting a hardware wallet\'s last account, throws and keeps it', () async {
           await givenColdWallet([cold]);

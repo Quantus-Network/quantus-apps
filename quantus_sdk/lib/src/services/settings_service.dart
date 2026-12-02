@@ -219,9 +219,11 @@ class SettingsService {
         ? const <String>[]
         : [_pendingAccountScanKey(walletIndex), ..._walletSettingsKeys(walletIndex)];
     final previousSettings = {for (final key in settingsKeys) key: _prefs.get(key)};
+    final touched = <String>[];
     try {
       // First, as in [removeWallet]: a pending account scan adds accounts.
       for (final key in settingsKeys) {
+        touched.add(key);
         if (!await _prefs.remove(key)) throw Exception('Could not remove $key');
       }
       if (account.accountId == await _getActiveAccountId()) {
@@ -234,8 +236,11 @@ class SettingsService {
         rethrow;
       }
     } catch (_) {
-      for (final MapEntry(:key, :value) in previousSettings.entries) {
-        await _putBack(key, value);
+      // Newest first. A refused removal stays in memory and reaches the disk
+      // with the next write that is stored, so the key that refused is put
+      // back before the keys removed ahead of it, whose put-backs store it.
+      for (final key in touched.reversed) {
+        await _putBack(key, previousSettings[key]);
       }
       rethrow;
     }
