@@ -47,12 +47,12 @@ class _Owner {
 
   String get publicKey => '${release.path}/quantus-desktop-release-key.asc';
 
-  ProcessResult run(List<String> args) => Process.runSync(
+  ProcessResult run(List<String> args, {String passphrase = testPassphrase}) => Process.runSync(
     '${release.path}/manage_release_key.sh',
     args,
     environment: {
       'GNUPGHOME': keyring.path,
-      'QUANTUS_RELEASE_KEY_PASSPHRASE': testPassphrase,
+      'QUANTUS_RELEASE_KEY_PASSPHRASE': passphrase,
       'PATH': path,
       'LOG': log.path,
       'TMPDIR': tmp.path,
@@ -86,6 +86,32 @@ class _Owner {
     expect(keyring.gpg(['--with-colons', '--list-secret-keys']).trim(), isEmpty);
   }
 
+  /// The fingerprints of key [primary]'s main key and subkeys whose secret is
+  /// in the keyring, not only a stub of it.
+  List<String> secretsOf(String primary) {
+    final result = Process.runSync('gpg', [
+      '--homedir',
+      keyring.path,
+      '--batch',
+      '--with-colons',
+      '--fixed-list-mode',
+      '--list-secret-keys',
+      primary,
+    ]);
+    if (result.exitCode != 0) return [];
+    final secrets = <String>[];
+    String? token;
+    for (final fields in (result.stdout as String).split('\n').map((l) => l.split(':'))) {
+      if (fields.first == 'sec' || fields.first == 'ssb') {
+        token = fields[14];
+      } else if (fields.first == 'fpr' && token != null) {
+        if (token != '#') secrets.add(fields[9]);
+        token = null;
+      }
+    }
+    return secrets;
+  }
+
   List<({String args, String stdin})> get ghCalls {
     final calls = log.listSync().map((e) => e.path).where((p) => p.endsWith('.args')).toList()..sort();
     return [
@@ -97,6 +123,9 @@ class _Owner {
     ];
   }
 }
+
+const _secret = 'quantus-release-key-SECRET.asc';
+const _revoke = 'quantus-release-key-REVOKE.rev';
 
 int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
@@ -274,6 +303,223 @@ void main() {
       final withSecret = ci.keys(secret: true).subkeys.where((s) => s.secretToken != '#');
       expect(withSecret.map((s) => s.fingerprint), [newest]);
       expect(owner.tmp.listSync(), isEmpty);
+    });
+  });
+
+  // check-backup answers "is this offline copy good?" without touching the
+  // keyring: everything happens in throwaway keyrings.
+  group('check-backup', () {
+    test('accepts the secret key and revocation certificate create wrote, and changes nothing here', () {
+      final owner = _Owner();
+      final backup = owner.create();
+      final key = owner.keyring.keys();
+      owner.deleteSecrets();
+
+      final result = owner.ok(['check-backup', '${backup.path}/$_secret', '${backup.path}/$_revoke']);
+
+      expect(result.stdout, contains(key.primary));
+      expect(result.stdout, contains(key.subkeys.single.fingerprint));
+      expect(owner.secretsOf(key.primary), isEmpty);
+      expect(owner.tmp.listSync(), isEmpty);
+    });
+
+    test('accepts the secret key backup rotate wrote, with the revocation certificate create wrote', () {
+      final owner = _Owner();
+      final before = owner.create();
+      final after = owner.rotate();
+
+      owner.ok(['check-backup', '${after.path}/$_secret', '${before.path}/$_revoke']);
+    });
+
+    test('refuses a backup made before the newest signing subkey', () {
+      final owner = _Owner();
+      final before = owner.create();
+      owner.rotate();
+      final newest = owner.keyring.keys().subkeys.last.fingerprint;
+
+      final result = owner.run(['check-backup', '${before.path}/$_secret']);
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains(newest));
+      expect(result.stderr, contains('older'));
+    });
+
+    test('refuses a backup of another key', () {
+      final owner = _Owner();
+      owner.create();
+      final other = _Owner();
+      final otherBackup = other.create();
+
+      final result = owner.run(['check-backup', '${otherBackup.path}/$_secret']);
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains(owner.keyring.keys().primary));
+      expect(result.stderr, contains(other.keyring.keys().primary));
+    });
+
+    test('refuses when the passphrase does not unlock the backup', () {
+      final owner = _Owner();
+      final backup = owner.create();
+
+      final result = owner.run(['check-backup', '${backup.path}/$_secret'], passphrase: 'wrong passphrase');
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('passphrase'));
+      expect(owner.tmp.listSync(), isEmpty);
+    });
+
+    test('refuses a file without the main key\'s secret, like the subkey export CI is given', () {
+      final owner = _Owner();
+      owner.create();
+      final key = owner.keyring.keys();
+      final export = File('${tempDir('export_').path}/ci.asc')
+        ..writeAsStringSync(owner.keyring.exportSigningSubkey(key.subkeys.single.fingerprint));
+
+      final result = owner.run(['check-backup', export.path]);
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains('main key'));
+    });
+
+    test('refuses another key\'s revocation certificate', () {
+      final owner = _Owner();
+      owner.create();
+      final otherBackup = _Owner().create();
+
+      final result = owner.run(['check-backup', '${otherBackup.path}/$_revoke']);
+
+      expect(result.exitCode, isNot(0));
+      expect(result.stderr, contains(owner.keyring.keys().primary));
+    });
+
+    test('checking a revocation certificate revokes nothing', () {
+      final owner = _Owner();
+      final backup = owner.create();
+
+      owner.ok(['check-backup', '${backup.path}/$_revoke']);
+
+      expect(owner.keyring.keys().revoked, isFalse);
+      expect(keyFile(owner.publicKey).revoked, isFalse);
+    });
+
+    test('refuses no file, a missing file, and a file that is neither kind', () {
+      final owner = _Owner();
+      owner.create();
+      final text = File('${tempDir('other_').path}/notes.txt')..writeAsStringSync('not a key');
+
+      final none = owner.run(['check-backup']);
+      final missing = owner.run(['check-backup', '${text.parent.path}/missing.asc']);
+      final neither = owner.run(['check-backup', text.path]);
+
+      expect(none.exitCode, isNot(0));
+      expect(none.stderr, contains('check-backup'));
+      expect(missing.exitCode, isNot(0));
+      expect(missing.stderr, contains('missing.asc'));
+      expect(neither.exitCode, isNot(0));
+      expect(neither.stderr, contains('neither'));
+    });
+  });
+
+  group('restore', () {
+    test('brings back the secrets the newest backup holds; extend and ci-secret then work', () {
+      final owner = _Owner();
+      owner.create();
+      final after = owner.rotate();
+      final key = owner.keyring.keys();
+      owner.deleteSecrets();
+
+      owner.ok(['restore', '${after.path}/$_secret']);
+
+      expect(owner.secretsOf(key.primary), containsAll([key.primary, key.subkeys.last.fingerprint]));
+      owner.ok(['extend']);
+      owner.ok(['ci-secret']);
+      expect(owner.tmp.listSync(), isEmpty);
+    });
+
+    test('takes a backup older than the newest subkey, and warns that extend and ci-secret refuse until rotate', () {
+      final owner = _Owner();
+      final before = owner.create();
+      owner.rotate();
+      final key = owner.keyring.keys();
+      final newest = key.subkeys.last.fingerprint;
+      owner.deleteSecrets();
+
+      final result = owner.ok(['restore', '${before.path}/$_secret']);
+
+      expect(result.stderr, contains(newest));
+      expect(result.stderr, contains('rotate --backup'));
+      expect(owner.secretsOf(key.primary), contains(key.primary));
+      expect(owner.secretsOf(key.primary), isNot(contains(newest)));
+      expect(owner.run(['extend']).exitCode, isNot(0));
+    });
+
+    test('refuses another key\'s backup or a wrong passphrase, and imports nothing', () {
+      final owner = _Owner();
+      final backup = owner.create();
+      final primary = owner.keyring.keys().primary;
+      owner.deleteSecrets();
+      final otherBackup = _Owner().create();
+
+      final other = owner.run(['restore', '${otherBackup.path}/$_secret']);
+      final wrong = owner.run(['restore', '${backup.path}/$_secret'], passphrase: 'wrong passphrase');
+
+      expect(other.exitCode, isNot(0));
+      expect(wrong.exitCode, isNot(0));
+      expect(wrong.stderr, contains('passphrase'));
+      expect(owner.secretsOf(primary), isEmpty);
+      expect(owner.keyring.keys().primary, primary, reason: 'the other key is not imported');
+      expect(owner.tmp.listSync(), isEmpty);
+    });
+  });
+
+  group('remove-secrets', () {
+    test('with a current backup, removes the release key\'s secrets and keeps its public key', () {
+      final owner = _Owner();
+      final backup = owner.create();
+      final primary = owner.keyring.keys().primary;
+
+      owner.ok(['remove-secrets', '--backup', '${backup.path}/$_secret']);
+
+      expect(owner.secretsOf(primary), isEmpty);
+      expect(owner.keyring.keys().primary, primary);
+      owner.ok(['status']);
+      expect(owner.tmp.listSync(), isEmpty);
+    });
+
+    test('refuses a backup that lacks a secret on this Mac, or a wrong passphrase, and removes nothing', () {
+      final owner = _Owner();
+      final before = owner.create();
+      final after = owner.rotate();
+      final key = owner.keyring.keys();
+      final newest = key.subkeys.last.fingerprint;
+
+      final older = owner.run(['remove-secrets', '--backup', '${before.path}/$_secret']);
+      final wrong = owner.run(['remove-secrets', '--backup', '${after.path}/$_secret'], passphrase: 'wrong passphrase');
+      final noBackup = owner.run(['remove-secrets']);
+
+      expect(older.exitCode, isNot(0));
+      expect(older.stderr, contains(newest));
+      expect(wrong.exitCode, isNot(0));
+      expect(wrong.stderr, contains('passphrase'));
+      expect(noBackup.exitCode, isNot(0));
+      expect(noBackup.stderr, contains('--backup'));
+      expect(owner.secretsOf(key.primary), hasLength(3));
+    });
+
+    test('leaves other keys\' secrets alone', () {
+      final owner = _Owner();
+      final backup = owner.create();
+      final primary = owner.keyring.keys().primary;
+      const otherName = 'Someone Else <else@example.com>';
+      owner.keyring.gpg(['--quick-generate-key', otherName, 'ed25519', 'sign', '1y']);
+      final otherPrimary = KeyListing.parse(
+        owner.keyring.gpg(['--with-colons', '--fixed-list-mode', '--list-keys', '=$otherName']),
+      ).primary;
+
+      owner.ok(['remove-secrets', '--backup', '${backup.path}/$_secret']);
+
+      expect(owner.secretsOf(primary), isEmpty);
+      expect(owner.secretsOf(otherPrimary), [otherPrimary]);
     });
   });
 
