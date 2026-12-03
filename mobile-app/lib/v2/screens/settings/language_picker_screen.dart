@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wallet_core/models/app_locale.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:resonance_network_wallet/providers/encrypted_account_renames_provider.dart';
 import 'package:resonance_network_wallet/v2/screens/settings/settings_picker_screen.dart';
 
 class LanguagePickerScreenV2 extends ConsumerWidget {
@@ -22,7 +24,7 @@ class LanguagePickerScreenV2 extends ConsumerWidget {
       filter: (locale, query) {
         return locale.displayName.toLowerCase().contains(query) || locale.languageCode.toLowerCase().contains(query);
       },
-      onSelect: ref.read(selectedAppLocaleProvider.notifier).select,
+      onSelect: (locale) => selectAppLocale(ref, locale, inQueue: ref.read(encryptedAccountRenamesProvider).run),
       errorMessageBuilder: l10n.settingsLanguageError,
     );
   }

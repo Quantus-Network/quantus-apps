@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/models/app_locale.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
@@ -131,6 +132,34 @@ Future<bool> ensureEncryptedAccounts(WidgetRef ref) async {
   if (!ref.read(remoteConfigProvider).enableEncryptedAccount) return false;
   final name = ref.read(l10nProvider).createAccountEncryptedDefaultName;
   return ref.read(accountsServiceProvider).ensureEncryptedAccountsForSoftwareWallets(name: name);
+}
+
+/// Gives every encrypted (wormhole) account the chosen language's default
+/// name. An encrypted account cannot be renamed, so its name follows the
+/// language, whatever the feature flag says. Returns true if any name changed
+/// (callers invalidate the account providers then).
+Future<bool> renameEncryptedAccounts(WidgetRef ref) {
+  final name = ref.read(l10nProvider).createAccountEncryptedDefaultName;
+  return ref.read(accountsServiceProvider).renameEncryptedAccounts(name: name);
+}
+
+/// Makes [locale] the app's language, and the encrypted accounts' names
+/// follow it ([renameEncryptedAccounts]), in [inQueue] when given. The
+/// accounts are refreshed when a name changed, even if the widget of [ref] is
+/// gone by then.
+Future<void> selectAppLocale(
+  WidgetRef ref,
+  AppLocale locale, {
+  Future<bool> Function(Future<bool> Function() rename)? inQueue,
+}) async {
+  final container = ProviderScope.containerOf(ref.context, listen: false);
+  await container.read(selectedAppLocaleProvider.notifier).select(locale);
+  final name = container.read(l10nProvider).createAccountEncryptedDefaultName;
+  final accounts = container.read(accountsServiceProvider);
+  Future<bool> rename() => accounts.renameEncryptedAccounts(name: name);
+  if (!await (inQueue == null ? rename() : inQueue(rename))) return;
+  container.invalidate(accountsProvider);
+  container.invalidate(activeAccountProvider);
 }
 
 final isHighSecurityProvider = FutureProvider.family<bool, Account>((ref, account) async {

@@ -117,6 +117,16 @@ void main() {
       expect(find.byType(WelcomePage), findsNothing);
     });
 
+    testOnMac('an Encrypted account saved in English is named in Indonesian when that is the language', (tester) async {
+      final device = FakeWalletDevice()..store([_root, _encrypted]);
+      device.storage.locale = 'id';
+      await pumpShell(tester, overrides: device.overrides);
+
+      expect(_inSidebar('Akun Terenkripsi'), findsOneWidget);
+      expect(_inSidebar('Encrypted Account'), findsNothing);
+      expect(device.storage.accounts.singleWhere((a) => a.accountId == _encrypted.accountId).name, 'Akun Terenkripsi');
+    });
+
     testOnMac('while the check for a wallet runs the window shows a loader and neither of them', (tester) async {
       final device = FakeWalletDevice()..storage.hasWalletGate = Completer<void>().future;
       await pumpShell(tester, overrides: device.overrides, settle: false);

@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantus_desktop_wallet/utils/serial_queue.dart';
+import 'package:wallet_core/utils/serial_queue.dart';
 
 /// Changes to which wallet numbers are in use, one at a time: removing a
 /// wallet's accounts, and adding a wallet at the next free number (New
