@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -10,6 +9,7 @@ import 'package:quantus_sdk/src/models/swap_token.dart';
 import 'package:quantus_sdk/src/services/coin_gecko_service.dart';
 import 'package:quantus_sdk/src/services/one_click_quote_signature.dart';
 import 'package:quantus_sdk/src/services/one_click_service.dart';
+import 'package:quantus_sdk/src/utils/one_at_a_time.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -197,8 +197,8 @@ class SwapService {
     return [for (final s in prefs.getStringList(_liveQuotesKey) ?? []) jsonDecode(s) as Map<String, dynamic>];
   }
 
-  /// The live quote being saved now, by any [SwapService]; null when none is.
-  static Future<void>? _liveQuoteSave;
+  /// The live quote saves, of every [SwapService].
+  static final _liveQuoteSaves = OneAtATime();
 
   /// Keeps [json], the signed live quote, first among the saved ones. A write
   /// storage refuses throws, once what was saved before is put back, as
@@ -206,24 +206,14 @@ class SwapService {
   ///
   /// One save at a time, across services: putting back what was saved before
   /// must not erase a quote another swap saved meanwhile.
-  Future<void> _saveLiveQuote(Map<String, dynamic> json) async {
-    while (_liveQuoteSave != null) {
-      await _liveQuoteSave;
-    }
-    final saved = Completer<void>();
-    _liveQuoteSave = saved.future;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final before = prefs.getStringList(_liveQuotesKey);
-      final quotes = [jsonEncode(json), ...?before];
-      if (await prefs.setStringList(_liveQuotesKey, quotes.take(_maxLiveQuotes).toList())) return;
-      await (before == null ? prefs.remove(_liveQuotesKey) : prefs.setStringList(_liveQuotesKey, before));
-      throw const SwapLiveQuoteWriteException();
-    } finally {
-      _liveQuoteSave = null;
-      saved.complete();
-    }
-  }
+  Future<void> _saveLiveQuote(Map<String, dynamic> json) => _liveQuoteSaves.run(() async {
+    final prefs = await SharedPreferences.getInstance();
+    final before = prefs.getStringList(_liveQuotesKey);
+    final quotes = [jsonEncode(json), ...?before];
+    if (await prefs.setStringList(_liveQuotesKey, quotes.take(_maxLiveQuotes).toList())) return;
+    await (before == null ? prefs.remove(_liveQuotesKey) : prefs.setStringList(_liveQuotesKey, before));
+    throw const SwapLiveQuoteWriteException();
+  });
 
   Future<Map<String, dynamic>> _quoteJson({
     required SwapToken from,
