@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -63,19 +64,50 @@ class _RejectingStore extends InMemorySharedPreferencesStore {
     return true;
   }
 
+  _HeldWrite? _held;
+
+  /// The next write of [key], as the app names it, waits until it is
+  /// refused, then answers false as a refused write does; the writes after
+  /// it are not held.
+  _HeldWrite holdNextWrite(String key) => _held = _HeldWrite(key);
+
+  Future<bool> _answer(String key) async {
+    if (_held case final held? when held.key == key.replaceFirst('flutter.', '')) {
+      _held = null;
+      held._reached.complete();
+      await held._refused.future;
+      return false;
+    }
+    return _isRejected(key) ? false : _store();
+  }
+
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
     if (_isFailing(key)) throw StateError('the disk is gone');
     _unstored[key] = (valueType, value);
-    return _isRejected(key) ? false : _store();
+    return _answer(key);
   }
 
   @override
   Future<bool> remove(String key) async {
     if (_isFailing(key)) throw StateError('the disk is gone');
     _unstored[key] = null;
-    return _isRejected(key) ? false : _store();
+    return _answer(key);
   }
+}
+
+class _HeldWrite {
+  _HeldWrite(this.key);
+
+  final String key;
+  final _reached = Completer<void>();
+  final _refused = Completer<void>();
+
+  /// Completes once the write is in memory and waiting for its answer.
+  Future<void> get reached => _reached.future;
+
+  /// Answers the write: refused.
+  void refuse() => _refused.complete();
 }
 
 /// Secure storage whose deletes fail, as a keychain that refuses one does.
@@ -151,6 +183,19 @@ void main() {
       final verificationPrefs = await SharedPreferences.getInstance();
       expect(verificationPrefs.getString('account_id'), isNull);
       expect(verificationPrefs.getString('wallet_name'), isNull);
+    });
+
+    test('adding an account to preferences of the old single-account format keeps that account and adds it', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('account_id', 'old_id');
+      await prefs.setString('wallet_name', 'Old Wallet');
+      SettingsService().resetForTest();
+      final migrationService = SettingsService();
+      await migrationService.initialize();
+
+      await migrationService.addAccount(const Account(walletIndex: 0, index: 1, name: 'New', accountId: 'new_id'));
+
+      expect((await migrationService.getAccounts()).map((a) => a.accountId), ['old_id', 'new_id']);
     });
 
     test('getAccounts should return empty list if no wallet exists', () async {
@@ -1068,6 +1113,131 @@ void main() {
         expect(await idsIn(current), [first.accountId, cold2.accountId]);
         expect(current.getWalletName(1), 'Retired hardware wallet');
       }
+    });
+
+    group('one change at a time: a refused change, put back, keeps a change made meanwhile', () {
+      // Added meanwhile, as the account scan that resumes an import adds one.
+      const third = Account(walletIndex: 0, index: 2, name: 'Account 3', accountId: 'id_third');
+
+      Future<List<String>> namesIn(SettingsService settings) async =>
+          (await settings.getAccounts()).map((a) => a.name).toList();
+
+      test('a refused rename keeps an account added meanwhile', () async {
+        await given([first, second], active: first);
+        final held = store.holdNextWrite('accounts_v5');
+
+        final rename = settings.updateAccount(second.copyWith(name: 'Renamed'));
+        await held.reached;
+        final added = settings.addAccount(third);
+        await pumpEventQueue();
+        held.refuse();
+
+        await expectLater(rename, throwsA(anything));
+        await added;
+        expect(await namesIn(settings), ['First', 'Second', 'Account 3']);
+        expect(await namesIn(await restarted()), ['First', 'Second', 'Account 3']);
+      });
+
+      test('a refused add keeps a rename made meanwhile', () async {
+        await given([first, second], active: first);
+        final held = store.holdNextWrite('accounts_v5');
+
+        final add = settings.addAccount(third);
+        await held.reached;
+        final renamed = settings.updateAccount(second.copyWith(name: 'Renamed'));
+        await pumpEventQueue();
+        held.refuse();
+
+        await expectLater(add, throwsA(anything));
+        await renamed;
+        expect(await namesIn(settings), ['First', 'Renamed']);
+        expect(await namesIn(await restarted()), ['First', 'Renamed']);
+      });
+
+      test('a rename of the active account whose switch is refused keeps an account added meanwhile', () async {
+        await given([first, second], active: second);
+        final held = store.holdNextWrite('active_display_account');
+
+        final rename = settings.updateAccount(second.copyWith(name: 'Renamed'));
+        await held.reached;
+        final added = settings.addAccount(third);
+        await pumpEventQueue();
+        held.refuse();
+
+        await expectLater(rename, throwsA(anything));
+        await added;
+        expect(await namesIn(settings), ['First', 'Second', 'Account 3']);
+        expect((await settings.getActiveAccount())?.account.name, 'Second');
+        final next = await restarted();
+        expect(await namesIn(next), ['First', 'Second', 'Account 3']);
+        expect((await next.getActiveAccount())?.account.name, 'Second');
+      });
+
+      test('a refused removal keeps an account added meanwhile', () async {
+        await given([first, second], active: first);
+        final held = store.holdNextWrite('accounts_v5');
+
+        final removal = settings.removeAccount(second);
+        await held.reached;
+        final added = settings.addAccount(third);
+        await pumpEventQueue();
+        held.refuse();
+
+        await expectLater(removal, throwsA(anything));
+        await added;
+        expect(await idsIn(settings), [first.accountId, second.accountId, third.accountId]);
+        expect(await idsIn(await restarted()), [first.accountId, second.accountId, third.accountId]);
+      });
+
+      test('a wallet removal that fails part way keeps the wallet, and an account added meanwhile', () async {
+        await givenTradingWallet();
+        final held = store.holdNextWrite('wallet_origin_1');
+
+        final removal = settings.removeWallet(1);
+        await held.reached;
+        final added = settings.addAccount(second);
+        await pumpEventQueue();
+        held.refuse();
+
+        await expectLater(removal, throwsA(anything));
+        await added;
+        Future<void> expectBoth(SettingsService current) async {
+          expect(await idsIn(current), [first.accountId, second.accountId, trading.accountId]);
+          expect(await activeIdIn(current), trading.accountId);
+          expect(await current.getMnemonic(1), 'trading phrase');
+          expect(current.getWalletOrigin(1), WalletOrigin.imported);
+          expect(current.pendingAccountScan(1), trading.accountId);
+        }
+
+        await expectBoth(settings);
+        await expectBoth(await restarted());
+      });
+
+      test('a refused multisig rename keeps a multisig added meanwhile', () async {
+        await givenVault(active: first);
+        final reserve = MultisigAccount(
+          name: 'Reserve',
+          accountId: 'id_reserve',
+          signers: [first.accountId, second.accountId],
+          threshold: 2,
+          nonce: BigInt.zero,
+          myMemberAccountId: first.accountId,
+        );
+        final held = store.holdNextWrite('multisig_accounts_v1');
+
+        final rename = settings.updateMultisigAccount(vault.copyWith(name: 'Renamed vault'));
+        await held.reached;
+        final added = settings.addMultisigAccount(reserve);
+        await pumpEventQueue();
+        held.refuse();
+
+        await expectLater(rename, throwsA(anything));
+        await added;
+        Future<List<String>> multisigNamesIn(SettingsService current) async =>
+            (await current.getMultisigAccounts()).map((a) => a.name).toList();
+        expect(await multisigNamesIn(settings), ['Vault', 'Reserve']);
+        expect(await multisigNamesIn(await restarted()), ['Vault', 'Reserve']);
+      });
     });
   });
 

@@ -8,6 +8,7 @@ import 'package:quantus_sdk/src/models/multisig_account.dart';
 import 'package:quantus_sdk/src/rust/api/crypto.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
 import 'package:quantus_sdk/src/services/network/active_network.dart';
+import 'package:quantus_sdk/src/utils/one_at_a_time.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,6 +29,13 @@ class SettingsService {
   SettingsService._internal();
 
   late SharedPreferences _prefs;
+
+  /// The changes to the account list and the multisig list, one at a time: a
+  /// change that fails puts back what it replaced, which must not erase a
+  /// change made meanwhile. Inside one, the list is saved with
+  /// [_saveAccounts] or [_saveMultisigAccounts], never through another.
+  final _accountChanges = OneAtATime();
+
   final _secureStorage = const FlutterSecureStorage(
     iOptions: IOSOptions(accessibility: KeychainAccessibility.unlocked_this_device),
     mOptions: MacOsOptions(usesDataProtectionKeychain: false),
@@ -117,7 +125,9 @@ class SettingsService {
         scheme: scheme,
         derivationPath: HdWalletService.pathForIndex(0, scheme),
       );
-      await saveAccounts([account]);
+      // The changes read the accounts here too, so this save must not wait
+      // for the change running.
+      await _saveAccounts([account]);
       await setActiveAccount(RegularAccount(account));
       // Clean up old keys after migration
       await _prefs.remove('account_id');
@@ -130,7 +140,10 @@ class SettingsService {
 
   /// Stores [accounts] as the account list. Throws when it cannot be
   /// stored, and the list is then what it was before.
-  Future<void> saveAccounts(List<Account> accounts) async {
+  Future<void> saveAccounts(List<Account> accounts) => _accountChanges.run(() => _saveAccounts(accounts));
+
+  /// [saveAccounts], within a change already running.
+  Future<void> _saveAccounts(List<Account> accounts) async {
     final previous = _prefs.getString(_accountsKey);
     try {
       if (!await _writeAccounts(accounts)) throw Exception('Could not save $_accountsKey');
@@ -150,7 +163,7 @@ class SettingsService {
   /// Throws when the account cannot be stored, and the list is then what it
   /// was before. Throws [AccountNotActivatedException] when it was stored but
   /// could not be made active.
-  Future<void> addAccount(Account account) async {
+  Future<void> addAccount(Account account) => _accountChanges.run(() async {
     final accounts = await getAccounts();
     // Check for duplicates by derivation slot or accountId before adding
     if (!accounts.any(
@@ -159,7 +172,7 @@ class SettingsService {
           a.accountId == account.accountId,
     )) {
       accounts.add(account);
-      await saveAccounts(accounts);
+      await _saveAccounts(accounts);
       if (accounts.length == 1) {
         // make sure that active account is always a valid account
         try {
@@ -171,17 +184,17 @@ class SettingsService {
     } else {
       throw Exception('Account already exists');
     }
-  }
+  });
 
   /// Stores [account] in place of the stored account with its id. Throws
   /// when it cannot be stored, and the accounts are then what they were.
-  Future<void> updateAccount(Account account) async {
+  Future<void> updateAccount(Account account) => _accountChanges.run(() async {
     final accounts = await getAccounts();
     final index = accounts.indexWhere((a) => a.accountId == account.accountId);
     if (index != -1) {
       final previous = _prefs.getString(_accountsKey);
       accounts[index] = account;
-      await saveAccounts(accounts);
+      await _saveAccounts(accounts);
       try {
         await _syncActiveDisplayAccount(RegularAccount(account));
       } catch (_) {
@@ -189,7 +202,7 @@ class SettingsService {
         rethrow;
       }
     }
-  }
+  });
 
   /// Keeps the serialized active-account snapshot in step when the account it
   /// holds is updated (e.g. renamed); readers would otherwise see stale data.
@@ -207,7 +220,7 @@ class SettingsService {
   /// settings go too: the next wallet added takes its index. Throws when the
   /// change cannot be stored, and the accounts and settings are then what
   /// they were.
-  Future<void> removeAccount(Account account) async {
+  Future<void> removeAccount(Account account) => _accountChanges.run(() async {
     final accounts = await getAccounts();
     if (accounts.length == 1) {
       throw Exception('Cant remove last account!');
@@ -230,7 +243,7 @@ class SettingsService {
         await setActiveAccount(RegularAccount(_preferNonEncrypted(remaining)));
       }
       try {
-        await saveAccounts(remaining);
+        await _saveAccounts(remaining);
       } catch (_) {
         await _putBack(_activeDisplayAccountKey, previousActive);
         rethrow;
@@ -244,7 +257,7 @@ class SettingsService {
       }
       rethrow;
     }
-  }
+  });
 
   /// The settings a wallet keeps besides its accounts, mnemonic and pending
   /// account scan.
@@ -268,7 +281,7 @@ class SettingsService {
   /// whole: its accounts, mnemonic and settings, and the active account, are
   /// what they were. The mnemonic goes last, as the one step that cannot be
   /// put back.
-  Future<void> removeWallet(int walletIndex) async {
+  Future<void> removeWallet(int walletIndex) => _accountChanges.run(() async {
     if (walletIndex == 0) {
       throw Exception('Cant remove the primary wallet!');
     }
@@ -297,7 +310,7 @@ class SettingsService {
         await setActiveAccount(RegularAccount(_preferNonEncrypted(remaining)));
       }
       try {
-        await saveAccounts(remaining);
+        await _saveAccounts(remaining);
       } catch (_) {
         await _putBack(_activeDisplayAccountKey, previousActive);
         rethrow;
@@ -319,7 +332,7 @@ class SettingsService {
       await _putBack(scanKey, previousScan);
       rethrow;
     }
-  }
+  });
 
   /// Stores [account] as the active account. Throws when it cannot be
   /// stored, and the stored active account is then what it was before.
@@ -487,18 +500,18 @@ class SettingsService {
 
   /// Stores [account]. Throws when it cannot be stored, and the multisigs
   /// are then what they were.
-  Future<void> addMultisigAccount(MultisigAccount account) async {
+  Future<void> addMultisigAccount(MultisigAccount account) => _accountChanges.run(() async {
     final accounts = await getMultisigAccounts();
     if (accounts.any((a) => a.accountId == account.accountId)) {
       throw Exception('Multisig already added');
     }
     accounts.add(account);
     await _saveMultisigAccounts(accounts);
-  }
+  });
 
   /// Stores [account] in place of the stored multisig with its id. Throws
   /// when it cannot be stored, and the multisigs are then what they were.
-  Future<void> updateMultisigAccount(MultisigAccount account) async {
+  Future<void> updateMultisigAccount(MultisigAccount account) => _accountChanges.run(() async {
     final accounts = await getMultisigAccounts();
     final index = accounts.indexWhere((a) => a.accountId == account.accountId);
     if (index != -1) {
@@ -512,12 +525,12 @@ class SettingsService {
         rethrow;
       }
     }
-  }
+  });
 
   /// Removes the multisig [accountId], making another account active if it
   /// was. Throws when the change cannot be stored, and the multisigs and the
   /// active account are then what they were.
-  Future<void> removeMultisigAccount(String accountId) async {
+  Future<void> removeMultisigAccount(String accountId) => _accountChanges.run(() async {
     final accounts = await getMultisigAccounts();
     final filtered = accounts.where((a) => a.accountId != accountId).toList();
     if (filtered.length == accounts.length) {
@@ -537,7 +550,7 @@ class SettingsService {
       await _putBack(_activeDisplayAccountKey, previousActive);
       rethrow;
     }
-  }
+  });
 
   // --- Address Book Methods ---
 
