@@ -12,6 +12,7 @@ import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/signing_review_state.dart';
 import 'package:quantus_cold_wallet/services/near_display.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
+import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 
 /// Reviews a NEAR transaction a hot wallet asked this device to sign, and on
 /// approval produces the `signature ‖ public key` QR.
@@ -43,7 +44,7 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
 
   /// Pure ML-DSA-65 over SHA-256 of the transaction, no Quantus context: this
   /// is what the NEAR runtime verifies. Returns signature ++ public key.
-  void _sign(String owner) => approve(owner, (keypair) => keypair.signNear(widget.request.transaction));
+  void _sign(String owner) => approve((wallet) => wallet.signNear(owner, widget.request.transaction));
 
   @override
   Widget build(BuildContext context) {
@@ -58,11 +59,20 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
         detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
       );
     }
-    if (ref.watch(walletControllerProvider).status != WalletStatus.unlocked) {
+    final status = ref.watch(walletControllerProvider.select((s) => s.status));
+    if (status == WalletStatus.keyLost) {
       return _errorView(
         context,
-        title: 'Wallet is locked',
-        message: 'Unlock the wallet and scan the request again.',
+        title: 'Signing key removed',
+        message: 'This $deviceName no longer holds the signing key. Go back and restore it from your recovery phrase.',
+        detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
+      );
+    }
+    if (status != WalletStatus.unlocked) {
+      return _errorView(
+        context,
+        title: 'Wallet not ready',
+        message: 'Return to the wallet and scan the request again.',
         detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
       );
     }

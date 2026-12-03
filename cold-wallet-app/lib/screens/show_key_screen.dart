@@ -123,17 +123,16 @@ class ShowKeyScreen extends ConsumerWidget {
         ColdButton.secondary(
           label: 'Show public key',
           onTap: () {
-            final keypair = keypairFor(ref, address);
-            if (keypair == null) return;
+            final publicKey = ref.read(walletControllerProvider.notifier).publicKeyOf(address);
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => PublicKeyExportScreen(
                   export: NearPublicKeyExport(
                     address: address,
-                    nearPublicKey: nearPublicKeyText(keypair: keypair),
+                    nearPublicKey: nearPublicKeyText(publicKey: publicKey),
                   ),
-                  handle: nearPublicKeyHandle(keypair: keypair),
+                  handle: nearPublicKeyHandle(publicKey: publicKey),
                 ),
               ),
             );
@@ -217,8 +216,7 @@ Future<void> confirmDisconnect(
   ColdAccount account, {
   VoidCallback? afterRemove,
 }) async {
-  final mnemonic = ref.read(walletControllerProvider).mnemonic ?? (throw StateError('Wallet is locked'));
-  final words = mnemonic.split(' ').length;
+  final words = ref.read(walletControllerProvider.notifier).phraseWords;
   final confirmed = await showColdDialog(
     context,
     title: 'Disconnect ${account.label}?',

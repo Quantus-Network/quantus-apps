@@ -10,24 +10,26 @@ import 'package:quantus_cold_wallet/screens/accounts_screen.dart';
 import 'package:quantus_cold_wallet/screens/add_account_screen.dart';
 import 'package:quantus_cold_wallet/screens/rename_account_screen.dart';
 import 'package:quantus_cold_wallet/screens/show_key_screen.dart';
-import 'package:quantus_cold_wallet/services/vault_service.dart';
+import 'package:quantus_cold_wallet/services/held_account_store.dart';
 
 import 'fakes/account_fixtures.dart';
+import 'fakes/wallet_fakes.dart' show FakeColdKeys, awaitInit;
 import 'package:quantus_cold_wallet/components/cold_button.dart';
 import 'package:quantus_cold_wallet/components/cold_dialog.dart';
 
 /// An unlocked wallet holding [accounts], backed by mocked secure storage.
 Future<ProviderContainer> walletWith(List<ColdAccount> accounts) async {
   FlutterSecureStorage.setMockInitialValues({});
+  final keys = FakeColdKeys();
   final container = ProviderContainer(
     overrides: [
+      coldKeyServiceProvider.overrideWithValue(keys),
       addressesProvider.overrideWith((ref) => {for (final a in ref.watch(accountsProvider)) fakeAddress(a): a}),
     ],
   );
   addTearDown(container.dispose);
-  await container
-      .read(walletControllerProvider.notifier)
-      .createWallet(mnemonic: testMnemonic, accounts: accounts, protected: false);
+  await awaitInit(container);
+  await container.read(walletControllerProvider.notifier).createWallet(mnemonic: testMnemonic, accounts: accounts);
   return container;
 }
 
@@ -36,7 +38,7 @@ Future<void> pumpWithWallet(WidgetTester tester, ProviderContainer container, Wi
   await tester.pumpAndSettle();
 }
 
-/// Lets a vault write finish: the cipher runs outside the test's fake clock.
+/// Lets a storage write finish: the mock channel runs outside the test's fake clock.
 Future<void> tapAndAwait(WidgetTester tester, Finder finder) async {
   await tester.runAsync(() async {
     await tester.tap(finder);
@@ -46,7 +48,7 @@ Future<void> tapAndAwait(WidgetTester tester, Finder finder) async {
 }
 
 Future<List<String>> storedLabels() async =>
-    (await VaultService().unlockWithBiometricKey()).accounts.map((a) => a.label).toList();
+    (await HeldAccountStore().read())!.coldAccounts.map((a) => a.label).toList();
 
 void main() {
   CheckphraseText.resolveOverride = (_) async => 'phrase';

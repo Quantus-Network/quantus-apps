@@ -1,3 +1,4 @@
+pub mod cold_key;
 pub mod crypto;
 pub mod multisig;
 pub mod near;
