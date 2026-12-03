@@ -823,6 +823,47 @@ void main() {
         expect(await service.getSavedAddresses('ETH'), ['0xb', '0xa']);
         expect(store.disk[ethKey], ['0xb', '0xa']);
       });
+
+      test('a refused save does not erase an address another save stored meanwhile', () async {
+        final store = _useStore({
+          ethKey: ['0xa'],
+        });
+        final service = _service((_) async => throw StateError('no HTTP expected'));
+        // The other save comes from another service, as after the service is rebuilt.
+        final other = _service((_) async => throw StateError('no HTTP expected'));
+
+        final refused = store.refuseNextWrite();
+        final refusedSave = service.saveAddress('ETH', '0xb');
+        await refused.reached;
+        final otherSave = other.saveAddress('ETH', '0xc');
+        await pumpEventQueue();
+        refused.refuse();
+
+        await expectLater(refusedSave, throwsA(isA<SwapSavedAddressesWriteException>()));
+        await otherSave;
+        expect(await service.getSavedAddresses('ETH'), ['0xc', '0xa']);
+        expect(store.disk, store.memory);
+      });
+
+      test('a refused removal does not erase an address saved meanwhile', () async {
+        final store = _useStore({
+          ethKey: ['0xa', '0xb'],
+        });
+        final service = _service((_) async => throw StateError('no HTTP expected'));
+        final other = _service((_) async => throw StateError('no HTTP expected'));
+
+        final refused = store.refuseNextWrite();
+        final refusedRemoval = service.removeSavedAddress('ETH', '0xa');
+        await refused.reached;
+        final otherSave = other.saveAddress('ETH', '0xc');
+        await pumpEventQueue();
+        refused.refuse();
+
+        await expectLater(refusedRemoval, throwsA(isA<SwapSavedAddressesWriteException>()));
+        await otherSave;
+        expect(await service.getSavedAddresses('ETH'), ['0xc', '0xa', '0xb']);
+        expect(store.disk, store.memory);
+      });
     });
   });
 

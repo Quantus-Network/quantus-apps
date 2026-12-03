@@ -487,26 +487,31 @@ class SwapService {
     };
   }
 
+  /// The changes to the saved addresses, of every [SwapService].
+  static final _savedAddressChanges = OneAtATime();
+
   /// Remembers [address] on [network] for future swaps, most recent first.
-  Future<void> saveAddress(String network, String address) async {
+  Future<void> saveAddress(String network, String address) => _savedAddressChanges.run(() async {
     final prefs = await SharedPreferences.getInstance();
     final key = _savedAddressesStorageKey(network);
     final addresses = [address, ...?prefs.getStringList(key)?.where((a) => a != address)];
     await _writeSavedAddresses(prefs, key, addresses.take(_maxSavedAddresses).toList());
-  }
+  });
 
   /// Forgets [address] on [network]; nothing changes when it was not saved.
-  Future<void> removeSavedAddress(String network, String address) async {
+  Future<void> removeSavedAddress(String network, String address) => _savedAddressChanges.run(() async {
     final prefs = await SharedPreferences.getInstance();
     final key = _savedAddressesStorageKey(network);
     final saved = prefs.getStringList(key);
     if (saved == null || !saved.contains(address)) return;
     await _writeSavedAddresses(prefs, key, saved.where((a) => a != address).toList());
-  }
+  });
 
   /// Saves [addresses] under [key]. A write storage refuses throws, once what
   /// was saved before is put back: the preferences keep an edit in memory even
   /// when it never reached storage, and reloading them gives that same edit.
+  /// Run one change at a time ([_savedAddressChanges]): putting back what was
+  /// saved before must not erase an address another change saved meanwhile.
   Future<void> _writeSavedAddresses(SharedPreferences prefs, String key, List<String> addresses) async {
     final before = prefs.getStringList(key);
     if (await prefs.setStringList(key, addresses)) return;
