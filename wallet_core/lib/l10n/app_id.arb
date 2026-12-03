@@ -577,6 +577,7 @@
   "swapDepositMemoNotice": "Sertakan memo ini pada deposit Anda. Deposit tanpa memo tidak akan diproses.",
   "swapDepositOnly": "Kirim hanya {symbol} di {network}",
   "swapRequestTimedOut": "Permintaan melebihi batas waktu",
+  "swapLiveQuoteNotSaved": "Swap ini tidak dapat disimpan di perangkat ini, jadi tidak dimulai dan tidak ada yang dikirim. Kosongkan sebagian ruang penyimpanan di perangkat ini, lalu coba lagi. Jika masih terjadi, tutup lalu buka kembali aplikasi.",
   "swapProgressStatusUnavailable": "Status swap tidak dapat diperiksa saat ini: {error}",
   "swapStopTracking": "Berhenti melacak swap",
   "swapStopTrackingConfirmTitle": "Berhenti melacak swap ini?",

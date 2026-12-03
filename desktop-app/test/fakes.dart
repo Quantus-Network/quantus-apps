@@ -289,10 +289,14 @@ class FakeWalletStorage extends FakeSettingsService {
   /// How many times a recovery phrase was read.
   int mnemonicReads = 0;
 
+  /// When set, reading a recovery phrase fails with this.
+  Object? mnemonicReadError;
+
   @override
   Future<String?> getMnemonic(int walletIndex) async {
     mnemonicReads++;
     if (mnemonicGate case final gate?) await gate;
+    if (mnemonicReadError case final error?) throw error;
     return super.getMnemonic(walletIndex);
   }
 

@@ -316,6 +316,38 @@ void main() {
     expect(session.primaryIsAmount, isTrue);
   });
 
+  testWidgets('a Keystone member signs a proposal smaller than a millionth with its amount to the digit, '
+      'as the cold wallet shows it', (tester) async {
+    final keystoneMember = makeAccount(1, accountType: AccountType.keystone);
+    final ref = await pumpRef(
+      tester,
+      overrides: [
+        ...bed.overrides,
+        accountsProvider.overrideWith((ref) => AccountsNotifier(bed.accounts, initialAccounts: [keystoneMember])),
+        multisigServiceProvider.overrideWithValue(_FakeMultisigService()),
+        transactionSubmissionServiceProvider.overrideWithValue(submission),
+      ],
+    );
+
+    final outcome = await MultisigProposeStrategy(
+      msig: msig,
+    ).submit(ref, recipientAddress: recipient.accountId, amount: _tenMillionth, fee: fee, isPayMode: false);
+
+    expect((outcome as SendNeedsHardwareSignature).session.primaryDetail, '0.0000001 QTC');
+  });
+
+  testWidgets('a proposed amount smaller than a millionth is said to the digit when the proposal is done', (
+    tester,
+  ) async {
+    final ref = await pumpRef(tester, overrides: overrides());
+
+    final outcome = await MultisigProposeStrategy(
+      msig: msig,
+    ).submit(ref, recipientAddress: recipient.accountId, amount: _tenMillionth, fee: fee, isPayMode: false);
+
+    expect((outcome as SendSubmitted).terminal.amountText, '0.0000001 QTC');
+  });
+
   group('a wallet reset', () {
     final keystoneMember = makeAccount(1, accountType: AccountType.keystone);
 
@@ -480,3 +512,6 @@ void main() {
     );
   });
 }
+
+/// 0.0000001 QTC: past the six decimals a balance is cut to.
+final _tenMillionth = BigInt.from(100000);

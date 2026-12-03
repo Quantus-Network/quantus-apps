@@ -218,15 +218,18 @@ void main() {
   });
 
   testOnMac('a scheduled send says how long until it runs, and has its page', (tester) async {
+    // Read here, not when the file loads: the minutes left count from the
+    // moment the row is built, however long the tests before this one took.
+    final now = DateTime.now();
     final scheduled = ReversibleTransferEvent(
       id: 'scheduled',
       from: 'qzMain',
       to: _bob,
       amount: oneToken,
-      timestamp: _now,
+      timestamp: now,
       txId: '0xtxid',
       status: ReversibleTransferStatus.SCHEDULED,
-      scheduledAt: _now.add(const Duration(hours: 23, minutes: 41, seconds: 30)),
+      scheduledAt: now.add(const Duration(hours: 23, minutes: 41, seconds: 30)),
       blockNumber: 1,
       blockHash: '0xblock',
     );

@@ -2896,6 +2896,10 @@
     "@swapRequestTimedOut": {
       "description": "Why a 1Click request failed when no answer came within the time allowed"
     },
+    "swapLiveQuoteNotSaved": "This swap could not be saved on this device, so it was not started and nothing was sent. Free up some storage space on this device, then try again. If it keeps happening, quit and reopen the app.",
+    "@swapLiveQuoteNotSaved": {
+      "description": "Why a swap was not started: the device refused to store 1Click's signed quote (the record a deposit dispute is settled from), before any deposit; says what to do"
+    },
     "swapProgressStatusUnavailable": "The swap status can't be checked right now: {error}",
     "@swapProgressStatusUnavailable": {
       "description": "Notice on the progress screen while the 1Click status poll fails",

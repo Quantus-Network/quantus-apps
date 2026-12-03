@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -47,7 +48,19 @@ class _DiskBackedStore extends SharedPreferencesStorePlatform {
   /// Whether a write reaches [disk].
   bool isWritable = true;
 
-  bool _write() {
+  _RefusedWrite? _refused;
+
+  /// The next write waits until it is refused, then answers false; the
+  /// writes after it are not held.
+  _RefusedWrite refuseNextWrite() => _refused = _RefusedWrite();
+
+  Future<bool> _write() async {
+    if (_refused case final refused?) {
+      _refused = null;
+      refused._reached.complete();
+      await refused._refused.future;
+      return false;
+    }
     if (!isWritable) return false;
     disk = {...memory};
     return true;
@@ -73,6 +86,17 @@ class _DiskBackedStore extends SharedPreferencesStorePlatform {
     memory.clear();
     return _write();
   }
+}
+
+class _RefusedWrite {
+  final _reached = Completer<void>();
+  final _refused = Completer<void>();
+
+  /// Completes once the write is in memory and waiting for its answer.
+  Future<void> get reached => _reached.future;
+
+  /// Answers the write: refused.
+  void refuse() => _refused.complete();
 }
 
 /// Makes the preferences read from and write to a [_DiskBackedStore] holding
@@ -514,6 +538,103 @@ void main() {
     test('refuses a live quote without a deposit address', () async {
       final service = _service((r) async => http.Response(jsonEncode(_quoteResponse(request: _sentRequest(r))), 200));
       await expectLater(service.createSwap(await _quote(service)), throwsA(isA<StateError>()));
+    });
+
+    group('when storage refuses to save the live quote', () {
+      const liveQuotesKey = 'flutter.swap_live_quotes';
+      const earlier = '{"correlationId":"earlier"}';
+
+      SwapService liveService() => _service((r) async {
+        final sent = _sentRequest(r);
+        final dry = sent['dry'] as bool;
+        return http.Response(
+          jsonEncode(_quoteResponse(dry: dry, depositAddress: dry ? null : '0xdeposit', request: sent)),
+          200,
+        );
+      });
+
+      test('the swap is refused, and the saved live quotes stay what storage holds', () async {
+        final store = _useStore({
+          liveQuotesKey: [earlier],
+        });
+        final service = liveService();
+        final quote = await _quote(service);
+        store.isWritable = false;
+
+        await expectLater(service.createSwap(quote), throwsA(isA<SwapLiveQuoteWriteException>()));
+
+        expect(await service.getSavedLiveQuotes(), [
+          {'correlationId': 'earlier'},
+        ]);
+        expect(store.memory, store.disk);
+      });
+
+      test('a first live quote refused leaves nothing saved', () async {
+        final store = _useStore({});
+        final service = liveService();
+        final quote = await _quote(service);
+        store.isWritable = false;
+
+        await expectLater(service.createSwap(quote), throwsA(isA<SwapLiveQuoteWriteException>()));
+
+        expect(await service.getSavedLiveQuotes(), isEmpty);
+        expect(store.memory, isEmpty);
+      });
+
+      test('the next swap saves its live quote first once storage takes writes again', () async {
+        final store = _useStore({
+          liveQuotesKey: [earlier],
+        });
+        final service = liveService();
+        final quote = await _quote(service);
+        store.isWritable = false;
+        await expectLater(service.createSwap(quote), throwsA(isA<SwapLiveQuoteWriteException>()));
+
+        store.isWritable = true;
+        await service.createSwap(quote);
+
+        final saved = await service.getSavedLiveQuotes();
+        expect(saved, hasLength(2));
+        expect((saved.first['quote'] as Map)['depositAddress'], '0xdeposit');
+        expect(saved.last, {'correlationId': 'earlier'});
+        expect(store.disk[liveQuotesKey], hasLength(2));
+      });
+
+      test('a refused save does not erase the live quote another swap saved meanwhile', () async {
+        final store = _useStore({});
+        var liveQuotes = 0;
+        // Each swap gets its own deposit address, as 1Click reserves one per swap.
+        SwapService distinctLiveService() => _service((r) async {
+          final sent = _sentRequest(r);
+          final dry = sent['dry'] as bool;
+          return http.Response(
+            jsonEncode(
+              _quoteResponse(dry: dry, depositAddress: dry ? null : '0xdeposit${++liveQuotes}', request: sent),
+            ),
+            200,
+          );
+        });
+        final first = distinctLiveService();
+        // The second swap comes from another service, as after the service is rebuilt.
+        final second = distinctLiveService();
+        final firstQuote = await _quote(first);
+        final secondQuote = await _quote(second);
+
+        final refused = store.refuseNextWrite();
+        final firstSwap = first.createSwap(firstQuote);
+        await refused.reached;
+        final secondSwap = second.createSwap(secondQuote);
+        await pumpEventQueue();
+        refused.refuse();
+
+        await expectLater(firstSwap, throwsA(isA<SwapLiveQuoteWriteException>()));
+        await secondSwap;
+        expect(
+          [for (final q in await second.getSavedLiveQuotes()) (q['quote'] as Map)['depositAddress']],
+          ['0xdeposit2'],
+        );
+        expect(store.disk, store.memory);
+      });
     });
   });
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:collection/collection.dart';
@@ -30,6 +31,15 @@ class SwapSavedAddressesWriteException implements Exception {
 
   @override
   String toString() => 'The change could not be written to storage';
+}
+
+/// A signed live quote that storage did not take. The swap is not started, so
+/// nothing is deposited without the record 1Click settles a dispute from.
+class SwapLiveQuoteWriteException implements Exception {
+  const SwapLiveQuoteWriteException();
+
+  @override
+  String toString() => 'The signed live quote could not be written to storage';
 }
 
 /// Client for the NEAR Intents 1Click API. A quote names a deposit address on
@@ -187,10 +197,32 @@ class SwapService {
     return [for (final s in prefs.getStringList(_liveQuotesKey) ?? []) jsonDecode(s) as Map<String, dynamic>];
   }
 
+  /// The live quote being saved now, by any [SwapService]; null when none is.
+  static Future<void>? _liveQuoteSave;
+
+  /// Keeps [json], the signed live quote, first among the saved ones. A write
+  /// storage refuses throws, once what was saved before is put back, as
+  /// [_writeSavedAddresses] does.
+  ///
+  /// One save at a time, across services: putting back what was saved before
+  /// must not erase a quote another swap saved meanwhile.
   Future<void> _saveLiveQuote(Map<String, dynamic> json) async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = [jsonEncode(json), ...?prefs.getStringList(_liveQuotesKey)];
-    await prefs.setStringList(_liveQuotesKey, saved.take(_maxLiveQuotes).toList());
+    while (_liveQuoteSave != null) {
+      await _liveQuoteSave;
+    }
+    final saved = Completer<void>();
+    _liveQuoteSave = saved.future;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final before = prefs.getStringList(_liveQuotesKey);
+      final quotes = [jsonEncode(json), ...?before];
+      if (await prefs.setStringList(_liveQuotesKey, quotes.take(_maxLiveQuotes).toList())) return;
+      await (before == null ? prefs.remove(_liveQuotesKey) : prefs.setStringList(_liveQuotesKey, before));
+      throw const SwapLiveQuoteWriteException();
+    } finally {
+      _liveQuoteSave = null;
+      saved.complete();
+    }
   }
 
   Future<Map<String, dynamic>> _quoteJson({

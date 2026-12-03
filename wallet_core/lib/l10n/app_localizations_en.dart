@@ -2020,6 +2020,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapRequestTimedOut => 'The request timed out';
 
   @override
+  String get swapLiveQuoteNotSaved =>
+      'This swap could not be saved on this device, so it was not started and nothing was sent. Free up some storage space on this device, then try again. If it keeps happening, quit and reopen the app.';
+
+  @override
   String swapProgressStatusUnavailable(String error) {
     return 'The swap status can\'t be checked right now: $error';
   }
