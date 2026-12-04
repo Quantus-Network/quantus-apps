@@ -58,15 +58,17 @@ class UrScanAccumulator {
   }) : _isAcceptable = isAcceptable ?? isAcceptableUrPart,
        _isComplete = isComplete ?? ((parts) => isCompleteUr(urParts: parts)),
        _decode = decode ?? ((parts) => decodeUr(urParts: parts)),
-       _maxParts = maxParts ?? maxUrScanParts;
+       _givenMaxParts = maxParts;
 
   final bool Function(String part) _isAcceptable;
   final bool Function(List<String> parts) _isComplete;
   final Uint8List Function(List<String> parts) _decode;
+  final int? _givenMaxParts;
 
   /// Bounds the frames kept: a hostile animation could otherwise keep
-  /// showing new frames and grow memory without limit.
-  final int _maxParts;
+  /// showing new frames and grow memory without limit. Read on the first
+  /// frame, so a scanner can be shown before the Rust library is needed.
+  int get _maxParts => _givenMaxParts ?? maxUrScanParts;
 
   final Set<String> _parts = {};
   final Set<int> _sequenceIndexes = {};
