@@ -10,8 +10,12 @@ import 'package:wallet_core/models/notification_models.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
+import 'package:wallet_core/providers/multisig_action_confirmations_provider.dart';
 import 'package:wallet_core/providers/multisig_proposal_confirmations_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
+import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
+import 'package:wallet_core/providers/pending_multisig_cancellations_provider.dart';
+import 'package:wallet_core/providers/pending_multisig_executions_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_proposals_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
@@ -40,9 +44,17 @@ class _EncryptedSend {
   bool readFailureReported = false;
 }
 
+enum _ActionKind { approve, execute, cancel }
+
+/// An approval, execution or cancellation broadcast from here, with the
+/// proposal it was for.
+typedef _SentAction = ({_ActionKind kind, String multisigAddress, BigInt amount, String recipient});
+
 /// Notifies what this computer itself did, once the chain has had its say: a
-/// Transparent or Encrypted send confirmed, failed or not seen in time, and a
-/// proposal made here created or not seen in time.
+/// Transparent or Encrypted send confirmed, failed or not seen in time, a
+/// proposal made here created or not seen in time, and an approval, execution
+/// or cancellation sent from here done, not seen in time, or beaten by
+/// another signer's execution.
 ///
 /// What happens elsewhere (funds received, what other signers do) is for
 /// remote notifications.
@@ -53,6 +65,25 @@ class OwnActivityNotifications {
     _ref.listen(
       multisigProposalConfirmationsProvider,
       (previous, settled) => _onSettled(previous ?? const {}, settled),
+    );
+    _ref.listen(pendingMultisigApprovalsProvider, (_, approvals) {
+      for (final approval in approvals) {
+        _rememberAction(approval.extrinsicHash, _ActionKind.approve, approval.multisigAddress, approval);
+      }
+    });
+    _ref.listen(pendingMultisigExecutionsProvider, (_, executions) {
+      for (final execution in executions) {
+        _rememberAction(execution.extrinsicHash, _ActionKind.execute, execution.multisigAddress, execution);
+      }
+    });
+    _ref.listen(pendingMultisigCancellationsProvider, (_, cancellations) {
+      for (final cancellation in cancellations) {
+        _rememberAction(cancellation.extrinsicHash, _ActionKind.cancel, cancellation.multisigAddress, cancellation);
+      }
+    });
+    _ref.listen(
+      multisigActionConfirmationsProvider,
+      (previous, settled) => _onActionsSettled(previous ?? const {}, settled),
     );
     _ref.listen(walletPresenceProvider, (_, presence) {
       if (presence.value != WalletPresence.none) return;
@@ -99,6 +130,11 @@ class OwnActivityNotifications {
   /// was sent in. Kept until their outcome is known: a created proposal
   /// leaves the pending proposals before that.
   final _proposals = <String, PendingMultisigProposalEvent>{};
+
+  /// The approvals, executions and cancellations broadcast from here, by the
+  /// hash of the transaction each was sent in. Kept until their outcome is
+  /// known: one seen done leaves its pending list before that.
+  final _actions = <String, _SentAction>{};
 
   void _onSends(List<PendingTransactionEvent> sends) {
     final now = clock.now();
@@ -356,6 +392,79 @@ class OwnActivityNotifications {
         case SendConfirmation.pending:
           throw StateError('A proposal is settled as still pending: $hash');
       }
+    }
+  }
+
+  /// Remembers an action broadcast in [hash], once it has one, with the
+  /// proposal [action] was for.
+  void _rememberAction(String? hash, _ActionKind kind, String multisigAddress, TransactionEvent action) {
+    if (hash == null) return;
+    _actions[hash] = (kind: kind, multisigAddress: multisigAddress, amount: action.amount, recipient: action.to);
+  }
+
+  void _onActionsSettled(
+    Map<String, MultisigActionConfirmation> previous,
+    Map<String, MultisigActionConfirmation> settled,
+  ) {
+    for (final MapEntry(key: hash, value: outcome) in settled.entries) {
+      if (previous.containsKey(hash)) continue;
+      final action = _actions.remove(hash);
+      if (action == null) {
+        quantusPrint('A multisig action settled that was never seen broadcast: $hash');
+        continue;
+      }
+      final multisig = _ref
+          .read(multisigAccountsProvider)
+          .value
+          ?.where((msig) => msig.accountId == action.multisigAddress)
+          .firstOrNull;
+      if (multisig == null) {
+        quantusPrint('Not notifying about an action in a multisig no longer in the wallet: $hash');
+        continue;
+      }
+      final l10n = _ref.read(l10nProvider);
+      final name = multisig.name;
+      final (String title, String body) = switch (outcome) {
+        MultisigActionConfirmation.confirmed => (
+          switch (action.kind) {
+            _ActionKind.approve => l10n.desktopNotificationOwnActionApprovedTitle,
+            _ActionKind.execute => l10n.desktopNotificationProposalExecutedTitle,
+            _ActionKind.cancel => l10n.desktopNotificationProposalCancelledTitle,
+          },
+          // A proposal that is not a transfer has no recipient and no amount.
+          action.recipient.isEmpty
+              ? l10n.desktopNotificationProposalOtherBody(name)
+              : l10n.desktopNotificationProposalCreatedBody(_delivery.amountText(action.amount), name),
+        ),
+        MultisigActionConfirmation.unconfirmed => switch (action.kind) {
+          _ActionKind.approve => (
+            l10n.desktopNotificationOwnActionApprovalNotConfirmedTitle,
+            l10n.desktopNotificationOwnActionApprovalNotConfirmedBody(name),
+          ),
+          _ActionKind.execute => (
+            l10n.desktopNotificationOwnActionExecutionNotConfirmedTitle,
+            l10n.desktopNotificationOwnActionExecutionNotConfirmedBody(name),
+          ),
+          _ActionKind.cancel => (
+            l10n.desktopNotificationOwnActionCancellationNotConfirmedTitle,
+            l10n.desktopNotificationOwnActionCancellationNotConfirmedBody(name),
+          ),
+        },
+        MultisigActionConfirmation.executedByAnother => (
+          l10n.desktopNotificationOwnActionExecutedByAnotherTitle,
+          l10n.desktopNotificationOwnActionExecutedByAnotherBody(name),
+        ),
+        MultisigActionConfirmation.pending => throw StateError('A multisig action is settled as still pending: $hash'),
+      };
+      _delivery.show(
+        id: 'proposal_action_${outcome.name}_$hash',
+        accountId: multisig.accountId,
+        accountName: name,
+        extrinsicHash: hash,
+        intent: NotificationIntent.others,
+        title: title,
+        body: body,
+      );
     }
   }
 
