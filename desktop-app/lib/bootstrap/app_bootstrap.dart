@@ -42,7 +42,8 @@ Future<NetworkSettings> bootstrap() async {
   checkSwapHarnessDefine(enabled: swapHarnessDefine, isDebugBuild: kDebugMode);
   final network = await FileNetworkSettingsStore().read();
   ActiveNetwork.use(chainNetworkOf(network));
-  await QuantusSdk.init();
+  // Signed with the team's keychain group, so every build reads the phrase.
+  await QuantusSdk.init(macDataProtectionKeychain: true);
   return network;
 }
 
