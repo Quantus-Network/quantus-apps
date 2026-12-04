@@ -2454,6 +2454,66 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletLockedUnlock => 'Buka Kunci';
 
   @override
+  String get desktopWalletPasswordEyebrow => 'Kata sandi dompet';
+
+  @override
+  String get desktopWalletPasswordChooseHeadline => 'Segel frasa pemulihan Anda.';
+
+  @override
+  String get desktopWalletPasswordChooseLede =>
+      'Di Linux, aplikasi lain dapat membaca apa yang disimpan dompet di keyring. Kata sandi ini menyegel frasa pemulihan, sehingga hanya Anda yang dapat membukanya.';
+
+  @override
+  String get desktopWalletPasswordTipAsked => 'Diminta sekali setiap kali dompet dibuka, dan untuk setiap pengiriman';
+
+  @override
+  String get desktopWalletPasswordTipNoRecovery => 'Kata sandi ini tidak dapat dipulihkan';
+
+  @override
+  String get desktopWalletPasswordTipForgot => 'Lupa? Hapus dompet, lalu impor frasa pemulihannya';
+
+  @override
+  String get desktopWalletPasswordLabel => 'Kata sandi';
+
+  @override
+  String get desktopWalletPasswordRepeatLabel => 'Ketik sekali lagi';
+
+  @override
+  String get desktopWalletPasswordSuggestion => 'Gunakan minimal 8 karakter.';
+
+  @override
+  String get desktopWalletPasswordMismatch => 'Kedua kata sandi tidak sama.';
+
+  @override
+  String get desktopWalletPasswordCreateWallet => 'Buat Dompet';
+
+  @override
+  String get desktopWalletPasswordUnlockBody => 'Ketik kata sandi dompet untuk membuka frasa pemulihan Anda.';
+
+  @override
+  String get desktopWalletPasswordHint => 'Kata sandi dompet';
+
+  @override
+  String get desktopWalletPasswordWrong => 'Itu bukan kata sandi dompet.';
+
+  @override
+  String get desktopWalletPasswordForgot => 'Lupa kata sandi?';
+
+  @override
+  String get desktopWalletPasswordRemoveTitle => 'Hapus Dompet Ini?';
+
+  @override
+  String get desktopWalletPasswordRemoveBody =>
+      'Kata sandi dompet tidak dapat dipulihkan. Hapus dompet dari komputer ini, lalu impor lagi dengan frasa pemulihannya dan pilih kata sandi baru. Tanpa frasa pemulihan, dananya hilang.';
+
+  @override
+  String get desktopWalletPasswordPromptTitle => 'Kata Sandi Dompet';
+
+  @override
+  String get desktopWalletPasswordX11Notice =>
+      'Sesi desktop ini menggunakan X11, tempat aplikasi apa pun dapat melihat apa yang Anda ketik. Masuk dengan sesi Wayland agar ketikan Anda hanya untuk aplikasi ini.';
+
+  @override
   String get desktopBalanceLabel => 'Saldo';
 
   @override

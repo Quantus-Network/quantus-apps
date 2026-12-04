@@ -4490,13 +4490,13 @@ abstract class AppLocalizations {
   /// **'Windows Hello was cancelled, so the wallet was not saved.'**
   String get desktopWindowsHelloCancelledNotSaved;
 
-  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: small line above the headline, drawn in capitals
+  /// Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): small line above the headline, drawn in capitals
   ///
   /// In en, this message translates to:
   /// **'Wallet locked'**
   String get desktopWalletLockedEyebrow;
 
-  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: headline
+  /// Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): headline
   ///
   /// In en, this message translates to:
   /// **'Unlock your wallet.'**
@@ -4508,11 +4508,125 @@ abstract class AppLocalizations {
   /// **'Windows Hello keeps your recovery phrase sealed on this PC.'**
   String get desktopWalletLockedBody;
 
-  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: button that asks Windows Hello again
+  /// Desktop at start, while the recovery phrase is sealed: button that asks Windows Hello again (Windows), or opens the phrase with the wallet password typed (Linux)
   ///
   /// In en, this message translates to:
   /// **'Unlock'**
   String get desktopWalletLockedUnlock;
+
+  /// Desktop on Linux, choosing the wallet password: small line above the headline, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet password'**
+  String get desktopWalletPasswordEyebrow;
+
+  /// Desktop on Linux, choosing the wallet password after Create New Wallet or the phrase on Import Wallet: headline
+  ///
+  /// In en, this message translates to:
+  /// **'Seal your recovery phrase.'**
+  String get desktopWalletPasswordChooseHeadline;
+
+  /// Desktop on Linux, choosing the wallet password: sentence under the headline, why the password is asked for
+  ///
+  /// In en, this message translates to:
+  /// **'On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.'**
+  String get desktopWalletPasswordChooseLede;
+
+  /// Desktop on Linux, choosing the wallet password: first tip, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Asked once each time the wallet opens, and for every send'**
+  String get desktopWalletPasswordTipAsked;
+
+  /// Desktop on Linux, choosing the wallet password: second tip, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be recovered'**
+  String get desktopWalletPasswordTipNoRecovery;
+
+  /// Desktop on Linux, choosing the wallet password: third tip, what to do if the password is forgotten, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot it? Remove the wallet, then import its recovery phrase'**
+  String get desktopWalletPasswordTipForgot;
+
+  /// Desktop on Linux, choosing the wallet password: label over the first field, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get desktopWalletPasswordLabel;
+
+  /// Desktop on Linux, choosing the wallet password: label over the second field, where the password is typed again, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Type it again'**
+  String get desktopWalletPasswordRepeatLabel;
+
+  /// Desktop on Linux, choosing the wallet password: suggestion under the first field (a suggestion only: shorter passwords are accepted)
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters.'**
+  String get desktopWalletPasswordSuggestion;
+
+  /// Desktop on Linux, choosing the wallet password: shown under the second field while it differs from the first
+  ///
+  /// In en, this message translates to:
+  /// **'The two passwords are not the same.'**
+  String get desktopWalletPasswordMismatch;
+
+  /// Desktop on Linux, choosing the wallet password after Create New Wallet: button that creates the wallet
+  ///
+  /// In en, this message translates to:
+  /// **'Create Wallet'**
+  String get desktopWalletPasswordCreateWallet;
+
+  /// Desktop on Linux, at start: sentence under the headline of the locked page, which asks for the wallet password
+  ///
+  /// In en, this message translates to:
+  /// **'Type the wallet password to open your recovery phrase.'**
+  String get desktopWalletPasswordUnlockBody;
+
+  /// Desktop on Linux: hint inside the field where the wallet password is typed, at start and in the approval prompt
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet password'**
+  String get desktopWalletPasswordHint;
+
+  /// Desktop on Linux: shown under the field after a wrong wallet password, at start and in the approval prompt
+  ///
+  /// In en, this message translates to:
+  /// **'That is not the wallet password.'**
+  String get desktopWalletPasswordWrong;
+
+  /// Desktop on Linux, at start: link under Unlock that offers to remove the wallet, whose password cannot be recovered
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot the password?'**
+  String get desktopWalletPasswordForgot;
+
+  /// Desktop on Linux, after Forgot the password?: title of the dialog that confirms removing the wallet
+  ///
+  /// In en, this message translates to:
+  /// **'Remove This Wallet?'**
+  String get desktopWalletPasswordRemoveTitle;
+
+  /// Desktop on Linux, after Forgot the password?: text of the dialog that confirms removing the wallet
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.'**
+  String get desktopWalletPasswordRemoveBody;
+
+  /// Desktop on Linux: title of the prompt that asks for the wallet password to approve an action
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet Password'**
+  String get desktopWalletPasswordPromptTitle;
+
+  /// Desktop on Linux in an X11 session: boxed notice above the wallet password fields
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop session uses X11, where any app can see what you type. Log in with a Wayland session to keep your typing to this app.'**
+  String get desktopWalletPasswordX11Notice;
 
   /// Desktop account panel: label over the account's balance, shown in capitals
   ///

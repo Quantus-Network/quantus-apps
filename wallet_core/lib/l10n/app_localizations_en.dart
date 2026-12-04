@@ -2448,6 +2448,66 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletLockedUnlock => 'Unlock';
 
   @override
+  String get desktopWalletPasswordEyebrow => 'Wallet password';
+
+  @override
+  String get desktopWalletPasswordChooseHeadline => 'Seal your recovery phrase.';
+
+  @override
+  String get desktopWalletPasswordChooseLede =>
+      'On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.';
+
+  @override
+  String get desktopWalletPasswordTipAsked => 'Asked once each time the wallet opens, and for every send';
+
+  @override
+  String get desktopWalletPasswordTipNoRecovery => 'It cannot be recovered';
+
+  @override
+  String get desktopWalletPasswordTipForgot => 'Forgot it? Remove the wallet, then import its recovery phrase';
+
+  @override
+  String get desktopWalletPasswordLabel => 'Password';
+
+  @override
+  String get desktopWalletPasswordRepeatLabel => 'Type it again';
+
+  @override
+  String get desktopWalletPasswordSuggestion => 'Use at least 8 characters.';
+
+  @override
+  String get desktopWalletPasswordMismatch => 'The two passwords are not the same.';
+
+  @override
+  String get desktopWalletPasswordCreateWallet => 'Create Wallet';
+
+  @override
+  String get desktopWalletPasswordUnlockBody => 'Type the wallet password to open your recovery phrase.';
+
+  @override
+  String get desktopWalletPasswordHint => 'Wallet password';
+
+  @override
+  String get desktopWalletPasswordWrong => 'That is not the wallet password.';
+
+  @override
+  String get desktopWalletPasswordForgot => 'Forgot the password?';
+
+  @override
+  String get desktopWalletPasswordRemoveTitle => 'Remove This Wallet?';
+
+  @override
+  String get desktopWalletPasswordRemoveBody =>
+      'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.';
+
+  @override
+  String get desktopWalletPasswordPromptTitle => 'Wallet Password';
+
+  @override
+  String get desktopWalletPasswordX11Notice =>
+      'This desktop session uses X11, where any app can see what you type. Log in with a Wayland session to keep your typing to this app.';
+
+  @override
   String get desktopBalanceLabel => 'Balance';
 
   @override
