@@ -161,6 +161,14 @@ void _scene(
   Duration settleAfter = Duration.zero,
 }) {
   testWidgets(name, (tester) async {
+    // What reads the device's preferences itself (pending cancellations)
+    // reads an empty store: the pictures run in real time, where the
+    // plugin's channel has no one to answer. A fresh one for each scene:
+    // what one saved there, such as a multisig still being created, would
+    // keep a later one busy.
+    // This is a test (flutter test runs it), only outside test/.
+    // ignore: invalid_use_of_visible_for_testing_member
+    SharedPreferences.setMockInitialValues({});
     debugDisableShadows = false;
     WidgetsApp.debugAllowBannerOverride = false;
     try {
@@ -199,12 +207,6 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     await loadRealFonts();
-    // What reads the device's preferences itself (pending cancellations)
-    // reads an empty store: the pictures run in real time, where the
-    // plugin's channel has no one to answer.
-    // This is a test (flutter test runs it), only outside test/.
-    // ignore: invalid_use_of_visible_for_testing_member
-    SharedPreferences.setMockInitialValues({});
   });
 
   _scene('boot_intro', (tester) async {
