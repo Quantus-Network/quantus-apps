@@ -9,6 +9,7 @@
 #include "sensitive_clipboard.h"
 #include "win32_window.h"
 #include "window_focus.h"
+#include "windows_hello.h"
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -36,6 +37,9 @@ class FlutterWindow : public Win32Window {
 
   // Brings the window to the front for the app.
   std::unique_ptr<WindowFocus> window_focus_;
+
+  // The Windows Hello keys that seal the recovery phrase, for the app.
+  std::unique_ptr<WindowsHello> windows_hello_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

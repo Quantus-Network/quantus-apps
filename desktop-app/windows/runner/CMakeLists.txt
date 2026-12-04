@@ -13,6 +13,7 @@ add_executable(${BINARY_NAME} WIN32
   "utils.cpp"
   "win32_window.cpp"
   "window_focus.cpp"
+  "windows_hello.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
@@ -37,6 +38,17 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
 target_link_libraries(${BINARY_NAME} PRIVATE "dwmapi.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
+
+# Windows Hello's key store calls Windows through C++/WinRT, from the Windows
+# SDK, whose coroutines need C++20 and /await, as local_auth_windows builds
+# it. It is built apart, so the rest of the runner keeps the standard settings.
+add_library(windows_key_credential_store STATIC "windows_key_credential_store.cpp")
+apply_standard_settings(windows_key_credential_store)
+target_compile_features(windows_key_credential_store PRIVATE cxx_std_20)
+target_compile_options(windows_key_credential_store PRIVATE /await)
+target_compile_definitions(windows_key_credential_store PRIVATE "NOMINMAX")
+target_link_libraries(windows_key_credential_store PRIVATE windowsapp)
+target_link_libraries(${BINARY_NAME} PRIVATE windows_key_credential_store)
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)

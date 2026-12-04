@@ -5,6 +5,7 @@
 #include <string>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "windows_key_credential_store.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -30,6 +31,8 @@ bool FlutterWindow::OnCreate() {
   sensitive_clipboard_ =
       std::make_unique<SensitiveClipboard>(flutter_controller_->engine()->messenger(), GetHandle());
   window_focus_ = std::make_unique<WindowFocus>(flutter_controller_->engine()->messenger(), GetHandle());
+  windows_hello_ =
+      std::make_unique<WindowsHello>(flutter_controller_->engine()->messenger(), MakeWindowsKeyCredentialStore());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -56,8 +59,9 @@ void FlutterWindow::OnDestroy() {
     }
     sensitive_clipboard_ = nullptr;
   }
-  // Its channel answers on the engine's messenger, which goes with the engine.
+  // Their channels answer on the engine's messenger, which goes with the engine.
   window_focus_ = nullptr;
+  windows_hello_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

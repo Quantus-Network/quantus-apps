@@ -32,6 +32,7 @@ class MethodResult {
   virtual ~MethodResult() = default;
 
   void Success() { SuccessInternal(nullptr); }
+  void Success(const T& result) { SuccessInternal(&result); }
   void Error(const std::string& error_code, const std::string& error_message = "") {
     ErrorInternal(error_code, error_message, nullptr);
   }
