@@ -557,29 +557,39 @@ void main() {
       expect(_inPanel(find.text(_l10n.multisigStatusExecuted)), findsOneWidget);
     });
 
-    testOnMac('while it is looked up: what was opened stands', (tester) async {
-      final chain = FakeSendChain();
-      await _openProposal(tester, _ready(), chain: chain);
-      final container = _container(tester);
+    for (final (name, status, label) in [
+      ('executed', MultisigProposalStatus.executed, _l10n.multisigStatusExecuted),
+      ('cancelled', MultisigProposalStatus.cancelled, _l10n.multisigStatusCancelled),
+    ]) {
+      testOnMac('$name, while it is looked up: what was opened stands; once it answers, the panel shows it, with no '
+          'buttons', (tester) async {
+        final chain = FakeSendChain();
+        await _openProposal(tester, _ready(), chain: chain);
+        final container = _container(tester);
 
-      final lookup = chain.holdProposalById = Completer<void>();
-      chain
-        ..openProposals = const []
-        ..proposalsById[1] = _ready().copyWith(status: MultisigProposalStatus.executed);
-      container.invalidate(multisigOpenProposalsProvider(_team));
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+        final lookup = chain.holdProposalById = Completer<void>();
+        chain
+          ..openProposals = const []
+          ..proposalsById[1] = _ready().copyWith(status: status);
+        container.invalidate(multisigOpenProposalsProvider(_team));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
 
-      expect(container.read(multisigOpenProposalsProvider(_team)).value, isEmpty, reason: 'the open ones answered');
-      expect(container.read(openedActivityProvider), isNotNull, reason: 'not closed');
-      expect(opened(container)?.proposal.status, MultisigProposalStatus.approved);
+        expect(container.read(multisigOpenProposalsProvider(_team)).value, isEmpty, reason: 'the open ones answered');
+        expect(container.read(openedActivityProvider), isNotNull, reason: 'not closed');
+        expect(opened(container)?.proposal.status, MultisigProposalStatus.approved);
+        expect(_button(tester, ProposalActionsBar.primaryKey), isNotNull, reason: 'Execute still offered');
 
-      lookup.complete();
-      await tester.pumpAndSettle();
+        lookup.complete();
+        await tester.pumpAndSettle();
 
-      expect(opened(container)?.proposal.status, MultisigProposalStatus.executed);
-    });
+        expect(opened(container)?.proposal.status, status);
+        expect(_inPanel(find.text(label)), findsOneWidget);
+        expect(_button(tester, ProposalActionsBar.primaryKey), isNull);
+        expect(_button(tester, ProposalActionsBar.cancelKey), isNull);
+      });
+    }
 
     for (final (name, arrange) in <(String, void Function(FakeSendChain chain))>[
       ('the indexer no longer has it', (chain) => chain.proposalsById.remove(1)),

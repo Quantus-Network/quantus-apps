@@ -312,7 +312,23 @@ final class OpenedSwap extends OpenedActivity {
 /// A proposal is answered for by its own lists, not the activity, which also
 /// waits for the history: what an action did must show once the lists do,
 /// or that action is offered again.
-final openedActivityViewProvider = Provider<OpenedActivity?>((ref) {
+final openedActivityViewProvider = NotifierProvider<OpenedActivityViewNotifier, OpenedActivity?>(
+  OpenedActivityViewNotifier.new,
+);
+
+class OpenedActivityViewNotifier extends Notifier<OpenedActivity?> {
+  @override
+  OpenedActivity? build() => _openedActivityView(ref);
+
+  // A proposal is told apart by its id, so a newer read of it is equal to
+  // the one shown; what shows it must still be told, or it keeps the old one.
+  @override
+  bool updateShouldNotify(OpenedActivity? previous, OpenedActivity? next) =>
+      previous != next ||
+      (previous is OpenedProposal && next is OpenedProposal && !identical(previous.proposal, next.proposal));
+}
+
+OpenedActivity? _openedActivityView(Ref ref) {
   final opened = ref.watch(openedActivityProvider);
   if (opened == null) return null;
   if (opened is OpenedSwap) return ref.watch(activeSwapProvider(opened.swapId)) == null ? null : opened;
@@ -381,4 +397,4 @@ final openedActivityViewProvider = Provider<OpenedActivity?>((ref) {
     case OpenedProposal():
       throw StateError('A proposal is answered for by its lists, before the activity is read.');
   }
-});
+}
