@@ -421,6 +421,39 @@ void main() {
       expect(find.byType(ActivityInspector), findsNothing);
     });
 
+    // A sync reads the open proposals again on their own: one that ended
+    // elsewhere is in neither list until the past ones are read again
+    // (finding 49, n13's review of #876).
+    for (final status in [MultisigProposalStatus.executed, MultisigProposalStatus.cancelled]) {
+      testOnMac('once created, ${status.name} elsewhere and only the open proposals read again: the panel stays open '
+          'and shows it ${status.name}', (tester) async {
+        final chain = await openProposing(tester);
+        chain.openProposals = [created];
+        indexerHasIt(tester, id: created.entityId);
+        await tester.pumpAndSettle();
+        expect(opened(tester), created.entityId);
+
+        final ended = _proposal(
+          id: 3,
+          tokens: 300,
+          changed: Duration.zero,
+          approvals: const ['qzMain'],
+          status: status,
+        );
+        chain
+          ..openProposals = const []
+          ..pastProposals = [ended]
+          ..proposalsById[ended.id] = ended;
+        _container(tester).invalidate(multisigOpenProposalsProvider(teamMultisig));
+        await tester.pumpAndSettle();
+
+        final view = _container(tester).read(openedActivityViewProvider);
+        expect(view, isA<OpenedProposal>(), reason: 'not closed');
+        expect((view as OpenedProposal).proposal.status, status);
+        expect(inInspector(find.byType(ProposalDetail)), findsOne);
+      });
+    }
+
     testOnMac('↑ and ↓ walk it and the open proposals as one list, the keys in Open proposals', (tester) async {
       final older = _proposal(id: 1, tokens: 100, changed: const Duration(days: 2));
       final newer = _proposal(id: 2, tokens: 200, changed: const Duration(hours: 3));
