@@ -2836,6 +2836,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Another signer executed this proposal first, so your transaction did not go through. Its network fee was still paid.';
 
   @override
+  String get desktopProposalExecutionFailed => 'Execution failed';
+
+  @override
+  String desktopProposalExecutionFailedTitle(String what) {
+    return '$what did not go through';
+  }
+
+  @override
+  String get desktopProposalExecutionFailedBody =>
+      'The proposal was executed, but what it proposed failed on the chain and had no effect. Its network fee was still paid.';
+
+  @override
   String get desktopFooterMainnet => 'Mainnet';
 
   @override
@@ -3219,6 +3231,41 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String desktopNotificationProposalNotConfirmedBody(String amount, String multisig) {
     return 'The proposal to send $amount from $multisig wasn’t seen on the chain in time.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionApprovedTitle => 'Proposal approved';
+
+  @override
+  String get desktopNotificationOwnActionApprovalNotConfirmedTitle => 'Approval not confirmed';
+
+  @override
+  String desktopNotificationOwnActionApprovalNotConfirmedBody(String multisig) {
+    return 'Your approval of a proposal in $multisig wasn’t seen on the chain in time. It may have failed, or only be late.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionExecutionNotConfirmedTitle => 'Execution not confirmed';
+
+  @override
+  String desktopNotificationOwnActionExecutionNotConfirmedBody(String multisig) {
+    return 'Your execution of a proposal in $multisig wasn’t seen on the chain in time. It may have failed, or only be late.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionCancellationNotConfirmedTitle => 'Cancellation not confirmed';
+
+  @override
+  String desktopNotificationOwnActionCancellationNotConfirmedBody(String multisig) {
+    return 'Your cancellation of a proposal in $multisig wasn’t seen on the chain in time. It may have failed, or only be late.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionExecutedByAnotherTitle => 'Executed by another signer';
+
+  @override
+  String desktopNotificationOwnActionExecutedByAnotherBody(String multisig) {
+    return 'Another signer executed the proposal in $multisig first, so yours didn’t go through. Its network fee was still paid.';
   }
 
   @override

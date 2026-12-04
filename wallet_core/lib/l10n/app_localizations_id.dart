@@ -2838,6 +2838,18 @@ class AppLocalizationsId extends AppLocalizations {
       'Penanda tangan lain menjalankan proposal ini lebih dulu, jadi transaksi Anda tidak berhasil. Biaya jaringannya tetap dibayar.';
 
   @override
+  String get desktopProposalExecutionFailed => 'Eksekusi gagal';
+
+  @override
+  String desktopProposalExecutionFailedTitle(String what) {
+    return '$what tidak berhasil';
+  }
+
+  @override
+  String get desktopProposalExecutionFailedBody =>
+      'Proposal telah dijalankan, tetapi isi usulannya gagal di jaringan dan tidak berpengaruh apa pun. Biaya jaringannya tetap dibayar.';
+
+  @override
   String get desktopFooterMainnet => 'Mainnet';
 
   @override
@@ -3223,6 +3235,41 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String desktopNotificationProposalNotConfirmedBody(String amount, String multisig) {
     return 'Proposal untuk mengirim $amount dari $multisig tidak terlihat di rantai tepat waktu.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionApprovedTitle => 'Proposal disetujui';
+
+  @override
+  String get desktopNotificationOwnActionApprovalNotConfirmedTitle => 'Persetujuan belum terkonfirmasi';
+
+  @override
+  String desktopNotificationOwnActionApprovalNotConfirmedBody(String multisig) {
+    return 'Persetujuan Anda untuk proposal di $multisig tidak terlihat di rantai tepat waktu. Mungkin gagal, atau hanya terlambat.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionExecutionNotConfirmedTitle => 'Eksekusi belum terkonfirmasi';
+
+  @override
+  String desktopNotificationOwnActionExecutionNotConfirmedBody(String multisig) {
+    return 'Eksekusi Anda untuk proposal di $multisig tidak terlihat di rantai tepat waktu. Mungkin gagal, atau hanya terlambat.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionCancellationNotConfirmedTitle => 'Pembatalan belum terkonfirmasi';
+
+  @override
+  String desktopNotificationOwnActionCancellationNotConfirmedBody(String multisig) {
+    return 'Pembatalan Anda untuk proposal di $multisig tidak terlihat di rantai tepat waktu. Mungkin gagal, atau hanya terlambat.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionExecutedByAnotherTitle => 'Dieksekusi oleh penanda tangan lain';
+
+  @override
+  String desktopNotificationOwnActionExecutedByAnotherBody(String multisig) {
+    return 'Penanda tangan lain mengeksekusi proposal di $multisig lebih dulu, jadi eksekusi Anda tidak berhasil. Biaya jaringannya tetap dibayar.';
   }
 
   @override

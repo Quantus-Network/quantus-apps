@@ -13,12 +13,17 @@ import 'package:quantus_desktop_wallet/services/own_activity_notifications.dart'
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet_core/providers/account_providers.dart';
+import 'package:wallet_core/providers/multisig_action_confirmations_provider.dart';
 import 'package:wallet_core/providers/multisig_proposal_confirmations_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/notification_config_provider.dart';
+import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
+import 'package:wallet_core/providers/pending_multisig_cancellations_provider.dart';
+import 'package:wallet_core/providers/pending_multisig_executions_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_proposals_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/send/send_strategy.dart';
+import 'package:wallet_core/services/multisig_execution_polling_service.dart';
 import 'package:wallet_core/services/pending_transaction_polling_service.dart';
 import 'package:wallet_core/services/telemetry.dart';
 import 'package:wallet_core/services/wallet_session.dart';
@@ -75,6 +80,7 @@ Future<({ProviderContainer container, FakeNotificationPlugin notifications, _Rec
   BigInt? sentAmount,
   bool indexed = true,
   Completer<void>? holdAmountLookup,
+  FakeSendChain? chain,
 }) async {
   debugDefaultTargetPlatformOverride = platform;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -87,7 +93,7 @@ Future<({ProviderContainer container, FakeNotificationPlugin notifications, _Rec
       ...shellOverrides(
         accounts: const [mainAccount, savingsAccount],
         settings: settings,
-        chain: _chain(sentAmount: indexed ? sentAmount ?? _amount : null, holdAmountLookup: holdAmountLookup),
+        chain: chain ?? _chain(sentAmount: indexed ? sentAmount ?? _amount : null, holdAmountLookup: holdAmountLookup),
       ),
       notificationPluginProvider.overrideWithValue(notifications),
       telemetryProvider.overrideWithValue(telemetry),
@@ -162,6 +168,86 @@ void _settle(ProviderContainer container, SendConfirmation outcome) {
   } else {
     confirmations.settle(_proposalHash, outcome);
     proposals.remove(_proposalId);
+  }
+}
+
+/// What Main can do from here to a proposal of Team.
+enum _Action { approve, execute, cancel }
+
+const _actionId = 'action-1';
+
+/// Main approves, executes or cancels a proposal of Team that sends 12.5 to
+/// Bob, or, when [recipient] is empty, one that is not a transfer; the
+/// transaction is broadcast as [hash].
+void _act(ProviderContainer container, _Action action, {String hash = '0xaction', String recipient = 'qzBob'}) {
+  final amount = recipient.isEmpty ? BigInt.zero : _amount;
+  switch (action) {
+    case _Action.approve:
+      container.read(pendingMultisigApprovalsProvider.notifier)
+        ..add(
+          PendingMultisigApprovalEvent(
+            id: _actionId,
+            multisigAddress: teamMultisig.accountId,
+            proposalId: 7,
+            approverId: mainAccount.accountId,
+            recipient: recipient,
+            amount: amount,
+            submittedAt: _broadcastAt,
+          ),
+        )
+        ..update(_actionId, extrinsicHash: hash);
+    case _Action.execute:
+      container.read(pendingMultisigExecutionsProvider.notifier)
+        ..add(
+          PendingMultisigExecutionEvent(
+            tempId: _actionId,
+            multisigAddress: teamMultisig.accountId,
+            proposalId: 7,
+            executorId: mainAccount.accountId,
+            recipient: recipient,
+            amount: amount,
+            timestamp: _broadcastAt,
+          ),
+        )
+        ..update(_actionId, extrinsicHash: hash);
+    case _Action.cancel:
+      container.read(pendingMultisigCancellationsProvider.notifier)
+        ..add(
+          PendingMultisigCancellationEvent(
+            tempId: _actionId,
+            multisigAddress: teamMultisig.accountId,
+            proposalId: 7,
+            proposerId: mainAccount.accountId,
+            recipient: recipient,
+            amount: amount,
+            timestamp: _broadcastAt,
+          ),
+        )
+        ..update(_actionId, extrinsicHash: hash);
+  }
+}
+
+/// What became of the action, as the wallet's watchers record it: one seen
+/// done, or executed by another signer, leaves the pending list first; one
+/// never seen is settled first.
+void _settleAction(
+  ProviderContainer container,
+  _Action action,
+  MultisigActionConfirmation outcome, {
+  String hash = '0xaction',
+}) {
+  void remove() => switch (action) {
+    _Action.approve => container.read(pendingMultisigApprovalsProvider.notifier).remove(_actionId),
+    _Action.execute => container.read(pendingMultisigExecutionsProvider.notifier).remove(_actionId),
+    _Action.cancel => container.read(pendingMultisigCancellationsProvider.notifier).remove(_actionId),
+  };
+  final confirmations = container.read(multisigActionConfirmationsProvider.notifier);
+  if (outcome == MultisigActionConfirmation.unconfirmed) {
+    confirmations.settle(hash, outcome);
+    remove();
+  } else {
+    remove();
+    confirmations.settle(hash, outcome);
   }
 }
 
@@ -380,6 +466,159 @@ void main() {
     });
   });
 
+  group('an approval, execution or cancellation sent from this computer', () {
+    Future<void> expectNotified(
+      _Action action,
+      MultisigActionConfirmation outcome,
+      (String, String) shown, {
+      String recipient = 'qzBob',
+    }) async {
+      final (:container, :notifications, telemetry: _) = await _open();
+
+      _act(container, action, recipient: recipient);
+      _settleAction(container, action, outcome);
+      await _settleDown();
+
+      expect(_shown(notifications), [shown]);
+      expect(jsonDecode(notifications.shown.single.payload), {
+        'accountId': teamMultisig.accountId,
+        'extrinsicHash': '0xaction',
+      });
+    }
+
+    test('an approval the chain confirms notifies that the proposal was approved', () async {
+      await expectNotified(_Action.approve, MultisigActionConfirmation.confirmed, (
+        'Proposal approved',
+        'Send 12.5 QTC from Team',
+      ));
+    });
+
+    test('an execution the chain confirms notifies that the proposal was executed', () async {
+      await expectNotified(_Action.execute, MultisigActionConfirmation.confirmed, (
+        'Proposal executed',
+        'Send 12.5 QTC from Team',
+      ));
+    });
+
+    test('a cancellation the chain confirms notifies that the proposal was cancelled', () async {
+      await expectNotified(_Action.cancel, MultisigActionConfirmation.confirmed, (
+        'Proposal cancelled',
+        'Send 12.5 QTC from Team',
+      ));
+    });
+
+    test('on a proposal that is not a transfer, says only the multisig', () async {
+      await expectNotified(_Action.approve, MultisigActionConfirmation.confirmed, (
+        'Proposal approved',
+        'In Team',
+      ), recipient: '');
+    });
+
+    test('an approval not seen in time notifies that it was not confirmed', () async {
+      await expectNotified(_Action.approve, MultisigActionConfirmation.unconfirmed, (
+        'Approval not confirmed',
+        'Your approval of a proposal in Team wasn’t seen on the chain in time. It may have failed, or only be late.',
+      ));
+    });
+
+    test('an execution not seen in time notifies that it was not confirmed', () async {
+      await expectNotified(_Action.execute, MultisigActionConfirmation.unconfirmed, (
+        'Execution not confirmed',
+        'Your execution of a proposal in Team wasn’t seen on the chain in time. It may have failed, or only be late.',
+      ));
+    });
+
+    test('a cancellation not seen in time notifies that it was not confirmed', () async {
+      await expectNotified(_Action.cancel, MultisigActionConfirmation.unconfirmed, (
+        'Cancellation not confirmed',
+        'Your cancellation of a proposal in Team wasn’t seen on the chain in time. It may have failed, or only be late.',
+      ));
+    });
+
+    test('an execution another signer beat notifies that its fee was still paid', () async {
+      await expectNotified(_Action.execute, MultisigActionConfirmation.executedByAnother, (
+        'Executed by another signer',
+        'Another signer executed the proposal in Team first, so yours didn’t go through. Its network fee was still paid.',
+      ));
+    });
+
+    test('an execution whose call failed on the chain notifies that the execution failed', () async {
+      await expectNotified(_Action.execute, MultisigActionConfirmation.callFailed, (
+        'Proposal execution failed',
+        'Send 12.5 QTC from Team',
+      ));
+    });
+
+    // The whole way, from the execution's own poller (#879's review).
+    for (final (result, shown) in [
+      ('Ok', ('Proposal executed', 'Send 12.5 QTC from Team')),
+      ('Err(Module)', ('Proposal execution failed', 'Send 12.5 QTC from Team')),
+    ]) {
+      test('an execution the indexer shows ending in $result notifies "${shown.$1}"', () async {
+        final chain = _chain(sentAmount: null);
+        final (:container, :notifications, telemetry: _) = await _open(chain: chain);
+        chain.proposalsById[7] = MultisigProposal(
+          entityId: 'proposal-7',
+          id: 7,
+          multisigAddress: teamMultisig.accountId,
+          proposer: mainAccount.accountId,
+          createdAt: _broadcastAt,
+          updatedAt: _broadcastAt,
+          pallet: 'Balances',
+          call: 'transfer_allow_death',
+          recipient: 'qzBob',
+          amount: _amount,
+          expiryBlock: 100,
+          approvals: [mainAccount.accountId, savingsAccount.accountId],
+          deposit: oneToken,
+          status: MultisigProposalStatus.executed,
+          threshold: teamMultisig.threshold,
+          signerCount: teamMultisig.signers.length,
+        );
+        chain.indexedExecutions['0xaction'] = MultisigProposalExecutedEvent(
+          id: 'executed',
+          executorId: mainAccount.accountId,
+          multisigAddress: teamMultisig.accountId,
+          recipient: 'qzBob',
+          amount: _amount,
+          proposalId: 7,
+          approvers: [mainAccount.accountId, savingsAccount.accountId],
+          result: result,
+          timestamp: _broadcastAt,
+          blockNumber: 2,
+          blockHash: '0xblock',
+        );
+
+        _act(container, _Action.execute);
+        final pending = container.read(pendingMultisigExecutionsProvider).single;
+        container.read(multisigExecutionPollingServiceProvider).startPolling(teamMultisig, pending);
+        for (var i = 0; i < 200 && notifications.shown.isEmpty; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        expect(_shown(notifications), [shown]);
+      });
+    }
+
+    test('each outcome notifies once, however often the outcomes are recorded again', () async {
+      final (:container, :notifications, telemetry: _) = await _open();
+
+      _act(container, _Action.approve, hash: '0xfirst');
+      _settleAction(container, _Action.approve, MultisigActionConfirmation.confirmed, hash: '0xfirst');
+      _act(container, _Action.execute, hash: '0xsecond');
+      _settleAction(container, _Action.execute, MultisigActionConfirmation.confirmed, hash: '0xsecond');
+      container
+          .read(multisigActionConfirmationsProvider.notifier)
+          .settle('0xsecond', MultisigActionConfirmation.confirmed);
+      await _settleDown();
+
+      expect(_shown(notifications), [
+        ('Proposal approved', 'Send 12.5 QTC from Team'),
+        ('Proposal executed', 'Send 12.5 QTC from Team'),
+      ]);
+    });
+  });
+
   test('with notifications turned off in Settings, nothing is shown', () async {
     final (:container, :notifications, telemetry: _) = await _open();
     final config = container.read(notificationConfigProvider.notifier);
@@ -444,8 +683,19 @@ void main() {
 
     _broadcast(container);
     _found(container);
+    _act(container, _Action.approve);
+    _settleAction(container, _Action.approve, MultisigActionConfirmation.unconfirmed);
     await _settleDown();
 
-    expect(_shown(notifications), [('12,5 QTC terkirim', 'Dari Main')]);
+    expect(
+      _shown(notifications),
+      unorderedEquals([
+        ('12,5 QTC terkirim', 'Dari Main'),
+        (
+          'Persetujuan belum terkonfirmasi',
+          'Persetujuan Anda untuk proposal di Team tidak terlihat di rantai tepat waktu. Mungkin gagal, atau hanya terlambat.',
+        ),
+      ]),
+    );
   });
 }
