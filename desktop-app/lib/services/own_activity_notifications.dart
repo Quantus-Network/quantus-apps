@@ -424,6 +424,10 @@ class OwnActivityNotifications {
       }
       final l10n = _ref.read(l10nProvider);
       final name = multisig.name;
+      // A proposal that is not a transfer has no recipient and no amount.
+      final proposal = action.recipient.isEmpty
+          ? l10n.desktopNotificationProposalOtherBody(name)
+          : l10n.desktopNotificationProposalCreatedBody(_delivery.amountText(action.amount), name);
       final (String title, String body) = switch (outcome) {
         MultisigActionConfirmation.confirmed => (
           switch (action.kind) {
@@ -431,11 +435,9 @@ class OwnActivityNotifications {
             _ActionKind.execute => l10n.desktopNotificationProposalExecutedTitle,
             _ActionKind.cancel => l10n.desktopNotificationProposalCancelledTitle,
           },
-          // A proposal that is not a transfer has no recipient and no amount.
-          action.recipient.isEmpty
-              ? l10n.desktopNotificationProposalOtherBody(name)
-              : l10n.desktopNotificationProposalCreatedBody(_delivery.amountText(action.amount), name),
+          proposal,
         ),
+        MultisigActionConfirmation.callFailed => (l10n.desktopNotificationProposalFailedTitle, proposal),
         MultisigActionConfirmation.unconfirmed => switch (action.kind) {
           _ActionKind.approve => (
             l10n.desktopNotificationOwnActionApprovalNotConfirmedTitle,

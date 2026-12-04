@@ -23,6 +23,7 @@ import 'package:wallet_core/providers/pending_multisig_executions_provider.dart'
 import 'package:wallet_core/providers/pending_multisig_proposals_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/send/send_strategy.dart';
+import 'package:wallet_core/services/multisig_execution_polling_service.dart';
 import 'package:wallet_core/services/pending_transaction_polling_service.dart';
 import 'package:wallet_core/services/telemetry.dart';
 import 'package:wallet_core/services/wallet_session.dart';
@@ -79,6 +80,7 @@ Future<({ProviderContainer container, FakeNotificationPlugin notifications, _Rec
   BigInt? sentAmount,
   bool indexed = true,
   Completer<void>? holdAmountLookup,
+  FakeSendChain? chain,
 }) async {
   debugDefaultTargetPlatformOverride = platform;
   addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -91,7 +93,7 @@ Future<({ProviderContainer container, FakeNotificationPlugin notifications, _Rec
       ...shellOverrides(
         accounts: const [mainAccount, savingsAccount],
         settings: settings,
-        chain: _chain(sentAmount: indexed ? sentAmount ?? _amount : null, holdAmountLookup: holdAmountLookup),
+        chain: chain ?? _chain(sentAmount: indexed ? sentAmount ?? _amount : null, holdAmountLookup: holdAmountLookup),
       ),
       notificationPluginProvider.overrideWithValue(notifications),
       telemetryProvider.overrideWithValue(telemetry),
@@ -539,6 +541,64 @@ void main() {
         'Another signer executed the proposal in Team first, so yours didn’t go through. Its network fee was still paid.',
       ));
     });
+
+    test('an execution whose call failed on the chain notifies that the execution failed', () async {
+      await expectNotified(_Action.execute, MultisigActionConfirmation.callFailed, (
+        'Proposal execution failed',
+        'Send 12.5 QTC from Team',
+      ));
+    });
+
+    // The whole way, from the execution's own poller (#879's review).
+    for (final (result, shown) in [
+      ('Ok', ('Proposal executed', 'Send 12.5 QTC from Team')),
+      ('Err(Module)', ('Proposal execution failed', 'Send 12.5 QTC from Team')),
+    ]) {
+      test('an execution the indexer shows ending in $result notifies "${shown.$1}"', () async {
+        final chain = _chain(sentAmount: null);
+        final (:container, :notifications, telemetry: _) = await _open(chain: chain);
+        chain.proposalsById[7] = MultisigProposal(
+          entityId: 'proposal-7',
+          id: 7,
+          multisigAddress: teamMultisig.accountId,
+          proposer: mainAccount.accountId,
+          createdAt: _broadcastAt,
+          updatedAt: _broadcastAt,
+          pallet: 'Balances',
+          call: 'transfer_allow_death',
+          recipient: 'qzBob',
+          amount: _amount,
+          expiryBlock: 100,
+          approvals: [mainAccount.accountId, savingsAccount.accountId],
+          deposit: oneToken,
+          status: MultisigProposalStatus.executed,
+          threshold: teamMultisig.threshold,
+          signerCount: teamMultisig.signers.length,
+        );
+        chain.indexedExecutions['0xaction'] = MultisigProposalExecutedEvent(
+          id: 'executed',
+          executorId: mainAccount.accountId,
+          multisigAddress: teamMultisig.accountId,
+          recipient: 'qzBob',
+          amount: _amount,
+          proposalId: 7,
+          approvers: [mainAccount.accountId, savingsAccount.accountId],
+          result: result,
+          timestamp: _broadcastAt,
+          blockNumber: 2,
+          blockHash: '0xblock',
+        );
+
+        _act(container, _Action.execute);
+        final pending = container.read(pendingMultisigExecutionsProvider).single;
+        container.read(multisigExecutionPollingServiceProvider).startPolling(teamMultisig, pending);
+        for (var i = 0; i < 200 && notifications.shown.isEmpty; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        expect(_shown(notifications), [shown]);
+      });
+    }
 
     test('each outcome notifies once, however often the outcomes are recorded again', () async {
       final (:container, :notifications, telemetry: _) = await _open();

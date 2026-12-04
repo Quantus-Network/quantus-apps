@@ -12,6 +12,7 @@ import 'package:quantus_desktop_wallet/ui/activity/proposal_action_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/activity/proposal_detail.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/send/send_summary.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/activity/decoded_call_headline.dart';
@@ -613,6 +614,26 @@ void main() {
       expect(_inSheet(find.text(_l10n.desktopProposalExecutedByAnother.toUpperCase())), findsOne);
       expect(_inSheet(find.text(_l10n.desktopProposalExecutedTitle(_money(tester, _sent.amount)))), findsOne);
       expect(_inSheet(find.text(_l10n.desktopProposalExecutedByAnotherBody)), findsOne);
+    });
+
+    testOnMac('execute, its call failed on the chain: said in ember, nothing went through, the fee was paid', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        MultisigActionKind.execute,
+        _proposal(status: MultisigProposalStatus.approved, approvals: const ['qzOther', 'qzSavings']),
+      );
+      await _confirm(tester);
+      await _settle(tester, '0xaction', MultisigActionConfirmation.callFailed);
+
+      final ember = tester.element(find.byType(ProposalActionSheet)).colorsV3.semanticEmber;
+      expect(_inSheet(find.text(_l10n.desktopProposalExecutionFailed.toUpperCase())), findsOne);
+      expect(_inSheet(find.text(_l10n.multisigStatusExecuted.toUpperCase())), findsNothing);
+      expect(_inSheet(find.text(_l10n.desktopProposalExecutionFailedTitle(_money(tester, _sent.amount)))), findsOne);
+      final body = tester.widget<Text>(_inSheet(find.text(_l10n.desktopProposalExecutionFailedBody)));
+      expect(body.style?.color, ember);
+      expect(tester.widget<SendTotal>(_inSheet(find.byType(SendTotal))).label, _l10n.desktopProposePaid);
     });
 
     testOnMac('not confirmed: said in ember, with the phone\'s sentence', (tester) async {

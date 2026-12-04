@@ -504,6 +504,7 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
         },
       ),
       MultisigActionConfirmation.executedByAnother => (colors.semanticSand, l10n.desktopProposalExecutedByAnother),
+      MultisigActionConfirmation.callFailed => (colors.semanticEmber, l10n.desktopProposalExecutionFailed),
       MultisigActionConfirmation.unconfirmed => (colors.semanticEmber, l10n.desktopProposeNotConfirmed),
     };
     final style = context.sendCaps(color: color, spacing: 2.4);
@@ -513,7 +514,9 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
       // Waiting has a part that moves, unless the system asks for none.
       MultisigActionConfirmation.pending =>
         MediaQuery.disableAnimationsOf(context) ? null : TerminalSpinner(style: style.copyWith(letterSpacing: 0)),
-      MultisigActionConfirmation.executedByAnother || MultisigActionConfirmation.unconfirmed => Icon(
+      MultisigActionConfirmation.executedByAnother ||
+      MultisigActionConfirmation.callFailed ||
+      MultisigActionConfirmation.unconfirmed => Icon(
         CupertinoIcons.exclamationmark_circle,
         size: markSize,
         color: color,
@@ -547,6 +550,9 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
         MultisigActionKind.execute,
         MultisigActionConfirmation.executedByAnother,
       ) => l10n.desktopProposalExecutedTitle(what),
+      (MultisigActionKind.execute, MultisigActionConfirmation.callFailed) => l10n.desktopProposalExecutionFailedTitle(
+        what,
+      ),
       (MultisigActionKind.execute, _) => l10n.desktopProposalExecutingTitle(what),
       (MultisigActionKind.cancel, MultisigActionConfirmation.confirmed) => l10n.desktopProposalCancelledTitle,
       (MultisigActionKind.cancel, _) => l10n.desktopProposalCancellingTitle(what),
@@ -572,6 +578,7 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
         null,
       ),
       MultisigActionConfirmation.executedByAnother => (l10n.desktopProposalExecutedByAnotherBody, null),
+      MultisigActionConfirmation.callFailed => (l10n.desktopProposalExecutionFailedBody, colors.semanticEmber),
       MultisigActionConfirmation.unconfirmed => (
         switch (_kind) {
           MultisigActionKind.approve => l10n.multisigApprovalTimeoutToast,
@@ -621,8 +628,12 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
       _total(
         l10n,
         fee,
-        paid:
-            outcome == MultisigActionConfirmation.confirmed || outcome == MultisigActionConfirmation.executedByAnother,
+        paid: switch (outcome) {
+          MultisigActionConfirmation.confirmed ||
+          MultisigActionConfirmation.executedByAnother ||
+          MultisigActionConfirmation.callFailed => true,
+          MultisigActionConfirmation.pending || MultisigActionConfirmation.unconfirmed => false,
+        },
       ),
       const SizedBox(height: 22),
       Row(
