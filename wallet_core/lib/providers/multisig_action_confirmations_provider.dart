@@ -12,6 +12,11 @@ enum MultisigActionConfirmation {
   /// most likely executed it first, and this one failed at the cost of its fee.
   executedByAnother,
 
+  /// Executed by this transaction, but what the proposal proposed failed on
+  /// the chain: it had no effect, and the fee was paid. Only an execution
+  /// ends so.
+  callFailed,
+
   /// Not seen within the time the wallet watches for it. It may have been
   /// dropped or have failed, or only be late.
   unconfirmed,

@@ -9,6 +9,7 @@ import 'package:mockito/mockito.dart' as _i1;
 import 'package:mockito/src/dummies.dart' as _i8;
 import 'package:quantus_sdk/quantus_sdk.dart' as _i3;
 import 'package:quantus_sdk/src/models/account.dart' as _i2;
+import 'package:quantus_sdk/src/models/active_swap.dart' as _i9;
 import 'package:quantus_sdk/src/models/display_account.dart' as _i5;
 import 'package:quantus_sdk/src/models/multisig_account.dart' as _i7;
 import 'package:quantus_sdk/src/rust/api/crypto.dart' as _i6;
@@ -37,9 +38,9 @@ class _FakeAccount_0 extends _i1.SmartFake implements _i2.Account {
 /// See the documentation for Mockito's code generation for more information.
 class MockSettingsService extends _i1.Mock implements _i3.SettingsService {
   @override
-  _i4.Future<void> initialize() =>
+  _i4.Future<void> initialize({bool? macDataProtectionKeychain = false}) =>
       (super.noSuchMethod(
-            Invocation.method(#initialize, []),
+            Invocation.method(#initialize, [], {#macDataProtectionKeychain: macDataProtectionKeychain}),
             returnValue: _i4.Future<void>.value(),
             returnValueForMissingStub: _i4.Future<void>.value(),
           )
@@ -384,6 +385,42 @@ class MockSettingsService extends _i1.Mock implements _i3.SettingsService {
           as _i4.Future<void>);
 
   @override
+  List<_i9.ActiveSwap> getActiveSwaps() =>
+      (super.noSuchMethod(
+            Invocation.method(#getActiveSwaps, []),
+            returnValue: <_i9.ActiveSwap>[],
+            returnValueForMissingStub: <_i9.ActiveSwap>[],
+          )
+          as List<_i9.ActiveSwap>);
+
+  @override
+  _i4.Future<void> saveActiveSwap(_i9.ActiveSwap? swap) =>
+      (super.noSuchMethod(
+            Invocation.method(#saveActiveSwap, [swap]),
+            returnValue: _i4.Future<void>.value(),
+            returnValueForMissingStub: _i4.Future<void>.value(),
+          )
+          as _i4.Future<void>);
+
+  @override
+  _i4.Future<void> removeActiveSwap(String? id) =>
+      (super.noSuchMethod(
+            Invocation.method(#removeActiveSwap, [id]),
+            returnValue: _i4.Future<void>.value(),
+            returnValueForMissingStub: _i4.Future<void>.value(),
+          )
+          as _i4.Future<void>);
+
+  @override
+  _i4.Future<void> clearActiveSwaps() =>
+      (super.noSuchMethod(
+            Invocation.method(#clearActiveSwaps, []),
+            returnValue: _i4.Future<void>.value(),
+            returnValueForMissingStub: _i4.Future<void>.value(),
+          )
+          as _i4.Future<void>);
+
+  @override
   bool? getBool(String? key) =>
       (super.noSuchMethod(Invocation.method(#getBool, [key]), returnValueForMissingStub: null) as bool?);
 
@@ -399,6 +436,10 @@ class MockSettingsService extends _i1.Mock implements _i3.SettingsService {
   @override
   String? getString(String? key) =>
       (super.noSuchMethod(Invocation.method(#getString, [key]), returnValueForMissingStub: null) as String?);
+
+  @override
+  Object? getValue(String? key) =>
+      (super.noSuchMethod(Invocation.method(#getValue, [key]), returnValueForMissingStub: null) as Object?);
 
   @override
   _i4.Future<void> setString(String? key, String? value) =>
@@ -595,6 +636,15 @@ class MockAccountsService extends _i1.Mock implements _i3.AccountsService {
           as _i4.Future<bool>);
 
   @override
+  _i4.Future<bool> renameEncryptedAccounts({required String? name}) =>
+      (super.noSuchMethod(
+            Invocation.method(#renameEncryptedAccounts, [], {#name: name}),
+            returnValue: _i4.Future<bool>.value(false),
+            returnValueForMissingStub: _i4.Future<bool>.value(false),
+          )
+          as _i4.Future<bool>);
+
+  @override
   _i4.Future<void> updateAccountName(_i2.Account? account, String? name) =>
       (super.noSuchMethod(
             Invocation.method(#updateAccountName, [account, name]),
@@ -665,6 +715,23 @@ class MockAccountDiscoveryService extends _i1.Mock implements _i3.AccountDiscove
   _i4.Future<Set<int>> discoverUsedIndices({required String Function(int)? addressAt, int? gapLimit = 20}) =>
       (super.noSuchMethod(
             Invocation.method(#discoverUsedIndices, [], {#addressAt: addressAt, #gapLimit: gapLimit}),
+            returnValue: _i4.Future<Set<int>>.value(<int>{}),
+            returnValueForMissingStub: _i4.Future<Set<int>>.value(<int>{}),
+          )
+          as _i4.Future<Set<int>>);
+
+  @override
+  _i4.Future<Set<int>> discoverUsedIndicesBatched({
+    required _i4.Future<List<String>> Function(List<int>)? addressesAt,
+    int? gapLimit = 20,
+    int? knownLength = 0,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(#discoverUsedIndicesBatched, [], {
+              #addressesAt: addressesAt,
+              #gapLimit: gapLimit,
+              #knownLength: knownLength,
+            }),
             returnValue: _i4.Future<Set<int>>.value(<int>{}),
             returnValueForMissingStub: _i4.Future<Set<int>>.value(<int>{}),
           )

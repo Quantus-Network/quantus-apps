@@ -126,10 +126,11 @@ export 'package:bip39_mnemonic/bip39_mnemonic.dart' show Mnemonic, Language;
 export 'package:polkadart/scale_codec.dart' show ByteOutput, CompactCodec;
 
 class QuantusSdk {
-  /// Initialise the SDK (loads Rust FFI, etc).
-  static Future<void> init() async {
+  /// Initialise the SDK (loads Rust FFI, etc). [macDataProtectionKeychain]:
+  /// see [SettingsService.initialize].
+  static Future<void> init({bool macDataProtectionKeychain = false}) async {
     await RustLib.init();
-    await SettingsService().initialize();
+    await SettingsService().initialize(macDataProtectionKeychain: macDataProtectionKeychain);
     setDefaultSs58Prefix(prefix: 189);
   }
 }

@@ -4104,6 +4104,23 @@
     "@desktopProposalExecutedByAnotherBody": {
       "description": "Desktop proposal action receipt: under 'Executed by another signer'"
     },
+    "desktopProposalExecutionFailed": "Execution failed",
+    "@desktopProposalExecutionFailed": {
+      "description": "Desktop proposal action receipt status: this wallet's execution went through, but the call the proposal made failed on the chain"
+    },
+    "desktopProposalExecutionFailedTitle": "{what} did not go through",
+    "@desktopProposalExecutionFailedTitle": {
+      "description": "Desktop proposal action receipt headline under 'Execution failed': what the proposal proposed (an amount or a call's name) had no effect",
+      "placeholders": {
+        "what": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopProposalExecutionFailedBody": "The proposal was executed, but what it proposed failed on the chain and had no effect. Its network fee was still paid.",
+    "@desktopProposalExecutionFailedBody": {
+      "description": "Desktop proposal action receipt: under 'Execution failed'"
+    },
     "desktopFooterMainnet": "Mainnet",
     "@desktopFooterMainnet": {
       "description": "Desktop footer: the network the wallet is on, beside a dot that is green while online"
@@ -4734,6 +4751,62 @@
         "amount": {
           "type": "String"
         },
+        "multisig": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNotificationOwnActionApprovedTitle": "Proposal approved",
+    "@desktopNotificationOwnActionApprovedTitle": {
+      "description": "Desktop notification title: an approval sent from this computer is on the chain"
+    },
+    "desktopNotificationOwnActionApprovalNotConfirmedTitle": "Approval not confirmed",
+    "@desktopNotificationOwnActionApprovalNotConfirmedTitle": {
+      "description": "Desktop notification title: an approval sent from this computer was not seen on the chain in time"
+    },
+    "desktopNotificationOwnActionApprovalNotConfirmedBody": "Your approval of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.",
+    "@desktopNotificationOwnActionApprovalNotConfirmedBody": {
+      "description": "Desktop notification body: an approval sent from this computer was not seen on the chain in time",
+      "placeholders": {
+        "multisig": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNotificationOwnActionExecutionNotConfirmedTitle": "Execution not confirmed",
+    "@desktopNotificationOwnActionExecutionNotConfirmedTitle": {
+      "description": "Desktop notification title: an execution sent from this computer was not seen on the chain in time"
+    },
+    "desktopNotificationOwnActionExecutionNotConfirmedBody": "Your execution of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.",
+    "@desktopNotificationOwnActionExecutionNotConfirmedBody": {
+      "description": "Desktop notification body: an execution sent from this computer was not seen on the chain in time",
+      "placeholders": {
+        "multisig": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNotificationOwnActionCancellationNotConfirmedTitle": "Cancellation not confirmed",
+    "@desktopNotificationOwnActionCancellationNotConfirmedTitle": {
+      "description": "Desktop notification title: a cancellation sent from this computer was not seen on the chain in time"
+    },
+    "desktopNotificationOwnActionCancellationNotConfirmedBody": "Your cancellation of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.",
+    "@desktopNotificationOwnActionCancellationNotConfirmedBody": {
+      "description": "Desktop notification body: a cancellation sent from this computer was not seen on the chain in time",
+      "placeholders": {
+        "multisig": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNotificationOwnActionExecutedByAnotherTitle": "Executed by another signer",
+    "@desktopNotificationOwnActionExecutedByAnotherTitle": {
+      "description": "Desktop notification title: another signer executed the proposal before the execution sent from this computer"
+    },
+    "desktopNotificationOwnActionExecutedByAnotherBody": "Another signer executed the proposal in {multisig} first, so yours didn’t go through. Its network fee was still paid.",
+    "@desktopNotificationOwnActionExecutedByAnotherBody": {
+      "description": "Desktop notification body: another signer executed the proposal first; the execution sent from this computer failed but paid its fee",
+      "placeholders": {
         "multisig": {
           "type": "String"
         }

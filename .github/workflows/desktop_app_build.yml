@@ -47,9 +47,14 @@ jobs:
         run: flutter pub get --enforce-lockfile
         working-directory: ./desktop-app
 
+      # Debug builds sign as the team's Apple Development, which the
+      # data-protection keychain needs; this runner has no certificate, and
+      # only checks that the app builds.
       - name: Build macOS debug
         run: flutter build macos --debug
         working-directory: ./desktop-app
+        env:
+          FLUTTER_XCODE_CODE_SIGNING_ALLOWED: 'NO'
 
   build-linux:
     name: Build Linux

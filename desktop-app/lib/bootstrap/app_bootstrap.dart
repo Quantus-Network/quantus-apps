@@ -46,7 +46,8 @@ Future<NetworkSettings> bootstrap() async {
   final network = await FileNetworkSettingsStore().read();
   ActiveNetwork.use(chainNetworkOf(network));
   SettingsService().usePhraseSeal(phraseSealFor(defaultTargetPlatform, const ChannelWindowsHelloKeys()));
-  await QuantusSdk.init();
+  // Signed with the team's keychain group, so every build reads the phrase.
+  await QuantusSdk.init(macDataProtectionKeychain: true);
   return network;
 }
 

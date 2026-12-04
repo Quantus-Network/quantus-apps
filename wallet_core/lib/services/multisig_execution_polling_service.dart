@@ -32,10 +32,15 @@ Future<bool> _confirmIndexedExecution(Ref ref, MultisigAccount msig, PendingMult
   await rereadMultisigProposals(ref, msig);
   if (!await session.survivesReset(ticket, dropping: 'confirming execution ${pending.id}')) return true;
   removePendingMultisigExecution(ref, pending.id);
-  _settle(ref, hash, MultisigActionConfirmation.confirmed);
+  _settle(ref, hash, _outcomeOf(indexed));
   await reconcileIndexedExecution(ref, msig, indexed);
   return true;
 }
+
+/// What became of an execution the indexer shows: the chain records whether
+/// the call it made succeeded (`Ok`) or the error it failed with.
+MultisigActionConfirmation _outcomeOf(MultisigProposalExecutedEvent indexed) =>
+    indexed.result == 'Ok' ? MultisigActionConfirmation.confirmed : MultisigActionConfirmation.callFailed;
 
 /// When the indexer account event lags but the proposal already shows as
 /// executed, clear pending state and refresh without a timeout toast.
@@ -60,7 +65,7 @@ Future<bool> _tryResolveExecutionTimeout(Ref ref, MultisigAccount msig, PendingM
       final indexed = await ref.read(chainHistoryServiceProvider).searchExecutedByExtrinsicHash(extrinsicHash: hash);
       if (!await session.survivesReset(ticket, dropping: dropping)) return true;
       if (indexed != null) {
-        _settle(ref, hash, MultisigActionConfirmation.confirmed);
+        _settle(ref, hash, _outcomeOf(indexed));
         await reconcileIndexedExecution(ref, msig, indexed);
         return true;
       }

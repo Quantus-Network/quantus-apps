@@ -246,19 +246,23 @@ final _execute = _Action(
   ),
   rows: (c) => c.read(pendingMultisigExecutionsProvider).map((row) => row.extrinsicHash).toList(),
   resolved: () => _proposal(MultisigProposalStatus.executed),
-  event: () => MultisigProposalExecutedEvent(
-    id: 'indexed-action',
-    executorId: _member.accountId,
-    multisigAddress: _msig.accountId,
-    recipient: 'qzTo',
-    amount: BigInt.one,
-    proposalId: 7,
-    approvers: [_member.accountId],
-    result: 'success',
-    timestamp: DateTime.utc(2026),
-    blockNumber: 2,
-    blockHash: '0xblock',
-  ),
+  event: _executed,
+);
+
+/// The indexer's record of the execution, whose call ended in [result]: `Ok`,
+/// or the error the chain gave.
+MultisigProposalExecutedEvent _executed({String result = 'Ok'}) => MultisigProposalExecutedEvent(
+  id: 'indexed-action',
+  executorId: _member.accountId,
+  multisigAddress: _msig.accountId,
+  recipient: 'qzTo',
+  amount: BigInt.one,
+  proposalId: 7,
+  approvers: [_member.accountId],
+  result: result,
+  timestamp: DateTime.utc(2026),
+  blockNumber: 2,
+  blockHash: '0xblock',
 );
 
 final _cancel = _Action(
@@ -724,6 +728,26 @@ void main() {
         });
       }
 
+      for (final (result, outcome) in [
+        ('Ok', MultisigActionConfirmation.confirmed),
+        ('Err(Module)', MultisigActionConfirmation.callFailed),
+      ]) {
+        testWidgets('an execution the indexer shows only as it resolves, ending in $result, is ${outcome.name}', (
+          tester,
+        ) async {
+          final (:wallet, :release) = await resolving(tester, _execute, heldAtSearch: true);
+
+          wallet.indexer.event = _executed(result: result);
+          release();
+          await _settle(tester);
+
+          expect(_actionOutcome(wallet.container), outcome);
+          expect(wallet.container.read(globalToastProvider), isNull);
+          expect(_execute.rows(wallet.container), isEmpty);
+          await _close(tester, wallet);
+        });
+      }
+
       testWidgets('with no reset, an execution by another signer still says so', (tester) async {
         final (:wallet, :release) = await resolving(tester, _execute, heldAtSearch: true);
 
@@ -912,5 +936,20 @@ void main() {
         await _close(tester, wallet);
       });
     }
+
+    testWidgets('an execution the indexer shows with its call failed is callFailed', (tester) async {
+      final wallet = await _wallet(tester);
+      await _watchedAction(_execute).track(wallet);
+      await tester.pump(const Duration(seconds: 12));
+
+      wallet.chain.proposal = _execute.resolved();
+      wallet.indexer.event = _executed(result: 'Err(Module)');
+      await tester.pump(const Duration(seconds: 5));
+      await _settle(tester);
+
+      expect(_actionOutcome(wallet.container), MultisigActionConfirmation.callFailed);
+      expect(_execute.rows(wallet.container), isEmpty);
+      await _close(tester, wallet);
+    });
   });
 }
