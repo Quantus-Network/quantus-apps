@@ -1,10 +1,16 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantus_cold_wallet/app.dart';
+import 'package:quantus_cold_wallet/models/cold_account.dart';
+import 'package:quantus_cold_wallet/providers/connectivity_provider.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/services/vault_service.dart';
+import 'package:quantus_sdk/quantus_sdk.dart';
 
 import 'fakes/fault_injecting_storage.dart';
 import 'fakes/wallet_fakes.dart';
@@ -13,287 +19,286 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late FaultInjectingStorage storage;
-  late ProviderContainer container;
-  late WalletController controller;
+  late FakeColdKeys keys;
   final vault = VaultService();
 
-  setUp(() async {
+  setUp(() {
     storage = FaultInjectingStorage();
     FlutterSecureStoragePlatform.instance = storage;
-    container = ProviderContainer(overrides: [coldAuthServiceProvider.overrideWithValue(FakeColdAuth())]);
-    addTearDown(container.dispose);
-    controller = container.read(walletControllerProvider.notifier);
-    await awaitInit(container);
+    keys = FakeColdKeys();
   });
 
-  WalletState state() => container.read(walletControllerProvider);
-
-  Future<void> createProtected() =>
-      controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts, protected: true);
-
-  /// A new process over the same storage: its own controller and vault.
-  Future<(ProviderContainer, WalletController)> fresh(FakeColdAuth auth) async {
-    final c = ProviderContainer(overrides: [coldAuthServiceProvider.overrideWithValue(auth)]);
-    addTearDown(c.dispose);
-    await awaitInit(c);
-    return (c, c.read(walletControllerProvider.notifier));
+  Future<(ProviderContainer, WalletController)> boot({bool legacyPromptsOnCheck = false}) async {
+    final container = ProviderContainer(
+      overrides: [
+        coldKeyServiceProvider.overrideWithValue(keys),
+        legacyStorePromptsOnCheckProvider.overrideWithValue(legacyPromptsOnCheck),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(walletControllerProvider.notifier);
+    await awaitInit(container);
+    return (container, controller);
   }
 
-  test('starts in needsSetup without a vault', () {
-    expect(state().status, WalletStatus.needsSetup);
-  });
-
-  test('createWallet ends unlocked with the device key stored', () async {
-    await createProtected();
-
-    expect(state().status, WalletStatus.unlocked);
-    expect(state().mnemonic, testMnemonic);
-    expect(state().biometricEnabled, isTrue);
-    expect(storage.data.containsKey(protectedKeyEntry), isTrue);
-  });
-
-  test('a cancelled prompt during creation leaves no vault behind', () async {
-    storage.failReadsOf = protectedKeyEntry;
-    storage.failReadsWith = iosCancel;
-
-    await expectLater(createProtected(), throwsA(isA<VaultAccessCancelled>()));
-
-    expect(await vault.hasWallet(), isFalse);
-    expect(storage.data, isEmpty);
-    expect(state().status, WalletStatus.needsSetup);
-
-    storage.failReadsOf = null;
-    await createProtected();
-    expect(state().status, WalletStatus.unlocked);
-  });
-
-  test('a key store fault during creation leaves no vault behind', () async {
-    storage.failWritesTo = protectedKeyEntry;
-
-    await expectLater(createProtected(), throwsA(isA<Exception>()));
-
-    expect(storage.data, isEmpty);
-    expect(state().status, WalletStatus.needsSetup);
-  });
-
-  test('a prompt cancelled at the key write and again at the cleanup leaves no vault behind', () async {
-    storage.unavailableKey = protectedKeyEntry;
-    storage.unavailableWith = androidCancel;
-
-    await expectLater(createProtected(), throwsA(isA<VaultAccessCancelled>()));
-
-    expect(storage.data, isEmpty);
-    expect(state().status, WalletStatus.needsSetup);
-
-    storage.unavailableKey = null;
-    await createProtected();
-    expect(state().status, WalletStatus.unlocked);
-  });
-
-  test('a vault read failure right after its write leaves no vault behind', () async {
-    storage.failReadsOf = vaultEntry;
-
-    await expectLater(createProtected(), throwsA(isA<Exception>()));
-
-    storage.failReadsOf = null;
-    expect(storage.data, isEmpty);
-    expect(await vault.hasWallet(), isFalse);
-    expect(state().status, WalletStatus.needsSetup);
-
-    await createProtected();
-    expect(state().status, WalletStatus.unlocked);
-  });
-
-  test('a cancelled unlock reports it and keeps the wallet locked', () async {
-    await createProtected();
-    controller.lock();
-    storage.failReadsOf = protectedKeyEntry;
-    storage.failReadsWith = androidCancel;
-
-    expect(await controller.unlockWithBiometric(), isFalse);
-    expect(state().status, WalletStatus.locked);
-    expect(state().error, unlockCancelledError);
-
-    storage.failReadsOf = null;
-    expect(await controller.unlockWithBiometric(), isTrue);
-    expect(state().error, isNull);
-  });
-
-  test('a key that no longer opens the vault is reported and reset wipes everything', () async {
-    await createProtected();
-    controller.lock();
-    await vault.createVault(mnemonic: testMnemonic, password: 'other', accounts: testAccounts);
-
-    expect(await controller.unlockWithBiometric(), isFalse);
-
-    expect(state().status, WalletStatus.locked);
-    expect(state().biometricEnabled, isFalse);
-    expect(state().error, contains('can no longer open'));
-    expect(storage.data.containsKey(protectedKeyEntry), isFalse);
-
-    await controller.wipe();
-    expect(state().status, WalletStatus.needsSetup);
-    expect(storage.data, isEmpty);
-  });
-
-  test('an unlock that finds no key entry re-reads the wallet state', () async {
-    await createProtected();
-    controller.lock();
-    storage.data.remove(protectedKeyEntry);
-
-    expect(await controller.unlockWithBiometric(), isFalse);
-
-    expect(state().status, WalletStatus.needsMigration);
-  });
-
-  test('confirmPresence compares a fresh read with the session key', () async {
-    await createProtected();
-    storage.reads.clear();
-
-    expect(await controller.confirmPresence(), isTrue);
-    expect(storage.readsOf(protectedKeyEntry), 1);
-
-    storage.failReadsOf = protectedKeyEntry;
-    storage.failReadsWith = iosCancel;
-    expect(await controller.confirmPresence(), isFalse);
-  });
-
-  test('the background re-lock waits for a prompt in flight', () async {
-    await createProtected();
-    storage.delayReadsOf = protectedKeyEntry;
-
-    final presence = controller.confirmPresence();
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-    controller.lockOnBackground();
-    expect(state().status, WalletStatus.unlocked, reason: 'the OS prompt paused the app, not the user');
-
-    expect(await presence, isTrue);
-    controller.lockOnBackground();
-    expect(state().status, WalletStatus.locked);
-  });
-
-  group('a device lock added while the app runs', () {
-    Future<(ProviderContainer, WalletController, FakeColdAuth)> plainWallet() async {
-      final auth = FakeColdAuth(canProtect: false);
-      final (c, ctl) = await fresh(auth);
-      await ctl.createWallet(mnemonic: testMnemonic, accounts: testAccounts, protected: false);
-      expect(await ctl.keyProtection(), KeyProtection.none);
-      auth.canProtect = true;
-      expect(await ctl.keyProtection(), KeyProtection.upgradePending);
-      return (c, ctl, auth);
-    }
-
-    test('moves the key behind user presence at the next unlock', () async {
-      final (c, ctl, _) = await plainWallet();
-      ctl.lock();
-      storage.reads.clear();
-
-      expect(await ctl.unlockWithBiometric(), isTrue);
-
-      expect(c.read(walletControllerProvider).mnemonic, testMnemonic);
-      expect(storage.data.containsKey(plainKeyEntry), isFalse);
-      expect(storage.data.containsKey(protectedKeyEntry), isTrue);
-      expect(storage.readsOf(protectedKeyEntry), 1, reason: 'the read-back is the presence check');
-      expect(await ctl.keyProtection(), KeyProtection.userPresence);
+  group('startup & sealing', () {
+    test('empty device starts in needsSetup', () async {
+      final (container, _) = await boot();
+      expect(container.read(walletControllerProvider).status, WalletStatus.needsSetup);
     });
 
-    test('does so, behind its prompt, before confirming presence', () async {
-      final (_, ctl, _) = await plainWallet();
-      storage.failReadsOf = protectedKeyEntry;
-      storage.failReadsWith = iosCancel;
+    test('createWallet seals phrase, verifies one read-back, and unlocks', () async {
+      final (container, controller) = await boot();
 
-      expect(await ctl.confirmPresence(), isFalse);
-      expect(storage.data.containsKey(plainKeyEntry), isTrue);
-      expect(storage.data.containsKey(protectedKeyEntry), isFalse);
+      await controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
 
-      storage.failReadsOf = null;
-      expect(await ctl.confirmPresence(), isTrue);
-      expect(storage.data.containsKey(plainKeyEntry), isFalse);
-      expect(storage.data.containsKey(protectedKeyEntry), isTrue);
+      expect(container.read(walletControllerProvider).status, WalletStatus.unlocked);
+      expect(keys.sealed, testMnemonic);
+      expect(keys.prompted, hasLength(1));
+      expect(container.read(accountsProvider), hasLength(1));
+      expect(container.read(addressesProvider), hasLength(1));
+
+      final (reloaded, _) = await boot();
+      expect(reloaded.read(walletControllerProvider).status, WalletStatus.unlocked);
+      expect(reloaded.read(accountsProvider).single.label, 'Main key');
+    });
+
+    test('cancelled read-back during createWallet deletes sealed phrase and keeps needsSetup', () async {
+      final (container, controller) = await boot();
+      keys.onPrompt = (_) async => keys.refuseNext = SealedKeyFailure.cancelled;
+
+      await expectLater(
+        controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts),
+        throwsA(isA<VaultAccessCancelled>()),
+      );
+
+      expect(keys.sealed, isNull);
+      expect(keys.deletes, 1);
+      expect(container.read(walletControllerProvider).status, WalletStatus.needsSetup);
+    });
+
+    test('orphan sealed phrase without held accounts is cleaned up at startup', () async {
+      keys.sealed = testMnemonic;
+      final (container, _) = await boot();
+
+      expect(keys.sealed, isNull);
+      expect(keys.deletes, 1);
+      expect(container.read(walletControllerProvider).status, WalletStatus.needsSetup);
+    });
+
+    test('missing sealed phrase with held accounts starts in keyLost and can be restored', () async {
+      final (_, controller) = await boot();
+      await controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
+
+      // Simulate OS wiping the sealed item when screen lock is disabled.
+      keys.sealed = null;
+
+      final (reloaded, restored) = await boot();
+      expect(reloaded.read(walletControllerProvider).status, WalletStatus.keyLost);
+      expect(reloaded.read(accountsProvider), hasLength(1));
+
+      // Wrong recovery phrase is refused.
+      await expectLater(restored.checkPhrase(otherMnemonic, testAccounts), throwsA(isA<KeyRefused>()));
+
+      // Correct recovery phrase restores the wallet.
+      await restored.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
+      expect(reloaded.read(walletControllerProvider).status, WalletStatus.unlocked);
+      expect(keys.sealed, testMnemonic);
     });
   });
 
-  group('a store that stays authenticated for the process', () {
-    test('needs a fresh prompt before every later unlock', () async {
-      final auth = FakeColdAuth(storePromptsOnce: true);
-      final (c, ctl) = await fresh(auth);
-      await ctl.createWallet(mnemonic: testMnemonic, accounts: testAccounts, protected: true);
-      ctl.lock();
+  group('signing, reveal, and accounts', () {
+    test('signExtrinsic and signNear prompt each time and track promptInProgress', () async {
+      final (container, controller) = await boot();
+      await controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
+      final address = container.read(addressesProvider).keys.single;
+      keys.prompted.clear();
 
-      auth.promptResult = false;
-      final reads = storage.readsOf(protectedKeyEntry);
-      expect(await ctl.unlockWithBiometric(), isFalse);
-      expect(c.read(walletControllerProvider).status, WalletStatus.locked);
-      expect(c.read(walletControllerProvider).error, unlockCancelledError);
-      expect(storage.readsOf(protectedKeyEntry), reads, reason: 'a dismissed prompt must not reach the key');
+      final gate = Completer<void>();
+      keys.onPrompt = (_) => gate.future;
 
-      auth.promptResult = true;
-      expect(await ctl.unlockWithBiometric(), isTrue);
-      expect(auth.prompts, 2);
+      final pending = controller.signExtrinsic(address, Uint8List.fromList([1, 2, 3]), specVersion: 1);
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.promptInProgress, isTrue);
+
+      gate.complete();
+      final sig = await pending;
+      expect(sig, isNotEmpty);
+      expect(controller.promptInProgress, isFalse);
+      expect(keys.prompted, hasLength(1));
+
+      keys.onPrompt = null;
+      await controller.signNear(address, [4, 5, 6]);
+      expect(keys.prompted, hasLength(2));
     });
 
-    test('lets the store itself prompt for the first unlock of a process', () async {
-      await createProtected();
-      final auth = FakeColdAuth(storePromptsOnce: true);
-      final (c, ctl) = await fresh(auth);
+    test('signing with missing sealed key transitions state to keyLost', () async {
+      final (container, controller) = await boot();
+      await controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
+      final address = container.read(addressesProvider).keys.single;
+      keys.sealed = null;
 
-      expect(c.read(walletControllerProvider).status, WalletStatus.locked);
-      expect(await ctl.unlockWithBiometric(), isTrue);
-      expect(auth.prompts, 0);
+      await expectLater(
+        controller.signExtrinsic(address, Uint8List.fromList([1]), specVersion: 1),
+        throwsA(isA<KeyRefused>()),
+      );
+      expect(container.read(walletControllerProvider).status, WalletStatus.keyLost);
     });
 
-    test('needs a fresh prompt to confirm presence', () async {
-      final auth = FakeColdAuth(storePromptsOnce: true);
-      final (_, ctl) = await fresh(auth);
-      await ctl.createWallet(mnemonic: testMnemonic, accounts: testAccounts, protected: true);
+    test('revealPhrase returns phrase on success and null when cancelled', () async {
+      final (_, controller) = await boot();
+      await controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
 
-      auth.promptResult = false;
-      final reads = storage.readsOf(protectedKeyEntry);
-      expect(await ctl.confirmPresence(), isFalse);
-      expect(storage.readsOf(protectedKeyEntry), reads);
+      expect(await controller.revealPhrase(), testMnemonic);
 
-      auth.promptResult = true;
-      expect(await ctl.confirmPresence(), isTrue);
+      keys.refuseNext = SealedKeyFailure.cancelled;
+      expect(await controller.revealPhrase(), isNull);
     });
 
-    test('is not locked by the pause its own prompt causes', () async {
-      final auth = FakeColdAuth(storePromptsOnce: true)..pendingPrompt = Completer<bool>();
-      final (c, ctl) = await fresh(auth);
-      await ctl.createWallet(mnemonic: testMnemonic, accounts: testAccounts, protected: true);
+    test('addAccount prompts once; rename and remove do not prompt', () async {
+      final (container, controller) = await boot();
+      await controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
+      keys.prompted.clear();
 
-      final presence = ctl.confirmPresence();
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-      ctl.lockOnBackground();
-      expect(c.read(walletControllerProvider).status, WalletStatus.unlocked);
+      final second = ColdAccount(label: 'Savings', index: 1, scheme: DilithiumScheme.mlDsa87);
+      await controller.addAccount(second);
+      expect(keys.prompted, hasLength(1));
+      expect(container.read(accountsProvider).map((a) => a.label), ['Main key', 'Savings']);
 
-      auth.pendingPrompt!.complete(true);
-      expect(await presence, isTrue);
+      await controller.renameAccount(second, 'Vault');
+      expect(keys.prompted, hasLength(1));
+      expect(container.read(accountsProvider).map((a) => a.label), ['Main key', 'Vault']);
+
+      await controller.removeAccount(second);
+      expect(keys.prompted, hasLength(1));
+      expect(container.read(accountsProvider).map((a) => a.label), ['Main key']);
+
+      expect(() => controller.removeAccount(testAccounts.first), throwsStateError);
     });
 
-    test('moves a wallet with no key entry to migration at the first unlock', () async {
+    test('wipe removes sealed phrase, held accounts, and any legacy vault', () async {
       await vault.createVault(mnemonic: testMnemonic, password: 'alpha', accounts: testAccounts);
-      final (c, ctl) = await fresh(FakeColdAuth(storePromptsOnce: true));
+      final (container, controller) = await boot();
 
-      expect(c.read(walletControllerProvider).status, WalletStatus.locked);
-      expect(await ctl.unlockWithBiometric(), isFalse);
-      expect(c.read(walletControllerProvider).status, WalletStatus.needsMigration);
+      await controller.wipe();
+
+      expect(container.read(walletControllerProvider).status, WalletStatus.needsSetup);
+      expect(keys.sealed, isNull);
+      expect(await vault.hasWallet(), isFalse);
     });
   });
 
-  test('a protected store the OS can no longer open leaves the wallet locked with the reset', () async {
-    await createProtected();
-    storage.failContainsKeyOf = protectedKeyEntry;
-    storage.failReadsOf = protectedKeyEntry;
-    storage.failReadsWith = keyInvalidated;
-    final (c, ctl) = await fresh(FakeColdAuth());
+  group('legacy vault migration', () {
+    test('password vault migrates cleanly and discards old vault only after verification', () async {
+      await vault.createVault(mnemonic: testMnemonic, password: 'alpha', accounts: testAccounts);
+      final (container, controller) = await boot();
 
-    expect(c.read(walletControllerProvider).status, WalletStatus.locked);
-    expect(c.read(walletControllerProvider).error, contains('can no longer open'));
-    expect(await ctl.unlockWithBiometric(), isFalse);
-    expect(storage.data.containsKey(vaultEntry), isTrue, reason: 'the vault is kept until the user resets');
+      expect(container.read(walletControllerProvider).status, WalletStatus.needsMigration);
+      expect(container.read(walletControllerProvider).legacyHasDeviceKey, isFalse);
 
-    await ctl.wipe();
-    expect(c.read(walletControllerProvider).status, WalletStatus.needsSetup);
-    expect(storage.data.containsKey(vaultEntry), isFalse);
+      // Wrong password returns false and leaves legacy vault intact.
+      expect(await controller.migrateLegacy('wrong'), isFalse);
+      expect(await vault.hasWallet(), isTrue);
+
+      // Cancelled read-back during sealing keeps legacy vault intact.
+      keys.onPrompt = (_) async => keys.refuseNext = SealedKeyFailure.cancelled;
+      await expectLater(controller.migrateLegacy('alpha'), throwsA(isA<VaultAccessCancelled>()));
+      expect(await vault.hasWallet(), isTrue);
+      expect(keys.sealed, isNull);
+
+      // Successful migration unlocks and deletes the old vault.
+      keys.onPrompt = null;
+      expect(await controller.migrateLegacy('alpha'), isTrue);
+      expect(container.read(walletControllerProvider).status, WalletStatus.unlocked);
+      expect(keys.sealed, testMnemonic);
+      expect(await vault.hasWallet(), isFalse);
+    });
+
+    test('device-key vault migrates without password; invalidated device key falls back to password', () async {
+      await vault.createVault(mnemonic: testMnemonic, password: 'alpha', accounts: testAccounts);
+      final unlocked = await vault.unlockWithPassword('alpha');
+      await vault.storeBiometricKey(unlocked.keyBytes, protected: true);
+
+      // Simulate Android KeyPermanentlyInvalidatedException when reading legacy key.
+      storage.failReadsOf = protectedKeyEntry;
+      storage.failReadsWith = keyInvalidated;
+
+      final (container, controller) = await boot(legacyPromptsOnCheck: true);
+      expect(container.read(walletControllerProvider).status, WalletStatus.needsMigration);
+      expect(container.read(walletControllerProvider).legacyHasDeviceKey, isTrue);
+
+      expect(await controller.migrateLegacy(''), isFalse);
+      expect(container.read(walletControllerProvider).legacyHasDeviceKey, isFalse);
+
+      // Now password migration completes it.
+      expect(await controller.migrateLegacy('alpha'), isTrue);
+      expect(container.read(walletControllerProvider).status, WalletStatus.unlocked);
+      expect(await vault.hasWallet(), isFalse);
+    });
+
+    test('startup survives protected-key check error and falls back to password migration', () async {
+      await vault.createVault(mnemonic: testMnemonic, password: 'alpha', accounts: testAccounts);
+      storage.unavailableKey = protectedKeyEntry;
+      storage.unavailableWith = noDeviceLock;
+
+      final (container, _) = await boot(legacyPromptsOnCheck: false);
+      expect(container.read(walletControllerProvider).status, WalletStatus.needsMigration);
+      expect(container.read(walletControllerProvider).legacyHasDeviceKey, isFalse);
+    });
+  });
+
+  group('lifecycle interaction with biometric prompt', () {
+    testWidgets('paused -> resumed during an active prompt does not invalidate sealAvailableProvider', (tester) async {
+      var availabilityChecks = 0;
+      keys.onAvailable = () async {
+        availabilityChecks++;
+        return true;
+      };
+
+      final container = ProviderContainer(
+        overrides: [coldKeyServiceProvider.overrideWithValue(keys), isOnlineProvider.overrideWith((ref) => false)],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const ColdWalletApp()));
+      await tester.pumpAndSettle();
+
+      // Prime sealAvailableProvider.
+      final sub = container.listen(sealAvailableProvider, (_, _) {});
+      addTearDown(sub.close);
+      await container.read(sealAvailableProvider.future);
+      expect(availabilityChecks, 1);
+
+      // Create wallet so we can hold a prompt open.
+      final controller = container.read(walletControllerProvider.notifier);
+      await controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
+      await tester.pumpAndSettle();
+      availabilityChecks = 0;
+
+      // Hold a signing prompt in flight and simulate Android BiometricPrompt pause -> resume.
+      final gate = Completer<void>();
+      keys.onPrompt = (_) => gate.future;
+      final address = container.read(addressesProvider).keys.single;
+      final signing = controller.signExtrinsic(address, Uint8List.fromList([1]), specVersion: 1);
+      await tester.pump();
+      expect(controller.promptInProgress, isTrue);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(availabilityChecks, 0, reason: 'pause/resume caused by prompt overlay must not re-check availability');
+
+      gate.complete();
+      await signing;
+      await tester.pumpAndSettle();
+
+      // A genuine background pause -> resume outside a prompt DOES refresh availability.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(availabilityChecks, 1);
+    });
   });
 }

@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:quantus_cold_wallet/app.dart';
 import 'package:quantus_cold_wallet/providers/connectivity_provider.dart';
-import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
+import 'package:quantus_cold_wallet/services/cold_key_service.dart';
+import 'package:quantus_cold_wallet/services/held_account_store.dart';
 import 'package:quantus_cold_wallet/services/vault_service.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,6 +31,8 @@ void main() {
 
   Future<void> reset() async {
     await (await SharedPreferences.getInstance()).clear();
+    await ColdKeyService().delete();
+    await HeldAccountStore().delete();
     await VaultService().wipe();
   }
 
@@ -95,11 +98,8 @@ void main() {
     }
 
     Future<void> finishCreate() async {
-      await waitFor('Continue anyway', seconds: 5).catchError((_) {});
-      if (find.text('Continue anyway').evaluate().isNotEmpty) {
-        await shot('x-secure-element-warning');
-        await tapText('Continue anyway');
-      } else if (find.text('Continue').evaluate().isNotEmpty) {
+      await waitFor('Continue', seconds: 5).catchError((_) {});
+      if (find.text('Continue').evaluate().isNotEmpty) {
         await shot('04-unlock-method');
         await tapText('Continue');
       }
@@ -203,12 +203,5 @@ void main() {
     await nap();
     await tap(find.widgetWithText(QuantusButton, 'Import Key'));
     await finishCreate();
-
-    container.read(walletControllerProvider.notifier).lock();
-    await waitFor('Unlock');
-    await shot('x-lock-screen');
-    await container.read(walletControllerProvider.notifier).unlockWithBiometric();
-    await waitFor('Ready to sign');
-    await shot('x-home-after-unlock');
   });
 }

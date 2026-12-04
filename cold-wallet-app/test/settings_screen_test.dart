@@ -15,26 +15,21 @@ void main() {
   const colors = AppColorsV3.dark();
   const text = AppTextThemeV3.standard();
 
-  Future<void> pumpSettings(WidgetTester tester, {KeyProtection protection = KeyProtection.userPresence}) async {
+  Future<void> pumpSettings(WidgetTester tester) async {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(
       ProviderScope(
-        key: ValueKey(protection),
-        overrides: [
-          coldAuthServiceProvider.overrideWithValue(FakeColdAuth()),
-          keyProtectionProvider.overrideWith((ref) async => protection),
-        ],
+        overrides: [coldKeyServiceProvider.overrideWithValue(FakeColdKeys())],
         child: Builder(
           builder: (context) => MaterialApp(theme: AppTheme.darkTheme(context), home: const SettingsScreen()),
         ),
       ),
     );
-    await tester.pump();
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
-  testWidgets('uses section, row and switch tokens with no password row', (tester) async {
+  testWidgets('uses section, row and switch tokens with signing confirmation card', (tester) async {
     await pumpSettings(tester);
 
     for (final label in ['SECURITY', 'SIGNATURE QR', 'DANGER ZONE']) {
@@ -45,6 +40,8 @@ void main() {
     }
 
     expect(find.text('Change password'), findsNothing);
+    expect(find.text('Signing confirmation'), findsOneWidget);
+    expect(find.textContaining('releases the signing key for one signature at a time'), findsOneWidget);
 
     final rowTitle = tester.widget<Text>(find.text('Show secret phrase'));
     expect(rowTitle.style?.color, colors.textContent);
@@ -62,21 +59,6 @@ void main() {
     expect(wifiSwitch.activeTrackColor, colors.accentFlare);
   });
 
-  testWidgets('describes the unlock method from what the stored key is behind', (tester) async {
-    await pumpSettings(tester);
-    expect(find.text('Unlock method'), findsOneWidget);
-    expect(find.textContaining('Face ID or passcode.'), findsOneWidget);
-
-    await pumpSettings(tester, protection: KeyProtection.none);
-    expect(find.textContaining('None. This phone has no device lock'), findsOneWidget);
-
-    await pumpSettings(tester, protection: KeyProtection.upgradePending);
-    expect(find.textContaining('moves behind Face ID or passcode at your next unlock'), findsOneWidget);
-
-    await pumpSettings(tester, protection: KeyProtection.legacyPrompt);
-    expect(find.textContaining('Device prompt.'), findsOneWidget);
-  });
-
   testWidgets('reset asks before wiping', (tester) async {
     await pumpSettings(tester);
 
@@ -85,7 +67,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Reset wallet?'), findsOneWidget);
-    expect(find.textContaining('You can only restore the key with your recovery phrase.'), findsOneWidget);
+    expect(find.textContaining('You can only restore the wallet with your recovery phrase.'), findsOneWidget);
     expect(find.text('Reset'), findsOneWidget);
   });
 }
