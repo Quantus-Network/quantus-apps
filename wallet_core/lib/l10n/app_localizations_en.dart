@@ -2567,16 +2567,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'This computer’s login asks for more than a password, which Quantus Wallet can’t answer yet.';
 
   @override
-  String get desktopPasswordPromptTitle => 'Enter your login password';
-
-  @override
-  String get desktopPasswordPromptHint => 'Password';
-
-  @override
   String get desktopPasswordPromptConfirm => 'Confirm';
-
-  @override
-  String get desktopPasswordPromptWrong => 'That password is not right. Try again.';
 
   @override
   String desktopApprovalFailed(String error) {

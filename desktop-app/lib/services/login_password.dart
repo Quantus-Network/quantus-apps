@@ -3,9 +3,11 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/services/pam/pam_library.dart';
 import 'package:quantus_desktop_wallet/services/pam/pam_session.dart';
 import 'package:quantus_desktop_wallet/services/pam/posix_user.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 
 /// What the system made of a login password.
 enum LoginPasswordResult { accepted, refused }
@@ -146,4 +148,23 @@ void _checkInIsolate(_CheckRequest request) {
   }
 }
 
-final loginPasswordProvider = Provider<LoginPassword>((ref) => const PamLoginPassword());
+/// The wallet password, which the app checks itself against the seal on the
+/// recovery phrases ([WalletPasswordSeal.verify]): Linux approvals ask for it
+/// (finding 67). It is there whenever a wallet is, so always set up.
+class WalletPasswordLogin implements LoginPassword {
+  const WalletPasswordLogin(this._seal);
+
+  final WalletPasswordSeal _seal;
+
+  @override
+  Future<bool> isSetUp() async => true;
+
+  @override
+  Future<LoginPasswordResult> check(String password, {required void Function(String message) onMessage}) async =>
+      await _seal.verify(password) ? LoginPasswordResult.accepted : LoginPasswordResult.refused;
+}
+
+/// What the app's own prompt checks a password against: the wallet password.
+final loginPasswordProvider = Provider<LoginPassword>(
+  (ref) => WalletPasswordLogin(ref.watch(walletPasswordSealProvider)),
+);

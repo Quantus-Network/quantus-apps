@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantus_desktop_wallet/services/sealed_phrase_unreadable.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello_phrase_seal.dart';
 
@@ -135,10 +137,12 @@ void main() {
     );
   });
 
-  test('only Windows gets the seal', () {
-    expect(phraseSealFor(TargetPlatform.windows, hello), isA<WindowsHelloPhraseSeal>());
-    expect(phraseSealFor(TargetPlatform.macOS, hello), isNull);
-    expect(phraseSealFor(TargetPlatform.linux, hello), isNull);
+  test('Windows gets the Windows Hello seal, Linux the wallet password, macOS none', () {
+    final walletPassword = WalletPasswordSeal();
+
+    expect(phraseSealFor(TargetPlatform.windows, hello, walletPassword), isA<WindowsHelloPhraseSeal>());
+    expect(phraseSealFor(TargetPlatform.linux, hello, walletPassword), same(walletPassword));
+    expect(phraseSealFor(TargetPlatform.macOS, hello, walletPassword), isNull);
   });
 }
 

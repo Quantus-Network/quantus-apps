@@ -2573,16 +2573,7 @@ class AppLocalizationsId extends AppLocalizations {
       'Login komputer ini meminta lebih dari kata sandi, yang belum dapat dijawab oleh Quantus Wallet.';
 
   @override
-  String get desktopPasswordPromptTitle => 'Masukkan kata sandi login Anda';
-
-  @override
-  String get desktopPasswordPromptHint => 'Kata sandi';
-
-  @override
   String get desktopPasswordPromptConfirm => 'Konfirmasi';
-
-  @override
-  String get desktopPasswordPromptWrong => 'Kata sandi itu salah. Coba lagi.';
 
   @override
   String desktopApprovalFailed(String error) {

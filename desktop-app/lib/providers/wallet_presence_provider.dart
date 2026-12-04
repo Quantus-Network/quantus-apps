@@ -5,6 +5,7 @@ import 'package:quantus_desktop_wallet/models/wallet_presence.dart';
 import 'package:quantus_desktop_wallet/providers/boot_intro_provider.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shortcut_bindings_provider.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/logout_service.dart';
@@ -39,14 +40,18 @@ class WalletPresenceNotifier extends AsyncNotifier<WalletPresence> {
         case WindowsHelloFailure.failed:
           rethrow;
       }
+    } on WalletPasswordNeeded {
+      // Linux: the wallet password has not been typed in this run.
+      return WalletPresence.locked;
     }
     return phrase == null ? WalletPresence.phraseMissing : WalletPresence.present;
   }
 
-  /// Checks again, as asked for when the recovery phrase could not be read or
-  /// Windows Hello was cancelled, and answers what it found; null when the
-  /// check failed, which the state then holds. The state changes only when
-  /// the answer does, so the same answer is not reported twice.
+  /// Checks again, as asked for when the recovery phrase could not be read,
+  /// Windows Hello was cancelled or the wallet password was typed, and
+  /// answers what it found; null when the check failed, which the state then
+  /// holds. The state changes only when the answer does, so the same answer
+  /// is not reported twice.
   Future<WalletPresence?> checkAgain() async {
     final WalletPresence presence;
     try {

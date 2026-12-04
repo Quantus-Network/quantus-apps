@@ -4730,29 +4730,11 @@ abstract class AppLocalizations {
   /// **'This computer’s login asks for more than a password, which Quantus Wallet can’t answer yet.'**
   String get desktopApprovalLoginAsksMore;
 
-  /// Desktop, Linux: title of the dialog that asks for the computer's login password to approve an action
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your login password'**
-  String get desktopPasswordPromptTitle;
-
-  /// Desktop, Linux: placeholder and screen reader name of the login password field
-  ///
-  /// In en, this message translates to:
-  /// **'Password'**
-  String get desktopPasswordPromptHint;
-
   /// Desktop, Linux: the button that submits the login password
   ///
   /// In en, this message translates to:
   /// **'Confirm'**
   String get desktopPasswordPromptConfirm;
-
-  /// Desktop, Linux: under the login password field after the system refused the password
-  ///
-  /// In en, this message translates to:
-  /// **'That password is not right. Try again.'**
-  String get desktopPasswordPromptWrong;
 
   /// Desktop Settings: the system's approval prompt itself failed
   ///
