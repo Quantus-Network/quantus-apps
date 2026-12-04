@@ -303,7 +303,8 @@ final class OpenedSwap extends OpenedActivity {
 
 /// What is open, as the lists hold it now: a transaction by its id, or, once
 /// it settled under the indexer's own id, by its hash; a proposal among the
-/// past ones or the open ones; a swap while it is followed. A multisig's
+/// past ones or the open ones, or, once it left the open ones, as looked up
+/// by its id; a swap while it is followed. A multisig's
 /// proposal still being proposed is the pending one, then, once the network
 /// has created it, that proposal. Null when it is no longer there. While the
 /// lists load, what was opened of them stands.
@@ -331,10 +332,22 @@ final openedActivityViewProvider = Provider<OpenedActivity?>((ref) {
     if (account == null) return opened;
     final found = proposalOf(proposal.entityId);
     if (found != null) return found;
-    // Until the open proposals first answer, what was opened stands; read
-    // without it, or not read, it is no longer open here.
+    // Until the open proposals first answer, what was opened stands; not
+    // read, it is no longer open here.
     final open = ref.watch(openProposalsViewProvider);
-    return open != null && !open.hasValue && !open.hasError ? opened : null;
+    if (account is! MultisigAccount || open == null || open.hasError) return null;
+    if (!open.hasValue) return opened;
+    // Read without it, it ended, though the past proposals may not show it
+    // yet: a sync reads the open ones again on their own, and when both are
+    // read again the open ones can answer first. It is looked up by its id,
+    // and until that answers what was opened stands.
+    final lookedUp = ref.watch(multisigProposalByIdProvider((msig: account, id: proposal.id)));
+    return switch (lookedUp) {
+      AsyncValue(hasError: true) => null,
+      AsyncValue(value: final current?) when current.entityId == proposal.entityId => OpenedProposal(current),
+      AsyncValue(hasValue: true) => null,
+      _ => opened,
+    };
   }
 
   final view = ref.watch(activityViewProvider).value;

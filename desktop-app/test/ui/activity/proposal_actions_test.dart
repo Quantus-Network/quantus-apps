@@ -18,6 +18,7 @@ import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/controllers/multisig_action_confirm_controller.dart';
+import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_cancellations_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_executions_provider.dart';
@@ -487,6 +488,116 @@ void main() {
 
         chain.holdHistory!.complete();
         await tester.pumpAndSettle();
+      });
+    }
+  });
+
+  // A sync reads the open proposals again on their own, and when both lists
+  // are read again the open one can answer first: a proposal that ended
+  // elsewhere is then in neither list for a while (finding 49).
+  group('ended elsewhere while open', () {
+    OpenedProposal? opened(ProviderContainer container) =>
+        container.read(openedActivityViewProvider) as OpenedProposal?;
+
+    for (final (name, before, after, label) in [
+      ('executed', _ready(), _ready().copyWith(status: MultisigProposalStatus.executed), _l10n.multisigStatusExecuted),
+      ('cancelled', _proposal(), _proposal(status: MultisigProposalStatus.cancelled), _l10n.multisigStatusCancelled),
+    ]) {
+      testOnMac('$name, only the open proposals read again: it stays open and shows it, with no buttons', (
+        tester,
+      ) async {
+        final chain = FakeSendChain();
+        await _openProposal(tester, before, chain: chain);
+        final container = _container(tester);
+
+        chain
+          ..openProposals = const []
+          ..pastProposals = [after]
+          ..proposalsById[1] = after;
+        container.invalidate(multisigOpenProposalsProvider(_team));
+        await tester.pumpAndSettle();
+
+        expect(container.read(openedActivityProvider), isNotNull, reason: 'not closed');
+        expect(opened(container)?.proposal.status, after.status);
+        expect(_inPanel(find.text(label)), findsOneWidget);
+        expect(_button(tester, ProposalActionsBar.primaryKey), isNull);
+        expect(_button(tester, ProposalActionsBar.cancelKey), isNull);
+      });
+    }
+
+    testOnMac('executed, both lists read again and the open ones answer first: Executed shows while the past ones '
+        'are read, and after', (tester) async {
+      final chain = FakeSendChain();
+      await _openProposal(tester, _ready(), chain: chain);
+      final container = _container(tester);
+
+      final executed = _ready().copyWith(status: MultisigProposalStatus.executed);
+      final pastHeld = chain.holdPastProposals = Completer<void>();
+      chain
+        ..openProposals = const []
+        ..pastProposals = [executed]
+        ..proposalsById[1] = executed;
+      container
+        ..invalidate(multisigOpenProposalsProvider(_team))
+        ..invalidate(multisigPastProposalsProvider(_team));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(container.read(multisigOpenProposalsProvider(_team)).value, isEmpty, reason: 'the open ones answered');
+      expect(container.read(multisigPastProposalsProvider(_team)).isLoading, isTrue, reason: 'the past ones did not');
+      expect(container.read(openedActivityProvider), isNotNull, reason: 'not closed');
+      expect(opened(container)?.proposal.status, MultisigProposalStatus.executed);
+      expect(_button(tester, ProposalActionsBar.primaryKey), isNull);
+
+      pastHeld.complete();
+      await tester.pumpAndSettle();
+
+      expect(opened(container)?.proposal.status, MultisigProposalStatus.executed);
+      expect(_inPanel(find.text(_l10n.multisigStatusExecuted)), findsOneWidget);
+    });
+
+    testOnMac('while it is looked up: what was opened stands', (tester) async {
+      final chain = FakeSendChain();
+      await _openProposal(tester, _ready(), chain: chain);
+      final container = _container(tester);
+
+      final lookup = chain.holdProposalById = Completer<void>();
+      chain
+        ..openProposals = const []
+        ..proposalsById[1] = _ready().copyWith(status: MultisigProposalStatus.executed);
+      container.invalidate(multisigOpenProposalsProvider(_team));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(container.read(multisigOpenProposalsProvider(_team)).value, isEmpty, reason: 'the open ones answered');
+      expect(container.read(openedActivityProvider), isNotNull, reason: 'not closed');
+      expect(opened(container)?.proposal.status, MultisigProposalStatus.approved);
+
+      lookup.complete();
+      await tester.pumpAndSettle();
+
+      expect(opened(container)?.proposal.status, MultisigProposalStatus.executed);
+    });
+
+    for (final (name, arrange) in <(String, void Function(FakeSendChain chain))>[
+      ('the indexer no longer has it', (chain) => chain.proposalsById.remove(1)),
+      ('looking it up fails', (chain) => chain.proposalByIdError = Exception('indexer down')),
+    ]) {
+      testOnMac('$name: it closes', (tester) async {
+        final chain = FakeSendChain();
+        await _openProposal(tester, _ready(), chain: chain);
+        final container = _container(tester);
+
+        chain.openProposals = const [];
+        arrange(chain);
+        container.invalidate(multisigOpenProposalsProvider(_team));
+        await tester.pumpAndSettle();
+
+        expect(container.read(openedActivityViewProvider), isNull);
+        expect(container.read(openedActivityProvider), isNull, reason: 'closed');
+        expect(find.byType(ActivityInspector), findsNothing);
       });
     }
   });
