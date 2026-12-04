@@ -30,13 +30,26 @@ class SettingsService {
   SettingsService._internal();
 
   late SharedPreferences _prefs;
+
+  /// Whether a Mac keeps the recovery phrase in the data-protection keychain
+  /// ([initialize]).
+  bool _usesMacDataProtectionKeychain = false;
+
+  // On macOS the login keychain, which only a build with the same signature
+  // reads.
+  static const _loginKeychainStorage = FlutterSecureStorage(
+    iOptions: IOSOptions(accessibility: KeychainAccessibility.unlocked_this_device),
+    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+  );
   // On macOS the data-protection keychain, which every build the team signs
-  // reads (the App Store's and the Developer ID one alike), not the login
-  // keychain, which only a build with the same signature reads.
-  final _secureStorage = const FlutterSecureStorage(
+  // reads (the App Store's and the Developer ID one alike).
+  static const _dataProtectionKeychainStorage = FlutterSecureStorage(
     iOptions: IOSOptions(accessibility: KeychainAccessibility.unlocked_this_device),
     mOptions: MacOsOptions(accessibility: KeychainAccessibility.unlocked_this_device, usesDataProtectionKeychain: true),
   );
+
+  FlutterSecureStorage get _secureStorage =>
+      _usesMacDataProtectionKeychain ? _dataProtectionKeychainStorage : _loginKeychainStorage;
 
   // New keys for multi-account support
   static const String _accountsKey = 'accounts_v5';
@@ -70,7 +83,13 @@ class SettingsService {
   static const _macPhrasesMovedKey = 'mac_phrases_moved_to_data_protection_keychain';
   bool _macPhrasesMoved = false;
 
-  Future<void> initialize() async {
+  /// With [macDataProtectionKeychain], a Mac keeps the recovery phrase in the
+  /// data-protection keychain, and moves there what an earlier version kept
+  /// in the login keychain. Only an app signed with the team's keychain group
+  /// (`keychain-access-groups`) can reach that keychain; any other keeps the
+  /// phrase in the login keychain.
+  Future<void> initialize({bool macDataProtectionKeychain = false}) async {
+    _usesMacDataProtectionKeychain = macDataProtectionKeychain;
     _prefs = await SharedPreferences.getInstance();
     _keychainMigrated = _prefs.getBool(_migratedKeychainKey) == true;
     _macPhrasesMoved = _prefs.getBool(_macPhrasesMovedKey) == true;
@@ -94,7 +113,7 @@ class SettingsService {
     switch (defaultTargetPlatform) {
       case TargetPlatform.iOS:
         await _migrateIosKeychain();
-      case TargetPlatform.macOS:
+      case TargetPlatform.macOS when _usesMacDataProtectionKeychain:
         await _moveMacPhrases();
       default:
       // The phrase was always kept where it is.
@@ -116,6 +135,8 @@ class SettingsService {
     } catch (_) {}
     await _prefs.setBool(_migratedKeychainKey, true);
   }
+
+  bool get _movesMacPhrases => defaultTargetPlatform == TargetPlatform.macOS && _usesMacDataProtectionKeychain;
 
   /// Moves the recovery phrases an earlier version kept in the macOS login
   /// keychain to the data-protection keychain. An old copy is deleted only
@@ -651,7 +672,7 @@ class SettingsService {
     await _ensureKeychainMigrated();
     await _secureStorage.delete(key: getMnemonicKey(walletIndex));
     // A wallet already off the account list was not moved.
-    if (defaultTargetPlatform == TargetPlatform.macOS) await _legacyStorage.delete(key: getMnemonicKey(walletIndex));
+    if (_movesMacPhrases) await _legacyStorage.delete(key: getMnemonicKey(walletIndex));
   }
 
   // Reversible Transaction Settings
@@ -795,7 +816,7 @@ class SettingsService {
     await _prefs.clear();
     await _secureStorage.deleteAll();
     // What an earlier version kept in the login keychain, if never moved.
-    if (defaultTargetPlatform == TargetPlatform.macOS) await _legacyStorage.deleteAll();
+    if (_movesMacPhrases) await _legacyStorage.deleteAll();
   }
 
   bool referralCheckCompleted() {

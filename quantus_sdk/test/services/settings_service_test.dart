@@ -99,6 +99,9 @@ class _MacKeychains extends FlutterSecureStoragePlatform {
   /// The options of the last write to the data-protection keychain.
   Map<String, String>? lastWriteOptions;
 
+  /// The options of the last write to the login keychain.
+  Map<String, String>? lastLoginWriteOptions;
+
   /// The reads of the login keychain, by key.
   final loginReads = <String>[];
 
@@ -161,6 +164,8 @@ class _MacKeychains extends FlutterSecureStoragePlatform {
       nextDataProtectionWriteError = null;
       if (error != null) throw error;
       lastWriteOptions = options;
+    } else {
+      lastLoginWriteOptions = options;
     }
     _keychain(options)[key] = value;
   }
@@ -1463,10 +1468,11 @@ void main() {
     late _MacKeychains keychains;
     late SettingsService settings;
 
-    /// The settings as an app started now reads them.
+    /// The settings as an app that asks for the data-protection keychain,
+    /// started now, reads them.
     Future<SettingsService> started() async {
       final started = SettingsService();
-      await started.initialize();
+      await started.initialize(macDataProtectionKeychain: true);
       return started;
     }
 
@@ -1591,6 +1597,45 @@ void main() {
 
       expect(keychains.login, isEmpty);
       expect(keychains.dataProtection, {'mnemonic': 'main words'});
+    });
+  });
+
+  group('the recovery phrase on macOS, in an app that does not ask for the data-protection keychain', () {
+    // As the miner, signed without the keychain group that keychain needs.
+    late _MacKeychains keychains;
+    late SettingsService settings;
+
+    setUp(() async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      SharedPreferences.setMockInitialValues({});
+      keychains = _MacKeychains();
+      FlutterSecureStoragePlatform.instance = keychains;
+      settings = SettingsService();
+      await settings.initialize();
+      await settings.saveAccounts([const Account(walletIndex: 0, index: 0, name: 'Main', accountId: 'id_main')]);
+    });
+
+    test('the phrase stays in the login keychain: read and saved there as before, and nothing moves', () async {
+      keychains.login['mnemonic'] = 'old words';
+
+      expect(await settings.getMnemonic(0), 'old words');
+      await settings.setMnemonic('new words', 0);
+
+      expect(keychains.login, {'mnemonic': 'new words'});
+      expect(keychains.dataProtection, isEmpty);
+      expect(keychains.lastLoginWriteOptions!['accessibility'], 'unlocked');
+    });
+
+    test('a removed wallet and a reset delete the phrase from the login keychain', () async {
+      keychains.login.addAll({'mnemonic': 'main words', 'mnemonic_2': 'trading words'});
+
+      await settings.deleteMnemonic(2);
+      expect(keychains.login, {'mnemonic': 'main words'});
+
+      await settings.clearAll();
+      expect(keychains.login, isEmpty);
+      expect(keychains.dataProtection, isEmpty);
     });
   });
 
