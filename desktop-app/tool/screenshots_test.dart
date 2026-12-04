@@ -778,11 +778,6 @@ void main() {
     await _rightClickInSidebar(tester, 'Vault');
   });
 
-  _scene('account_menu_multisig', (tester) async {
-    await _openAccounts(tester);
-    await _rightClickInSidebar(tester, 'Team');
-  });
-
   _scene('wallet_menu', (tester) async {
     await _openAccounts(tester);
     await _rightClickInSidebar(tester, 'WALLET 2');
