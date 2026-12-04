@@ -107,6 +107,13 @@ void main() {
     expect(scan.add(ur.frame(1)), isA<UrScanComplete>());
   });
 
+  test('is made and read without the Rust library, which is first needed for a frame', () {
+    final scan = UrScanAccumulator();
+
+    expect((scan.scanned, scan.total), (0, null));
+    scan.reset();
+  });
+
   test('reset clears the frames scanned', () {
     final ur = _Ur();
     final scan = ur.accumulator();
