@@ -901,6 +901,103 @@ void main() {
       expect(store.hold.addresses, ['qzMain', 'qzTeam']);
     });
 
+    _test('the last address that may be told of taken off, only Encrypted left: it is removed, nothing registered', (
+      tester,
+    ) async {
+      final store = FakeMacPushStore();
+      final mac = await _open(
+        tester,
+        synced: true,
+        store: store,
+        accounts: const [mainAccount, encryptedAccount],
+        multisigs: const [],
+      );
+
+      _removeAccounts(mac, (a) => a == mainAccount);
+      await _settle(tester);
+
+      expect(_asked(mac), [
+        _registrationOf(['qzMain']),
+        _addressRemoval('qzMain'),
+      ]);
+      expect(mac.push.tokenRequests, 1, reason: 'removed under the token held: Apple is not asked again');
+      expect(store.hold.addresses, isEmpty);
+      expect(mac.telemetry.errors, isEmpty);
+    });
+
+    _test('the addresses held are removed at the next launch when only Encrypted accounts are left', (tester) async {
+      final store = FakeMacPushStore(const MacPushHold(token: 'mac-token', addresses: ['qzMain', 'qzTeam']));
+
+      final mac = await _open(
+        tester,
+        synced: true,
+        store: store,
+        accounts: const [encryptedAccount],
+        multisigs: const [],
+      );
+
+      expect(_asked(mac), [_addressRemoval('qzMain'), _addressRemoval('qzTeam')]);
+      expect(mac.push.tokenRequests, 0);
+      expect(store.hold.addresses, isEmpty);
+    });
+
+    _test('only Encrypted left: a removal Senoti refuses is reported, and tried again at the next change', (
+      tester,
+    ) async {
+      final store = FakeMacPushStore();
+      final mac = await _open(
+        tester,
+        synced: true,
+        store: store,
+        accounts: const [mainAccount, encryptedAccount],
+        multisigs: const [],
+        addressRemovalAnswers: 500,
+      );
+      _removeAccounts(mac, (a) => a == mainAccount);
+      await _settle(tester);
+      expect(mac.telemetry.errors, ['desktop_push_remove_address_failed']);
+      expect(store.hold.addresses, ['qzMain']);
+
+      _addressRemovalAnswers = 202;
+      _accountsChanged(mac);
+      await _settle(tester);
+
+      expect(_asked(mac).skip(1), [_addressRemoval('qzMain'), _addressRemoval('qzMain')]);
+      expect(store.hold.addresses, isEmpty);
+    });
+
+    _test('an account added back after the last one was removed is registered again', (tester) async {
+      final mac = await _open(
+        tester,
+        synced: true,
+        accounts: const [mainAccount, encryptedAccount],
+        multisigs: const [],
+      );
+      _removeAccounts(mac, (a) => a == mainAccount);
+      await _settle(tester);
+
+      mac.accounts.add(mainAccount);
+      _accountsChanged(mac);
+      await _settle(tester);
+
+      expect(_asked(mac), [
+        _registrationOf(['qzMain']),
+        _addressRemoval('qzMain'),
+        _registrationOf(['qzMain']),
+      ]);
+    });
+
+    _test('while the accounts are not known, no address held is removed', (tester) async {
+      final store = FakeMacPushStore(const MacPushHold(token: 'mac-token', addresses: ['qzMain']));
+      final mac = await _open(tester, store: store, accounts: const [encryptedAccount], multisigs: const []);
+      mac.container.read(accountsProvider.notifier).reset();
+
+      await mac.container.read(pushRegistrationProvider).registerDevice();
+
+      expect(mac.senoti, isEmpty);
+      expect(store.hold.addresses, ['qzMain']);
+    });
+
     _test('a click on a pushed notification opens what it was about', (tester) async {
       final mac = await _open(tester, synced: true);
       const payload = '{"accountId":"qzSavings","extrinsicHash":"0xabc"}';

@@ -98,14 +98,19 @@ class MacPushRegistration implements PushRegistration {
 
   /// As [registerDevice]: true once the push service holds the registration
   /// for the addresses there are now, as it already did or does from this
-  /// request; false when nothing was sent. Throws when it failed.
+  /// request; false when there is none to register, or nothing was sent.
+  /// Throws when it failed.
+  ///
+  /// With none to register, as in a wallet of Encrypted accounts only, the
+  /// addresses held are still removed, under the token they are held for.
   Future<bool> register() {
     final session = _ref.read(walletSessionProvider);
     final ticket = session.ticket;
     return _inTurn(() async {
       if (!await _stillThisWallet(session, ticket)) return false;
       if (!isWanted) return false;
-      if (notifiableAddresses?.isEmpty ?? true) return false;
+      final known = notifiableAddresses;
+      if (known == null) return false;
       final push = _ref.read(macPushProvider);
       final environment = await push.environment();
       if (environment == null) {
@@ -115,6 +120,14 @@ class MacPushRegistration implements PushRegistration {
       // A removal not yet made, a reset's whose wallet is gone among them,
       // is made before anything else is registered.
       if ((await _held()).removalOwed && !await _removeNow()) return false;
+      if (known.isEmpty) {
+        final heldToken = (await _held()).token;
+        if (heldToken != null) await _removeAddressesGone(heldToken, const []);
+        // The registration last sent may hold addresses removed since: one
+        // added back is sent again.
+        _registeredFor = null;
+        return false;
+      }
       final token = await push.requestToken();
       // Asked again after waiting for Apple: the person may have switched
       // notifications off meanwhile.
