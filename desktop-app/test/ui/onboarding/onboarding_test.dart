@@ -275,6 +275,43 @@ void main() {
         expect(device.logouts, 0);
       });
 
+      testOnMac('a Try Again whose read fails does not report the phrase lost again', (tester) async {
+        final telemetry = RecordingTelemetry();
+        final device = await pumpWithoutPhrase(tester, telemetry: telemetry);
+        device.storage.mnemonicReadError = Exception('keychain is locked');
+
+        await tester.tap(_button('Try Again'));
+        await settle(tester);
+
+        expect(telemetry.eventNames, ['user_lost_mnemonic']);
+      });
+
+      testOnMac(
+        'a Try Again whose read fails asks again, and a later Try Again that reads the phrase opens the wallet',
+        (tester) async {
+          final device = await pumpWithoutPhrase(tester);
+          device.storage.mnemonicReadError = Exception('keychain is locked');
+
+          await tester.tap(_button('Try Again'));
+          await settle(tester);
+
+          expect(find.text(notice), findsOneWidget);
+          expect(_button('Remove Wallet…'), findsOneWidget);
+          expect(_button('Quit'), findsOneWidget);
+          expect(_button('Try Again'), findsOneWidget);
+          expect(find.text('Exception: keychain is locked'), findsOneWidget);
+
+          device.storage.mnemonicReadError = null;
+          device.storage.mnemonics[0] = _twelveWords;
+          await tester.tap(_button('Try Again'));
+          await settle(tester);
+
+          expect(find.text(notice), findsNothing);
+          expect(_inSidebar('Account 1'), findsOneWidget);
+          expect(device.logouts, 0);
+        },
+      );
+
       testOnMac('Quit quits the app and wipes nothing', (tester) async {
         final exits = <Object>[];
         final device = await pumpWithoutPhrase(tester, exits: exits);

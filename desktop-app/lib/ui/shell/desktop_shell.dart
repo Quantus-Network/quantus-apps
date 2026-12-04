@@ -166,7 +166,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           );
     }
     switch (next.value) {
-      case WalletPresence.phraseMissing:
+      // Found by a check. A failed Try Again keeps this value too, but found
+      // nothing new, and its dialog asks again by itself.
+      case WalletPresence.phraseMissing when next is AsyncData:
         ref.read(telemetryProvider).sendEvent('user_lost_mnemonic');
         unawaited(_reportMissingPhrase());
       // Found by the check at start, or by checking again after the phrase
@@ -203,8 +205,11 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       final choice = await showMissingPhraseDialog(context, l10n);
       switch (choice) {
         case MissingPhraseChoice.tryAgain:
-          // Anything else is shown by what the check found.
-          if (await presence.checkAgain() != WalletPresence.phraseMissing) return;
+          // Asks again while the phrase is missing or the check failed, since
+          // the failure's text alone offers no way on. Anything else is shown
+          // by what the check found.
+          final found = await presence.checkAgain();
+          if (found != null && found != WalletPresence.phraseMissing) return;
         case MissingPhraseChoice.quit:
           ref.read(backgroundModeProvider).quitNow();
           return;
