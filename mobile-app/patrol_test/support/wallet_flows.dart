@@ -15,9 +15,6 @@ class WalletFlows {
 
     await $(Selectors.welcomeCreateWalletButton).tap();
 
-    await $(Selectors.accountReadyDoneButton).waitUntilVisible(timeout: PatrolTimeouts.network);
-    await $(Selectors.accountReadyDoneButton).tap();
-
     await $(Selectors.homeScreen).waitUntilVisible(timeout: PatrolTimeouts.network);
   }
 
