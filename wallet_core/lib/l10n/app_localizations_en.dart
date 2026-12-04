@@ -3222,6 +3222,41 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get desktopNotificationOwnActionApprovedTitle => 'Proposal approved';
+
+  @override
+  String get desktopNotificationOwnActionApprovalNotConfirmedTitle => 'Approval not confirmed';
+
+  @override
+  String desktopNotificationOwnActionApprovalNotConfirmedBody(String multisig) {
+    return 'Your approval of a proposal in $multisig wasn’t seen on the chain in time. It may have failed, or only be late.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionExecutionNotConfirmedTitle => 'Execution not confirmed';
+
+  @override
+  String desktopNotificationOwnActionExecutionNotConfirmedBody(String multisig) {
+    return 'Your execution of a proposal in $multisig wasn’t seen on the chain in time. It may have failed, or only be late.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionCancellationNotConfirmedTitle => 'Cancellation not confirmed';
+
+  @override
+  String desktopNotificationOwnActionCancellationNotConfirmedBody(String multisig) {
+    return 'Your cancellation of a proposal in $multisig wasn’t seen on the chain in time. It may have failed, or only be late.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionExecutedByAnotherTitle => 'Executed by another signer';
+
+  @override
+  String desktopNotificationOwnActionExecutedByAnotherBody(String multisig) {
+    return 'Another signer executed the proposal in $multisig first, so yours didn’t go through. Its network fee was still paid.';
+  }
+
+  @override
   String desktopWalletAccountCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count accounts', one: '1 account');
     return '$_temp0';

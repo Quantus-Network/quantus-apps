@@ -5798,6 +5798,60 @@ abstract class AppLocalizations {
   /// **'The proposal to send {amount} from {multisig} wasn’t seen on the chain in time.'**
   String desktopNotificationProposalNotConfirmedBody(String amount, String multisig);
 
+  /// Desktop notification title: an approval sent from this computer is on the chain
+  ///
+  /// In en, this message translates to:
+  /// **'Proposal approved'**
+  String get desktopNotificationOwnActionApprovedTitle;
+
+  /// Desktop notification title: an approval sent from this computer was not seen on the chain in time
+  ///
+  /// In en, this message translates to:
+  /// **'Approval not confirmed'**
+  String get desktopNotificationOwnActionApprovalNotConfirmedTitle;
+
+  /// Desktop notification body: an approval sent from this computer was not seen on the chain in time
+  ///
+  /// In en, this message translates to:
+  /// **'Your approval of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.'**
+  String desktopNotificationOwnActionApprovalNotConfirmedBody(String multisig);
+
+  /// Desktop notification title: an execution sent from this computer was not seen on the chain in time
+  ///
+  /// In en, this message translates to:
+  /// **'Execution not confirmed'**
+  String get desktopNotificationOwnActionExecutionNotConfirmedTitle;
+
+  /// Desktop notification body: an execution sent from this computer was not seen on the chain in time
+  ///
+  /// In en, this message translates to:
+  /// **'Your execution of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.'**
+  String desktopNotificationOwnActionExecutionNotConfirmedBody(String multisig);
+
+  /// Desktop notification title: a cancellation sent from this computer was not seen on the chain in time
+  ///
+  /// In en, this message translates to:
+  /// **'Cancellation not confirmed'**
+  String get desktopNotificationOwnActionCancellationNotConfirmedTitle;
+
+  /// Desktop notification body: a cancellation sent from this computer was not seen on the chain in time
+  ///
+  /// In en, this message translates to:
+  /// **'Your cancellation of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.'**
+  String desktopNotificationOwnActionCancellationNotConfirmedBody(String multisig);
+
+  /// Desktop notification title: another signer executed the proposal before the execution sent from this computer
+  ///
+  /// In en, this message translates to:
+  /// **'Executed by another signer'**
+  String get desktopNotificationOwnActionExecutedByAnotherTitle;
+
+  /// Desktop notification body: another signer executed the proposal first; the execution sent from this computer failed but paid its fee
+  ///
+  /// In en, this message translates to:
+  /// **'Another signer executed the proposal in {multisig} first, so yours didn’t go through. Its network fee was still paid.'**
+  String desktopNotificationOwnActionExecutedByAnotherBody(String multisig);
+
   /// Desktop sidebar, read by screen readers: how many accounts a closed wallet holds, as the number on its heading says
   ///
   /// In en, this message translates to:

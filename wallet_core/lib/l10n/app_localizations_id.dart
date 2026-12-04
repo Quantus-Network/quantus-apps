@@ -3226,6 +3226,41 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get desktopNotificationOwnActionApprovedTitle => 'Proposal disetujui';
+
+  @override
+  String get desktopNotificationOwnActionApprovalNotConfirmedTitle => 'Persetujuan belum terkonfirmasi';
+
+  @override
+  String desktopNotificationOwnActionApprovalNotConfirmedBody(String multisig) {
+    return 'Persetujuan Anda untuk proposal di $multisig tidak terlihat di rantai tepat waktu. Mungkin gagal, atau hanya terlambat.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionExecutionNotConfirmedTitle => 'Eksekusi belum terkonfirmasi';
+
+  @override
+  String desktopNotificationOwnActionExecutionNotConfirmedBody(String multisig) {
+    return 'Eksekusi Anda untuk proposal di $multisig tidak terlihat di rantai tepat waktu. Mungkin gagal, atau hanya terlambat.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionCancellationNotConfirmedTitle => 'Pembatalan belum terkonfirmasi';
+
+  @override
+  String desktopNotificationOwnActionCancellationNotConfirmedBody(String multisig) {
+    return 'Pembatalan Anda untuk proposal di $multisig tidak terlihat di rantai tepat waktu. Mungkin gagal, atau hanya terlambat.';
+  }
+
+  @override
+  String get desktopNotificationOwnActionExecutedByAnotherTitle => 'Dieksekusi oleh penanda tangan lain';
+
+  @override
+  String desktopNotificationOwnActionExecutedByAnotherBody(String multisig) {
+    return 'Penanda tangan lain mengeksekusi proposal di $multisig lebih dulu, jadi eksekusi Anda tidak berhasil. Biaya jaringannya tetap dibayar.';
+  }
+
+  @override
   String desktopWalletAccountCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count akun');
     return '$_temp0';

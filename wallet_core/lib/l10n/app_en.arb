@@ -4707,6 +4707,62 @@
         }
       }
     },
+    "desktopNotificationOwnActionApprovedTitle": "Proposal approved",
+    "@desktopNotificationOwnActionApprovedTitle": {
+      "description": "Desktop notification title: an approval sent from this computer is on the chain"
+    },
+    "desktopNotificationOwnActionApprovalNotConfirmedTitle": "Approval not confirmed",
+    "@desktopNotificationOwnActionApprovalNotConfirmedTitle": {
+      "description": "Desktop notification title: an approval sent from this computer was not seen on the chain in time"
+    },
+    "desktopNotificationOwnActionApprovalNotConfirmedBody": "Your approval of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.",
+    "@desktopNotificationOwnActionApprovalNotConfirmedBody": {
+      "description": "Desktop notification body: an approval sent from this computer was not seen on the chain in time",
+      "placeholders": {
+        "multisig": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNotificationOwnActionExecutionNotConfirmedTitle": "Execution not confirmed",
+    "@desktopNotificationOwnActionExecutionNotConfirmedTitle": {
+      "description": "Desktop notification title: an execution sent from this computer was not seen on the chain in time"
+    },
+    "desktopNotificationOwnActionExecutionNotConfirmedBody": "Your execution of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.",
+    "@desktopNotificationOwnActionExecutionNotConfirmedBody": {
+      "description": "Desktop notification body: an execution sent from this computer was not seen on the chain in time",
+      "placeholders": {
+        "multisig": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNotificationOwnActionCancellationNotConfirmedTitle": "Cancellation not confirmed",
+    "@desktopNotificationOwnActionCancellationNotConfirmedTitle": {
+      "description": "Desktop notification title: a cancellation sent from this computer was not seen on the chain in time"
+    },
+    "desktopNotificationOwnActionCancellationNotConfirmedBody": "Your cancellation of a proposal in {multisig} wasn’t seen on the chain in time. It may have failed, or only be late.",
+    "@desktopNotificationOwnActionCancellationNotConfirmedBody": {
+      "description": "Desktop notification body: a cancellation sent from this computer was not seen on the chain in time",
+      "placeholders": {
+        "multisig": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopNotificationOwnActionExecutedByAnotherTitle": "Executed by another signer",
+    "@desktopNotificationOwnActionExecutedByAnotherTitle": {
+      "description": "Desktop notification title: another signer executed the proposal before the execution sent from this computer"
+    },
+    "desktopNotificationOwnActionExecutedByAnotherBody": "Another signer executed the proposal in {multisig} first, so yours didn’t go through. Its network fee was still paid.",
+    "@desktopNotificationOwnActionExecutedByAnotherBody": {
+      "description": "Desktop notification body: another signer executed the proposal first; the execution sent from this computer failed but paid its fee",
+      "placeholders": {
+        "multisig": {
+          "type": "String"
+        }
+      }
+    },
     "desktopWalletAccountCount": "{count, plural, =1{1 account} other{{count} accounts}}",
     "@desktopWalletAccountCount": {
       "description": "Desktop sidebar, read by screen readers: how many accounts a closed wallet holds, as the number on its heading says",
