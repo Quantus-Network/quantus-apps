@@ -86,30 +86,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get recoveryPhraseBodyCopiedMessage => 'Recovery phrase disalin ke clipboard';
 
   @override
-  String get accountReadyAccountCreated => 'Akun Dibuat';
-
-  @override
-  String get accountReadyWalletCreated => 'Wallet Dibuat';
-
-  @override
-  String get accountReadyWalletImported => 'Wallet Diimpor';
-
-  @override
-  String get accountReadyDone => 'Selesai';
-
-  @override
-  String get accountReadyTwoAccountsCreated => 'Dua akun telah dibuat untuk Anda.';
-
-  @override
-  String get accountReadyMainAccountDescription => 'Akun utama Anda. Cepat, terlihat di chain.';
-
-  @override
-  String get accountReadyEncryptedAccountDescription => 'Untuk transaksi privat. Tershield, lebih lambat.';
-
-  @override
-  String get accountReadyGoToWallet => 'Buka Wallet';
-
-  @override
   String get importWalletAppBarTitle => 'Impor Wallet';
 
   @override
@@ -2478,14 +2454,6 @@ class AppLocalizationsId extends AppLocalizations {
   String desktopImportWordCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count kata');
     return '$_temp0';
-  }
-
-  @override
-  String get desktopWalletReadyHeadline => 'Dompet Anda siap.';
-
-  @override
-  String desktopWalletReadyBody(String account, String encrypted) {
-    return '$account bersifat transparan: cepat, dan terlihat di chain. $encrypted untuk transaksi privat, dan lebih lambat.';
   }
 
   @override
