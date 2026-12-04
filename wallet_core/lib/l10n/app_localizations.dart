@@ -5180,6 +5180,24 @@ abstract class AppLocalizations {
   /// **'Another signer executed this proposal first, so your transaction did not go through. Its network fee was still paid.'**
   String get desktopProposalExecutedByAnotherBody;
 
+  /// Desktop proposal action receipt status: this wallet's execution went through, but the call the proposal made failed on the chain
+  ///
+  /// In en, this message translates to:
+  /// **'Execution failed'**
+  String get desktopProposalExecutionFailed;
+
+  /// Desktop proposal action receipt headline under 'Execution failed': what the proposal proposed (an amount or a call's name) had no effect
+  ///
+  /// In en, this message translates to:
+  /// **'{what} did not go through'**
+  String desktopProposalExecutionFailedTitle(String what);
+
+  /// Desktop proposal action receipt: under 'Execution failed'
+  ///
+  /// In en, this message translates to:
+  /// **'The proposal was executed, but what it proposed failed on the chain and had no effect. Its network fee was still paid.'**
+  String get desktopProposalExecutionFailedBody;
+
   /// Desktop footer: the network the wallet is on, beside a dot that is green while online
   ///
   /// In en, this message translates to:

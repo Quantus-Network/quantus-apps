@@ -2836,6 +2836,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Another signer executed this proposal first, so your transaction did not go through. Its network fee was still paid.';
 
   @override
+  String get desktopProposalExecutionFailed => 'Execution failed';
+
+  @override
+  String desktopProposalExecutionFailedTitle(String what) {
+    return '$what did not go through';
+  }
+
+  @override
+  String get desktopProposalExecutionFailedBody =>
+      'The proposal was executed, but what it proposed failed on the chain and had no effect. Its network fee was still paid.';
+
+  @override
   String get desktopFooterMainnet => 'Mainnet';
 
   @override

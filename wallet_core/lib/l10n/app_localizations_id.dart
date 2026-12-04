@@ -2838,6 +2838,18 @@ class AppLocalizationsId extends AppLocalizations {
       'Penanda tangan lain menjalankan proposal ini lebih dulu, jadi transaksi Anda tidak berhasil. Biaya jaringannya tetap dibayar.';
 
   @override
+  String get desktopProposalExecutionFailed => 'Eksekusi gagal';
+
+  @override
+  String desktopProposalExecutionFailedTitle(String what) {
+    return '$what tidak berhasil';
+  }
+
+  @override
+  String get desktopProposalExecutionFailedBody =>
+      'Proposal telah dijalankan, tetapi isi usulannya gagal di jaringan dan tidak berpengaruh apa pun. Biaya jaringannya tetap dibayar.';
+
+  @override
   String get desktopFooterMainnet => 'Mainnet';
 
   @override

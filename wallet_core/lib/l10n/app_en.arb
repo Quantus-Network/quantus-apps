@@ -4072,6 +4072,23 @@
     "@desktopProposalExecutedByAnotherBody": {
       "description": "Desktop proposal action receipt: under 'Executed by another signer'"
     },
+    "desktopProposalExecutionFailed": "Execution failed",
+    "@desktopProposalExecutionFailed": {
+      "description": "Desktop proposal action receipt status: this wallet's execution went through, but the call the proposal made failed on the chain"
+    },
+    "desktopProposalExecutionFailedTitle": "{what} did not go through",
+    "@desktopProposalExecutionFailedTitle": {
+      "description": "Desktop proposal action receipt headline under 'Execution failed': what the proposal proposed (an amount or a call's name) had no effect",
+      "placeholders": {
+        "what": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopProposalExecutionFailedBody": "The proposal was executed, but what it proposed failed on the chain and had no effect. Its network fee was still paid.",
+    "@desktopProposalExecutionFailedBody": {
+      "description": "Desktop proposal action receipt: under 'Execution failed'"
+    },
     "desktopFooterMainnet": "Mainnet",
     "@desktopFooterMainnet": {
       "description": "Desktop footer: the network the wallet is on, beside a dot that is green while online"
