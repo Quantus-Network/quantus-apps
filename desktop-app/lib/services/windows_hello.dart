@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// How a Windows Hello request ended without an answer.
 enum WindowsHelloFailure {
@@ -24,6 +25,10 @@ class WindowsHelloException implements Exception {
   @override
   String toString() => 'Windows Hello: ${failure.name}${detail == null ? '' : ' ($detail)'}';
 }
+
+/// Whether [error] is the person cancelling a Windows Hello prompt.
+bool isWindowsHelloCancelled(Object error) =>
+    error is WindowsHelloException && error.failure == WindowsHelloFailure.cancelled;
 
 /// The keys Windows Hello keeps for this app: each one stays in the PC's
 /// security chip where it has one, and signs only after the person passes a
@@ -74,3 +79,5 @@ class ChannelWindowsHelloKeys implements WindowsHelloKeys {
     }
   }
 }
+
+final windowsHelloKeysProvider = Provider<WindowsHelloKeys>((ref) => const ChannelWindowsHelloKeys());

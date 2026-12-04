@@ -7,51 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello_phrase_seal.dart';
 
-/// Windows Hello as the seal sees it: one key per name, made on [create],
-/// whose signature of a challenge is the same each time, as an RSA PKCS #1
-/// v1.5 signature is. Each [create] and [sign] is a prompt the person answers.
-class _FakeWindowsHello implements WindowsHelloKeys {
-  /// The keys this PC holds, by name, as the bytes their signatures mix in.
-  final keys = <String, int>{};
-  int _nextKey = 1;
-
-  int creates = 0;
-  int signs = 0;
-  int deletes = 0;
-
-  /// The answer to the next prompts: null lets them through.
-  WindowsHelloFailure? promptAnswer;
-
-  /// When set, [sign] waits for it before answering.
-  Completer<void>? signGate;
-
-  @override
-  Future<bool> isSupported() async => true;
-
-  @override
-  Future<void> create(String name) async {
-    creates++;
-    if (promptAnswer case final failure?) throw WindowsHelloException(failure);
-    if (keys.containsKey(name)) throw const WindowsHelloException(WindowsHelloFailure.failed, 'the key exists');
-    keys[name] = _nextKey++;
-  }
-
-  @override
-  Future<Uint8List> sign(String name, Uint8List challenge) async {
-    signs++;
-    await signGate?.future;
-    final key = keys[name];
-    if (key == null) throw const WindowsHelloException(WindowsHelloFailure.keyGone);
-    if (promptAnswer case final failure?) throw WindowsHelloException(failure);
-    return Uint8List.fromList([for (var i = 0; i < 256; i++) (challenge[i % challenge.length] * 31 + key + i) & 0xff]);
-  }
-
-  @override
-  Future<void> delete(String name) async {
-    deletes++;
-    keys.remove(name);
-  }
-}
+import 'fake_windows_hello.dart';
 
 const _phrase = 'abandon ability able about above absent absorb abstract absurd abuse access accident';
 
@@ -59,11 +15,11 @@ Matcher _failsWith(WindowsHelloFailure failure) =>
     throwsA(isA<WindowsHelloException>().having((e) => e.failure, 'failure', failure));
 
 void main() {
-  late _FakeWindowsHello hello;
+  late FakeWindowsHello hello;
   late WindowsHelloPhraseSeal seal;
 
   setUp(() {
-    hello = _FakeWindowsHello();
+    hello = FakeWindowsHello();
     seal = WindowsHelloPhraseSeal(hello);
   });
 

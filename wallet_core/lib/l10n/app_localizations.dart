@@ -62,7 +62,8 @@ import 'app_localizations_id.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations);
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,15 +84,19 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('id')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('id'),
+  ];
 
   /// Title for the error dialog when the wallet is not found
   ///
@@ -3978,7 +3984,10 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Insufficient Balance ({amount} {tokenSymbol} pending)'**
-  String encryptedSendInsufficientWithPending(String amount, String tokenSymbol);
+  String encryptedSendInsufficientWithPending(
+    String amount,
+    String tokenSymbol,
+  );
 
   /// Shown when an encrypted send falls below the chain's minimum exit amount
   ///
@@ -4465,6 +4474,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create a new wallet, or import one you already have.'**
   String get desktopWelcomeBody;
+
+  /// Desktop Welcome on a Windows PC without Windows Hello: replaces the sentence under the headline; the second line names the path in Windows Settings
+  ///
+  /// In en, this message translates to:
+  /// **'Set up Windows Hello first: it seals your recovery phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.'**
+  String get desktopWindowsHelloNeededBody;
+
+  /// Desktop Welcome without Windows Hello: button that opens Windows Settings at Sign-in options
+  ///
+  /// In en, this message translates to:
+  /// **'Open Sign-in Options'**
+  String get desktopWindowsHelloOpenSignInOptions;
+
+  /// Desktop Welcome without Windows Hello: button that checks again whether Windows Hello is set up
+  ///
+  /// In en, this message translates to:
+  /// **'Check Again'**
+  String get desktopWindowsHelloCheckAgain;
+
+  /// Desktop on Windows: under Welcome or Import Wallet when the Windows Hello prompt that seals a new wallet's recovery phrase was cancelled
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello was cancelled, so the wallet was not saved.'**
+  String get desktopWindowsHelloCancelledNotSaved;
+
+  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: small line above the headline, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet locked'**
+  String get desktopWalletLockedEyebrow;
+
+  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: headline
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock your wallet.'**
+  String get desktopWalletLockedTitle;
+
+  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: sentence under the headline
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello keeps your recovery phrase sealed on this PC.'**
+  String get desktopWalletLockedBody;
+
+  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: button that asks Windows Hello again
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get desktopWalletLockedUnlock;
 
   /// Desktop account panel: label over the account's balance, shown in capitals
   ///
@@ -5502,7 +5559,10 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Stops showing {name} in this app; {wallet} keeps its recovery phrase'**
-  String desktopAccountInfoDisconnectAccountSubtitle(String name, String wallet);
+  String desktopAccountInfoDisconnectAccountSubtitle(
+    String name,
+    String wallet,
+  );
 
   /// Desktop Info sheet: under Disconnect Account when it is the wallet’s last account
   ///
@@ -5688,7 +5748,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{amount} for {foreignAmount} on {network}'**
-  String desktopNotificationSwapBody(String amount, String foreignAmount, String network);
+  String desktopNotificationSwapBody(
+    String amount,
+    String foreignAmount,
+    String network,
+  );
 
   /// Desktop notification title: a reversible transfer to one of the wallet's accounts was scheduled and has not arrived yet; amount includes the token symbol
   ///
@@ -5796,7 +5860,10 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'The proposal to send {amount} from {multisig} wasn’t seen on the chain in time.'**
-  String desktopNotificationProposalNotConfirmedBody(String amount, String multisig);
+  String desktopNotificationProposalNotConfirmedBody(
+    String amount,
+    String multisig,
+  );
 
   /// Desktop sidebar, read by screen readers: how many accounts a closed wallet holds, as the number on its heading says
   ///
@@ -6138,7 +6205,10 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{amount} from {account} didn’t finish sending. Part of it may have gone through.'**
-  String desktopNotificationEncryptedSendFailedBody(String amount, String account);
+  String desktopNotificationEncryptedSendFailedBody(
+    String amount,
+    String account,
+  );
 
   /// Desktop swap: the status of a swap whose deposit, made from outside the app, has not been sent yet
   ///
@@ -6318,7 +6388,11 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{amount} for {foreignAmount} on {network}'**
-  String desktopStatusItemSwapFor(String amount, String foreignAmount, String network);
+  String desktopStatusItemSwapFor(
+    String amount,
+    String foreignAmount,
+    String network,
+  );
 
   /// Desktop dialog when the person quits while a send or multisig action is still under way: its title
   ///
@@ -6735,7 +6809,8 @@ abstract class AppLocalizations {
   String desktopNetworkFooterCustom(String host);
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -6744,7 +6819,8 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'id'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'id'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;

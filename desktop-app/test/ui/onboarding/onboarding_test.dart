@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/services/app_exit.dart';
+import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/window_chrome.dart';
+import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
@@ -14,10 +16,12 @@ import 'package:quantus_desktop_wallet/ui/onboarding/wallet_created_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
+import 'package:quantus_desktop_wallet/ui/shell/wallet_locked_page.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 
 import '../../fakes.dart';
+import '../../services/fake_windows_hello.dart';
 
 const _twelveWords = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
@@ -328,6 +332,140 @@ void main() {
       });
     });
 
+    group('a wallet whose recovery phrase Windows Hello keeps sealed', () {
+      const lockedTitle = 'Unlock your wallet.';
+      const lostNotice = 'Unable to read your recovery phrase from this device.';
+
+      /// A wallet whose recovery phrase opens only once Windows Hello lets it
+      /// out, started while the person cancels the prompt.
+      Future<FakeWalletDevice> pumpLocked(
+        WidgetTester tester, {
+        List<Account> accounts = const [_root, _encrypted],
+        List<Object> exits = const [],
+        RecordingTelemetry? telemetry,
+      }) async {
+        final device = FakeWalletDevice()..store(accounts, mnemonic: _twelveWords);
+        device.storage.mnemonicReadError = const WindowsHelloException(WindowsHelloFailure.cancelled);
+        await pumpShell(
+          tester,
+          overrides: [...device.overrides, forceAppExitProvider.overrideWithValue(() => exits.add('exit'))],
+          telemetry: telemetry,
+        );
+        return device;
+      }
+
+      testOnWindows('Windows Hello cancelled at start shows Unlock your wallet., with Unlock and Quit', (tester) async {
+        final telemetry = RecordingTelemetry();
+        final device = await pumpLocked(tester, telemetry: telemetry);
+
+        expect(find.byType(WalletLockedPage), findsOneWidget);
+        expect(find.text('WALLET LOCKED'), findsOneWidget);
+        expect(find.bySemanticsLabel('Wallet locked'), findsOneWidget);
+        expect(find.text(lockedTitle), findsOneWidget);
+        expect(find.text('Windows Hello keeps your recovery phrase sealed on this PC.'), findsOneWidget);
+        expect(_isEnabled(tester, 'Unlock'), isTrue);
+        expect(_isEnabled(tester, 'Quit'), isTrue);
+        expect(find.byType(Sidebar), findsNothing);
+        expect(find.text(lostNotice), findsNothing);
+        expect(telemetry.eventNames, isNot(contains('user_lost_mnemonic')));
+        expect(telemetry.errors, isEmpty);
+        expect(device.logouts, 0);
+      });
+
+      testOnWindows('Unlock asks Windows Hello again, is busy meanwhile and asks once, and opens the wallet', (
+        tester,
+      ) async {
+        // Without its Encrypted account, which opening the wallet adds.
+        final device = await pumpLocked(tester, accounts: const [_root]);
+        final reads = device.storage.mnemonicReads;
+        final answer = Completer<void>();
+        device.storage
+          ..mnemonicReadError = null
+          ..mnemonicGate = answer.future;
+
+        await tester.tap(_button('Unlock'));
+        await _pumpWhileBusy(tester);
+
+        expect(_busyButton, findsOneWidget);
+        await tester.tap(_busyButton);
+        await _pumpWhileBusy(tester);
+        expect(device.storage.mnemonicReads, reads + 1);
+
+        answer.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(WalletLockedPage), findsNothing);
+        expect(_selectedRow('Account 1'), findsOneWidget);
+        expect(_inSidebar('Encrypted Account'), findsOneWidget);
+        expect(device.logouts, 0);
+      });
+
+      testOnWindows('Windows Hello cancelled again keeps the page, ready to unlock', (tester) async {
+        final device = await pumpLocked(tester);
+        final reads = device.storage.mnemonicReads;
+
+        await tester.tap(_button('Unlock'));
+        await tester.pumpAndSettle();
+
+        expect(device.storage.mnemonicReads, reads + 1);
+        expect(find.text(lockedTitle), findsOneWidget);
+        expect(_busyButton, findsNothing);
+        expect(_isEnabled(tester, 'Unlock'), isTrue);
+        expect(find.byType(Sidebar), findsNothing);
+      });
+
+      testOnWindows('Quit quits the app and wipes nothing', (tester) async {
+        final exits = <Object>[];
+        final device = await pumpLocked(tester, exits: exits);
+
+        await tester.tap(_button('Quit'));
+        await tester.pumpAndSettle();
+
+        expect(exits, ['exit']);
+        expect(device.logouts, 0);
+      });
+
+      testOnWindows('a Windows Hello key that is gone is a lost phrase: the notice, user_lost_mnemonic once', (
+        tester,
+      ) async {
+        final telemetry = RecordingTelemetry();
+        final device = FakeWalletDevice()..store([_root, _encrypted], mnemonic: _twelveWords);
+        device.storage.mnemonicReadError = const WindowsHelloException(WindowsHelloFailure.keyGone);
+        await pumpShell(tester, overrides: device.overrides, telemetry: telemetry, settle: false);
+        await _pumpWhileBusy(tester);
+
+        expect(find.text(lostNotice), findsOneWidget);
+        expect(find.text(lockedTitle), findsNothing);
+        expect(telemetry.eventNames, ['user_lost_mnemonic']);
+
+        await tester.tap(_button('Try Again'));
+        await _pumpWhileBusy(tester);
+
+        expect(find.text(lostNotice), findsOneWidget);
+        expect(telemetry.eventNames, ['user_lost_mnemonic']);
+        expect(device.logouts, 0);
+      });
+
+      testOnWindows('any other Windows Hello failure at start shows the start error, not the lost-phrase notice', (
+        tester,
+      ) async {
+        final telemetry = RecordingTelemetry();
+        final device = FakeWalletDevice()..store([_root, _encrypted], mnemonic: _twelveWords);
+        device.storage.mnemonicReadError = const WindowsHelloException(
+          WindowsHelloFailure.failed,
+          'SecurityDeviceLocked',
+        );
+        await pumpShell(tester, overrides: device.overrides, telemetry: telemetry);
+
+        expect(find.text('Windows Hello: failed (SecurityDeviceLocked)'), findsOneWidget);
+        expect(find.text(lostNotice), findsNothing);
+        expect(find.text(lockedTitle), findsNothing);
+        expect(telemetry.eventNames, isNot(contains('user_lost_mnemonic')));
+        expect(telemetry.errors, ['Checking for a wallet at start failed']);
+        expect(device.logouts, 0);
+      });
+    });
+
     testOnMac('an account scan left unfinished is finished, and the accounts it finds are listed', (tester) async {
       final device = FakeWalletDevice()
         ..store([_root, _encrypted])
@@ -494,6 +632,149 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(WalletCreatedPage), findsOneWidget);
+    });
+
+    group('on a Windows PC without Windows Hello', () {
+      const steps =
+          'Set up Windows Hello first: it seals your recovery phrase.\n'
+          'Add a PIN in Settings › Accounts › Sign-in options, then come back.';
+      const usualBody = 'Create a new wallet, or import one you already have.';
+
+      testOnWindows('says to set it up and where, with Open Sign-in Options and Check Again for Create and Import', (
+        tester,
+      ) async {
+        await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: FakeWindowsHello()..isReady = false);
+
+        expect(find.text('QUANTUM-SECURE ENCRYPTED MONEY'), findsOneWidget);
+        expect(find.text('Money quantum\ncomputers can’t break.'), findsOneWidget);
+        expect(find.text(steps), findsOneWidget);
+        expect(find.text(usualBody), findsNothing);
+        expect(_isEnabled(tester, 'Open Sign-in Options'), isTrue);
+        expect(_isEnabled(tester, 'Check Again'), isTrue);
+        expect(_button('Create New Wallet'), findsNothing);
+        expect(_button('Import Wallet'), findsNothing);
+      });
+
+      testOnWindows('Open Sign-in Options opens Windows Settings at Sign-in options', (tester) async {
+        final opened = <Uri>[];
+        await pumpShell(
+          tester,
+          overrides: [
+            ...FakeWalletDevice().overrides,
+            openExternalUrlProvider.overrideWithValue((url) async => opened.add(url)),
+          ],
+          windowsHello: FakeWindowsHello()..isReady = false,
+        );
+
+        await tester.tap(_button('Open Sign-in Options'));
+        await tester.pumpAndSettle();
+
+        expect(opened, [Uri.parse('ms-settings:signinoptions')]);
+      });
+
+      testOnWindows('Check Again, once Windows Hello is set up, shows the usual Welcome', (tester) async {
+        final hello = FakeWindowsHello()..isReady = false;
+        await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: hello);
+
+        await tester.tap(_button('Check Again'));
+        await tester.pumpAndSettle();
+
+        expect(hello.readyChecks, 2);
+        expect(find.text(steps), findsOneWidget);
+
+        hello.isReady = true;
+        await tester.tap(_button('Check Again'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(steps), findsNothing);
+        expect(find.text(usualBody), findsOneWidget);
+        expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
+        expect(_isEnabled(tester, 'Import Wallet'), isTrue);
+      });
+
+      testOnWindows('the window coming back to the front checks again; staying in front does not', (tester) async {
+        addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+        final hello = FakeWindowsHello()..isReady = false;
+        await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: hello);
+        final checks = hello.readyChecks;
+
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+        expect(hello.readyChecks, checks);
+
+        hello.isReady = true;
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pumpAndSettle();
+
+        expect(hello.readyChecks, checks + 1);
+        expect(find.text(steps), findsNothing);
+        expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
+      });
+
+      testWidgets(
+        'macOS and Linux never ask about Windows Hello, and Welcome is as it is',
+        (tester) async {
+          final hello = FakeWindowsHello()..isReady = false;
+          await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: hello);
+
+          expect(hello.readyChecks, 0);
+          expect(find.text(usualBody), findsOneWidget);
+          expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
+          expect(_isEnabled(tester, 'Import Wallet'), isTrue);
+        },
+        variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.linux}),
+      );
+
+      testOnWindows('while the first check runs, Create and Import cannot be pressed', (tester) async {
+        final answer = Completer<void>();
+        final hello = FakeWindowsHello()..readyGate = answer.future;
+        await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: hello, settle: false);
+        await tester.pump();
+
+        expect(find.text(usualBody), findsOneWidget);
+        expect(_isEnabled(tester, 'Create New Wallet'), isFalse);
+        expect(_isEnabled(tester, 'Import Wallet'), isFalse);
+
+        answer.complete();
+        await tester.pumpAndSettle();
+
+        expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
+        expect(_isEnabled(tester, 'Import Wallet'), isTrue);
+      });
+
+      testOnWindows('a check that fails keeps Create and Import away, and says why under the buttons', (tester) async {
+        final hello = FakeWindowsHello()
+          ..readyError = const WindowsHelloException(WindowsHelloFailure.failed, 'NotSupported');
+        await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: hello);
+
+        expect(find.text(steps), findsOneWidget);
+        expect(find.text('Windows Hello: failed (NotSupported)'), findsOneWidget);
+        expect(_button('Create New Wallet'), findsNothing);
+
+        hello.readyError = null;
+        await tester.tap(_button('Check Again'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Windows Hello: failed (NotSupported)'), findsNothing);
+        expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
+      });
+
+      testOnWindows('Windows Hello cancelled while creating saves nothing, and Welcome says so', (tester) async {
+        final device = FakeWalletDevice()
+          ..storage.mnemonicWriteError = const WindowsHelloException(WindowsHelloFailure.cancelled);
+        await pumpShell(tester, overrides: device.overrides);
+
+        await tester.tap(_button('Create New Wallet'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Windows Hello was cancelled, so the wallet was not saved.'), findsOneWidget);
+        expect(find.byType(WalletCreatedPage), findsNothing);
+        expect(device.storage.mnemonics, isEmpty);
+        expect(device.storage.accounts, isEmpty);
+        expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
+      });
     });
   });
 
@@ -742,6 +1023,23 @@ void main() {
       expect(find.text('Bad state: keychain is locked'), findsOneWidget);
       expect(find.byType(ImportWalletPage), findsOneWidget);
       expect(_busyButton, findsNothing);
+    });
+
+    testOnWindows('Windows Hello cancelled saves nothing, says so, and keeps the phrase typed', (tester) async {
+      final device = FakeWalletDevice()
+        ..storage.mnemonicWriteError = const WindowsHelloException(WindowsHelloFailure.cancelled);
+      await pumpShell(tester, overrides: device.overrides);
+      await _openImport(tester);
+
+      await _typePhrase(tester, _twelveWords);
+      await tester.tap(_button('Import Wallet'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Windows Hello was cancelled, so the wallet was not saved.'), findsOneWidget);
+      expect(find.byType(ImportWalletPage), findsOneWidget);
+      expect(_phrase(tester), _twelveWords);
+      expect(device.storage.mnemonics, isEmpty);
+      expect(device.storage.accounts, isEmpty);
     });
   });
 

@@ -35,6 +35,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_footer.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
+import 'package:quantus_desktop_wallet/ui/shell/wallet_locked_page.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
@@ -170,9 +171,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         ref.read(telemetryProvider).sendEvent('user_lost_mnemonic');
         unawaited(_reportMissingPhrase());
       // Found by the check at start, or by checking again after the phrase
-      // could not be read. A wallet that onboarding just added is complete
-      // already.
-      case WalletPresence.present when previous?.value == null || previous?.value == WalletPresence.phraseMissing:
+      // could not be read or Windows Hello was cancelled. A wallet that
+      // onboarding just added is complete already.
+      case WalletPresence.present
+          when previous?.value == null ||
+              previous?.value == WalletPresence.phraseMissing ||
+              previous?.value == WalletPresence.locked:
         unawaited(_finishWalletSetup());
       // Likewise found at start: the intro comes before the first Welcome
       // only, not before one reached by wiping a wallet.
@@ -311,6 +315,10 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           AsyncError(:final error) => _StartFailure(error: error),
           AsyncValue(value: WalletPresence.present) => LiveDataScope(
             child: NetworkReveal(child: _wallet(isSidebarVisible)),
+          ),
+          AsyncValue(value: WalletPresence.locked) => WalletLockedPage(
+            onUnlock: () => ref.read(walletPresenceProvider.notifier).checkAgain(),
+            onQuit: () => ref.read(backgroundModeProvider).quitNow(),
           ),
           AsyncValue(value: WalletPresence.none) => AnimatedSwitcher(
             duration: _introFade,

@@ -12,7 +12,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get walletInitErrorTitle => 'Wallet Bermasalah';
 
   @override
-  String get walletInitErrorMessage => 'Tidak dapat membaca recovery phrase Anda dari perangkat ini.';
+  String get walletInitErrorMessage =>
+      'Tidak dapat membaca recovery phrase Anda dari perangkat ini.';
 
   @override
   String get walletInitErrorRemoveWallet => 'Hapus Wallet';
@@ -21,7 +22,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletInitErrorRemoveWallet => 'Hapus Wallet…';
 
   @override
-  String get walletInitErrorRemoveTitle => 'Hapus semua wallet dari perangkat ini?';
+  String get walletInitErrorRemoveTitle =>
+      'Hapus semua wallet dari perangkat ini?';
 
   @override
   String get walletInitErrorRemoveBody => 'Ini tidak dapat dibatalkan.';
@@ -30,7 +32,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get walletInitErrorRemoveConfirm => 'Hapus';
 
   @override
-  String get authUseDeviceBiometricsToUnlock => 'Gunakan biometrik untuk mengakses wallet';
+  String get authUseDeviceBiometricsToUnlock =>
+      'Gunakan biometrik untuk mengakses wallet';
 
   @override
   String get authAuthenticating => 'Mengotentikasi...';
@@ -51,7 +54,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get welcomeImportWallet => 'Impor Wallet';
 
   @override
-  String get createWalletCautionHeadline => 'Jaga Kerahasiaan Recovery Phrase Anda';
+  String get createWalletCautionHeadline =>
+      'Jaga Kerahasiaan Recovery Phrase Anda';
 
   @override
   String get createWalletCautionBullet1 =>
@@ -62,7 +66,8 @@ class AppLocalizationsId extends AppLocalizations {
       'Siapa pun yang mendapatkannya akan memiliki kendali penuh atas dana Anda, secara permanen';
 
   @override
-  String get createWalletCautionBullet3 => 'Tuliskan dan simpan di tempat yang aman. Jangan simpan secara digital';
+  String get createWalletCautionBullet3 =>
+      'Tuliskan dan simpan di tempat yang aman. Jangan simpan secara digital';
 
   @override
   String createWalletRecoveryPhraseSaveError(String error) {
@@ -83,7 +88,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get recoveryPhraseBodyTapToHide => 'Ketuk untuk menyembunyikan';
 
   @override
-  String get recoveryPhraseBodyCopiedMessage => 'Recovery phrase disalin ke clipboard';
+  String get recoveryPhraseBodyCopiedMessage =>
+      'Recovery phrase disalin ke clipboard';
 
   @override
   String get accountReadyAccountCreated => 'Akun Dibuat';
@@ -98,13 +104,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountReadyDone => 'Selesai';
 
   @override
-  String get accountReadyTwoAccountsCreated => 'Dua akun telah dibuat untuk Anda.';
+  String get accountReadyTwoAccountsCreated =>
+      'Dua akun telah dibuat untuk Anda.';
 
   @override
-  String get accountReadyMainAccountDescription => 'Akun utama Anda. Cepat, terlihat di chain.';
+  String get accountReadyMainAccountDescription =>
+      'Akun utama Anda. Cepat, terlihat di chain.';
 
   @override
-  String get accountReadyEncryptedAccountDescription => 'Untuk transaksi privat. Tershield, lebih lambat.';
+  String get accountReadyEncryptedAccountDescription =>
+      'Untuk transaksi privat. Tershield, lebih lambat.';
 
   @override
   String get accountReadyGoToWallet => 'Buka Wallet';
@@ -113,16 +122,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get importWalletAppBarTitle => 'Impor Wallet';
 
   @override
-  String get importWalletDescription => 'Pulihkan wallet yang ada dengan recovery phrase 12 atau 24 kata Anda';
+  String get importWalletDescription =>
+      'Pulihkan wallet yang ada dengan recovery phrase 12 atau 24 kata Anda';
 
   @override
-  String get importWalletHint => 'Ketik atau tempel recovery phrase Anda. Pisahkan kata dengan spasi.';
+  String get importWalletHint =>
+      'Ketik atau tempel recovery phrase Anda. Pisahkan kata dengan spasi.';
 
   @override
   String get importWalletButton => 'Impor';
 
   @override
-  String get importWalletValidationError => 'Recovery phrase harus 12 atau 24 kata';
+  String get importWalletValidationError =>
+      'Recovery phrase harus 12 atau 24 kata';
 
   @override
   String get importWalletScanFailedTitle => 'Pemindaian akun gagal';
@@ -152,7 +164,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeBackupReminder => 'Cadangkan recovery phrase Anda';
 
   @override
-  String get networkStatusOfflineBanner => 'Offline · menampilkan saldo terakhir';
+  String get networkStatusOfflineBanner =>
+      'Offline · menampilkan saldo terakhir';
 
   @override
   String get homeReceive => 'Terima';
@@ -213,7 +226,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String accountsSheetKeystoneWallet(int number) {
-    String _temp0 = intl.Intl.pluralLogic(number, locale: localeName, other: 'Cold Wallet $number', one: 'Cold Wallet');
+    String _temp0 = intl.Intl.pluralLogic(
+      number,
+      locale: localeName,
+      other: 'Cold Wallet $number',
+      one: 'Cold Wallet',
+    );
     return '$_temp0';
   }
 
@@ -222,7 +240,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String accountsScreenAccountCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Akun', one: '1 Akun');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Akun',
+      one: '1 Akun',
+    );
     return '$_temp0';
   }
 
@@ -252,7 +275,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get addAccountMenuImportKeystoneTitle => 'Tambah Cold Wallet';
 
   @override
-  String get addAccountMenuImportKeystoneSubtitle => 'Penandatanganan air-gap melalui kode QR';
+  String get addAccountMenuImportKeystoneSubtitle =>
+      'Penandatanganan air-gap melalui kode QR';
 
   @override
   String get addAccountMenuImportTitle => 'Impor Akun';
@@ -264,13 +288,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get addAccountMenuMultisigTitle => 'Buat Akun Multisig';
 
   @override
-  String get addAccountMenuMultisigSubtitle => 'Siapkan alamat bersama dengan beberapa penandatangan';
+  String get addAccountMenuMultisigSubtitle =>
+      'Siapkan alamat bersama dengan beberapa penandatangan';
 
   @override
   String get addAccountMenuDiscoverMultisigTitle => 'Tambah Akun Multisig';
 
   @override
-  String get addAccountMenuDiscoverMultisigSubtitle => 'Cari multisig di mana akun Anda adalah penandatangan';
+  String get addAccountMenuDiscoverMultisigSubtitle =>
+      'Cari multisig di mana akun Anda adalah penandatangan';
 
   @override
   String get multisigTag => 'MULTISIG';
@@ -306,10 +332,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigCreateReadyToast => 'Multisig ditambahkan ke akun Anda.';
 
   @override
-  String get multisigCreateAlreadyExists => 'Multisig dengan alamat ini sudah ada on-chain.';
+  String get multisigCreateAlreadyExists =>
+      'Multisig dengan alamat ini sudah ada on-chain.';
 
   @override
-  String get multisigCreateInsufficientBalance => 'Saldo tidak cukup untuk biaya pembuatan multisig.';
+  String get multisigCreateInsufficientBalance =>
+      'Saldo tidak cukup untuk biaya pembuatan multisig.';
 
   @override
   String get multisigCreateTimeoutToast =>
@@ -320,13 +348,15 @@ class AppLocalizationsId extends AppLocalizations {
       'Multisig Anda telah dibuat, tetapi tidak dapat disimpan di perangkat ini. Mulai ulang aplikasi untuk menambahkannya.';
 
   @override
-  String get multisigCreateAuthReason => 'Autentikasi untuk membuat multisig ini';
+  String get multisigCreateAuthReason =>
+      'Autentikasi untuk membuat multisig ini';
 
   @override
   String get multisigCreateSignersLabel => 'PENANDATANGAN';
 
   @override
-  String get multisigCreateSignersSubtitle => 'Tambahkan setidaknya satu penandatangan selain diri Anda.';
+  String get multisigCreateSignersSubtitle =>
+      'Tambahkan setidaknya satu penandatangan selain diri Anda.';
 
   @override
   String get multisigCreateAddSignerHint => 'Alamat penandatangan';
@@ -335,10 +365,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigCreateAddSignerButton => 'Tambah Penandatangan';
 
   @override
-  String get multisigCreateDuplicateSigner => 'Penandatangan ini sudah ada dalam daftar.';
+  String get multisigCreateDuplicateSigner =>
+      'Penandatangan ini sudah ada dalam daftar.';
 
   @override
-  String get multisigCreateInvalidSigner => 'Masukkan alamat penandatangan yang valid.';
+  String get multisigCreateInvalidSigner =>
+      'Masukkan alamat penandatangan yang valid.';
 
   @override
   String get multisigCreateSignerIsMultisig =>
@@ -356,7 +388,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigCreatePredictedAddressLabel => 'ALAMAT MULTISIG';
 
   @override
-  String get multisigCreatePredictedAddressPlaceholder => 'Tambahkan penandatangan untuk melihat alamat';
+  String get multisigCreatePredictedAddressPlaceholder =>
+      'Tambahkan penandatangan untuk melihat alamat';
 
   @override
   String get multisigDone => 'Selesai';
@@ -365,7 +398,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigAddDiscoveredTitle => 'Ditemukan untuk Anda';
 
   @override
-  String get multisigAddDiscoveredSubtitle => 'Multisig di chain di mana salah satu akun Anda adalah penandatangan';
+  String get multisigAddDiscoveredSubtitle =>
+      'Multisig di chain di mana salah satu akun Anda adalah penandatangan';
 
   @override
   String get multisigAddButton => 'Tambah';
@@ -467,7 +501,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigProposeFeePayerBalanceLabel => 'Saldo Anda:';
 
   @override
-  String get multisigProposeFeePayerInsufficient => 'Saldo Tidak Cukup untuk Biaya';
+  String get multisigProposeFeePayerInsufficient =>
+      'Saldo Tidak Cukup untuk Biaya';
 
   @override
   String get multisigProposeProposerLabel => 'PENGUSUL';
@@ -501,7 +536,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigProposeCreateButton => 'Kirim proposal';
 
   @override
-  String get multisigProposeAuthReason => 'Autentikasi untuk mengajukan transaksi';
+  String get multisigProposeAuthReason =>
+      'Autentikasi untuk mengajukan transaksi';
 
   @override
   String get multisigProposeAuthRequired => 'Autentikasi diperlukan';
@@ -517,7 +553,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigProposeDoneHeadline => 'Proposal transfer terkirim';
 
   @override
-  String get multisigProposeDoneSubline => 'Co-signer harus menyetujui sebelum transfer dapat dieksekusi.';
+  String get multisigProposeDoneSubline =>
+      'Co-signer harus menyetujui sebelum transfer dapat dieksekusi.';
 
   @override
   String multisigProposeDoneToChecksum(String checksum) {
@@ -544,22 +581,26 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigProposalSignButton => 'Tanda Tangan';
 
   @override
-  String get multisigProposalSigningSoonNote => 'Penandatanganan akan segera tersedia.';
+  String get multisigProposalSigningSoonNote =>
+      'Penandatanganan akan segera tersedia.';
 
   @override
   String get multisigProposalApprovingLabel => 'Menyetujui…';
 
   @override
-  String get multisigProposalApprovingNote => 'Persetujuan Anda sedang dikonfirmasi di chain.';
+  String get multisigProposalApprovingNote =>
+      'Persetujuan Anda sedang dikonfirmasi di chain.';
 
   @override
-  String get multisigApproveUnavailableNote => 'Proposal ini tidak dapat disetujui lagi.';
+  String get multisigApproveUnavailableNote =>
+      'Proposal ini tidak dapat disetujui lagi.';
 
   @override
   String get multisigProposalExpiredNote => 'Proposal ini sudah kedaluwarsa.';
 
   @override
-  String get multisigNoSignerHereNote => 'Tidak ada penanda tangan multisig ini di dompet ini.';
+  String get multisigNoSignerHereNote =>
+      'Tidak ada penanda tangan multisig ini di dompet ini.';
 
   @override
   String get multisigCancelWaitsNote =>
@@ -576,13 +617,16 @@ class AppLocalizationsId extends AppLocalizations {
       'Konfirmasi persetujuan membutuhkan waktu lebih lama. Periksa chain atau coba lagi.';
 
   @override
-  String get multisigProposalAlreadySignedNote => 'Anda sudah menandatangani proposal ini.';
+  String get multisigProposalAlreadySignedNote =>
+      'Anda sudah menandatangani proposal ini.';
 
   @override
-  String get multisigProposalAlreadyExecutedNote => 'Proposal ini sudah dieksekusi.';
+  String get multisigProposalAlreadyExecutedNote =>
+      'Proposal ini sudah dieksekusi.';
 
   @override
-  String get multisigProposalAlreadyCancelledNote => 'Proposal ini sudah dibatalkan.';
+  String get multisigProposalAlreadyCancelledNote =>
+      'Proposal ini sudah dibatalkan.';
 
   @override
   String get multisigProposalProposerLabel => 'PENGAJU';
@@ -690,7 +734,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigApproveConfirmTitle => 'Apakah Anda yakin?';
 
   @override
-  String get multisigApproveConfirmBody => 'Anda akan menyetujui transfer sebesar';
+  String get multisigApproveConfirmBody =>
+      'Anda akan menyetujui transfer sebesar';
 
   @override
   String multisigApproveConfirmTo(String address) {
@@ -719,7 +764,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigExecuteConfirmTitle => 'Apakah Anda yakin?';
 
   @override
-  String get multisigExecuteConfirmBody => 'Anda akan mengeksekusi transfer sebesar';
+  String get multisigExecuteConfirmBody =>
+      'Anda akan mengeksekusi transfer sebesar';
 
   @override
   String get multisigExecuteConfirmYes => 'Ya, Eksekusi';
@@ -731,13 +777,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigExecuteFailed => 'Gagal mengeksekusi';
 
   @override
-  String get multisigExecuteUnavailableNote => 'Proposal ini tidak dapat dieksekusi lagi.';
+  String get multisigExecuteUnavailableNote =>
+      'Proposal ini tidak dapat dieksekusi lagi.';
 
   @override
   String get multisigProposalExecutingLabel => 'Mengeksekusi…';
 
   @override
-  String get multisigProposalExecutingNote => 'Eksekusi Anda sedang dikonfirmasi di chain.';
+  String get multisigProposalExecutingNote =>
+      'Eksekusi Anda sedang dikonfirmasi di chain.';
 
   @override
   String get activityTxExecuting => 'Mengeksekusi…';
@@ -747,10 +795,12 @@ class AppLocalizationsId extends AppLocalizations {
       'Konfirmasi eksekusi membutuhkan waktu lebih lama. Periksa chain atau coba lagi.';
 
   @override
-  String get multisigExecutedByOtherToast => 'Proposal telah dieksekusi oleh penandatangan lain.';
+  String get multisigExecutedByOtherToast =>
+      'Proposal telah dieksekusi oleh penandatangan lain.';
 
   @override
-  String get multisigFeeEstimateUnavailable => 'Estimasi biaya jaringan tidak tersedia.';
+  String get multisigFeeEstimateUnavailable =>
+      'Estimasi biaya jaringan tidak tersedia.';
 
   @override
   String get multisigCancelConfirmTitle => 'Batalkan Proposal?';
@@ -775,7 +825,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigProposalCancellingLabel => 'Membatalkan…';
 
   @override
-  String get multisigProposalCancellingNote => 'Pembatalan Anda sedang dikonfirmasi di chain.';
+  String get multisigProposalCancellingNote =>
+      'Pembatalan Anda sedang dikonfirmasi di chain.';
 
   @override
   String get multisigCancelTimeoutToast =>
@@ -791,16 +842,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigApproveDoneRecorded => 'Persetujuan dicatat';
 
   @override
-  String get multisigApproveDoneExecutedSubline => 'Ambang tercapai — transfer dikirim.';
+  String get multisigApproveDoneExecutedSubline =>
+      'Ambang tercapai — transfer dikirim.';
 
   @override
-  String get multisigApproveDoneRecordedSubline => 'Menunggu co-signer lainnya.';
+  String get multisigApproveDoneRecordedSubline =>
+      'Menunggu co-signer lainnya.';
 
   @override
   String get createAccountAppBarTitle => 'Nama Akun';
 
   @override
-  String get createAccountSubtitle => 'Berikan nama yang mudah Anda kenali. Anda bisa mengubahnya kapan saja.';
+  String get createAccountSubtitle =>
+      'Berikan nama yang mudah Anda kenali. Anda bisa mengubahnya kapan saja.';
 
   @override
   String get createAccountButton => 'Buat';
@@ -862,7 +916,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountMenuDisconnect => 'Putuskan';
 
   @override
-  String get accountMenuDisconnectHardwareTitle => 'Putuskan dompet perangkat keras?';
+  String get accountMenuDisconnectHardwareTitle =>
+      'Putuskan dompet perangkat keras?';
 
   @override
   String accountMenuDisconnectHardwareMessage(String name) {
@@ -878,7 +933,8 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get accountMenuDisconnectError => 'Tidak dapat memutuskan. Silakan coba lagi.';
+  String get accountMenuDisconnectError =>
+      'Tidak dapat memutuskan. Silakan coba lagi.';
 
   @override
   String get accountMenuDisconnectAccountTitle => 'Putuskan akun?';
@@ -944,7 +1000,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get addKeystoneConnectTitle => 'Hubungkan Cold Wallet';
 
   @override
-  String get addKeystoneConnectSubtitle => 'Pindai kode QR perangkat Anda untuk menghubungkan.';
+  String get addKeystoneConnectSubtitle =>
+      'Pindai kode QR perangkat Anda untuk menghubungkan.';
 
   @override
   String get addKeystoneOnYourKeystone => 'DI COLD WALLET ANDA';
@@ -1029,7 +1086,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get sendReviewConfirm => 'Konfirmasi';
 
   @override
-  String get sendReviewAuthReason => 'Autentikasi untuk mengonfirmasi transaksi';
+  String get sendReviewAuthReason =>
+      'Autentikasi untuk mengonfirmasi transaksi';
 
   @override
   String get sendReviewAuthRequired => 'Autentikasi diperlukan untuk mengirim';
@@ -1038,7 +1096,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get sendReviewSubmitFailed => 'Gagal mengirim transaksi';
 
   @override
-  String get sendRegularAccountRequired => 'Beralih ke akun reguler untuk mengirim';
+  String get sendRegularAccountRequired =>
+      'Beralih ke akun reguler untuk mengirim';
 
   @override
   String sendTxSubmittedHeadlinePaid(String amount, String symbol) {
@@ -1071,7 +1130,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get keystoneSignTitle => 'Pindai dengan cold wallet Anda';
 
   @override
-  String get keystoneSignInstruction => 'Buka cold wallet Anda dan pindai kode QR ini untuk memuat transaksi.';
+  String get keystoneSignInstruction =>
+      'Buka cold wallet Anda dan pindai kode QR ini untuk memuat transaksi.';
 
   @override
   String get keystoneSignActionLabel => 'TINDAKAN';
@@ -1092,7 +1152,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get keystoneSignCancel => 'Batalkan Transaksi';
 
   @override
-  String get keystoneSignError => 'Gagal menyiapkan transaksi. Silakan coba lagi.';
+  String get keystoneSignError =>
+      'Gagal menyiapkan transaksi. Silakan coba lagi.';
 
   @override
   String get keystoneVerifyTitle => 'Periksa Layar Cold Wallet Anda';
@@ -1122,7 +1183,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get keystoneScanSubmitting => 'Mengirim transaksi...';
 
   @override
-  String get keystoneScanError => 'Tidak dapat membaca tanda tangan. Silakan coba lagi.';
+  String get keystoneScanError =>
+      'Tidak dapat membaca tanda tangan. Silakan coba lagi.';
 
   @override
   String get keystoneScanExpired =>
@@ -1135,7 +1197,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get keystoneRejectStep1Title => 'Tolak transaksi di cold wallet Anda.';
 
   @override
-  String get keystoneRejectStep1Body => 'Tidak ada yang ditandatangani atau dikirim sampai Anda menyetujuinya di sana.';
+  String get keystoneRejectStep1Body =>
+      'Tidak ada yang ditandatangani atau dikirim sampai Anda menyetujuinya di sana.';
 
   @override
   String get keystoneRejectStep2Title => 'Jangan coba lagi dari ponsel ini.';
@@ -1249,7 +1312,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get activityTxAggregatedBatch => 'Batch teragregasi';
 
   @override
-  String get activityDetailAggregatedBatch => 'Batch teragregasi, penerima tidak tercatat';
+  String get activityDetailAggregatedBatch =>
+      'Batch teragregasi, penerima tidak tercatat';
 
   @override
   String get activityTxTimeNow => 'sekarang';
@@ -1385,7 +1449,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get activityDetailTxHash => 'HASH TX';
 
   @override
-  String get activityDetailTxHashCopied => 'Hash transaksi disalin ke papan klip';
+  String get activityDetailTxHashCopied =>
+      'Hash transaksi disalin ke papan klip';
 
   @override
   String get activityDetailViewExplorer => 'Lihat di Explorer ↗';
@@ -1437,7 +1502,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get receiveCopyAddress => 'Salin Alamat';
 
   @override
-  String get receiveCheckphraseFootnote => 'Minta pengirim mengonfirmasi bahwa frasa ini sesuai dengan alamat Anda.';
+  String get receiveCheckphraseFootnote =>
+      'Minta pengirim mengonfirmasi bahwa frasa ini sesuai dengan alamat Anda.';
 
   @override
   String get settingsTitle => 'Pengaturan';
@@ -1478,13 +1544,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsWalletRecoveryPhrase => 'Frasa Pemulihan';
 
   @override
-  String get settingsWalletRecoveryPhraseSubtitle => 'Lihat Kata Sandi Cadangan 24 kata Anda';
+  String get settingsWalletRecoveryPhraseSubtitle =>
+      'Lihat Kata Sandi Cadangan 24 kata Anda';
 
   @override
   String get settingsWalletReset => 'Reset Dompet';
 
   @override
-  String get settingsWalletResetSubtitle => 'Menghapus semua data dari perangkat ini';
+  String get settingsWalletResetSubtitle =>
+      'Menghapus semua data dari perangkat ini';
 
   @override
   String get settingsWalletNoWalletsFound => 'Tidak ada dompet ditemukan';
@@ -1504,10 +1572,12 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get settingsRecoveryConfirmAuthReason => 'Autentikasi untuk melihat frasa pemulihan';
+  String get settingsRecoveryConfirmAuthReason =>
+      'Autentikasi untuk melihat frasa pemulihan';
 
   @override
-  String get settingsRecoveryConfirmAuthRequired => 'Autentikasi diperlukan untuk melihat frasa pemulihan';
+  String get settingsRecoveryConfirmAuthRequired =>
+      'Autentikasi diperlukan untuk melihat frasa pemulihan';
 
   @override
   String get settingsRecoveryPhraseTitle => 'Frasa Pemulihan';
@@ -1516,7 +1586,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsRecoveryPhraseDone => 'Selesai';
 
   @override
-  String get settingsRecoveryAlreadyBackedUp => 'Saya sudah mencadangkan dompet saya';
+  String get settingsRecoveryAlreadyBackedUp =>
+      'Saya sudah mencadangkan dompet saya';
 
   @override
   String get settingsResetTitle => 'Reset Dompet';
@@ -1530,23 +1601,27 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get settingsResetAuthRequired => 'Autentikasi diperlukan untuk mereset dompet';
+  String get settingsResetAuthRequired =>
+      'Autentikasi diperlukan untuk mereset dompet';
 
   @override
   String get settingsResetCautionHeadline => 'Ini akan menghapus\ndompet Anda';
 
   @override
-  String get settingsResetCautionBullet1 => 'Semua data dompet akan dihapus permanen dari perangkat ini';
+  String get settingsResetCautionBullet1 =>
+      'Semua data dompet akan dihapus permanen dari perangkat ini';
 
   @override
   String get settingsResetCautionBullet2 =>
       'Dana Anda tetap di blockchain tetapi hanya frasa pemulihan yang dapat memulihkan akses';
 
   @override
-  String get settingsResetCautionBullet3 => 'Tanpa frasa pemulihan, dana Anda hilang selamanya';
+  String get settingsResetCautionBullet3 =>
+      'Tanpa frasa pemulihan, dana Anda hilang selamanya';
 
   @override
-  String get settingsResetCautionCheckbox => 'Saya sudah mencadangkan frasa pemulihan saya';
+  String get settingsResetCautionCheckbox =>
+      'Saya sudah mencadangkan frasa pemulihan saya';
 
   @override
   String get settingsPreferencesCurrency => 'Mata Uang';
@@ -1564,7 +1639,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsPreferencesNotifications => 'Notifikasi';
 
   @override
-  String get settingsPreferencesNotificationsSubtitle => 'Peringatan transaksi dan dompet';
+  String get settingsPreferencesNotificationsSubtitle =>
+      'Peringatan transaksi dan dompet';
 
   @override
   String get settingsCurrencyTitle => 'Mata Uang';
@@ -1573,7 +1649,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsCurrencySearchHint => 'Cari';
 
   @override
-  String get settingsCurrencyNoMatch => 'Tidak ada mata uang yang cocok dengan pencarian Anda';
+  String get settingsCurrencyNoMatch =>
+      'Tidak ada mata uang yang cocok dengan pencarian Anda';
 
   @override
   String settingsCurrencyError(String error) {
@@ -1587,7 +1664,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsLanguageSearchHint => 'Cari';
 
   @override
-  String get settingsLanguageNoMatch => 'Tidak ada bahasa yang cocok dengan pencarian Anda';
+  String get settingsLanguageNoMatch =>
+      'Tidak ada bahasa yang cocok dengan pencarian Anda';
 
   @override
   String settingsLanguageError(String error) {
@@ -1654,7 +1732,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String swapRateEstimateLabel(String fromSymbol, String rate, String toSymbol) {
+  String swapRateEstimateLabel(
+    String fromSymbol,
+    String rate,
+    String toSymbol,
+  ) {
     return '1 $fromSymbol ≈ $rate $toSymbol';
   }
 
@@ -1703,7 +1785,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapTokenPickerSearchHint => 'Cari token atau jaringan';
 
   @override
-  String get swapTokenPickerNoMatch => 'Tidak ada token yang cocok dengan pencarian Anda';
+  String get swapTokenPickerNoMatch =>
+      'Tidak ada token yang cocok dengan pencarian Anda';
 
   @override
   String get swapUnavailableTitle => 'Swap tidak tersedia';
@@ -1712,10 +1795,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapDisabledTitle => 'Swap dinonaktifkan';
 
   @override
-  String get swapUnavailableUnreachable => 'NEAR Intents tidak dapat dijangkau.';
+  String get swapUnavailableUnreachable =>
+      'NEAR Intents tidak dapat dijangkau.';
 
   @override
-  String get swapReviewListingChanged => 'Ketentuan swap berubah. Tinjau kembali.';
+  String get swapReviewListingChanged =>
+      'Ketentuan swap berubah. Tinjau kembali.';
 
   @override
   String swapPreflightBanner(String symbol, String network) {
@@ -1816,7 +1901,8 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get swapReviewPriceMoved => 'Harga berubah. Periksa jumlah baru dan konfirmasi lagi.';
+  String get swapReviewPriceMoved =>
+      'Harga berubah. Periksa jumlah baru dan konfirmasi lagi.';
 
   @override
   String get swapReviewConfirm => 'Konfirmasi swap';
@@ -2020,7 +2106,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapDepositMemoCopied => 'Memo deposit disalin ke clipboard';
 
   @override
-  String get swapDepositMemoNotice => 'Sertakan memo ini pada deposit Anda. Deposit tanpa memo tidak akan diproses.';
+  String get swapDepositMemoNotice =>
+      'Sertakan memo ini pada deposit Anda. Deposit tanpa memo tidak akan diproses.';
 
   @override
   String get swapRequestTimedOut => 'Permintaan melebihi batas waktu';
@@ -2062,7 +2149,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get componentQrScannerCameraUnavailable => 'Kamera tidak tersedia';
 
   @override
-  String get componentQrScannerCameraDenied => 'Izinkan akses kamera di Pengaturan untuk memindai.';
+  String get componentQrScannerCameraDenied =>
+      'Izinkan akses kamera di Pengaturan untuk memindai.';
 
   @override
   String get componentQrScannerNoCode => 'Tidak ada kode QR pada gambar';
@@ -2143,7 +2231,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String encryptedSendInsufficientWithPending(String amount, String tokenSymbol) {
+  String encryptedSendInsufficientWithPending(
+    String amount,
+    String tokenSymbol,
+  ) {
     return 'Saldo Tidak Cukup ($amount $tokenSymbol tertunda)';
   }
 
@@ -2203,7 +2294,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get privateSendTitle => 'Kirim Privat';
 
   @override
-  String get privateSendSubtitle => 'Menyembunyikan kaitan antara akun Anda dan penerima';
+  String get privateSendSubtitle =>
+      'Menyembunyikan kaitan antara akun Anda dan penerima';
 
   @override
   String get encryptedSendNearIntentsTitle => 'Alamat NEAR Intents terdeteksi';
@@ -2213,7 +2305,8 @@ class AppLocalizationsId extends AppLocalizations {
       'Ini adalah alamat deposit NEAR Intents sekali pakai. Gunakan akun transparan untuk mengirim ke NEAR Intents.';
 
   @override
-  String get encryptedSendNearIntentsButton => 'Tidak Bisa Kirim ke NEAR Intents';
+  String get encryptedSendNearIntentsButton =>
+      'Tidak Bisa Kirim ke NEAR Intents';
 
   @override
   String get sendRecipientChecking => 'Memverifikasi Alamat…';
@@ -2222,7 +2315,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get sendRecipientCheckFailed => 'Tidak Bisa Memverifikasi Alamat';
 
   @override
-  String get sendRecipientCheckFailedMessage => 'Alamat tidak dapat diverifikasi. Periksa koneksi Anda dan coba lagi.';
+  String get sendRecipientCheckFailedMessage =>
+      'Alamat tidak dapat diverifikasi. Periksa koneksi Anda dan coba lagi.';
 
   @override
   String get encryptedSendPlanStale =>
@@ -2232,14 +2326,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get mainnetMigrationTitle => 'Quantus kini aktif di *mainnet*.';
 
   @override
-  String get mainnetMigrationChecking => 'Testnet telah ditutup. Kami sedang memeriksa artinya untuk wallet ini.';
+  String get mainnetMigrationChecking =>
+      'Testnet telah ditutup. Kami sedang memeriksa artinya untuk wallet ini.';
 
   @override
   String get mainnetMigrationReadingHistory => 'Membaca riwayat testnet';
 
   @override
   String mainnetMigrationBlocksMinedCount(int count) {
-    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString';
@@ -2267,7 +2363,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get mainnetMigrationUnreachableBadge => 'Tidak dapat diperiksa';
 
   @override
-  String get mainnetMigrationUnreachableTitle => 'Kami tidak dapat memeriksa wallet ini.';
+  String get mainnetMigrationUnreachableTitle =>
+      'Kami tidak dapat memeriksa wallet ini.';
 
   @override
   String mainnetMigrationUnreachableBody(String tokenSymbol) {
@@ -2292,10 +2389,12 @@ class AppLocalizationsId extends AppLocalizations {
       'Anda akan mendapat frasa rahasia baru untuk dicatat dan disimpan dengan aman. Wallet ini tetap ada di perangkat.';
 
   @override
-  String get mainnetMigrationCreateDialogUncheckedTitle => 'Kami tidak dapat memeriksa wallet ini';
+  String get mainnetMigrationCreateDialogUncheckedTitle =>
+      'Kami tidak dapat memeriksa wallet ini';
 
   @override
-  String get mainnetMigrationCreateDialogUncheckedBody => 'Jadi kami tidak tahu apakah Anda menambang di testnet.';
+  String get mainnetMigrationCreateDialogUncheckedBody =>
+      'Jadi kami tidak tahu apakah Anda menambang di testnet.';
 
   @override
   String get mainnetMigrationCreateDialogUncheckedAdvice =>
@@ -2426,7 +2525,35 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWelcomeTitleLine2 => 'dipecahkan oleh komputer kuantum.';
 
   @override
-  String get desktopWelcomeBody => 'Buat dompet baru, atau impor dompet yang sudah Anda miliki.';
+  String get desktopWelcomeBody =>
+      'Buat dompet baru, atau impor dompet yang sudah Anda miliki.';
+
+  @override
+  String get desktopWindowsHelloNeededBody =>
+      'Atur Windows Hello terlebih dahulu: fitur ini menyegel frasa pemulihan Anda.\nTambahkan PIN di Pengaturan › Akun › Opsi masuk, lalu kembali ke sini.';
+
+  @override
+  String get desktopWindowsHelloOpenSignInOptions => 'Buka Opsi Masuk';
+
+  @override
+  String get desktopWindowsHelloCheckAgain => 'Periksa Lagi';
+
+  @override
+  String get desktopWindowsHelloCancelledNotSaved =>
+      'Windows Hello dibatalkan, jadi dompet tidak disimpan.';
+
+  @override
+  String get desktopWalletLockedEyebrow => 'Dompet terkunci';
+
+  @override
+  String get desktopWalletLockedTitle => 'Buka kunci dompet Anda.';
+
+  @override
+  String get desktopWalletLockedBody =>
+      'Windows Hello menyegel frasa pemulihan Anda di PC ini.';
+
+  @override
+  String get desktopWalletLockedUnlock => 'Buka Kunci';
 
   @override
   String get desktopBalanceLabel => 'Saldo';
@@ -2451,7 +2578,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopImportWordCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count kata');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kata',
+    );
     return '$_temp0';
   }
 
@@ -2474,10 +2605,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopCopied => 'Disalin';
 
   @override
-  String get desktopApprovalNeedsMacPassword => 'Atur kata sandi login untuk Mac ini agar dapat menggunakan fitur ini.';
+  String get desktopApprovalNeedsMacPassword =>
+      'Atur kata sandi login untuk Mac ini agar dapat menggunakan fitur ini.';
 
   @override
-  String get desktopApprovalNeedsWindowsHello => 'Atur Windows Hello agar dapat menggunakan fitur ini.';
+  String get desktopApprovalNeedsWindowsHello =>
+      'Atur Windows Hello agar dapat menggunakan fitur ini.';
 
   @override
   String get desktopApprovalNeedsLinuxService =>
@@ -2517,10 +2650,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopRecoveryPhraseShow => 'Tampilkan';
 
   @override
-  String get desktopRecoveryPhraseUnreadable => 'Frasa pemulihan dompet ini tidak dapat dibaca.';
+  String get desktopRecoveryPhraseUnreadable =>
+      'Frasa pemulihan dompet ini tidak dapat dibaca.';
 
   @override
-  String get desktopRecoveryPhraseCopyFailed => 'Tidak dapat menyalin frasa pemulihan.';
+  String get desktopRecoveryPhraseCopyFailed =>
+      'Tidak dapat menyalin frasa pemulihan.';
 
   @override
   String get desktopSendAddressHint => 'Alamat Quantus';
@@ -2529,7 +2664,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopSendAddressInvalid => 'Ini bukan alamat Quantus.';
 
   @override
-  String get desktopSendAddressSelf => 'Anda tidak dapat mengirim ke akun yang Anda gunakan untuk mengirim.';
+  String get desktopSendAddressSelf =>
+      'Anda tidak dapat mengirim ke akun yang Anda gunakan untuk mengirim.';
 
   @override
   String get desktopSendAvailable => 'Tersedia';
@@ -2580,10 +2716,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsKeyboardShortcuts => 'Pintasan Keyboard';
 
   @override
-  String get settingsKeyboardShortcutsSubtitle => 'Ubah tombol untuk membuka dan berpindah di dompet';
+  String get settingsKeyboardShortcutsSubtitle =>
+      'Ubah tombol untuk membuka dan berpindah di dompet';
 
   @override
-  String get desktopShortcutsToggleSidebar => 'Tampilkan atau Sembunyikan Bar Samping';
+  String get desktopShortcutsToggleSidebar =>
+      'Tampilkan atau Sembunyikan Bar Samping';
 
   @override
   String get desktopShortcutsAccounts => 'Buka akun 1 sampai 9';
@@ -2595,28 +2733,35 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopShortcutsRecording => 'Ketik pintasan…';
 
   @override
-  String get desktopShortcutsRecordingHint => 'Tekan tombol baru. Esc membatalkan; Delete menghapus pintasan.';
+  String get desktopShortcutsRecordingHint =>
+      'Tekan tombol baru. Esc membatalkan; Delete menghapus pintasan.';
 
   @override
-  String get desktopShortcutsNeedsModifierMac => 'Tahan Command, Option, atau Control bersama tombolnya.';
+  String get desktopShortcutsNeedsModifierMac =>
+      'Tahan Command, Option, atau Control bersama tombolnya.';
 
   @override
-  String get desktopShortcutsNeedsModifierPc => 'Tahan Ctrl atau Alt bersama tombolnya.';
+  String get desktopShortcutsNeedsModifierPc =>
+      'Tahan Ctrl atau Alt bersama tombolnya.';
 
   @override
-  String get desktopShortcutsSystemKey => 'Pintasan dengan tombol Windows atau Super milik sistem.';
+  String get desktopShortcutsSystemKey =>
+      'Pintasan dengan tombol Windows atau Super milik sistem.';
 
   @override
-  String get desktopShortcutsKeyNotForMenuBar => 'Bilah menu tidak dapat memakai tombol itu. Tekan tombol lain.';
+  String get desktopShortcutsKeyNotForMenuBar =>
+      'Bilah menu tidak dapat memakai tombol itu. Tekan tombol lain.';
 
   @override
-  String get desktopShortcutsFixedNote => 'Pengaturan, Tutup Jendela, dan Keluar tetap memakai tombol sistem.';
+  String get desktopShortcutsFixedNote =>
+      'Pengaturan, Tutup Jendela, dan Keluar tetap memakai tombol sistem.';
 
   @override
   String get desktopShortcutsRestoreDefaults => 'Pulihkan Bawaan';
 
   @override
-  String get desktopShortcutsUnreadable => 'Pintasan yang tersimpan tidak dapat dibaca, jadi pintasan bawaan dipakai.';
+  String get desktopShortcutsUnreadable =>
+      'Pintasan yang tersimpan tidak dapat dibaca, jadi pintasan bawaan dipakai.';
 
   @override
   String get desktopSystemQuit => 'Keluar';
@@ -2806,13 +2951,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopProposalCancelledTitle => 'Proposal dibatalkan';
 
   @override
-  String get desktopProposalApprovalWaiting => 'Menunggu jaringan mencatat persetujuan Anda.';
+  String get desktopProposalApprovalWaiting =>
+      'Menunggu jaringan mencatat persetujuan Anda.';
 
   @override
-  String get desktopProposalExecutionWaiting => 'Menunggu jaringan mencatat eksekusi Anda.';
+  String get desktopProposalExecutionWaiting =>
+      'Menunggu jaringan mencatat eksekusi Anda.';
 
   @override
-  String get desktopProposalCancellationWaiting => 'Menunggu jaringan mencatat pembatalan Anda.';
+  String get desktopProposalCancellationWaiting =>
+      'Menunggu jaringan mencatat pembatalan Anda.';
 
   @override
   String get desktopProposalReadyToExecute =>
@@ -2820,7 +2968,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopProposalApprovalsNeeded(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'Perlu $count persetujuan lagi.');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Perlu $count persetujuan lagi.',
+    );
     return '$_temp0';
   }
 
@@ -2831,7 +2983,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopProposalCancelledDone => 'Deposit Anda telah dikembalikan.';
 
   @override
-  String get desktopProposalExecutedByAnother => 'Dijalankan oleh penanda tangan lain';
+  String get desktopProposalExecutedByAnother =>
+      'Dijalankan oleh penanda tangan lain';
 
   @override
   String get desktopProposalExecutedByAnotherBody =>
@@ -2887,7 +3040,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopActivityLoadFailed => 'Tidak dapat memuat aktivitas';
 
   @override
-  String get desktopActivityRefreshFailed => 'Tidak dapat memperbarui aktivitas';
+  String get desktopActivityRefreshFailed =>
+      'Tidak dapat memperbarui aktivitas';
 
   @override
   String get desktopMarksAddress => 'Alamat';
@@ -2947,7 +3101,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopAccountDisconnectAccount => 'Putuskan Akun…';
 
   @override
-  String get desktopAccountDisconnectHardware => 'Putuskan Akun Perangkat Keras…';
+  String get desktopAccountDisconnectHardware =>
+      'Putuskan Akun Perangkat Keras…';
 
   @override
   String get desktopAccountDisconnectMultisig => 'Putuskan Multisig…';
@@ -2988,13 +3143,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopAccountInfoName => 'Nama';
 
   @override
-  String get desktopAccountInfoNameSubtitle => 'Hanya ditampilkan di aplikasi ini';
+  String get desktopAccountInfoNameSubtitle =>
+      'Hanya ditampilkan di aplikasi ini';
 
   @override
   String get desktopAccountInfoThreshold => 'Ambang batas';
 
   @override
-  String get desktopAccountInfoThresholdSubtitle => 'Tanda tangan yang dibutuhkan proposal sebelum dapat dijalankan';
+  String get desktopAccountInfoThresholdSubtitle =>
+      'Tanda tangan yang dibutuhkan proposal sebelum dapat dijalankan';
 
   @override
   String desktopAccountInfoPhraseSubtitle(String wallet) {
@@ -3018,17 +3175,24 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopAccountInfoDisconnectAccount => 'Putuskan Akun';
 
   @override
-  String desktopAccountInfoDisconnectAccountSubtitle(String name, String wallet) {
+  String desktopAccountInfoDisconnectAccountSubtitle(
+    String name,
+    String wallet,
+  ) {
     return 'Berhenti menampilkan $name di aplikasi ini; $wallet tetap menyimpan frasa pemulihannya';
   }
 
   @override
-  String desktopAccountInfoDisconnectWalletSubtitle(String name, String wallet) {
+  String desktopAccountInfoDisconnectWalletSubtitle(
+    String name,
+    String wallet,
+  ) {
     return '$name adalah akun terakhir di $wallet, jadi dompet itu ikut dihapus';
   }
 
   @override
-  String get desktopAccountInfoDisconnectHardware => 'Putuskan Akun Perangkat Keras';
+  String get desktopAccountInfoDisconnectHardware =>
+      'Putuskan Akun Perangkat Keras';
 
   @override
   String desktopAccountInfoDisconnectHardwareSubtitle(String name) {
@@ -3065,7 +3229,8 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopDisconnectHardwareEyebrow => 'Putuskan akun perangkat keras';
+  String get desktopDisconnectHardwareEyebrow =>
+      'Putuskan akun perangkat keras';
 
   @override
   String get desktopDisconnectHardwareLine2 =>
@@ -3080,7 +3245,8 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopDisconnectMultisigLine2 => 'Anda dapat menambahkannya lagi nanti';
+  String get desktopDisconnectMultisigLine2 =>
+      'Anda dapat menambahkannya lagi nanti';
 
   @override
   String desktopDisconnectWalletHeadline(String wallet) {
@@ -3151,7 +3317,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String desktopNotificationSwapBody(String amount, String foreignAmount, String network) {
+  String desktopNotificationSwapBody(
+    String amount,
+    String foreignAmount,
+    String network,
+  ) {
     return '$amount untuk $foreignAmount di $network';
   }
 
@@ -3166,10 +3336,14 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopNotificationSendNotConfirmedTitle => 'Pengiriman belum terkonfirmasi';
+  String get desktopNotificationSendNotConfirmedTitle =>
+      'Pengiriman belum terkonfirmasi';
 
   @override
-  String desktopNotificationSendNotConfirmedBody(String amount, String account) {
+  String desktopNotificationSendNotConfirmedBody(
+    String amount,
+    String account,
+  ) {
     return '$amount dari $account tidak terlihat di rantai tepat waktu. Mungkin gagal, atau hanya terlambat.';
   }
 
@@ -3185,7 +3359,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopNotificationProposalCreatedTitle => 'Proposal dibuat';
 
   @override
-  String desktopNotificationProposalCreatedBody(String amount, String multisig) {
+  String desktopNotificationProposalCreatedBody(
+    String amount,
+    String multisig,
+  ) {
     return 'Kirim $amount dari $multisig';
   }
 
@@ -3198,13 +3375,15 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopNotificationProposalReadyTitle => 'Proposal siap dieksekusi';
+  String get desktopNotificationProposalReadyTitle =>
+      'Proposal siap dieksekusi';
 
   @override
   String get desktopNotificationProposalExecutedTitle => 'Proposal dieksekusi';
 
   @override
-  String get desktopNotificationProposalFailedTitle => 'Eksekusi proposal gagal';
+  String get desktopNotificationProposalFailedTitle =>
+      'Eksekusi proposal gagal';
 
   @override
   String get desktopNotificationProposalCancelledTitle => 'Proposal dibatalkan';
@@ -3218,16 +3397,24 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopNotificationProposalNotConfirmedTitle => 'Proposal belum terkonfirmasi';
+  String get desktopNotificationProposalNotConfirmedTitle =>
+      'Proposal belum terkonfirmasi';
 
   @override
-  String desktopNotificationProposalNotConfirmedBody(String amount, String multisig) {
+  String desktopNotificationProposalNotConfirmedBody(
+    String amount,
+    String multisig,
+  ) {
     return 'Proposal untuk mengirim $amount dari $multisig tidak terlihat di rantai tepat waktu.';
   }
 
   @override
   String desktopWalletAccountCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count akun');
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count akun',
+    );
     return '$_temp0';
   }
 
@@ -3304,7 +3491,8 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopCreateMultisigDeclined => 'Membuat multisig ini memerlukan persetujuan Anda';
+  String get desktopCreateMultisigDeclined =>
+      'Membuat multisig ini memerlukan persetujuan Anda';
 
   @override
   String desktopCreateMultisigFailed(String error) {
@@ -3330,13 +3518,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopColdWalletNotAddress => 'Kode QR itu bukan alamat akun.';
 
   @override
-  String get desktopColdWalletAlreadyAdded => 'Akun itu sudah ada di aplikasi ini.';
+  String get desktopColdWalletAlreadyAdded =>
+      'Akun itu sudah ada di aplikasi ini.';
 
   @override
   String get desktopColdWalletConfirmTitle => 'Konfirmasi Alamat';
 
   @override
-  String get desktopColdWalletConfirmBody => 'Pastikan ini sama dengan alamat di cold wallet Anda.';
+  String get desktopColdWalletConfirmBody =>
+      'Pastikan ini sama dengan alamat di cold wallet Anda.';
 
   @override
   String get desktopColdWalletScanAgain => 'Pindai Lagi';
@@ -3345,25 +3535,30 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopColdWalletConnect => 'Hubungkan';
 
   @override
-  String get desktopColdWalletSaveFailed => 'Tidak dapat menghubungkan cold wallet ini';
+  String get desktopColdWalletSaveFailed =>
+      'Tidak dapat menghubungkan cold wallet ini';
 
   @override
   String get desktopCameraNoneTitle => 'Kamera tidak ditemukan';
 
   @override
-  String get desktopCameraNoneBody => 'Hubungkan kamera ke komputer ini, lalu coba lagi.';
+  String get desktopCameraNoneBody =>
+      'Hubungkan kamera ke komputer ini, lalu coba lagi.';
 
   @override
   String get desktopCameraPermissionTitle => 'Akses kamera nonaktif';
 
   @override
-  String get desktopCameraPermissionMac => 'Izinkan Quantus Wallet di Privasi & Keamanan, Kamera.';
+  String get desktopCameraPermissionMac =>
+      'Izinkan Quantus Wallet di Privasi & Keamanan, Kamera.';
 
   @override
-  String get desktopCameraPermissionWindows => 'Izinkan akses kamera di Privasi & keamanan, Kamera.';
+  String get desktopCameraPermissionWindows =>
+      'Izinkan akses kamera di Privasi & keamanan, Kamera.';
 
   @override
-  String get desktopCameraPermissionLinux => 'Pastikan pengguna Anda diizinkan memakai kamera.';
+  String get desktopCameraPermissionLinux =>
+      'Pastikan pengguna Anda diizinkan memakai kamera.';
 
   @override
   String get desktopCameraOpenSettings => 'Buka Pengaturan Sistem';
@@ -3372,31 +3567,37 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopCameraBusyTitle => 'Kamera sedang digunakan';
 
   @override
-  String get desktopCameraBusyBody => 'Tutup aplikasi lain yang memakainya, lalu coba lagi.';
+  String get desktopCameraBusyBody =>
+      'Tutup aplikasi lain yang memakainya, lalu coba lagi.';
 
   @override
-  String get desktopCameraUnsupportedTitle => 'Kamera ini tidak dapat digunakan';
+  String get desktopCameraUnsupportedTitle =>
+      'Kamera ini tidak dapat digunakan';
 
   @override
-  String get desktopCameraUnsupportedBody => 'Kamera ini tidak menyediakan format gambar yang dapat dibaca aplikasi.';
+  String get desktopCameraUnsupportedBody =>
+      'Kamera ini tidak menyediakan format gambar yang dapat dibaca aplikasi.';
 
   @override
   String get desktopCameraMediaTitle => 'Dukungan kamera tidak tersedia';
 
   @override
-  String get desktopCameraMediaBody => 'Pasang Media Feature Pack untuk Windows, lalu coba lagi.';
+  String get desktopCameraMediaBody =>
+      'Pasang Media Feature Pack untuk Windows, lalu coba lagi.';
 
   @override
   String get desktopCameraStoppedTitle => 'Kamera berhenti';
 
   @override
-  String get desktopCameraStoppedBody => 'Pastikan kamera terhubung, lalu coba lagi.';
+  String get desktopCameraStoppedBody =>
+      'Pastikan kamera terhubung, lalu coba lagi.';
 
   @override
   String get desktopCameraFailedTitle => 'Tidak dapat menggunakan kamera';
 
   @override
-  String get desktopCameraFailedBody => 'Terjadi masalah pada kamera. Coba lagi.';
+  String get desktopCameraFailedBody =>
+      'Terjadi masalah pada kamera. Coba lagi.';
 
   @override
   String get settingsHelpDiscord => 'Discord';
@@ -3409,7 +3610,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Tim dukungan tidak akan pernah mengirim DM lebih dulu atau meminta recovery phrase Anda.';
 
   @override
-  String desktopNotificationEncryptedSendFailedBody(String amount, String account) {
+  String desktopNotificationEncryptedSendFailedBody(
+    String amount,
+    String account,
+  ) {
     return '$amount dari $account tidak selesai terkirim. Sebagian mungkin sudah terkirim.';
   }
 
@@ -3499,13 +3703,15 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopNotificationNotAllowed => 'Tidak diizinkan di Pengaturan Sistem';
+  String get desktopNotificationNotAllowed =>
+      'Tidak diizinkan di Pengaturan Sistem';
 
   @override
   String get desktopNotificationOpenSystemSettings => 'Buka Pengaturan Sistem';
 
   @override
-  String get desktopNotificationOpenSystemSettingsFailed => 'Tidak dapat membuka Pengaturan Sistem';
+  String get desktopNotificationOpenSystemSettingsFailed =>
+      'Tidak dapat membuka Pengaturan Sistem';
 
   @override
   String desktopNotificationUnavailable(String reason) {
@@ -3533,7 +3739,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String desktopStatusItemSwapFor(String amount, String foreignAmount, String network) {
+  String desktopStatusItemSwapFor(
+    String amount,
+    String foreignAmount,
+    String network,
+  ) {
     return '$amount untuk $foreignAmount di $network';
   }
 
@@ -3560,10 +3770,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopKeystoneOnColdWallet => 'Di cold wallet Anda';
 
   @override
-  String get desktopKeystoneShowStepScan => 'Buka cold wallet Anda dan pilih Pindai.';
+  String get desktopKeystoneShowStepScan =>
+      'Buka cold wallet Anda dan pilih Pindai.';
 
   @override
-  String get desktopKeystoneShowStepHold => 'Arahkan ke kode QR ini sampai transaksinya muncul.';
+  String get desktopKeystoneShowStepHold =>
+      'Arahkan ke kode QR ini sampai transaksinya muncul.';
 
   @override
   String get desktopKeystoneShowStepContinue => 'Lalu lanjutkan di sini.';
@@ -3572,19 +3784,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopKeystoneCheckTitle => 'Periksa layar cold wallet Anda';
 
   @override
-  String get desktopKeystoneCheckBody => 'Setujui di sana hanya jika layarnya menampilkan persis ini.';
+  String get desktopKeystoneCheckBody =>
+      'Setujui di sana hanya jika layarnya menampilkan persis ini.';
 
   @override
   String get desktopKeystoneThen => 'Lalu';
 
   @override
-  String get desktopKeystoneScanStepHold => 'Arahkan kode QR tanda tangannya ke kamera komputer ini.';
+  String get desktopKeystoneScanStepHold =>
+      'Arahkan kode QR tanda tangannya ke kamera komputer ini.';
 
   @override
-  String get desktopKeystoneScanStepKeep => 'Tahan di sana sampai semua bagian diterima.';
+  String get desktopKeystoneScanStepKeep =>
+      'Tahan di sana sampai semua bagian diterima.';
 
   @override
-  String get desktopKeystoneRejectStep2Title => 'Jangan coba lagi dari komputer ini.';
+  String get desktopKeystoneRejectStep2Title =>
+      'Jangan coba lagi dari komputer ini.';
 
   @override
   String get desktopKeystoneRejectStep3Body =>
@@ -3657,7 +3873,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopMenuShowBalances => 'Tampilkan Saldo';
 
   @override
-  String get desktopShortcutsToggleBalances => 'Tampilkan atau Sembunyikan Saldo';
+  String get desktopShortcutsToggleBalances =>
+      'Tampilkan atau Sembunyikan Saldo';
 
   @override
   String get desktopAmountHidden => 'Disembunyikan';
@@ -3735,10 +3952,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopNetworkIndexerUrl => 'URL Indexer';
 
   @override
-  String get desktopNetworkRpcUrlInvalid => 'Masukkan URL RPC, diawali http:// atau https://';
+  String get desktopNetworkRpcUrlInvalid =>
+      'Masukkan URL RPC, diawali http:// atau https://';
 
   @override
-  String get desktopNetworkIndexerUrlInvalid => 'Masukkan URL indexer, diawali http:// atau https://';
+  String get desktopNetworkIndexerUrlInvalid =>
+      'Masukkan URL indexer, diawali http:// atau https://';
 
   @override
   String desktopNetworkCheckNoAnswer(String host) {
@@ -3760,7 +3979,8 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopNetworkChecking => 'memeriksa…';
 
   @override
-  String get desktopNetworkBusy => 'Masih ada proses yang berjalan. Buka ulang setelah selesai.';
+  String get desktopNetworkBusy =>
+      'Masih ada proses yang berjalan. Buka ulang setelah selesai.';
 
   @override
   String desktopNetworkSaveFailed(String error) {
