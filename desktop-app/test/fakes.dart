@@ -942,6 +942,11 @@ class FakeSendChain {
   /// The proposals the chain stores, by id, as a check of one reads them.
   final proposalsById = <int, MultisigProposal>{};
 
+  /// When set, a read of one proposal by its id waits for it; and fails with
+  /// [proposalByIdError], when that is set.
+  Completer<void>? holdProposalById;
+  Object? proposalByIdError;
+
   /// Executions the indexer has, by the hash they were sent in.
   final indexedExecutions = <String, MultisigProposalExecutedEvent>{};
 
@@ -1176,7 +1181,11 @@ class _FakeMultisigService extends Fake implements MultisigService {
   DateTime blockToTime(int targetBlock, int currentBlock) => chain.blockTime;
 
   @override
-  Future<MultisigProposal?> getProposal(MultisigAccount msig, int id) async => chain.proposalsById[id];
+  Future<MultisigProposal?> getProposal(MultisigAccount msig, int id) async {
+    await chain.holdProposalById?.future;
+    if (chain.proposalByIdError case final error?) throw error;
+    return chain.proposalsById[id];
+  }
 
   @override
   Future<List<MultisigProposal>> getOpenProposals(MultisigAccount msig) async {

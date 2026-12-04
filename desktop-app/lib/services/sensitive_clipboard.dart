@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -12,8 +11,9 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 /// the clipboard managers that honour nspasteboard.org's markers, and for
 /// this Mac only, so Universal Clipboard does not carry
 /// it to other devices; on Windows with the formats that keep it out of
-/// clipboard history and cloud sync. These are requests, not guarantees: a
-/// clipboard manager may ignore them.
+/// clipboard history and cloud sync; on Linux with the password hint that
+/// KDE's clipboard history and some other clipboard managers honour. These are
+/// requests, not guarantees: a clipboard manager may ignore them.
 ///
 /// [lifetime] after the last copy the native side clears the clipboard, and
 /// it does so again when the app quits, but only if the clipboard still
@@ -37,9 +37,6 @@ class SensitiveClipboard {
   bool _isDisposed = false;
 
   Future<void> copy(String text) async {
-    if (defaultTargetPlatform == TargetPlatform.linux) {
-      throw UnsupportedError('The app cannot keep a copy out of clipboard history on Linux yet.');
-    }
     await channel.invokeMethod<void>('copy', {'text': text});
     _clear?.cancel();
     _clear = Timer(lifetime, () => unawaited(_clearCopy()));
