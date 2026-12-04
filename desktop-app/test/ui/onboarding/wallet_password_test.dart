@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/services/app_exit.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/choose_password_page.dart';
@@ -326,6 +327,95 @@ void main() {
       expect(find.byType(ChoosePasswordPage), findsOneWidget);
       expect(find.text('Exception: the keyring is locked'), findsOneWidget);
       expect(_isEnabled(tester, 'Import Wallet'), isTrue);
+    });
+
+    /// Imports [_twelveWords] with [password], failing after the wallet is
+    /// saved: the last step of the import throws.
+    Future<FakeWalletDevice> failAfterSaving(WidgetTester tester, String password) async {
+      final device = await toImport(tester);
+      await typePhrase(tester, _twelveWords);
+      await _tap(tester, _button('Continue'));
+      device.storage.mainnetMigrationError = Exception('the settings are read-only');
+      await _choose(tester, password);
+      await _tap(tester, _button('Import Wallet'));
+      return device;
+    }
+
+    testOnLinux('an import that fails after the wallet is saved says why, keeps the password, and offers no way '
+        'back', (tester) async {
+      final device = await failAfterSaving(tester, 'correct horse');
+
+      expect(find.byType(ChoosePasswordPage), findsOneWidget);
+      expect(find.text('Exception: the settings are read-only'), findsOneWidget);
+      expect(device.storage.accounts.map((a) => a.walletIndex).toSet(), {0}, reason: 'the wallet is saved');
+
+      await _tap(tester, find.byTooltip('Back'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChoosePasswordPage), findsOneWidget, reason: 'Back would forget the key of a saved wallet');
+      expect(await device.walletPassword.verify('correct horse'), isTrue);
+      expect(await device.storage.getMnemonic(0), _twelveWords);
+    });
+
+    testOnLinux('after an import fails with the wallet saved, Import Wallet with the same password opens that '
+        'wallet, under the same key, and saves no other', (tester) async {
+      final device = await failAfterSaving(tester, 'correct horse');
+      final sealed = device.storage.mnemonics[0];
+      device.storage.mainnetMigrationError = null;
+
+      await _tap(tester, _button('Import Wallet'));
+
+      expect(_inSidebar('Account 1'), findsOneWidget);
+      expect(device.storage.mnemonics.keys, [0]);
+      expect(device.storage.mnemonics[0], sealed, reason: 'the saved phrase is not sealed again');
+      expect(await device.walletPassword.verify('correct horse'), isTrue);
+      expect(await device.storage.getMnemonic(0), _twelveWords);
+    });
+
+    testOnLinux('after an import fails with the wallet saved, another password is refused and the key kept', (
+      tester,
+    ) async {
+      final device = await failAfterSaving(tester, 'correct horse');
+      device.storage.mainnetMigrationError = null;
+
+      await _choose(tester, 'battery staple');
+      await _tap(tester, _button('Import Wallet'));
+
+      expect(find.byType(ChoosePasswordPage), findsOneWidget);
+      expect(find.text(_wrong), findsOneWidget);
+      expect(await device.walletPassword.verify('correct horse'), isTrue);
+      expect(await device.storage.getMnemonic(0), _twelveWords);
+    });
+
+    testOnLinux('an import that fails before saving lets another password be chosen on the retry', (tester) async {
+      final device = await toImport(tester);
+      await typePhrase(tester, _twelveWords);
+      await _tap(tester, _button('Continue'));
+      device.storage.mnemonicWriteError = Exception('the keyring is locked');
+      await _choose(tester, 'correct horse');
+      await _tap(tester, _button('Import Wallet'));
+      device.storage.mnemonicWriteError = null;
+
+      await _choose(tester, 'battery staple');
+      await _tap(tester, _button('Import Wallet'));
+
+      expect(_inSidebar('Account 1'), findsOneWidget);
+      expect(await device.walletPassword.verify('battery staple'), isTrue);
+      expect(await device.storage.getMnemonic(0), _twelveWords);
+    });
+
+    testOnLinux('after an import fails before saving, Back returns to the phrase', (tester) async {
+      final device = await toImport(tester);
+      await typePhrase(tester, _twelveWords);
+      await _tap(tester, _button('Continue'));
+      device.storage.mnemonicWriteError = Exception('the keyring is locked');
+      await _choose(tester, 'correct horse');
+      await _tap(tester, _button('Import Wallet'));
+
+      await _tap(tester, find.byTooltip('Back'));
+
+      expect(find.byType(ImportWalletPage), findsOneWidget);
     });
   });
 

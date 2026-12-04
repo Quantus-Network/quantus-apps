@@ -34,7 +34,9 @@ class ChoosePasswordPage extends ConsumerStatefulWidget {
   final bool isBusy;
   final String? error;
   final ValueChanged<String> onChosen;
-  final VoidCallback onBack;
+
+  /// Leaves the page; null offers no way back.
+  final VoidCallback? onBack;
 
   static const passwordKey = Key('choose-password-field');
   static const repeatKey = Key('choose-password-repeat');

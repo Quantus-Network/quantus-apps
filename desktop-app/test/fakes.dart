@@ -403,8 +403,14 @@ class FakeWalletStorage extends FakeSettingsService {
     }
   }
 
+  /// When set, recording the mainnet migration as done fails with this: the
+  /// last step of an import, after the wallet is saved.
+  Object? mainnetMigrationError;
+
   @override
-  Future<void> setMainnetMigrationDone() async {}
+  Future<void> setMainnetMigrationDone() async {
+    if (mainnetMigrationError case final error?) throw error;
+  }
 
   @override
   void setReferralCheckCompleted() {}

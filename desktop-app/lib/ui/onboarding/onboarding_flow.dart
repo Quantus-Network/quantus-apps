@@ -12,6 +12,7 @@ import 'package:quantus_desktop_wallet/ui/onboarding/wallet_created_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/wallet_creation_service.dart';
 
 enum _Step { welcome, importWallet, choosePassword, walletCreated }
@@ -21,7 +22,9 @@ enum _Step { welcome, importWallet, choosePassword, walletCreated }
 ///
 /// On Linux the wallet password that seals the recovery phrase (finding 67)
 /// is chosen before anything is saved: after Create New Wallet, and after
-/// the phrase to import, which [checkPhrase] checks first.
+/// the phrase to import, which [checkPhrase] checks first. Once a wallet is
+/// saved under it, the password stays, even when what follows the save
+/// fails: trying again then asks for the same password and opens the wallet.
 ///
 /// [createWallet] and [importWallet] do the work; [onFinished] is called once
 /// the wallet is there and the user is done here.
@@ -60,6 +63,11 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
 
   bool _isSealing = false;
   String? _sealError;
+
+  /// Whether a wallet was saved under the chosen password though creating or
+  /// importing it failed after: the password then seals that wallet's
+  /// phrase, so it is neither chosen again nor forgotten here.
+  bool _walletSaved = false;
 
   bool get _needsWalletPassword => defaultTargetPlatform == TargetPlatform.linux;
 
@@ -114,7 +122,17 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
     });
 
     try {
-      await ref.read(walletPasswordSealProvider).choose(password);
+      final seal = ref.read(walletPasswordSealProvider);
+      if (!_walletSaved) {
+        await seal.choose(password);
+      } else if (!await seal.verify(password)) {
+        if (mounted) setState(() => _sealError = l10n.desktopWalletPasswordWrong);
+        return;
+      } else if (await ref.read(settingsServiceProvider).getHasWallet()) {
+        // The wallet is there: what failed after saving it is not tried again.
+        if (mounted) widget.onFinished();
+        return;
+      }
       if (phrase == null) {
         final account = await widget.createWallet();
         if (!mounted) return;
@@ -130,9 +148,27 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
       if (mounted) setState(() => _sealError = e.message);
     } catch (e) {
       quantusPrint('Wallet ${phrase == null ? 'creation' : 'import'} failed: $e');
-      if (mounted) setState(() => _sealError = phrase == null ? l10n.createWalletRecoveryPhraseSaveError('$e') : '$e');
+      final saved = _walletSaved || await _isWalletSaved();
+      if (mounted) {
+        setState(() {
+          _walletSaved = saved;
+          _sealError = phrase == null ? l10n.createWalletRecoveryPhraseSaveError('$e') : '$e';
+        });
+      }
     } finally {
       if (mounted) setState(() => _isSealing = false);
+    }
+  }
+
+  /// Whether a wallet is saved now, after creating or importing one failed;
+  /// true when that cannot be told, so a key that may seal a saved phrase is
+  /// kept.
+  Future<bool> _isWalletSaved() async {
+    try {
+      return await ref.read(settingsServiceProvider).getHasWallet();
+    } catch (e) {
+      quantusPrint('Could not tell whether the wallet was saved: $e');
+      return true;
     }
   }
 
@@ -172,7 +208,8 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
         isBusy: _isSealing,
         error: _sealError,
         onChosen: (password) => unawaited(_sealWith(password)),
-        onBack: _leavePassword,
+        // A saved wallet's password stays: there is no way back to choose another.
+        onBack: _walletSaved ? null : _leavePassword,
       ),
       _Step.walletCreated => WalletCreatedPage(account: _created!, onGoToWallet: widget.onFinished),
     };
