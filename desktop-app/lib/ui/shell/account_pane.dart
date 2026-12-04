@@ -135,14 +135,23 @@ class _AccountPaneState extends ConsumerState<AccountPane> {
   }
 
   Widget _content(DisplayAccount active) {
-    // What was open and is no longer in the lists stays closed.
+    // What was open and is no longer in the lists stays closed. A proposal
+    // opened while it was being proposed is, once the network has created
+    // it, opened as that proposal: what then becomes of it is answered for as
+    // for any proposal, even while the lists do not have it.
     ref.listen(openedActivityViewProvider, (_, opened) {
-      if (opened != null) return;
-      // After the frame: the providers that found it gone are still being
-      // rebuilt in this one.
+      if (opened != null && (opened is! OpenedProposal || ref.read(openedActivityProvider) is OpenedProposal)) return;
+      // After the frame: the providers that found it gone, or found it
+      // created, are still being rebuilt in this one.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (ref.read(openedActivityViewProvider) == null) ref.read(openedActivityProvider.notifier).close();
+        final now = ref.read(openedActivityViewProvider);
+        final notifier = ref.read(openedActivityProvider.notifier);
+        if (now == null) {
+          notifier.close();
+        } else if (now is OpenedProposal && ref.read(openedActivityProvider) is! OpenedProposal) {
+          notifier.open(now);
+        }
       });
     });
     final account = active.account;
