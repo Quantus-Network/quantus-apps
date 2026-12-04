@@ -31,6 +31,9 @@ dependencies:
   crypto: ^3.0.7
   http: ^1.6.0
   uuid: ^4.6.0
+  # Seals the recovery phrase on Windows with a key from Windows Hello
+  # (AES-GCM, HKDF). The same constraint as the cold wallet's.
+  cryptography: ^2.7.0
   # Token logos come as SVG as often as not.
   flutter_svg: ^2.3.0
 

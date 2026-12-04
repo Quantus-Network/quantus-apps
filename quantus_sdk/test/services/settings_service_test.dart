@@ -1351,4 +1351,132 @@ void main() {
       expect(await storedKeys(), isEmpty);
     });
   });
+
+  group('a recovery phrase seal', () {
+    const phrase = 'abandon ability able about above absent absorb abstract absurd abuse access accident';
+
+    late SettingsService settings;
+    late TestFlutterSecureStoragePlatform storage;
+    late _RecordingSeal seal;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      storage = TestFlutterSecureStoragePlatform({});
+      FlutterSecureStoragePlatform.instance = storage;
+      seal = _RecordingSeal(storage);
+      settings = SettingsService();
+      await settings.initialize();
+      settings.usePhraseSeal(seal);
+    });
+
+    tearDown(() => SettingsService().usePhraseSeal(null));
+
+    test('with a seal, the phrase reaches secure storage only in sealed form', () async {
+      await settings.setMnemonic(phrase, 0);
+
+      expect(storage.data.values, isNotEmpty);
+      for (final stored in storage.data.values) {
+        for (final word in phrase.split(' ')) {
+          expect(stored, isNot(contains(word)));
+        }
+      }
+      expect(seal.sealed, [phrase]);
+    });
+
+    test('reading gives back the unsealed phrase', () async {
+      await settings.setMnemonic(phrase, 0);
+
+      expect(await settings.getMnemonic(0), phrase);
+      expect(seal.opened, hasLength(1));
+    });
+
+    test('reading a wallet with no stored phrase returns null without asking the seal', () async {
+      expect(await settings.getMnemonic(0), isNull);
+      expect(await settings.getMnemonic(3), isNull);
+      expect(seal.opened, isEmpty);
+    });
+
+    test('an error from the seal reaches the caller unchanged', () async {
+      await settings.setMnemonic(phrase, 0);
+      final refusal = StateError('the seal refused');
+      seal.openFailure = refusal;
+
+      await expectLater(settings.getMnemonic(0), throwsA(same(refusal)));
+    });
+
+    test('a reset asks the seal to forget its key before clearing storage', () async {
+      await settings.saveAccounts([const Account(walletIndex: 0, index: 0, name: 'Main', accountId: 'id_main')]);
+      await settings.setMnemonic(phrase, 0);
+
+      await settings.clearAll();
+
+      expect(seal.forgotten, 1);
+      expect(seal.storedWhenForgetting, isNotEmpty, reason: 'the key went before the sealed phrases did');
+      expect(storage.data, isEmpty);
+      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+    });
+
+    test('a reset whose seal cannot forget clears nothing, and its error shows', () async {
+      await settings.saveAccounts([const Account(walletIndex: 0, index: 0, name: 'Main', accountId: 'id_main')]);
+      await settings.setMnemonic(phrase, 0);
+      final refusal = StateError('the key could not be deleted');
+      seal.forgetFailure = refusal;
+
+      await expectLater(settings.clearAll(), throwsA(same(refusal)));
+
+      expect(storage.data, isNotEmpty);
+      expect((await settings.getAccounts()).map((a) => a.accountId), ['id_main']);
+      expect(await settings.getMnemonic(0), phrase);
+    });
+
+    test('without a seal the phrase is stored as it is', () async {
+      settings.usePhraseSeal(null);
+
+      await settings.setMnemonic(phrase, 0);
+
+      expect(storage.data.values, contains(phrase));
+      expect(await settings.getMnemonic(0), phrase);
+      expect(seal.sealed, isEmpty);
+    });
+  });
+}
+
+/// A seal that keeps the phrase in base64 behind a mark, and records what it
+/// was asked. [openFailure] and [forgetFailure] make those calls throw.
+class _RecordingSeal implements RecoveryPhraseSeal {
+  _RecordingSeal(this._storage);
+
+  final TestFlutterSecureStoragePlatform _storage;
+
+  static const _mark = 'sealed:';
+
+  final sealed = <String>[];
+  final opened = <String>[];
+  int forgotten = 0;
+
+  /// What secure storage held when [forget] was called.
+  Map<String, String> storedWhenForgetting = {};
+
+  Object? openFailure;
+  Object? forgetFailure;
+
+  @override
+  Future<String> seal(String phrase) async {
+    sealed.add(phrase);
+    return '$_mark${base64.encode(utf8.encode(phrase))}';
+  }
+
+  @override
+  Future<String> open(String stored) async {
+    opened.add(stored);
+    if (openFailure case final failure?) throw failure;
+    return utf8.decode(base64.decode(stored.substring(_mark.length)));
+  }
+
+  @override
+  Future<void> forget() async {
+    storedWhenForgetting = Map.of(_storage.data);
+    if (forgetFailure case final failure?) throw failure;
+    forgotten++;
+  }
 }
