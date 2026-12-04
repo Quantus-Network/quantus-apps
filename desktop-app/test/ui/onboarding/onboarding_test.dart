@@ -12,7 +12,6 @@ import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/window_drag_area.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart';
-import 'package:quantus_desktop_wallet/ui/onboarding/wallet_created_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
@@ -86,20 +85,6 @@ void _clipboardHolds(WidgetTester tester, String? text) {
     return null;
   });
   addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
-}
-
-/// How visible the Wallet Created page's terminal line [index] is.
-double _lineOpacity(WidgetTester tester, int index) =>
-    tester.widget<Opacity>(find.byKey(WalletCreatedPage.lineKey(index))).opacity;
-
-/// Creates a wallet from Welcome and pumps until Wallet Created is up,
-/// without waiting for anything to settle.
-Future<void> _createWallet(WidgetTester tester) async {
-  await tester.tap(_button('Create New Wallet'));
-  for (var i = 0; i < 10 && find.byType(WalletCreatedPage).evaluate().isEmpty; i++) {
-    await tester.pump();
-  }
-  expect(find.byType(WalletCreatedPage), findsOneWidget);
 }
 
 void main() {
@@ -626,10 +611,10 @@ void main() {
       generated.complete(_twelveWords);
       await tester.pumpAndSettle();
 
-      expect(find.byType(WalletCreatedPage), findsOneWidget);
+      expect(_selectedRow('Account 1'), findsOneWidget);
     });
 
-    testOnMac('a created wallet is announced with its two accounts, and Go to Wallet opens it', (tester) async {
+    testOnMac('a created wallet opens at once, on its account, with its Encrypted account listed', (tester) async {
       final device = FakeWalletDevice();
       await pumpShell(tester, overrides: device.overrides);
 
@@ -637,15 +622,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(device.storage.mnemonics, {0: 'created wallet recovery phrase'});
-      expect(find.bySemanticsLabel('Wallet Created [OK]'), findsOneWidget);
-      expect(find.bySemanticsLabel('Account 1 [OK]'), findsOneWidget);
-      expect(find.bySemanticsLabel('Encrypted Account [OK]'), findsOneWidget);
-      expect(find.byType(Sidebar), findsNothing);
-
-      await tester.tap(_button('Go to Wallet'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(WalletCreatedPage), findsNothing);
+      expect(find.byType(WelcomePage), findsNothing);
+      expect(_button('Go to Wallet'), findsNothing);
       expect(_selectedRow('Account 1'), findsOneWidget);
       expect(_inSidebar('Account 1'), findsOneWidget);
       expect(_inSidebar('Encrypted Account'), findsOneWidget);
@@ -668,7 +646,7 @@ void main() {
       await tester.tap(_button('Create New Wallet'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(WalletCreatedPage), findsOneWidget);
+      expect(_selectedRow('Account 1'), findsOneWidget);
     });
 
     group('on a Windows PC without Windows Hello', () {
@@ -807,7 +785,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Windows Hello was cancelled, so the wallet was not saved.'), findsOneWidget);
-        expect(find.byType(WalletCreatedPage), findsNothing);
+        expect(find.byType(WelcomePage), findsOneWidget);
         expect(device.storage.mnemonics, isEmpty);
         expect(device.storage.accounts, isEmpty);
         expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
@@ -1078,80 +1056,13 @@ void main() {
       expect(device.storage.mnemonics, isEmpty);
       expect(device.storage.accounts, isEmpty);
     });
-  });
 
-  group('Wallet Created', () {
-    testOnMac('names each account in a line, and says what each kind of account is for', (tester) async {
-      await pumpShell(tester, overrides: FakeWalletDevice().overrides);
-      await _createWallet(tester);
-
-      expect(find.textContaining('> WALLET CREATED'), findsOneWidget);
-      expect(find.textContaining('> ACCOUNT 1'), findsOneWidget);
-      expect(find.textContaining('> ENCRYPTED ACCOUNT'), findsOneWidget);
-      expect(find.text('[OK]'), findsNWidgets(3));
-      expect(find.text('Your wallet is ready.'), findsOneWidget);
-      expect(
-        find.text(
-          'Account 1 is transparent: fast, and visible on chain. '
-          'The Encrypted Account is for private transactions, and slower.',
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testOnMac('the logo sits in the top strip, clear of the traffic lights', (tester) async {
-      await pumpShell(tester, overrides: FakeWalletDevice().overrides);
-      await _createWallet(tester);
-
-      final logo = tester.getRect(find.image(const AssetImage('assets/quantus_orange_logo.png')));
-      expect(logo.left, greaterThanOrEqualTo(trafficLightsInset));
-      expect(logo.center.dy, moreOrLessEquals(shellHeaderHeight / 2));
-    });
-
-    testOnMac('the lines appear one by one, all of them within 400 ms', (tester) async {
-      await pumpShell(tester, overrides: FakeWalletDevice().overrides, settle: false, reduceMotion: false);
-      await _createWallet(tester);
-
-      expect([for (var i = 0; i < 3; i++) _lineOpacity(tester, i)], [1, 0, 0]);
-
-      await tester.pump(const Duration(milliseconds: 130));
-      expect([for (var i = 0; i < 3; i++) _lineOpacity(tester, i)], [1, 1, 0]);
-
-      await tester.pump(const Duration(milliseconds: 270));
-      expect([for (var i = 0; i < 3; i++) _lineOpacity(tester, i)], [1, 1, 1]);
-    });
-
-    testOnMac('Go to Wallet works before the lines have appeared', (tester) async {
-      await pumpShell(tester, overrides: FakeWalletDevice().overrides, settle: false, reduceMotion: false);
-      await _createWallet(tester);
-      expect(_lineOpacity(tester, 2), 0);
-
-      await tester.tap(_button('Go to Wallet'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(WalletCreatedPage), findsNothing);
-      expect(_selectedRow('Account 1'), findsOneWidget);
-    });
-
-    testOnMac('with reduced motion every line is there at once', (tester) async {
-      await pumpShell(tester, overrides: FakeWalletDevice().overrides);
-      await _createWallet(tester);
-
-      expect([for (var i = 0; i < 3; i++) _lineOpacity(tester, i)], [1, 1, 1]);
-    });
-
-    test('the Import Wallet and Wallet Created text is translated to Indonesian', () {
+    test('the Import Wallet text is translated to Indonesian', () {
       final l10n = lookupAppLocalizations(const Locale('id'));
 
       expect(l10n.desktopImportHeadline, 'Pulihkan dompet Anda.');
       expect(l10n.desktopImportPaste, 'Tempel');
       expect(l10n.desktopImportWordCount(12), '12 kata');
-      expect(l10n.desktopWalletReadyHeadline, 'Dompet Anda siap.');
-      expect(
-        l10n.desktopWalletReadyBody('Akun 1', 'Akun Terenkripsi'),
-        'Akun 1 bersifat transparan: cepat, dan terlihat di chain. Akun Terenkripsi untuk transaksi privat, '
-        'dan lebih lambat.',
-      );
     });
   });
 
