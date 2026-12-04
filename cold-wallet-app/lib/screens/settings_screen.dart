@@ -7,7 +7,6 @@ import 'package:quantus_cold_wallet/components/reset_wallet_dialog.dart';
 import 'package:quantus_cold_wallet/providers/settings_providers.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/show_secret_phrase_screen.dart';
-import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
