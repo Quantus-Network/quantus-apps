@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/services/remote_notifications_registration.dart';
@@ -76,6 +79,46 @@ void main() {
       await unregisterRemovedAddressesBestEffort(containerOf(bed).read, accounts: [savings, spare], multisigs: [team]);
 
       expect(bed.pushRegistration.unregisteredAddresses, [spare.accountId, team.accountId]);
+      expect(bed.telemetry.errors, ['unregisterRemovedAddresses']);
+    });
+
+    testWidgets('a removal the push service does not answer is given up after 15 s and reported; the next is tried', (
+      tester,
+    ) async {
+      final bed = WalletTestBed()..settings.accounts.add(main);
+      bed.pushRegistration.holdRemovals = Completer<void>();
+      var done = false;
+
+      unawaited(
+        unregisterRemovedAddressesBestEffort(
+          containerOf(bed).read,
+          accounts: [savings, spare],
+        ).then((_) => done = true),
+      );
+      await tester.pump(const Duration(seconds: 14));
+      expect(bed.pushRegistration.unregisteredAddresses, [savings.accountId]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(bed.pushRegistration.unregisteredAddresses, [savings.accountId, spare.accountId]);
+      expect(bed.telemetry.errors, ['unregisterRemovedAddresses']);
+      await tester.pump(const Duration(seconds: 15));
+
+      expect(done, isTrue);
+      expect(bed.telemetry.errors, ['unregisterRemovedAddresses', 'unregisterRemovedAddresses']);
+    });
+
+    test('reads all it needs when called: the reader may be gone before the removals are made', () async {
+      final bed = WalletTestBed()..settings.accounts.add(main);
+      bed.pushRegistration.failingRemovals.add(savings.accountId);
+      final container = containerOf(bed);
+      var gone = false;
+      T read<T>(ProviderListenable<T> provider) =>
+          gone ? throw StateError('the screen that called is gone') : container.read(provider);
+
+      final removal = unregisterRemovedAddressesBestEffort(read, accounts: [savings, spare]);
+      gone = true;
+      await removal;
+
+      expect(bed.pushRegistration.unregisteredAddresses, [spare.accountId]);
       expect(bed.telemetry.errors, ['unregisterRemovedAddresses']);
     });
   });

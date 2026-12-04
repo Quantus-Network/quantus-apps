@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -5,9 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:resonance_network_wallet/v2/components/account_list_row.dart';
 import 'package:resonance_network_wallet/v2/components/multisig_signer_list_tile.dart';
+import 'package:resonance_network_wallet/v2/screens/accounts/account_menu_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/accounts_navigation.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/accounts_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/edit_account_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/accounts/multisig_account_menu_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/multisig_details_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/wallet_name_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -363,6 +367,57 @@ void main() {
       await tapVisible(tester, find.text(l10n.accountMenuDisconnect));
 
       expect(push.calls, ['unregisterAddress(${msig.accountId})']);
+    });
+
+    testWidgets('a disconnected account leaves the menu without waiting for the push service', (tester) async {
+      push.holdRemovals = Completer<void>();
+      await seed([a1, a2]);
+      await pumpAndOpen(tester);
+      await openMenuOf(tester, a2.name);
+      final l10n = l10nOf(tester);
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnectAccount));
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnect));
+
+      expect(push.calls, ['unregisterAddress(${a2.accountId})']);
+      expect(find.byType(AccountMenuScreen), findsNothing);
+      expect(find.text(a2.name), findsNothing);
+      push.holdRemovals!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a disconnected wallet leaves the menu without waiting for the push service', (tester) async {
+      push.holdRemovals = Completer<void>();
+      await seed([a1, second]);
+      await pumpAndOpen(tester);
+      final l10n = l10nOf(tester);
+      await expandWallet(tester, l10n.accountsSheetWallet(2));
+      await openMenuOf(tester, second.name);
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnectAccount));
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnectWalletConfirm));
+      await tapVisible(tester, find.text(l10n.accountMenuDeleteWalletConfirm));
+
+      expect(push.calls, ['unregisterAddress(${second.accountId})']);
+      expect(find.byType(AccountMenuScreen), findsNothing);
+      expect(find.text(second.name), findsNothing);
+      push.holdRemovals!.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a disconnected multisig leaves the menu without waiting for the push service', (tester) async {
+      push.holdRemovals = Completer<void>();
+      final msig = multisig();
+      await seed([a1, a2], multisigs: [msig]);
+      await pumpAndOpen(tester);
+      await openMenuOf(tester, 'Msig');
+      final l10n = l10nOf(tester);
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnectAccount));
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnect));
+
+      expect(push.calls, ['unregisterAddress(${msig.accountId})']);
+      expect(find.byType(MultisigAccountMenuScreen), findsNothing);
+      expect(find.text('Msig'), findsNothing);
+      push.holdRemovals!.complete();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('removing the active account makes a non-encrypted account active', (tester) async {

@@ -325,10 +325,15 @@ class FakePushRegistration implements PushRegistration {
   /// Removing one of these fails.
   final Set<String> failingRemovals = {};
 
+  /// When set, a removal is recorded and then answers only once this
+  /// completes.
+  Completer<void>? holdRemovals;
+
   @override
   Future<void> unregisterAddress(String address) async {
     if (failingRemovals.contains(address)) throw Exception('push backend refused $address');
     unregisteredAddresses.add(address);
+    await holdRemovals?.future;
   }
 
   @override

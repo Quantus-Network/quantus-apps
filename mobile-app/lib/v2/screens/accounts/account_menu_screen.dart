@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -171,7 +173,8 @@ class AccountMenuScreen extends ConsumerWidget {
     final l10n = ref.read(l10nProvider);
     try {
       await AccountsService().removeAccount(account);
-      await unregisterRemovedAddressesBestEffort(ref.read, accounts: [account]);
+      // Not waited for: the push service may be slow to answer, or not answer.
+      unawaited(unregisterRemovedAddressesBestEffort(ref.read, accounts: [account]));
       invalidateAccountProviders(ref);
       // Read again: a hardware wallet goes with its last account, and the
       // next wallet added takes its index.
@@ -189,7 +192,8 @@ class AccountMenuScreen extends ConsumerWidget {
       final accounts = AccountsService();
       final removed = (await accounts.getAccounts()).where((a) => a.walletIndex == walletIndex).toList();
       await accounts.removeWallet(walletIndex);
-      await unregisterRemovedAddressesBestEffort(ref.read, accounts: removed);
+      // Not waited for: the push service may be slow to answer, or not answer.
+      unawaited(unregisterRemovedAddressesBestEffort(ref.read, accounts: removed));
       invalidateAccountProviders(ref);
       walletSettingsProviders(walletIndex).forEach(ref.invalidate);
       if (context.mounted) returnToAccountsScreen(context, ref);
