@@ -19,13 +19,18 @@ List<MethodCall> _recordNativeCalls(WidgetTester tester, {Object? Function(Metho
   return calls;
 }
 
-/// A test run as the macOS app and as the Windows app, the two that copy.
-void _testOnMacAndWindows(String description, WidgetTesterCallback body) {
-  testWidgets(description, body, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+/// A test run as the macOS, Windows and Linux app, which all copy through
+/// their native side.
+void _testOnEachDesktop(String description, WidgetTesterCallback body) {
+  testWidgets(
+    description,
+    body,
+    variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows, TargetPlatform.linux}),
+  );
 }
 
 void main() {
-  _testOnMacAndWindows('copy hands the text to the native side, and nothing else yet', (tester) async {
+  _testOnEachDesktop('copy hands the text to the native side, and nothing else yet', (tester) async {
     final calls = _recordNativeCalls(tester);
     final clipboard = SensitiveClipboard();
     addTearDown(clipboard.dispose);
@@ -38,7 +43,7 @@ void main() {
     clipboard.dispose();
   });
 
-  _testOnMacAndWindows('a failed copy is not hidden, and nothing is cleared later', (tester) async {
+  _testOnEachDesktop('a failed copy is not hidden, and nothing is cleared later', (tester) async {
     final calls = _recordNativeCalls(
       tester,
       answer: (call) => call.method == 'copy' ? PlatformException(code: 'pasteboard') : null,
@@ -52,7 +57,7 @@ void main() {
     expect(calls.map((c) => c.method), ['copy']);
   });
 
-  _testOnMacAndWindows('the copy is cleared three minutes later, not before', (tester) async {
+  _testOnEachDesktop('the copy is cleared three minutes later, not before', (tester) async {
     final calls = _recordNativeCalls(tester);
     final clipboard = SensitiveClipboard();
     addTearDown(clipboard.dispose);
@@ -68,7 +73,7 @@ void main() {
     expect(calls.map((c) => c.method), ['copy', 'clear']);
   });
 
-  _testOnMacAndWindows('a second copy starts the three minutes again, and clears once', (tester) async {
+  _testOnEachDesktop('a second copy starts the three minutes again, and clears once', (tester) async {
     final calls = _recordNativeCalls(tester);
     final clipboard = SensitiveClipboard();
     addTearDown(clipboard.dispose);
@@ -86,7 +91,7 @@ void main() {
     expect(calls.map((c) => c.method), ['copy', 'copy', 'clear']);
   });
 
-  _testOnMacAndWindows('a clear that fails, as when another program has the clipboard open, is tried again until '
+  _testOnEachDesktop('a clear that fails, as when another program has the clipboard open, is tried again until '
       'it succeeds', (tester) async {
     var failures = 2;
     final calls = _recordNativeCalls(
@@ -120,7 +125,7 @@ void main() {
     expect(SensitiveClipboard.retryDelay, const Duration(seconds: 5));
   });
 
-  _testOnMacAndWindows('a new copy while a retry is pending starts the three minutes again, without the retry', (
+  _testOnEachDesktop('a new copy while a retry is pending starts the three minutes again, without the retry', (
     tester,
   ) async {
     var failures = 1;
@@ -143,7 +148,7 @@ void main() {
     expect(calls.map((c) => c.method), ['copy', 'clear', 'copy', 'clear']);
   });
 
-  _testOnMacAndWindows('dispose cancels a pending retry', (tester) async {
+  _testOnEachDesktop('dispose cancels a pending retry', (tester) async {
     final calls = _recordNativeCalls(
       tester,
       answer: (call) => call.method == 'clear' ? PlatformException(code: 'clipboard') : null,
@@ -177,7 +182,7 @@ void main() {
       return (calls, heldClears);
     }
 
-    _testOnMacAndWindows('is not tried again after a newer copy, which keeps its own three minutes', (tester) async {
+    _testOnEachDesktop('is not tried again after a newer copy, which keeps its own three minutes', (tester) async {
       final (calls, heldClears) = recordHeldClears(tester);
       final clipboard = SensitiveClipboard();
       addTearDown(clipboard.dispose);
@@ -196,7 +201,7 @@ void main() {
       heldClears.last.complete();
     });
 
-    _testOnMacAndWindows('is not tried again after dispose', (tester) async {
+    _testOnEachDesktop('is not tried again after dispose', (tester) async {
       final (calls, heldClears) = recordHeldClears(tester);
       final clipboard = SensitiveClipboard();
 
@@ -209,14 +214,4 @@ void main() {
       expect(calls.map((c) => c.method), ['copy', 'clear']);
     });
   });
-
-  testWidgets('Linux cannot copy it yet, and does not try', (tester) async {
-    final calls = _recordNativeCalls(tester);
-    final clipboard = SensitiveClipboard();
-    addTearDown(clipboard.dispose);
-
-    await expectLater(clipboard.copy('words'), throwsUnsupportedError);
-
-    expect(calls, isEmpty);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 }

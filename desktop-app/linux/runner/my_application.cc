@@ -6,12 +6,16 @@
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
+#include "sensitive_clipboard.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
   // Brings the window to the front for the app.
   FlMethodChannel* window_channel;
+  // Copies a secret for the app, and clears it.
+  SensitiveClipboard* sensitive_clipboard;
+  FlMethodChannel* sensitive_clipboard_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -36,6 +40,43 @@ static void window_method_call_cb(FlMethodChannel* channel,
   if (!fl_method_call_respond(method_call, response, &error)) {
     g_warning("Failed to answer %s: %s", fl_method_call_get_name(method_call),
               error->message);
+  }
+}
+
+// Answers the app's requests of the clipboard, |user_data|.
+// SensitiveClipboard in lib/services/sensitive_clipboard.dart is the app's
+// side.
+static void sensitive_clipboard_method_call_cb(FlMethodChannel* channel,
+                                               FlMethodCall* method_call,
+                                               gpointer user_data) {
+  SensitiveClipboard* clipboard = static_cast<SensitiveClipboard*>(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(method, "copy") == 0) {
+    FlValue* arguments = fl_method_call_get_args(method_call);
+    FlValue* text = arguments != nullptr &&
+                            fl_value_get_type(arguments) == FL_VALUE_TYPE_MAP
+                        ? fl_value_lookup_string(arguments, "text")
+                        : nullptr;
+    std::string error;
+    if (text == nullptr || fl_value_get_type(text) != FL_VALUE_TYPE_STRING) {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "arguments", "copy needs the text to copy", nullptr));
+    } else if (clipboard->Copy(fl_value_get_string(text), &error)) {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    } else {
+      response = FL_METHOD_RESPONSE(
+          fl_method_error_response_new("clipboard", error.c_str(), nullptr));
+    }
+  } else if (g_strcmp0(method, "clear") == 0) {
+    clipboard->ClearIfUnchanged();
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  g_autoptr(GError) respond_error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &respond_error)) {
+    g_warning("Failed to answer %s: %s", method, respond_error->message);
   }
 }
 
@@ -114,6 +155,15 @@ static void my_application_activate(GApplication* application) {
       self->window_channel, window_method_call_cb, g_object_ref(window),
       g_object_unref);
 
+  self->sensitive_clipboard =
+      new SensitiveClipboard(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD));
+  self->sensitive_clipboard_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "app.quantus/sensitive_clipboard", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->sensitive_clipboard_channel, sensitive_clipboard_method_call_cb,
+      self->sensitive_clipboard, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -149,9 +199,12 @@ static void my_application_startup(GApplication* application) {
 
 // Implements GApplication::shutdown.
 static void my_application_shutdown(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
+  MyApplication* self = MY_APPLICATION(application);
 
-  // Perform any actions required at application shutdown.
+  // Clears a copied secret the clipboard still holds, as the app quits.
+  g_clear_object(&self->sensitive_clipboard_channel);
+  delete self->sensitive_clipboard;
+  self->sensitive_clipboard = nullptr;
 
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
