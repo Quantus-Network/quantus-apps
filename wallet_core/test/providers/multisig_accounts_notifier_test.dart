@@ -6,6 +6,8 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
+import '../fakes.dart';
+
 final _team = MultisigAccount(
   name: 'Team',
   accountId: 'qzTeam',
@@ -69,5 +71,17 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(container.read(multisigAccountsProvider).isLoading, isTrue);
+  });
+
+  test('removing a multisig stops the pushes its address receives on this device', () async {
+    final bed = WalletTestBed();
+    bed.settings.multisigs.addAll([_team, _board]);
+    final container = ProviderContainer(overrides: bed.overrides);
+    addTearDown(container.dispose);
+
+    await container.read(multisigAccountsProvider.notifier).remove(_team.accountId);
+
+    expect(bed.pushRegistration.unregisteredAddresses, [_team.accountId]);
+    expect(bed.settings.multisigs, [_board]);
   });
 }

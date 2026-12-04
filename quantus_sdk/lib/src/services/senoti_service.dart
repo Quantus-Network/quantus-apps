@@ -58,6 +58,19 @@ class SenotiAuthClient {
       throw Exception('insert new address failed: ${r.statusCode} ${r.body}');
     }
   }
+
+  /// Stops pushing what [address] receives to [deviceToken]. Taken even when
+  /// the service holds no such address or device.
+  Future<void> removeAddress({required String address, required String deviceToken}) async {
+    final r = await _client.delete(
+      Uri.parse('$senotiEndpointUrl/devices/addresses'),
+      headers: getAuthHeaders(),
+      body: jsonEncode({'address': address, 'device_token': deviceToken}),
+    );
+    if (r.statusCode != 202) {
+      throw Exception('remove address failed: ${r.statusCode} ${r.body}');
+    }
+  }
 }
 
 class SenotiService {
@@ -92,5 +105,9 @@ class SenotiService {
 
   Future<void> insertNewAddress({required String newAddress, required String deviceToken}) async {
     await _client.insertNewAddress(newAddress: newAddress, deviceToken: deviceToken);
+  }
+
+  Future<void> removeAddress({required String address, required String deviceToken}) async {
+    await _client.removeAddress(address: address, deviceToken: deviceToken);
   }
 }

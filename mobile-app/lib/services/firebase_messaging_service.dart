@@ -169,6 +169,17 @@ class FirebaseMessagingService implements PushRegistration {
     }
   }
 
+  /// A failure is thrown: the caller reports it.
+  @override
+  Future<void> unregisterAddress(String address) async {
+    final token = await getDeviceToken();
+    if (token == null) {
+      quantusPrint('No FCM token available — skipping unregisterAddress');
+      return;
+    }
+    await _senotiService.removeAddress(address: address, deviceToken: token);
+  }
+
   /// Listen for messages when the app is in the foreground.
   /// FCM does NOT show a system notification in this case, so we convert
   /// the message to a NotificationData and show it via local notifications.

@@ -11,6 +11,10 @@ abstract interface class PushRegistration {
   /// Registers [address] for push notifications on this device.
   Future<void> registerAddress(String address);
 
+  /// Stops pushing what [address] receives to this device, once no account
+  /// or multisig on it has that address any more.
+  Future<void> unregisterAddress(String address);
+
   /// Removes this device from the push backend, e.g. on wallet reset.
   Future<void> unregister();
 }

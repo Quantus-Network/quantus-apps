@@ -55,7 +55,10 @@ void main() {
   setUpAll(() => CheckphraseText.resolveOverride = (_) async => 'Stand-Envelope-Topic-Term-Help');
   tearDownAll(() => CheckphraseText.resolveOverride = null);
 
+  late FakePushRegistration push;
+
   setUp(() async {
+    push = FakePushRegistration();
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
     await SettingsService().initialize();
@@ -84,6 +87,7 @@ void main() {
           ),
         ),
       ),
+      walletCore: testWalletCoreOverrides(pushRegistration: push),
       overrides: [
         balanceProviderFamily.overrideWith((ref, accountId) async => BigInt.from(10).pow(15)),
         encryptedBalanceProvider.overrideWith((ref, walletIndex) => AsyncValue.data(BigInt.zero)),
@@ -319,6 +323,46 @@ void main() {
 
       expect(await SettingsService().getMultisigAccounts(), isEmpty);
       expect(await storedAccounts(), hasLength(2));
+    });
+
+    testWidgets('a disconnected account\'s address is no longer pushed to the phone', (tester) async {
+      await seed([a1, a2]);
+      await pumpAndOpen(tester);
+      await openMenuOf(tester, a2.name);
+      final l10n = l10nOf(tester);
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnectAccount));
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnect));
+
+      expect(push.calls, ['unregisterAddress(${a2.accountId})']);
+    });
+
+    testWidgets('a disconnected wallet\'s addresses are no longer pushed to the phone, never an encrypted one', (
+      tester,
+    ) async {
+      final secondEncrypted = account(3, 0, type: AccountType.encrypted);
+      await seed([a1, second, secondEncrypted]);
+      await pumpAndOpen(tester);
+      final l10n = l10nOf(tester);
+      await expandWallet(tester, l10n.accountsSheetWallet(2));
+      await openMenuOf(tester, second.name);
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnectAccount));
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnectWalletConfirm));
+      await tapVisible(tester, find.text(l10n.accountMenuDeleteWalletConfirm));
+
+      expect((await storedAccounts()).map((a) => a.accountId), [a1.accountId]);
+      expect(push.calls, ['unregisterAddress(${second.accountId})']);
+    });
+
+    testWidgets('a disconnected multisig\'s address is no longer pushed to the phone', (tester) async {
+      final msig = multisig();
+      await seed([a1, a2], multisigs: [msig]);
+      await pumpAndOpen(tester);
+      await openMenuOf(tester, 'Msig');
+      final l10n = l10nOf(tester);
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnectAccount));
+      await tapVisible(tester, find.text(l10n.accountMenuDisconnect));
+
+      expect(push.calls, ['unregisterAddress(${msig.accountId})']);
     });
 
     testWidgets('removing the active account makes a non-encrypted account active', (tester) async {

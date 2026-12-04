@@ -133,8 +133,14 @@ class FakeSettingsService extends Fake implements SettingsService {
   @override
   Future<void> clearActiveSwaps() async => activeSwaps.clear();
 
+  /// The multisigs stored on the device.
+  final List<MultisigAccount> multisigs = [];
+
   @override
-  Future<List<MultisigAccount>> getMultisigAccounts() async => const [];
+  Future<List<MultisigAccount>> getMultisigAccounts() async => List.of(multisigs);
+
+  @override
+  Future<void> removeMultisigAccount(String accountId) async => multisigs.removeWhere((m) => m.accountId == accountId);
 
   /// The multisigs saved since the test began.
   final savedMultisigs = <MultisigAccount>[];
@@ -313,6 +319,18 @@ class FakePushRegistration implements PushRegistration {
     await holdAddress?.future;
   }
 
+  /// The addresses removed, in the order asked.
+  final List<String> unregisteredAddresses = [];
+
+  /// Removing one of these fails.
+  final Set<String> failingRemovals = {};
+
+  @override
+  Future<void> unregisterAddress(String address) async {
+    if (failingRemovals.contains(address)) throw Exception('push backend refused $address');
+    unregisteredAddresses.add(address);
+  }
+
   @override
   Future<void> unregister() async {}
 }
@@ -378,12 +396,19 @@ class _FixedRemoteConfigService extends RemoteConfigService {
 class WalletTestBed {
   /// [storage], when given, is the settings service the app uses in place
   /// of [settings].
-  WalletTestBed({String generatedMnemonic = '', List<Future<List<Account>> Function()>? scans, this.storage})
-    : substrate = FakeSubstrateService(mnemonic: generatedMnemonic),
-      discovery = FakeAccountDiscoveryService(scans ?? [() async => []]);
+  WalletTestBed({
+    String generatedMnemonic = '',
+    List<Future<List<Account>> Function()>? scans,
+    this.storage,
+    this.remoteConfig = RemoteConfigModel.defaults,
+  }) : substrate = FakeSubstrateService(mnemonic: generatedMnemonic),
+       discovery = FakeAccountDiscoveryService(scans ?? [() async => []]);
 
   final settings = FakeSettingsService();
   final SettingsService? storage;
+
+  /// What the remote config says.
+  final RemoteConfigModel remoteConfig;
   late final accounts = FakeAccountsService(settings);
   final hdWallet = FakeHdWalletService();
   final telemetry = FakeTelemetry();
@@ -413,9 +438,7 @@ class WalletTestBed {
     hdWalletServiceProvider.overrideWithValue(hdWallet),
     substrateServiceProvider.overrideWithValue(substrate),
     accountDiscoveryServiceProvider.overrideWithValue(discovery),
-    remoteConfigProvider.overrideWith(
-      (ref) => RemoteConfigNotifier(_FixedRemoteConfigService(RemoteConfigModel.defaults)),
-    ),
+    remoteConfigProvider.overrideWith((ref) => RemoteConfigNotifier(_FixedRemoteConfigService(remoteConfig))),
     encryptedStateProvider.overrideWith((ref, walletIndex) {
       encryptedStatesLoaded.add(walletIndex);
       return EncryptedAccountState(

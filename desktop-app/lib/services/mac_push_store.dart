@@ -6,21 +6,29 @@ import 'package:path_provider/path_provider.dart';
 
 /// What the push service may hold of this Mac.
 class MacPushHold {
-  const MacPushHold({this.token, this.removalOwed = false});
+  const MacPushHold({this.token, this.addresses = const [], this.removalOwed = false});
 
   /// The token the push service may hold this Mac's registration under; null
   /// when it holds none.
   final String? token;
+
+  /// The addresses the push service may hold for [token]: those registered
+  /// under it, less those it took the removal of. A hold kept before these
+  /// were kept has none.
+  final List<String> addresses;
 
   /// Whether a removal was asked for and has not gone through yet.
   final bool removalOwed;
 
   static const none = MacPushHold();
 
-  factory MacPushHold.fromJson(Map<String, dynamic> json) =>
-      MacPushHold(token: json['token'] as String?, removalOwed: json['removalOwed'] as bool);
+  factory MacPushHold.fromJson(Map<String, dynamic> json) => MacPushHold(
+    token: json['token'] as String?,
+    addresses: [...?(json['addresses'] as List<dynamic>?)?.cast<String>()],
+    removalOwed: json['removalOwed'] as bool,
+  );
 
-  Map<String, Object?> toJson() => {'token': token, 'removalOwed': removalOwed};
+  Map<String, Object?> toJson() => {'token': token, 'addresses': addresses, 'removalOwed': removalOwed};
 }
 
 /// Keeps [MacPushHold] across launches, apart from the wallet's preferences:

@@ -64,6 +64,9 @@ class _RecordingPush implements PushRegistration {
   Future<void> registerDevice() async {}
 
   @override
+  Future<void> unregisterAddress(String address) async {}
+
+  @override
   Future<void> unregister() async {}
 }
 

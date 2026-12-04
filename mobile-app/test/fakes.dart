@@ -347,6 +347,9 @@ class FakePushRegistration implements PushRegistration {
   Future<void> registerAddress(String address) async => _record('registerAddress($address)');
 
   @override
+  Future<void> unregisterAddress(String address) async => _record('unregisterAddress($address)');
+
+  @override
   Future<void> unregister() async => _record('unregister');
 
   void _record(String call) {

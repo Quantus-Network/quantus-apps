@@ -56,7 +56,9 @@ class MultisigAccountsNotifier extends StateNotifier<AsyncValue<List<MultisigAcc
   }
 
   Future<void> remove(String accountId) async {
+    final removed = (await _settingsService.getMultisigAccounts()).where((a) => a.accountId == accountId).toList();
     await _settingsService.removeMultisigAccount(accountId);
+    await unregisterRemovedAddressesBestEffort(_ref.read, multisigs: removed);
 
     final current = state.value ?? [];
     state = AsyncValue.data(current.where((a) => a.accountId != accountId).toList());
