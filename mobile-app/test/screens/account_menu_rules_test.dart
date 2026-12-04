@@ -339,7 +339,7 @@ void main() {
     testWidgets('a disconnected wallet\'s addresses are no longer pushed to the phone, never an encrypted one', (
       tester,
     ) async {
-      final secondEncrypted = account(3, 0, type: AccountType.encrypted);
+      final secondEncrypted = account(3, 1, type: AccountType.encrypted);
       await seed([a1, second, secondEncrypted]);
       await pumpAndOpen(tester);
       final l10n = l10nOf(tester);
