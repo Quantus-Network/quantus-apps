@@ -16,6 +16,8 @@ import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
 import 'package:quantus_desktop_wallet/services/mac_push_registration.dart';
 import 'package:quantus_desktop_wallet/services/network_settings_store.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
+import 'package:quantus_desktop_wallet/services/windows_hello.dart';
+import 'package:quantus_desktop_wallet/services/windows_hello_phrase_seal.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/models/swap_preflight.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
@@ -31,7 +33,8 @@ import 'package:wallet_core/services/swap_harness_service.dart';
 /// a debug build.
 ///
 /// The network is the one stored, set before the SDK first reads it: every
-/// endpoint and every per-network store of this run follows from it.
+/// endpoint and every per-network store of this run follows from it. So is
+/// the seal on recovery phrases, Windows Hello on Windows (finding 19).
 Future<NetworkSettings> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   checkSwapPreflightDefines(
@@ -42,6 +45,7 @@ Future<NetworkSettings> bootstrap() async {
   checkSwapHarnessDefine(enabled: swapHarnessDefine, isDebugBuild: kDebugMode);
   final network = await FileNetworkSettingsStore().read();
   ActiveNetwork.use(chainNetworkOf(network));
+  SettingsService().usePhraseSeal(phraseSealFor(defaultTargetPlatform, const ChannelWindowsHelloKeys()));
   // Signed with the team's keychain group, so every build reads the phrase.
   await QuantusSdk.init(macDataProtectionKeychain: true);
   return network;

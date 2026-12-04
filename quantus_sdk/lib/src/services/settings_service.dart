@@ -10,6 +10,7 @@ import 'package:quantus_sdk/src/models/multisig_account.dart';
 import 'package:quantus_sdk/src/rust/api/crypto.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
 import 'package:quantus_sdk/src/services/network/active_network.dart';
+import 'package:quantus_sdk/src/services/recovery_phrase_seal.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -657,15 +658,31 @@ class SettingsService {
 
   String getMnemonicKey(int walletIndex) => walletIndex == 0 ? 'mnemonic' : 'mnemonic_$walletIndex';
 
+  /// Seals every recovery phrase stored from now on with [seal], and opens
+  /// with it every one read; null stores them as they are. Set at start,
+  /// before any phrase is read or written.
+  void usePhraseSeal(RecoveryPhraseSeal? seal) => _phraseSeal = seal;
+
+  RecoveryPhraseSeal? _phraseSeal;
+
   // Mnemonic Settings - Using secure storage
   Future<void> setMnemonic(String mnemonic, int walletIndex) async {
     await _ensureKeychainMigrated();
-    await _secureStorage.write(key: getMnemonicKey(walletIndex), value: mnemonic);
+    final seal = _phraseSeal;
+    await _secureStorage.write(
+      key: getMnemonicKey(walletIndex),
+      value: seal == null ? mnemonic : await seal.seal(mnemonic),
+    );
   }
 
+  /// The phrase of [walletIndex], null when none is stored. A phrase that is
+  /// stored and cannot be opened throws the seal's error.
   Future<String?> getMnemonic(int walletIndex) async {
     await _ensureKeychainMigrated();
-    return await _secureStorage.read(key: getMnemonicKey(walletIndex));
+    final stored = await _secureStorage.read(key: getMnemonicKey(walletIndex));
+    final seal = _phraseSeal;
+    if (stored == null || seal == null) return stored;
+    return seal.open(stored);
   }
 
   Future<void> deleteMnemonic(int walletIndex) async {
@@ -811,8 +828,10 @@ class SettingsService {
     }());
   }
 
-  // Clear all settings
+  /// Clears all settings and every recovery phrase. The seal forgets its key
+  /// first: if it cannot, nothing is cleared, and its error is thrown.
   Future<void> clearAll() async {
+    await _phraseSeal?.forget();
     await _prefs.clear();
     await _secureStorage.deleteAll();
     // What an earlier version kept in the login keychain, if never moved.

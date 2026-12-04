@@ -2429,6 +2429,31 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWelcomeBody => 'Buat dompet baru, atau impor dompet yang sudah Anda miliki.';
 
   @override
+  String get desktopWindowsHelloNeededBody =>
+      'Atur Windows Hello terlebih dahulu: fitur ini menyegel frasa pemulihan Anda.\nTambahkan PIN di Pengaturan › Akun › Opsi masuk, lalu kembali ke sini.';
+
+  @override
+  String get desktopWindowsHelloOpenSignInOptions => 'Buka Opsi Masuk';
+
+  @override
+  String get desktopWindowsHelloCheckAgain => 'Periksa Lagi';
+
+  @override
+  String get desktopWindowsHelloCancelledNotSaved => 'Windows Hello dibatalkan, jadi dompet tidak disimpan.';
+
+  @override
+  String get desktopWalletLockedEyebrow => 'Dompet terkunci';
+
+  @override
+  String get desktopWalletLockedTitle => 'Buka kunci dompet Anda.';
+
+  @override
+  String get desktopWalletLockedBody => 'Windows Hello menyegel frasa pemulihan Anda di PC ini.';
+
+  @override
+  String get desktopWalletLockedUnlock => 'Buka Kunci';
+
+  @override
   String get desktopBalanceLabel => 'Saldo';
 
   @override

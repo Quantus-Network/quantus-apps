@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/recovery_phrase_input.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/onboarding_button.dart';
@@ -61,7 +62,12 @@ class _ImportWalletPageState extends ConsumerState<ImportWalletPage> {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
       quantusPrint('Wallet import failed: $e');
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) {
+        setState(
+          () =>
+              _error = isWindowsHelloCancelled(e) ? ref.read(l10nProvider).desktopWindowsHelloCancelledNotSaved : '$e',
+        );
+      }
     } finally {
       if (mounted) setState(() => _isImporting = false);
     }

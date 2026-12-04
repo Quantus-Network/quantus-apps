@@ -5,6 +5,7 @@ import 'package:quantus_desktop_wallet/models/wallet_presence.dart';
 import 'package:quantus_desktop_wallet/providers/boot_intro_provider.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shortcut_bindings_provider.dart';
+import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/logout_service.dart';
 
@@ -24,15 +25,28 @@ class WalletPresenceNotifier extends AsyncNotifier<WalletPresence> {
 
   Future<WalletPresence> _check(SettingsService settings) async {
     if (!await settings.getHasWallet()) return WalletPresence.none;
-    // The first wallet on a device is always a software wallet.
-    if (await settings.getMnemonic(0) == null) return WalletPresence.phraseMissing;
-    return WalletPresence.present;
+    final String? phrase;
+    try {
+      // The first wallet on a device is always a software wallet.
+      phrase = await settings.getMnemonic(0);
+    } on WindowsHelloException catch (e) {
+      switch (e.failure) {
+        case WindowsHelloFailure.cancelled:
+          return WalletPresence.locked;
+        // The key that sealed the phrase is gone, and the phrase with it.
+        case WindowsHelloFailure.keyGone:
+          return WalletPresence.phraseMissing;
+        case WindowsHelloFailure.failed:
+          rethrow;
+      }
+    }
+    return phrase == null ? WalletPresence.phraseMissing : WalletPresence.present;
   }
 
-  /// Checks again, as asked for when the recovery phrase could not be read,
-  /// and answers what it found; null when the check failed, which the state
-  /// then holds. The state changes only when the answer does, so the same
-  /// answer is not reported twice.
+  /// Checks again, as asked for when the recovery phrase could not be read or
+  /// Windows Hello was cancelled, and answers what it found; null when the
+  /// check failed, which the state then holds. The state changes only when
+  /// the answer does, so the same answer is not reported twice.
   Future<WalletPresence?> checkAgain() async {
     final WalletPresence presence;
     try {

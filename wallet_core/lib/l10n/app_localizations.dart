@@ -4466,6 +4466,54 @@ abstract class AppLocalizations {
   /// **'Create a new wallet, or import one you already have.'**
   String get desktopWelcomeBody;
 
+  /// Desktop Welcome on a Windows PC without Windows Hello: replaces the sentence under the headline; the second line names the path in Windows Settings
+  ///
+  /// In en, this message translates to:
+  /// **'Set up Windows Hello first: it seals your recovery phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.'**
+  String get desktopWindowsHelloNeededBody;
+
+  /// Desktop Welcome without Windows Hello: button that opens Windows Settings at Sign-in options
+  ///
+  /// In en, this message translates to:
+  /// **'Open Sign-in Options'**
+  String get desktopWindowsHelloOpenSignInOptions;
+
+  /// Desktop Welcome without Windows Hello: button that checks again whether Windows Hello is set up
+  ///
+  /// In en, this message translates to:
+  /// **'Check Again'**
+  String get desktopWindowsHelloCheckAgain;
+
+  /// Desktop on Windows: under Welcome or Import Wallet when the Windows Hello prompt that seals a new wallet's recovery phrase was cancelled
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello was cancelled, so the wallet was not saved.'**
+  String get desktopWindowsHelloCancelledNotSaved;
+
+  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: small line above the headline, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet locked'**
+  String get desktopWalletLockedEyebrow;
+
+  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: headline
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock your wallet.'**
+  String get desktopWalletLockedTitle;
+
+  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: sentence under the headline
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello keeps your recovery phrase sealed on this PC.'**
+  String get desktopWalletLockedBody;
+
+  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: button that asks Windows Hello again
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get desktopWalletLockedUnlock;
+
   /// Desktop account panel: label over the account's balance, shown in capitals
   ///
   /// In en, this message translates to:

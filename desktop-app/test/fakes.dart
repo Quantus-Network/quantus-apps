@@ -22,6 +22,7 @@ import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/services/window_chrome.dart';
+import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_sdk/generated/bell/pallets/balances.dart' as balances_pallet;
 import 'package:quantus_sdk/generated/bell/pallets/multisig.dart' as multisig_pallet;
 import 'package:quantus_sdk/generated/bell/types/sp_runtime/multiaddress/multi_address.dart' as multi_address;
@@ -48,6 +49,7 @@ import 'services/fake_app_updates.dart';
 import 'services/fake_background_window.dart';
 import 'services/fake_mac_push.dart';
 import 'services/fake_notification_plugin.dart';
+import 'services/fake_windows_hello.dart';
 
 /// The stored settings the shell reads, without the device's storage. A
 /// wallet with its recovery phrase is there unless a test says otherwise.
@@ -2343,6 +2345,7 @@ Future<void> pumpShell(
   FakeBackgroundWindow? backgroundWindow,
   FakeAppUpdates? appUpdates,
   RecordingTelemetry? telemetry,
+  FakeWindowsHello? windowsHello,
   bool settle = true,
   bool reduceMotion = true,
 }) async {
@@ -2370,6 +2373,9 @@ Future<void> pumpShell(
         appUpdatesProvider.overrideWithValue(appUpdates ?? FakeAppUpdates()),
         // Never TelemetryDeck.
         desktopTelemetryProvider.overrideWithValue(telemetry ?? RecordingTelemetry()),
+        // Never the PC's own Windows Hello: one that is set up, unless a test
+        // gives one.
+        windowsHelloKeysProvider.overrideWithValue(windowsHello ?? FakeWindowsHello()),
       ],
     ),
   );
@@ -2384,6 +2390,11 @@ Future<void> pumpShell(
 /// window holds only the sidebar and the pane.
 void testOnMac(String description, WidgetTesterCallback body) {
   testWidgets(description, body, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+}
+
+/// A widget test run as the Windows app.
+void testOnWindows(String description, WidgetTesterCallback body) {
+  testWidgets(description, body, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
 
 /// A widget test run once as the Windows app and once as the Linux app.

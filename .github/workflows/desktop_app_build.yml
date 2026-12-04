@@ -127,6 +127,18 @@ jobs:
             -o "$RUNNER_TEMP/sensitive_clipboard_test"
           "$RUNNER_TEMP/sensitive_clipboard_test"
 
+      # The Windows runner's answers to the app's Windows Hello calls, which
+      # seal the recovery phrase. Windows Hello itself is a fake here; the
+      # Windows build compiles the calls into it.
+      - name: Check the Windows Hello channel under the sanitizers
+        working-directory: ./desktop-app
+        run: |
+          clang++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+            -I test/native/fake_flutter -I windows/runner \
+            test/native/windows_hello_test.cpp windows/runner/windows_hello.cpp \
+            -o "$RUNNER_TEMP/windows_hello_test"
+          "$RUNNER_TEMP/windows_hello_test"
+
       # The Linux runner copies a recovery phrase marked for clipboard
       # managers, and clears it only while the clipboard still holds it. The
       # same checks run against a fake GTK under the sanitizers, then against

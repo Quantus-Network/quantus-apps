@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/wallet_created_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
@@ -45,7 +46,14 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
       });
     } catch (e) {
       quantusPrint('Wallet creation failed: $e');
-      if (mounted) setState(() => _createError = ref.read(l10nProvider).createWalletRecoveryPhraseSaveError('$e'));
+      if (mounted) {
+        final l10n = ref.read(l10nProvider);
+        setState(
+          () => _createError = isWindowsHelloCancelled(e)
+              ? l10n.desktopWindowsHelloCancelledNotSaved
+              : l10n.createWalletRecoveryPhraseSaveError('$e'),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isCreating = false);
     }

@@ -2423,6 +2423,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWelcomeBody => 'Create a new wallet, or import one you already have.';
 
   @override
+  String get desktopWindowsHelloNeededBody =>
+      'Set up Windows Hello first: it seals your recovery phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.';
+
+  @override
+  String get desktopWindowsHelloOpenSignInOptions => 'Open Sign-in Options';
+
+  @override
+  String get desktopWindowsHelloCheckAgain => 'Check Again';
+
+  @override
+  String get desktopWindowsHelloCancelledNotSaved => 'Windows Hello was cancelled, so the wallet was not saved.';
+
+  @override
+  String get desktopWalletLockedEyebrow => 'Wallet locked';
+
+  @override
+  String get desktopWalletLockedTitle => 'Unlock your wallet.';
+
+  @override
+  String get desktopWalletLockedBody => 'Windows Hello keeps your recovery phrase sealed on this PC.';
+
+  @override
+  String get desktopWalletLockedUnlock => 'Unlock';
+
+  @override
   String get desktopBalanceLabel => 'Balance';
 
   @override

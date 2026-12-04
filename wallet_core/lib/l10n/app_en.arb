@@ -3471,6 +3471,38 @@
     "@desktopWelcomeBody": {
       "description": "Desktop Welcome: sentence under the headline, above the two buttons"
     },
+    "desktopWindowsHelloNeededBody": "Set up Windows Hello first: it seals your recovery phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.",
+    "@desktopWindowsHelloNeededBody": {
+      "description": "Desktop Welcome on a Windows PC without Windows Hello: replaces the sentence under the headline; the second line names the path in Windows Settings"
+    },
+    "desktopWindowsHelloOpenSignInOptions": "Open Sign-in Options",
+    "@desktopWindowsHelloOpenSignInOptions": {
+      "description": "Desktop Welcome without Windows Hello: button that opens Windows Settings at Sign-in options"
+    },
+    "desktopWindowsHelloCheckAgain": "Check Again",
+    "@desktopWindowsHelloCheckAgain": {
+      "description": "Desktop Welcome without Windows Hello: button that checks again whether Windows Hello is set up"
+    },
+    "desktopWindowsHelloCancelledNotSaved": "Windows Hello was cancelled, so the wallet was not saved.",
+    "@desktopWindowsHelloCancelledNotSaved": {
+      "description": "Desktop on Windows: under Welcome or Import Wallet when the Windows Hello prompt that seals a new wallet's recovery phrase was cancelled"
+    },
+    "desktopWalletLockedEyebrow": "Wallet locked",
+    "@desktopWalletLockedEyebrow": {
+      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: small line above the headline, drawn in capitals"
+    },
+    "desktopWalletLockedTitle": "Unlock your wallet.",
+    "@desktopWalletLockedTitle": {
+      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: headline"
+    },
+    "desktopWalletLockedBody": "Windows Hello keeps your recovery phrase sealed on this PC.",
+    "@desktopWalletLockedBody": {
+      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: sentence under the headline"
+    },
+    "desktopWalletLockedUnlock": "Unlock",
+    "@desktopWalletLockedUnlock": {
+      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: button that asks Windows Hello again"
+    },
     "desktopBalanceLabel": "Balance",
     "@desktopBalanceLabel": {
       "description": "Desktop account panel: label over the account's balance, shown in capitals"
