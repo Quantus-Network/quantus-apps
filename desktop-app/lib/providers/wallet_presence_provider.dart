@@ -45,8 +45,8 @@ class WalletPresenceNotifier extends AsyncNotifier<WalletPresence> {
 
   /// Checks again, as asked for when the recovery phrase could not be read or
   /// Windows Hello was cancelled, and answers what it found; null when the
-  /// check failed, which the state then holds. The state changes only when the answer does, so the same
-  /// answer is not reported twice.
+  /// check failed, which the state then holds. The state changes only when
+  /// the answer does, so the same answer is not reported twice.
   Future<WalletPresence?> checkAgain() async {
     final WalletPresence presence;
     try {
