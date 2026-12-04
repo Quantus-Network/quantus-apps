@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:quantus_sdk/src/models/account.dart';
 import 'package:quantus_sdk/src/models/active_swap.dart';
@@ -28,9 +30,12 @@ class SettingsService {
   SettingsService._internal();
 
   late SharedPreferences _prefs;
+  // On macOS the data-protection keychain, which every build the team signs
+  // reads (the App Store's and the Developer ID one alike), not the login
+  // keychain, which only a build with the same signature reads.
   final _secureStorage = const FlutterSecureStorage(
     iOptions: IOSOptions(accessibility: KeychainAccessibility.unlocked_this_device),
-    mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+    mOptions: MacOsOptions(accessibility: KeychainAccessibility.unlocked_this_device, usesDataProtectionKeychain: true),
   );
 
   // New keys for multi-account support
@@ -62,10 +67,13 @@ class SettingsService {
   static const _legacyStorage = FlutterSecureStorage(mOptions: MacOsOptions(usesDataProtectionKeychain: false));
   static const _migratedKeychainKey = 'keychain_migrated_to_this_device';
   bool _keychainMigrated = false;
+  static const _macPhrasesMovedKey = 'mac_phrases_moved_to_data_protection_keychain';
+  bool _macPhrasesMoved = false;
 
   Future<void> initialize() async {
     _prefs = await SharedPreferences.getInstance();
     _keychainMigrated = _prefs.getBool(_migratedKeychainKey) == true;
+    _macPhrasesMoved = _prefs.getBool(_macPhrasesMovedKey) == true;
     await _migrateActiveSwap();
   }
 
@@ -80,7 +88,20 @@ class SettingsService {
     await _prefs.remove(_legacyActiveSwapKey);
   }
 
+  /// Before a phrase is read, written or deleted: moves what an earlier
+  /// version stored to where this one keeps it.
   Future<void> _ensureKeychainMigrated() async {
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.iOS:
+        await _migrateIosKeychain();
+      case TargetPlatform.macOS:
+        await _moveMacPhrases();
+      default:
+      // The phrase was always kept where it is.
+    }
+  }
+
+  Future<void> _migrateIosKeychain() async {
     if (_keychainMigrated) return;
     _keychainMigrated = true;
     try {
@@ -94,6 +115,34 @@ class SettingsService {
       }
     } catch (_) {}
     await _prefs.setBool(_migratedKeychainKey, true);
+  }
+
+  /// Moves the recovery phrases an earlier version kept in the macOS login
+  /// keychain to the data-protection keychain. An old copy is deleted only
+  /// once its new copy reads back the same, and a phrase already in the
+  /// data-protection keychain is never overwritten. On any error the move
+  /// stops with it, and the next read tries again.
+  Future<void> _moveMacPhrases() async {
+    if (_macPhrasesMoved) return;
+    final walletIndexes = {0, for (final account in await getAccounts()) account.walletIndex};
+    for (final walletIndex in walletIndexes) {
+      final key = getMnemonicKey(walletIndex);
+      final old = await _legacyStorage.read(key: key);
+      if (old == null) continue;
+      final current = await _secureStorage.read(key: key);
+      if (current == null) {
+        await _secureStorage.write(key: key, value: old);
+        if (await _secureStorage.read(key: key) != old) {
+          await _secureStorage.delete(key: key);
+          throw StateError('The recovery phrase of wallet $walletIndex read back differently once moved');
+        }
+      } else if (current != old) {
+        throw StateError('Wallet $walletIndex has a different recovery phrase in each keychain; both are kept');
+      }
+      await _legacyStorage.delete(key: key);
+    }
+    _macPhrasesMoved = true;
+    await _prefs.setBool(_macPhrasesMovedKey, true);
   }
 
   // --- Multi-Account Methods ---
@@ -599,7 +648,10 @@ class SettingsService {
   }
 
   Future<void> deleteMnemonic(int walletIndex) async {
+    await _ensureKeychainMigrated();
     await _secureStorage.delete(key: getMnemonicKey(walletIndex));
+    // A wallet already off the account list was not moved.
+    if (defaultTargetPlatform == TargetPlatform.macOS) await _legacyStorage.delete(key: getMnemonicKey(walletIndex));
   }
 
   // Reversible Transaction Settings
@@ -742,6 +794,8 @@ class SettingsService {
   Future<void> clearAll() async {
     await _prefs.clear();
     await _secureStorage.deleteAll();
+    // What an earlier version kept in the login keychain, if never moved.
+    if (defaultTargetPlatform == TargetPlatform.macOS) await _legacyStorage.deleteAll();
   }
 
   bool referralCheckCompleted() {

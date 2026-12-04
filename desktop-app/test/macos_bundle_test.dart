@@ -10,6 +10,14 @@ Map<String, Object> _plist(String path) {
   return {for (final m in entries) m[1]!: m[2] != null ? m[2] == 'true' : m[3]!};
 }
 
+/// The keychain groups the entitlements file at [path] names.
+List<String> _keychainGroups(String path) {
+  final text = File(path).readAsStringSync();
+  final array = RegExp(r'<key>keychain-access-groups</key>\s*<array>(.*?)</array>', dotAll: true).firstMatch(text);
+  if (array == null) return [];
+  return [for (final m in RegExp(r'<string>([^<]*)</string>').allMatches(array[1]!)) m[1]!];
+}
+
 const _sandbox = 'com.apple.security.app-sandbox';
 const _networkClient = 'com.apple.security.network.client';
 const _camera = 'com.apple.security.device.camera';
@@ -53,16 +61,27 @@ void main() {
     });
 
     // Flutter's debugger needs JIT and a local server; a release build needs
-    // neither. Push needs a provisioning profile, which an unsigned debug or
-    // CI build does not have: asking for it, the app would not launch.
+    // neither. Push needs a profile with push, which CI's unsigned build does
+    // not have: asking for it, the app would not launch.
     test('Debug adds only JIT and the local server to Release, without push', () {
       expect(debug, {...release, _jit: true, _networkServer: true}..remove(_push));
     });
+
+    // The recovery phrase is kept in the data-protection keychain, under the
+    // team's group, which every build the team signs reads. Asking for the
+    // group also makes Xcode give a Debug build the profile that keychain
+    // needs.
+    test('Release and Debug keep the recovery phrase in the team\'s keychain group', () {
+      for (final path in ['macos/Runner/Release.entitlements', 'macos/Runner/DebugProfile.entitlements']) {
+        expect(_keychainGroups(path), [r'$(AppIdentifierPrefix)com.quantus.desktop-wallet'], reason: path);
+      }
+    });
   });
 
-  // As the phone's Runner: Xcode signs a Release build for the team with the
-  // Apple account it is signed into, and picks or makes the certificates and
-  // profiles. Debug and Profile need no account, for `flutter run` and CI.
+  // As the phone's Runner: Xcode signs a build for the team with the Apple
+  // account it is signed into, and picks or makes the certificates and
+  // profiles. Debug and Profile too, as the data-protection keychain lets in
+  // only a build with a profile; CI builds them without signing.
   group('macOS signing', () {
     final configurations = _appConfigurations();
 
@@ -73,10 +92,12 @@ void main() {
       expect(release, contains('CODE_SIGN_IDENTITY = "Apple Development";'));
     });
 
-    test('Debug and Profile are not tied to a team', () {
+    test('Debug and Profile are signed automatically by team $_team too', () {
       expect(configurations.keys, containsAll(['Debug', 'Profile']));
       for (final name in ['Debug', 'Profile']) {
-        expect(configurations[name], isNot(contains('DEVELOPMENT_TEAM')), reason: name);
+        expect(configurations[name], contains('DEVELOPMENT_TEAM = $_team;'), reason: name);
+        expect(configurations[name], contains('CODE_SIGN_STYLE = Automatic;'), reason: name);
+        expect(configurations[name], contains('CODE_SIGN_IDENTITY = "Apple Development";'), reason: name);
       }
     });
 

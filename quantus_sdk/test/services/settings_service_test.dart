@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_secure_storage/test/test_flutter_secure_storage_platform.dart';
@@ -85,6 +86,109 @@ class _UndeletableSecureStorage extends TestFlutterSecureStoragePlatform {
   @override
   Future<void> delete({required String key, required Map<String, String> options}) async =>
       throw PlatformException(code: 'delete-failed', message: 'The keychain refused the delete');
+}
+
+/// The two macOS keychains as the plugin reaches them, told apart by the
+/// option each call carries: the data-protection keychain, which every build
+/// the team signs reads, and the old login keychain, which only a build with
+/// the same signature reads.
+class _MacKeychains extends FlutterSecureStoragePlatform {
+  final dataProtection = <String, String>{};
+  final login = <String, String>{};
+
+  /// The options of the last write to the data-protection keychain.
+  Map<String, String>? lastWriteOptions;
+
+  /// The reads of the login keychain, by key.
+  final loginReads = <String>[];
+
+  /// Thrown by the next write to the data-protection keychain.
+  Object? nextDataProtectionWriteError;
+
+  /// Thrown by the next delete from the login keychain.
+  Object? nextLoginDeleteError;
+
+  /// Returned by the next read of the data-protection keychain, in place of
+  /// what it holds, as a copy that came back damaged.
+  String? nextDataProtectionReadInstead;
+
+  bool _isDataProtection(Map<String, String> options) {
+    final uses = options['usesDataProtectionKeychain'];
+    if (uses == null) throw StateError('A call without a macOS keychain option: $options');
+    return uses == 'true';
+  }
+
+  Map<String, String> _keychain(Map<String, String> options) => _isDataProtection(options) ? dataProtection : login;
+
+  @override
+  Future<bool> containsKey({required String key, required Map<String, String> options}) async =>
+      _keychain(options).containsKey(key);
+
+  @override
+  Future<void> delete({required String key, required Map<String, String> options}) async {
+    if (!_isDataProtection(options)) {
+      final error = nextLoginDeleteError;
+      nextLoginDeleteError = null;
+      if (error != null) throw error;
+    }
+    _keychain(options).remove(key);
+  }
+
+  @override
+  Future<void> deleteAll({required Map<String, String> options}) async => _keychain(options).clear();
+
+  @override
+  Future<String?> read({required String key, required Map<String, String> options}) async {
+    if (_isDataProtection(options)) {
+      final instead = nextDataProtectionReadInstead;
+      if (instead != null && dataProtection.containsKey(key)) {
+        nextDataProtectionReadInstead = null;
+        return instead;
+      }
+    } else {
+      loginReads.add(key);
+    }
+    return _keychain(options)[key];
+  }
+
+  @override
+  Future<Map<String, String>> readAll({required Map<String, String> options}) async => Map.of(_keychain(options));
+
+  @override
+  Future<void> write({required String key, required String value, required Map<String, String> options}) async {
+    if (_isDataProtection(options)) {
+      final error = nextDataProtectionWriteError;
+      nextDataProtectionWriteError = null;
+      if (error != null) throw error;
+      lastWriteOptions = options;
+    }
+    _keychain(options)[key] = value;
+  }
+}
+
+/// Secure storage that records each call, with the options it carried.
+class _RecordingSecureStorage extends TestFlutterSecureStoragePlatform {
+  _RecordingSecureStorage(super.data);
+
+  final calls = <(String, String, Map<String, String>)>[];
+
+  @override
+  Future<void> delete({required String key, required Map<String, String> options}) {
+    calls.add(('delete', key, options));
+    return super.delete(key: key, options: options);
+  }
+
+  @override
+  Future<String?> read({required String key, required Map<String, String> options}) {
+    calls.add(('read', key, options));
+    return super.read(key: key, options: options);
+  }
+
+  @override
+  Future<void> write({required String key, required String value, required Map<String, String> options}) {
+    calls.add(('write', key, options));
+    return super.write(key: key, value: value, options: options);
+  }
 }
 
 void main() {
@@ -1350,5 +1454,181 @@ void main() {
 
       expect(await storedKeys(), isEmpty);
     });
+  });
+
+  group('the recovery phrase on macOS, in the data-protection keychain', () {
+    const main = Account(walletIndex: 0, index: 0, name: 'Main', accountId: 'id_main');
+    const trading = Account(walletIndex: 2, index: 0, name: 'Trading', accountId: 'id_trading');
+
+    late _MacKeychains keychains;
+    late SettingsService settings;
+
+    /// The settings as an app started now reads them.
+    Future<SettingsService> started() async {
+      final started = SettingsService();
+      await started.initialize();
+      return started;
+    }
+
+    setUp(() async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      SharedPreferences.setMockInitialValues({});
+      keychains = _MacKeychains();
+      FlutterSecureStoragePlatform.instance = keychains;
+      settings = await started();
+      await settings.saveAccounts([main]);
+    });
+
+    test(
+      'a phrase saved goes to the data-protection keychain, for this Mac only, and not to the login keychain',
+      () async {
+        await settings.setMnemonic('new words', 0);
+
+        expect(keychains.dataProtection, {'mnemonic': 'new words'});
+        expect(keychains.login, isEmpty);
+        expect(keychains.lastWriteOptions!['accessibility'], 'unlocked_this_device');
+      },
+    );
+
+    test('a phrase in the login keychain moves to the data-protection keychain when it is first read', () async {
+      keychains.login['mnemonic'] = 'old words';
+
+      expect(await settings.getMnemonic(0), 'old words');
+
+      expect(keychains.dataProtection, {'mnemonic': 'old words'});
+      expect(keychains.login, isEmpty);
+    });
+
+    test('the phrase of every wallet the account list names moves', () async {
+      await settings.saveAccounts([main, trading]);
+      keychains.login.addAll({'mnemonic': 'main words', 'mnemonic_2': 'trading words'});
+
+      expect(await settings.getMnemonic(2), 'trading words');
+
+      expect(keychains.dataProtection, {'mnemonic': 'main words', 'mnemonic_2': 'trading words'});
+      expect(keychains.login, isEmpty);
+    });
+
+    test('the move happens once: a later start does not read the login keychain again', () async {
+      keychains.login['mnemonic'] = 'old words';
+      await settings.getMnemonic(0);
+      final readsBefore = keychains.loginReads.length;
+
+      final next = await started();
+
+      expect(await next.getMnemonic(0), 'old words');
+      expect(keychains.loginReads, hasLength(readsBefore));
+    });
+
+    test('a write to the data-protection keychain that fails stops the move with its error and keeps the old copy; '
+        'the next read moves it', () async {
+      keychains.login['mnemonic'] = 'old words';
+      keychains.nextDataProtectionWriteError = PlatformException(code: 'write-failed');
+
+      await expectLater(settings.getMnemonic(0), throwsA(isA<PlatformException>()));
+
+      expect(keychains.login, {'mnemonic': 'old words'});
+      expect(keychains.dataProtection, isEmpty);
+
+      expect(await settings.getMnemonic(0), 'old words');
+      expect(keychains.dataProtection, {'mnemonic': 'old words'});
+      expect(keychains.login, isEmpty);
+    });
+
+    test('a copy that reads back differently stops the move with an error, and keeps the old copy only', () async {
+      keychains.login['mnemonic'] = 'old words';
+      keychains.nextDataProtectionReadInstead = 'damaged words';
+
+      await expectLater(settings.getMnemonic(0), throwsStateError);
+
+      expect(keychains.login, {'mnemonic': 'old words'});
+      expect(keychains.dataProtection, isEmpty);
+
+      expect(await settings.getMnemonic(0), 'old words');
+      expect(keychains.login, isEmpty);
+    });
+
+    test('a delete of the old copy that fails reports its error; the next read returns the phrase from the '
+        'data-protection keychain and deletes the old copy then', () async {
+      keychains.login['mnemonic'] = 'old words';
+      keychains.nextLoginDeleteError = PlatformException(code: 'delete-failed');
+
+      await expectLater(settings.getMnemonic(0), throwsA(isA<PlatformException>()));
+
+      expect(keychains.dataProtection, {'mnemonic': 'old words'});
+      expect(keychains.login, {'mnemonic': 'old words'});
+
+      expect(await settings.getMnemonic(0), 'old words');
+      expect(keychains.login, isEmpty);
+    });
+
+    test('a phrase already in the data-protection keychain is never overwritten: a different old one stops the move '
+        'with an error, and both are kept', () async {
+      keychains.dataProtection['mnemonic'] = 'new words';
+      keychains.login['mnemonic'] = 'old words';
+
+      await expectLater(settings.getMnemonic(0), throwsStateError);
+
+      expect(keychains.dataProtection, {'mnemonic': 'new words'});
+      expect(keychains.login, {'mnemonic': 'old words'});
+    });
+
+    test('a reset also removes what the login keychain still holds', () async {
+      keychains.login['mnemonic'] = 'old words';
+
+      await settings.clearAll();
+
+      expect(keychains.login, isEmpty);
+      expect(keychains.dataProtection, isEmpty);
+    });
+
+    test('a wallet removed before its phrase moved leaves no copy in the login keychain', () async {
+      await settings.saveAccounts([main, trading]);
+      keychains.login.addAll({'mnemonic': 'main words', 'mnemonic_2': 'trading words'});
+
+      await settings.removeWallet(2);
+
+      expect(keychains.login, isEmpty);
+      expect(keychains.dataProtection, {'mnemonic': 'main words'});
+    });
+  });
+
+  group('the recovery phrase on the other platforms', () {
+    late _RecordingSecureStorage storage;
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      storage = _RecordingSecureStorage({'mnemonic': 'words'});
+      FlutterSecureStoragePlatform.instance = storage;
+    });
+
+    test('on iOS the phrase keeps its iOS options, and the move an earlier version needed still runs', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final settings = SettingsService();
+      await settings.initialize();
+
+      expect(await settings.getMnemonic(0), 'words');
+      await settings.setMnemonic('new words', 0);
+
+      expect(storage.calls.where((c) => c.$1 == 'delete').map((c) => c.$2), ['mnemonic']);
+      expect(storage.calls.last.$3['accessibility'], 'unlocked_this_device');
+      expect(storage.calls.last.$3.containsKey('usesDataProtectionKeychain'), isFalse);
+    });
+
+    for (final platform in [TargetPlatform.android, TargetPlatform.windows, TargetPlatform.linux]) {
+      test('on ${platform.name} the phrase is read where it is, with nothing deleted and written back', () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final settings = SettingsService();
+        await settings.initialize();
+
+        expect(await settings.getMnemonic(0), 'words');
+
+        expect(storage.calls.map((c) => c.$1), ['read']);
+        expect(storage.data, {'mnemonic': 'words'});
+      });
+    }
   });
 }
