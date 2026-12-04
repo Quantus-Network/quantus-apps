@@ -51,8 +51,8 @@ class WindowsHelloPhraseSeal implements RecoveryPhraseSeal {
 
   /// The encryption key that [signature] gives: HKDF-SHA256 (RFC 5869).
   /// Changing it orphans every sealed phrase.
-  static Future<SecretKey> keyFromSignature(Uint8List signature) => Hkdf(hmac: Hmac.sha256(), outputLength: 32)
-      .deriveKey(
+  static Future<SecretKey> keyFromSignature(Uint8List signature) =>
+      Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
         secretKey: SecretKey(signature),
         nonce: utf8.encode('Quantus Wallet recovery phrase seal'),
         info: utf8.encode('AES-256-GCM key, version 1'),

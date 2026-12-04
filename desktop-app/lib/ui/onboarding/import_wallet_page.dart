@@ -64,7 +64,8 @@ class _ImportWalletPageState extends ConsumerState<ImportWalletPage> {
       quantusPrint('Wallet import failed: $e');
       if (mounted) {
         setState(
-          () => _error = isWindowsHelloCancelled(e) ? ref.read(l10nProvider).desktopWindowsHelloCancelledNotSaved : '$e',
+          () =>
+              _error = isWindowsHelloCancelled(e) ? ref.read(l10nProvider).desktopWindowsHelloCancelledNotSaved : '$e',
         );
       }
     } finally {

@@ -643,7 +643,11 @@ void main() {
       testOnWindows('says to set it up and where, with Open Sign-in Options and Check Again for Create and Import', (
         tester,
       ) async {
-        await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: FakeWindowsHello()..isReady = false);
+        await pumpShell(
+          tester,
+          overrides: FakeWalletDevice().overrides,
+          windowsHello: FakeWindowsHello()..isReady = false,
+        );
 
         expect(find.text('QUANTUM-SECURE ENCRYPTED MONEY'), findsOneWidget);
         expect(find.text('Money quantum\ncomputers can’t break.'), findsOneWidget);
@@ -713,19 +717,15 @@ void main() {
         expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
       });
 
-      testWidgets(
-        'macOS and Linux never ask about Windows Hello, and Welcome is as it is',
-        (tester) async {
-          final hello = FakeWindowsHello()..isReady = false;
-          await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: hello);
+      testWidgets('macOS and Linux never ask about Windows Hello, and Welcome is as it is', (tester) async {
+        final hello = FakeWindowsHello()..isReady = false;
+        await pumpShell(tester, overrides: FakeWalletDevice().overrides, windowsHello: hello);
 
-          expect(hello.readyChecks, 0);
-          expect(find.text(usualBody), findsOneWidget);
-          expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
-          expect(_isEnabled(tester, 'Import Wallet'), isTrue);
-        },
-        variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.linux}),
-      );
+        expect(hello.readyChecks, 0);
+        expect(find.text(usualBody), findsOneWidget);
+        expect(_isEnabled(tester, 'Create New Wallet'), isTrue);
+        expect(_isEnabled(tester, 'Import Wallet'), isTrue);
+      }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.linux}));
 
       testOnWindows('while the first check runs, Create and Import cannot be pressed', (tester) async {
         final answer = Completer<void>();

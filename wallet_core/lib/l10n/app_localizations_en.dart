@@ -12,8 +12,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get walletInitErrorTitle => 'Wallet Error';
 
   @override
-  String get walletInitErrorMessage =>
-      'Unable to read your recovery phrase from this device.';
+  String get walletInitErrorMessage => 'Unable to read your recovery phrase from this device.';
 
   @override
   String get walletInitErrorRemoveWallet => 'Remove Wallet';
@@ -22,8 +21,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletInitErrorRemoveWallet => 'Remove Wallet…';
 
   @override
-  String get walletInitErrorRemoveTitle =>
-      'Remove all wallets from this device?';
+  String get walletInitErrorRemoveTitle => 'Remove all wallets from this device?';
 
   @override
   String get walletInitErrorRemoveBody => 'This cannot be undone.';
@@ -32,8 +30,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get walletInitErrorRemoveConfirm => 'Remove';
 
   @override
-  String get authUseDeviceBiometricsToUnlock =>
-      'Use device biometrics to unlock';
+  String get authUseDeviceBiometricsToUnlock => 'Use device biometrics to unlock';
 
   @override
   String get authAuthenticating => 'Authenticating...';
@@ -57,16 +54,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createWalletCautionHeadline => 'Keep your Recovery Phrase Secret';
 
   @override
-  String get createWalletCautionBullet1 =>
-      'If you lose this device, your recovery phrase is the only way back';
+  String get createWalletCautionBullet1 => 'If you lose this device, your recovery phrase is the only way back';
 
   @override
   String get createWalletCautionBullet2 =>
       'Anyone who gets hold of it has complete control over your funds, permanently';
 
   @override
-  String get createWalletCautionBullet3 =>
-      'Write it down and keep it somewhere safe. Do not save it digitally';
+  String get createWalletCautionBullet3 => 'Write it down and keep it somewhere safe. Do not save it digitally';
 
   @override
   String createWalletRecoveryPhraseSaveError(String error) {
@@ -87,8 +82,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recoveryPhraseBodyTapToHide => 'Tap to hide';
 
   @override
-  String get recoveryPhraseBodyCopiedMessage =>
-      'Recovery phrase copied to clipboard';
+  String get recoveryPhraseBodyCopiedMessage => 'Recovery phrase copied to clipboard';
 
   @override
   String get accountReadyAccountCreated => 'Account Created';
@@ -103,16 +97,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountReadyDone => 'Done';
 
   @override
-  String get accountReadyTwoAccountsCreated =>
-      'Two accounts were created for you.';
+  String get accountReadyTwoAccountsCreated => 'Two accounts were created for you.';
 
   @override
-  String get accountReadyMainAccountDescription =>
-      'Your main account. Fast, visible on chain.';
+  String get accountReadyMainAccountDescription => 'Your main account. Fast, visible on chain.';
 
   @override
-  String get accountReadyEncryptedAccountDescription =>
-      'For private transactions. Shielded, slower.';
+  String get accountReadyEncryptedAccountDescription => 'For private transactions. Shielded, slower.';
 
   @override
   String get accountReadyGoToWallet => 'Go to Wallet';
@@ -121,19 +112,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importWalletAppBarTitle => 'Import Wallet';
 
   @override
-  String get importWalletDescription =>
-      'Restore an existing wallet with your 12 or 24 words recovery phrase';
+  String get importWalletDescription => 'Restore an existing wallet with your 12 or 24 words recovery phrase';
 
   @override
-  String get importWalletHint =>
-      'Type in or paste your recovery phrase. Separate words with spaces.';
+  String get importWalletHint => 'Type in or paste your recovery phrase. Separate words with spaces.';
 
   @override
   String get importWalletButton => 'Import';
 
   @override
-  String get importWalletValidationError =>
-      'Recovery phrase must be 12 or 24 words';
+  String get importWalletValidationError => 'Recovery phrase must be 12 or 24 words';
 
   @override
   String get importWalletScanFailedTitle => 'Account scan failed';
@@ -163,8 +151,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBackupReminder => 'Back up your recovery phrase';
 
   @override
-  String get networkStatusOfflineBanner =>
-      'Offline · showing last known balances';
+  String get networkStatusOfflineBanner => 'Offline · showing last known balances';
 
   @override
   String get homeReceive => 'Receive';
@@ -202,8 +189,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountsSheetFailedLoadAccounts => 'Failed to load accounts.';
 
   @override
-  String get accountsSheetFailedLoadActiveAccount =>
-      'Failed to load active account.';
+  String get accountsSheetFailedLoadActiveAccount => 'Failed to load active account.';
 
   @override
   String get accountsSheetNoAccountsFound => 'No accounts found.';
@@ -226,12 +212,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountsSheetKeystoneWallet(int number) {
-    String _temp0 = intl.Intl.pluralLogic(
-      number,
-      locale: localeName,
-      other: 'Cold Wallet $number',
-      one: 'Cold Wallet',
-    );
+    String _temp0 = intl.Intl.pluralLogic(number, locale: localeName, other: 'Cold Wallet $number', one: 'Cold Wallet');
     return '$_temp0';
   }
 
@@ -240,12 +221,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountsScreenAccountCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count Accounts',
-      one: '1 Account',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count Accounts', one: '1 Account');
     return '$_temp0';
   }
 
@@ -275,8 +251,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountMenuImportKeystoneTitle => 'Add Cold Wallet';
 
   @override
-  String get addAccountMenuImportKeystoneSubtitle =>
-      'Air-gapped signing via QR code';
+  String get addAccountMenuImportKeystoneSubtitle => 'Air-gapped signing via QR code';
 
   @override
   String get addAccountMenuImportTitle => 'Import Account';
@@ -288,15 +263,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountMenuMultisigTitle => 'Create Multisig Account';
 
   @override
-  String get addAccountMenuMultisigSubtitle =>
-      'Set up a shared address with multiple signers';
+  String get addAccountMenuMultisigSubtitle => 'Set up a shared address with multiple signers';
 
   @override
   String get addAccountMenuDiscoverMultisigTitle => 'Add Multisig Account';
 
   @override
-  String get addAccountMenuDiscoverMultisigSubtitle =>
-      'Find multisigs where your accounts are signers';
+  String get addAccountMenuDiscoverMultisigSubtitle => 'Find multisigs where your accounts are signers';
 
   @override
   String get multisigTag => 'MULTISIG';
@@ -311,8 +284,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigDiscoverTitle => 'Discover Multisig';
 
   @override
-  String get multisigCreateSubtitle =>
-      'Give this multisig a name you\'ll recognize. You can change it anytime.';
+  String get multisigCreateSubtitle => 'Give this multisig a name you\'ll recognize. You can change it anytime.';
 
   @override
   String get multisigCreateButton => 'Create';
@@ -332,12 +304,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigCreateReadyToast => 'Multisig added to your accounts.';
 
   @override
-  String get multisigCreateAlreadyExists =>
-      'A multisig with this address already exists on-chain.';
+  String get multisigCreateAlreadyExists => 'A multisig with this address already exists on-chain.';
 
   @override
-  String get multisigCreateInsufficientBalance =>
-      'Insufficient balance to cover multisig creation fees.';
+  String get multisigCreateInsufficientBalance => 'Insufficient balance to cover multisig creation fees.';
 
   @override
   String get multisigCreateTimeoutToast =>
@@ -354,8 +324,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigCreateSignersLabel => 'SIGNERS';
 
   @override
-  String get multisigCreateSignersSubtitle =>
-      'Add at least one other signer besides yourself.';
+  String get multisigCreateSignersSubtitle => 'Add at least one other signer besides yourself.';
 
   @override
   String get multisigCreateAddSignerHint => 'Signer address';
@@ -364,8 +333,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigCreateAddSignerButton => 'Add Signer';
 
   @override
-  String get multisigCreateDuplicateSigner =>
-      'This signer is already in the list.';
+  String get multisigCreateDuplicateSigner => 'This signer is already in the list.';
 
   @override
   String get multisigCreateInvalidSigner => 'Enter a valid signer address.';
@@ -386,8 +354,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigCreatePredictedAddressLabel => 'MULTISIG ADDRESS';
 
   @override
-  String get multisigCreatePredictedAddressPlaceholder =>
-      'Add signers to preview address';
+  String get multisigCreatePredictedAddressPlaceholder => 'Add signers to preview address';
 
   @override
   String get multisigDone => 'Done';
@@ -396,8 +363,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigAddDiscoveredTitle => 'Discovered for you';
 
   @override
-  String get multisigAddDiscoveredSubtitle =>
-      'Multisigs on chain where one of your accounts is a signer';
+  String get multisigAddDiscoveredSubtitle => 'Multisigs on chain where one of your accounts is a signer';
 
   @override
   String get multisigAddButton => 'Add';
@@ -441,8 +407,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get multisigProposalCallLoading =>
-      'Reading the proposal from the chain…';
+  String get multisigProposalCallLoading => 'Reading the proposal from the chain…';
 
   @override
   String get multisigProposalCallUnavailable =>
@@ -500,8 +465,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigProposeFeePayerBalanceLabel => 'Your Balance:';
 
   @override
-  String get multisigProposeFeePayerInsufficient =>
-      'Insufficient Balance for Fee';
+  String get multisigProposeFeePayerInsufficient => 'Insufficient Balance for Fee';
 
   @override
   String get multisigProposeProposerLabel => 'PROPOSER';
@@ -551,8 +515,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigProposeDoneHeadline => 'Transfer proposal submitted';
 
   @override
-  String get multisigProposeDoneSubline =>
-      'Co-signers must approve before the transfer can execute.';
+  String get multisigProposeDoneSubline => 'Co-signers must approve before the transfer can execute.';
 
   @override
   String multisigProposeDoneToChecksum(String checksum) {
@@ -579,30 +542,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigProposalSignButton => 'Sign';
 
   @override
-  String get multisigProposalSigningSoonNote =>
-      'Signing will be available soon.';
+  String get multisigProposalSigningSoonNote => 'Signing will be available soon.';
 
   @override
   String get multisigProposalApprovingLabel => 'Approving…';
 
   @override
-  String get multisigProposalApprovingNote =>
-      'Your approval is being confirmed on-chain.';
+  String get multisigProposalApprovingNote => 'Your approval is being confirmed on-chain.';
 
   @override
-  String get multisigApproveUnavailableNote =>
-      'This proposal can no longer be approved.';
+  String get multisigApproveUnavailableNote => 'This proposal can no longer be approved.';
 
   @override
   String get multisigProposalExpiredNote => 'This proposal has expired.';
 
   @override
-  String get multisigNoSignerHereNote =>
-      'None of this multisig\'s signers is in this wallet.';
+  String get multisigNoSignerHereNote => 'None of this multisig\'s signers is in this wallet.';
 
   @override
-  String get multisigCancelWaitsNote =>
-      'Cancel waits until the approval sent from this device is confirmed.';
+  String get multisigCancelWaitsNote => 'Cancel waits until the approval sent from this device is confirmed.';
 
   @override
   String get activityTxApproving => 'Approving…';
@@ -615,16 +573,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Approval confirmation is taking longer than expected. Check the chain or try again.';
 
   @override
-  String get multisigProposalAlreadySignedNote =>
-      'You\'ve already signed this proposal.';
+  String get multisigProposalAlreadySignedNote => 'You\'ve already signed this proposal.';
 
   @override
-  String get multisigProposalAlreadyExecutedNote =>
-      'This proposal is already executed.';
+  String get multisigProposalAlreadyExecutedNote => 'This proposal is already executed.';
 
   @override
-  String get multisigProposalAlreadyCancelledNote =>
-      'This proposal is already cancelled.';
+  String get multisigProposalAlreadyCancelledNote => 'This proposal is already cancelled.';
 
   @override
   String get multisigProposalProposerLabel => 'PROPOSER';
@@ -678,8 +633,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigSignerPickerTitle => 'Choose account';
 
   @override
-  String get multisigSignerPickerBody =>
-      'Multiple accounts on this device can sign. Choose which one to approve with.';
+  String get multisigSignerPickerBody => 'Multiple accounts on this device can sign. Choose which one to approve with.';
 
   @override
   String get multisigCancelProposalButton => 'Cancel Proposal';
@@ -732,8 +686,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigApproveConfirmTitle => 'Are you sure?';
 
   @override
-  String get multisigApproveConfirmBody =>
-      'You are about to approve a transfer of';
+  String get multisigApproveConfirmBody => 'You are about to approve a transfer of';
 
   @override
   String multisigApproveConfirmTo(String address) {
@@ -762,8 +715,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigExecuteConfirmTitle => 'Are you sure?';
 
   @override
-  String get multisigExecuteConfirmBody =>
-      'You are about to execute a transfer of';
+  String get multisigExecuteConfirmBody => 'You are about to execute a transfer of';
 
   @override
   String get multisigExecuteConfirmYes => 'Yes, Execute';
@@ -775,15 +727,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigExecuteFailed => 'Failed to execute';
 
   @override
-  String get multisigExecuteUnavailableNote =>
-      'This proposal can no longer be executed.';
+  String get multisigExecuteUnavailableNote => 'This proposal can no longer be executed.';
 
   @override
   String get multisigProposalExecutingLabel => 'Executing…';
 
   @override
-  String get multisigProposalExecutingNote =>
-      'Your execution is being confirmed on-chain.';
+  String get multisigProposalExecutingNote => 'Your execution is being confirmed on-chain.';
 
   @override
   String get activityTxExecuting => 'Executing…';
@@ -793,12 +743,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Execution confirmation is taking longer than expected. Check the chain or try again.';
 
   @override
-  String get multisigExecutedByOtherToast =>
-      'Proposal was executed by another signer.';
+  String get multisigExecutedByOtherToast => 'Proposal was executed by another signer.';
 
   @override
-  String get multisigFeeEstimateUnavailable =>
-      'Network fee estimate is unavailable.';
+  String get multisigFeeEstimateUnavailable => 'Network fee estimate is unavailable.';
 
   @override
   String get multisigCancelConfirmTitle => 'Cancel Proposal?';
@@ -823,8 +771,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigProposalCancellingLabel => 'Cancelling…';
 
   @override
-  String get multisigProposalCancellingNote =>
-      'Your cancellation is being confirmed on-chain.';
+  String get multisigProposalCancellingNote => 'Your cancellation is being confirmed on-chain.';
 
   @override
   String get multisigCancelTimeoutToast =>
@@ -840,8 +787,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigApproveDoneRecorded => 'Approval recorded';
 
   @override
-  String get multisigApproveDoneExecutedSubline =>
-      'Threshold reached — transfer dispatched.';
+  String get multisigApproveDoneExecutedSubline => 'Threshold reached — transfer dispatched.';
 
   @override
   String get multisigApproveDoneRecordedSubline => 'Awaiting more co-signers.';
@@ -850,8 +796,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createAccountAppBarTitle => 'Account Name';
 
   @override
-  String get createAccountSubtitle =>
-      'Give this account a name you\'ll recognize. You can change it anytime.';
+  String get createAccountSubtitle => 'Give this account a name you\'ll recognize. You can change it anytime.';
 
   @override
   String get createAccountButton => 'Create';
@@ -913,8 +858,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountMenuDisconnect => 'Disconnect';
 
   @override
-  String get accountMenuDisconnectHardwareTitle =>
-      'Disconnect hardware wallet?';
+  String get accountMenuDisconnectHardwareTitle => 'Disconnect hardware wallet?';
 
   @override
   String accountMenuDisconnectHardwareMessage(String name) {
@@ -930,8 +874,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get accountMenuDisconnectError =>
-      'Couldn\'t disconnect. Please try again.';
+  String get accountMenuDisconnectError => 'Couldn\'t disconnect. Please try again.';
 
   @override
   String get accountMenuDisconnectAccountTitle => 'Disconnect account?';
@@ -997,8 +940,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addKeystoneConnectTitle => 'Connect Cold Wallet';
 
   @override
-  String get addKeystoneConnectSubtitle =>
-      'Scan your device\'s QR code to connect.';
+  String get addKeystoneConnectSubtitle => 'Scan your device\'s QR code to connect.';
 
   @override
   String get addKeystoneOnYourKeystone => 'ON YOUR COLD WALLET';
@@ -1092,8 +1034,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendReviewSubmitFailed => 'Failed submitting transaction';
 
   @override
-  String get sendRegularAccountRequired =>
-      'Switch to a regular account to send';
+  String get sendRegularAccountRequired => 'Switch to a regular account to send';
 
   @override
   String sendTxSubmittedHeadlinePaid(String amount, String symbol) {
@@ -1126,8 +1067,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keystoneSignTitle => 'Scan with your cold wallet';
 
   @override
-  String get keystoneSignInstruction =>
-      'Open your cold wallet and scan this QR code to load the transaction.';
+  String get keystoneSignInstruction => 'Open your cold wallet and scan this QR code to load the transaction.';
 
   @override
   String get keystoneSignActionLabel => 'ACTION';
@@ -1148,8 +1088,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keystoneSignCancel => 'Cancel Transaction';
 
   @override
-  String get keystoneSignError =>
-      'Failed to prepare the transaction. Please try again.';
+  String get keystoneSignError => 'Failed to prepare the transaction. Please try again.';
 
   @override
   String get keystoneVerifyTitle => 'Check your Cold Wallet Screen';
@@ -1179,8 +1118,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keystoneScanSubmitting => 'Submitting transaction...';
 
   @override
-  String get keystoneScanError =>
-      'Couldn\'t read the signature. Please try again.';
+  String get keystoneScanError => 'Couldn\'t read the signature. Please try again.';
 
   @override
   String get keystoneScanExpired =>
@@ -1190,27 +1128,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keystoneRejectTitle => 'Don\'t approve this transaction';
 
   @override
-  String get keystoneRejectStep1Title =>
-      'Reject the transaction on your cold wallet.';
+  String get keystoneRejectStep1Title => 'Reject the transaction on your cold wallet.';
 
   @override
-  String get keystoneRejectStep1Body =>
-      'Nothing is signed or sent until you approve there.';
+  String get keystoneRejectStep1Body => 'Nothing is signed or sent until you approve there.';
 
   @override
   String get keystoneRejectStep2Title => 'Don\'t retry from this phone.';
 
   @override
-  String get keystoneRejectStep2Body =>
-      'If it\'s compromised, retrying gives the attacker another chance.';
+  String get keystoneRejectStep2Body => 'If it\'s compromised, retrying gives the attacker another chance.';
 
   @override
-  String get keystoneRejectStep3Title =>
-      'Your funds are safe on the cold wallet.';
+  String get keystoneRejectStep3Title => 'Your funds are safe on the cold wallet.';
 
   @override
-  String get keystoneRejectStep3Body =>
-      'Keys never left the device. Move to a trusted phone before sending again.';
+  String get keystoneRejectStep3Body => 'Keys never left the device. Move to a trusted phone before sending again.';
 
   @override
   String get keystoneRejectConfirm => 'I rejected it on the cold wallet';
@@ -1310,8 +1243,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityTxAggregatedBatch => 'Aggregated batch';
 
   @override
-  String get activityDetailAggregatedBatch =>
-      'Aggregated batch, recipient not recorded';
+  String get activityDetailAggregatedBatch => 'Aggregated batch, recipient not recorded';
 
   @override
   String get activityTxTimeNow => 'now';
@@ -1447,8 +1379,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityDetailTxHash => 'TX HASH';
 
   @override
-  String get activityDetailTxHashCopied =>
-      'Transaction hash copied to clipboard';
+  String get activityDetailTxHashCopied => 'Transaction hash copied to clipboard';
 
   @override
   String get activityDetailViewExplorer => 'View in Explorer ↗';
@@ -1500,8 +1431,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiveCopyAddress => 'Copy Address';
 
   @override
-  String get receiveCheckphraseFootnote =>
-      'Ask the sender to confirm this phrase matches your address.';
+  String get receiveCheckphraseFootnote => 'Ask the sender to confirm this phrase matches your address.';
 
   @override
   String get settingsTitle => 'Settings';
@@ -1542,8 +1472,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWalletRecoveryPhrase => 'Recovery Phrase';
 
   @override
-  String get settingsWalletRecoveryPhraseSubtitle =>
-      'View your 24-word Backup Password';
+  String get settingsWalletRecoveryPhraseSubtitle => 'View your 24-word Backup Password';
 
   @override
   String get settingsWalletReset => 'Reset Wallet';
@@ -1569,12 +1498,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsRecoveryConfirmAuthReason =>
-      'Authenticate to see recovery phrase';
+  String get settingsRecoveryConfirmAuthReason => 'Authenticate to see recovery phrase';
 
   @override
-  String get settingsRecoveryConfirmAuthRequired =>
-      'Authentication required to see recovery phrase';
+  String get settingsRecoveryConfirmAuthRequired => 'Authentication required to see recovery phrase';
 
   @override
   String get settingsRecoveryPhraseTitle => 'Recovery Phrase';
@@ -1597,27 +1524,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsResetAuthRequired =>
-      'Authentication required to reset wallet';
+  String get settingsResetAuthRequired => 'Authentication required to reset wallet';
 
   @override
   String get settingsResetCautionHeadline => 'This will erase\nyour wallet';
 
   @override
-  String get settingsResetCautionBullet1 =>
-      'All wallet data will be permanently removed from this device';
+  String get settingsResetCautionBullet1 => 'All wallet data will be permanently removed from this device';
 
   @override
   String get settingsResetCautionBullet2 =>
       'Your funds stay on the blockchain but only your recovery phrase can restore access';
 
   @override
-  String get settingsResetCautionBullet3 =>
-      'Without it, your funds are gone forever';
+  String get settingsResetCautionBullet3 => 'Without it, your funds are gone forever';
 
   @override
-  String get settingsResetCautionCheckbox =>
-      'I\'ve backed up my recovery phrase';
+  String get settingsResetCautionCheckbox => 'I\'ve backed up my recovery phrase';
 
   @override
   String get settingsPreferencesCurrency => 'Currency';
@@ -1635,8 +1558,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPreferencesNotifications => 'Notifications';
 
   @override
-  String get settingsPreferencesNotificationsSubtitle =>
-      'Transaction and wallet alerts';
+  String get settingsPreferencesNotificationsSubtitle => 'Transaction and wallet alerts';
 
   @override
   String get settingsCurrencyTitle => 'Currency';
@@ -1726,11 +1648,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String swapRateEstimateLabel(
-    String fromSymbol,
-    String rate,
-    String toSymbol,
-  ) {
+  String swapRateEstimateLabel(String fromSymbol, String rate, String toSymbol) {
     return '1 $fromSymbol ≈ $rate $toSymbol';
   }
 
@@ -1791,8 +1709,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapUnavailableUnreachable => 'NEAR Intents could not be reached.';
 
   @override
-  String get swapReviewListingChanged =>
-      'The swap\'s terms changed. Review it again.';
+  String get swapReviewListingChanged => 'The swap\'s terms changed. Review it again.';
 
   @override
   String swapPreflightBanner(String symbol, String network) {
@@ -1893,8 +1810,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get swapReviewPriceMoved =>
-      'The price moved. Check the new amounts and confirm again.';
+  String get swapReviewPriceMoved => 'The price moved. Check the new amounts and confirm again.';
 
   @override
   String get swapReviewConfirm => 'Confirm swap';
@@ -2098,8 +2014,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapDepositMemoCopied => 'Deposit memo copied to clipboard';
 
   @override
-  String get swapDepositMemoNotice =>
-      'Include this memo with your deposit. A deposit without it is not processed.';
+  String get swapDepositMemoNotice => 'Include this memo with your deposit. A deposit without it is not processed.';
 
   @override
   String get swapRequestTimedOut => 'The request timed out';
@@ -2141,8 +2056,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get componentQrScannerCameraUnavailable => 'Camera unavailable';
 
   @override
-  String get componentQrScannerCameraDenied =>
-      'Allow camera access in Settings to scan.';
+  String get componentQrScannerCameraDenied => 'Allow camera access in Settings to scan.';
 
   @override
   String get componentQrScannerNoCode => 'No QR code found in image';
@@ -2223,10 +2137,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String encryptedSendInsufficientWithPending(
-    String amount,
-    String tokenSymbol,
-  ) {
+  String encryptedSendInsufficientWithPending(String amount, String tokenSymbol) {
     return 'Insufficient Balance ($amount $tokenSymbol pending)';
   }
 
@@ -2286,8 +2197,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get privateSendTitle => 'Private Send';
 
   @override
-  String get privateSendSubtitle =>
-      'Hides the link between your account and the recipient';
+  String get privateSendSubtitle => 'Hides the link between your account and the recipient';
 
   @override
   String get encryptedSendNearIntentsTitle => 'NEAR Intents address detected';
@@ -2306,8 +2216,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendRecipientCheckFailed => 'Couldn\'t Verify Address';
 
   @override
-  String get sendRecipientCheckFailedMessage =>
-      'Couldn\'t verify the address. Check your connection and try again.';
+  String get sendRecipientCheckFailedMessage => 'Couldn\'t verify the address. Check your connection and try again.';
 
   @override
   String get encryptedSendPlanStale =>
@@ -2317,16 +2226,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mainnetMigrationTitle => 'Quantus is live on *mainnet*.';
 
   @override
-  String get mainnetMigrationChecking =>
-      'Testnet has shut down. Checking what that means for this wallet.';
+  String get mainnetMigrationChecking => 'Testnet has shut down. Checking what that means for this wallet.';
 
   @override
   String get mainnetMigrationReadingHistory => 'Reading testnet history';
 
   @override
   String mainnetMigrationBlocksMinedCount(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
     return '$countString';
@@ -2354,8 +2261,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mainnetMigrationUnreachableBadge => 'Couldn\'t check';
 
   @override
-  String get mainnetMigrationUnreachableTitle =>
-      'We couldn\'t check this wallet.';
+  String get mainnetMigrationUnreachableTitle => 'We couldn\'t check this wallet.';
 
   @override
   String mainnetMigrationUnreachableBody(String tokenSymbol) {
@@ -2380,12 +2286,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You\'ll get a new secret phrase to write down and store safely. This wallet stays on the device.';
 
   @override
-  String get mainnetMigrationCreateDialogUncheckedTitle =>
-      'We couldn\'t check this wallet';
+  String get mainnetMigrationCreateDialogUncheckedTitle => 'We couldn\'t check this wallet';
 
   @override
-  String get mainnetMigrationCreateDialogUncheckedBody =>
-      'So we don\'t know whether you mined on testnet.';
+  String get mainnetMigrationCreateDialogUncheckedBody => 'So we don\'t know whether you mined on testnet.';
 
   @override
   String get mainnetMigrationCreateDialogUncheckedAdvice =>
@@ -2516,8 +2420,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWelcomeTitleLine2 => 'computers can’t break.';
 
   @override
-  String get desktopWelcomeBody =>
-      'Create a new wallet, or import one you already have.';
+  String get desktopWelcomeBody => 'Create a new wallet, or import one you already have.';
 
   @override
   String get desktopWindowsHelloNeededBody =>
@@ -2530,8 +2433,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWindowsHelloCheckAgain => 'Check Again';
 
   @override
-  String get desktopWindowsHelloCancelledNotSaved =>
-      'Windows Hello was cancelled, so the wallet was not saved.';
+  String get desktopWindowsHelloCancelledNotSaved => 'Windows Hello was cancelled, so the wallet was not saved.';
 
   @override
   String get desktopWalletLockedEyebrow => 'Wallet locked';
@@ -2540,8 +2442,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletLockedTitle => 'Unlock your wallet.';
 
   @override
-  String get desktopWalletLockedBody =>
-      'Windows Hello keeps your recovery phrase sealed on this PC.';
+  String get desktopWalletLockedBody => 'Windows Hello keeps your recovery phrase sealed on this PC.';
 
   @override
   String get desktopWalletLockedUnlock => 'Unlock';
@@ -2569,12 +2470,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopImportWordCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count words',
-      one: '1 word',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count words', one: '1 word');
     return '$_temp0';
   }
 
@@ -2597,12 +2493,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCopied => 'Copied';
 
   @override
-  String get desktopApprovalNeedsMacPassword =>
-      'Set up a login password for this Mac to use this.';
+  String get desktopApprovalNeedsMacPassword => 'Set up a login password for this Mac to use this.';
 
   @override
-  String get desktopApprovalNeedsWindowsHello =>
-      'Set up Windows Hello to use this.';
+  String get desktopApprovalNeedsWindowsHello => 'Set up Windows Hello to use this.';
 
   @override
   String get desktopApprovalNeedsLinuxService =>
@@ -2622,8 +2516,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopPasswordPromptConfirm => 'Confirm';
 
   @override
-  String get desktopPasswordPromptWrong =>
-      'That password is not right. Try again.';
+  String get desktopPasswordPromptWrong => 'That password is not right. Try again.';
 
   @override
   String desktopApprovalFailed(String error) {
@@ -2643,12 +2536,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopRecoveryPhraseShow => 'Show';
 
   @override
-  String get desktopRecoveryPhraseUnreadable =>
-      'This wallet’s recovery phrase could not be read.';
+  String get desktopRecoveryPhraseUnreadable => 'This wallet’s recovery phrase could not be read.';
 
   @override
-  String get desktopRecoveryPhraseCopyFailed =>
-      'Couldn’t copy the recovery phrase.';
+  String get desktopRecoveryPhraseCopyFailed => 'Couldn’t copy the recovery phrase.';
 
   @override
   String get desktopSendAddressHint => 'Quantus address';
@@ -2657,8 +2548,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopSendAddressInvalid => 'This is not a Quantus address.';
 
   @override
-  String get desktopSendAddressSelf =>
-      'You can’t send to the account you’re sending from.';
+  String get desktopSendAddressSelf => 'You can’t send to the account you’re sending from.';
 
   @override
   String get desktopSendAvailable => 'Available';
@@ -2709,8 +2599,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsKeyboardShortcuts => 'Keyboard Shortcuts';
 
   @override
-  String get settingsKeyboardShortcutsSubtitle =>
-      'Change the keys that open and move around the wallet';
+  String get settingsKeyboardShortcutsSubtitle => 'Change the keys that open and move around the wallet';
 
   @override
   String get desktopShortcutsToggleSidebar => 'Show or Hide Sidebar';
@@ -2725,35 +2614,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopShortcutsRecording => 'Type shortcut…';
 
   @override
-  String get desktopShortcutsRecordingHint =>
-      'Press the new keys. Esc cancels; Delete removes the shortcut.';
+  String get desktopShortcutsRecordingHint => 'Press the new keys. Esc cancels; Delete removes the shortcut.';
 
   @override
-  String get desktopShortcutsNeedsModifierMac =>
-      'Hold Command, Option or Control with the key.';
+  String get desktopShortcutsNeedsModifierMac => 'Hold Command, Option or Control with the key.';
 
   @override
-  String get desktopShortcutsNeedsModifierPc =>
-      'Hold Ctrl or Alt with the key.';
+  String get desktopShortcutsNeedsModifierPc => 'Hold Ctrl or Alt with the key.';
 
   @override
-  String get desktopShortcutsSystemKey =>
-      'Shortcuts with the Windows or Super key belong to the system.';
+  String get desktopShortcutsSystemKey => 'Shortcuts with the Windows or Super key belong to the system.';
 
   @override
-  String get desktopShortcutsKeyNotForMenuBar =>
-      'The menu bar cannot use that key. Press other keys.';
+  String get desktopShortcutsKeyNotForMenuBar => 'The menu bar cannot use that key. Press other keys.';
 
   @override
-  String get desktopShortcutsFixedNote =>
-      'Settings, Close Window and Quit keep the system\'s keys.';
+  String get desktopShortcutsFixedNote => 'Settings, Close Window and Quit keep the system\'s keys.';
 
   @override
   String get desktopShortcutsRestoreDefaults => 'Restore Defaults';
 
   @override
-  String get desktopShortcutsUnreadable =>
-      'Your saved shortcuts could not be read, so the defaults are in use.';
+  String get desktopShortcutsUnreadable => 'Your saved shortcuts could not be read, so the defaults are in use.';
 
   @override
   String get desktopSystemQuit => 'Quit';
@@ -2879,8 +2761,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopProposeWaiting =>
-      'Waiting for the network to create the proposal.';
+  String get desktopProposeWaiting => 'Waiting for the network to create the proposal.';
 
   @override
   String get desktopProposalApproved => 'Approved';
@@ -2944,20 +2825,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopProposalCancelledTitle => 'Proposal cancelled';
 
   @override
-  String get desktopProposalApprovalWaiting =>
-      'Waiting for the network to record your approval.';
+  String get desktopProposalApprovalWaiting => 'Waiting for the network to record your approval.';
 
   @override
-  String get desktopProposalExecutionWaiting =>
-      'Waiting for the network to record your execution.';
+  String get desktopProposalExecutionWaiting => 'Waiting for the network to record your execution.';
 
   @override
-  String get desktopProposalCancellationWaiting =>
-      'Waiting for the network to record your cancellation.';
+  String get desktopProposalCancellationWaiting => 'Waiting for the network to record your cancellation.';
 
   @override
-  String get desktopProposalReadyToExecute =>
-      'It has every approval it needs, and can be executed.';
+  String get desktopProposalReadyToExecute => 'It has every approval it needs, and can be executed.';
 
   @override
   String desktopProposalApprovalsNeeded(int count) {
@@ -3140,8 +3017,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopAccountInfoThreshold => 'Threshold';
 
   @override
-  String get desktopAccountInfoThresholdSubtitle =>
-      'Signatures a proposal needs before it can run';
+  String get desktopAccountInfoThresholdSubtitle => 'Signatures a proposal needs before it can run';
 
   @override
   String desktopAccountInfoPhraseSubtitle(String wallet) {
@@ -3165,24 +3041,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopAccountInfoDisconnectAccount => 'Disconnect Account';
 
   @override
-  String desktopAccountInfoDisconnectAccountSubtitle(
-    String name,
-    String wallet,
-  ) {
+  String desktopAccountInfoDisconnectAccountSubtitle(String name, String wallet) {
     return 'Stops showing $name in this app; $wallet keeps its recovery phrase';
   }
 
   @override
-  String desktopAccountInfoDisconnectWalletSubtitle(
-    String name,
-    String wallet,
-  ) {
+  String desktopAccountInfoDisconnectWalletSubtitle(String name, String wallet) {
     return '$name is the last account in $wallet, so the wallet goes with it';
   }
 
   @override
-  String get desktopAccountInfoDisconnectHardware =>
-      'Disconnect Hardware Account';
+  String get desktopAccountInfoDisconnectHardware => 'Disconnect Hardware Account';
 
   @override
   String desktopAccountInfoDisconnectHardwareSubtitle(String name) {
@@ -3222,8 +3091,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopDisconnectHardwareEyebrow => 'Disconnect hardware account';
 
   @override
-  String get desktopDisconnectHardwareLine2 =>
-      'Your hardware wallet keeps its keys, so you can connect it again later';
+  String get desktopDisconnectHardwareLine2 => 'Your hardware wallet keeps its keys, so you can connect it again later';
 
   @override
   String get desktopDisconnectMultisigEyebrow => 'Disconnect multisig';
@@ -3252,8 +3120,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopDisconnectWalletLine3 =>
-      'Its funds stay on the blockchain, but only that phrase can restore them';
+  String get desktopDisconnectWalletLine3 => 'Its funds stay on the blockchain, but only that phrase can restore them';
 
   @override
   String desktopDisconnectWalletBackedUp(String wallet) {
@@ -3305,11 +3172,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String desktopNotificationSwapBody(
-    String amount,
-    String foreignAmount,
-    String network,
-  ) {
+  String desktopNotificationSwapBody(String amount, String foreignAmount, String network) {
     return '$amount for $foreignAmount on $network';
   }
 
@@ -3327,10 +3190,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopNotificationSendNotConfirmedTitle => 'Send not confirmed';
 
   @override
-  String desktopNotificationSendNotConfirmedBody(
-    String amount,
-    String account,
-  ) {
+  String desktopNotificationSendNotConfirmedBody(String amount, String account) {
     return '$amount from $account wasn’t seen on the chain in time. It may have failed, or only be late.';
   }
 
@@ -3346,10 +3206,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopNotificationProposalCreatedTitle => 'Proposal created';
 
   @override
-  String desktopNotificationProposalCreatedBody(
-    String amount,
-    String multisig,
-  ) {
+  String desktopNotificationProposalCreatedBody(String amount, String multisig) {
     return 'Send $amount from $multisig';
   }
 
@@ -3362,15 +3219,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopNotificationProposalReadyTitle =>
-      'Proposal ready to execute';
+  String get desktopNotificationProposalReadyTitle => 'Proposal ready to execute';
 
   @override
   String get desktopNotificationProposalExecutedTitle => 'Proposal executed';
 
   @override
-  String get desktopNotificationProposalFailedTitle =>
-      'Proposal execution failed';
+  String get desktopNotificationProposalFailedTitle => 'Proposal execution failed';
 
   @override
   String get desktopNotificationProposalCancelledTitle => 'Proposal cancelled';
@@ -3384,25 +3239,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopNotificationProposalNotConfirmedTitle =>
-      'Proposal not confirmed';
+  String get desktopNotificationProposalNotConfirmedTitle => 'Proposal not confirmed';
 
   @override
-  String desktopNotificationProposalNotConfirmedBody(
-    String amount,
-    String multisig,
-  ) {
+  String desktopNotificationProposalNotConfirmedBody(String amount, String multisig) {
     return 'The proposal to send $amount from $multisig wasn’t seen on the chain in time.';
   }
 
   @override
   String desktopWalletAccountCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count accounts',
-      one: '1 account',
-    );
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count accounts', one: '1 account');
     return '$_temp0';
   }
 
@@ -3479,8 +3325,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopCreateMultisigDeclined =>
-      'Creating this multisig needs your approval';
+  String get desktopCreateMultisigDeclined => 'Creating this multisig needs your approval';
 
   @override
   String desktopCreateMultisigFailed(String error) {
@@ -3503,19 +3348,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopColdWalletLooking => 'Looking for a QR code';
 
   @override
-  String get desktopColdWalletNotAddress =>
-      'That QR code isn\'t an account address.';
+  String get desktopColdWalletNotAddress => 'That QR code isn\'t an account address.';
 
   @override
-  String get desktopColdWalletAlreadyAdded =>
-      'That account is already in this app.';
+  String get desktopColdWalletAlreadyAdded => 'That account is already in this app.';
 
   @override
   String get desktopColdWalletConfirmTitle => 'Confirm Address';
 
   @override
-  String get desktopColdWalletConfirmBody =>
-      'Check that this matches the address on your cold wallet.';
+  String get desktopColdWalletConfirmBody => 'Check that this matches the address on your cold wallet.';
 
   @override
   String get desktopColdWalletScanAgain => 'Scan Again';
@@ -3524,30 +3366,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopColdWalletConnect => 'Connect';
 
   @override
-  String get desktopColdWalletSaveFailed =>
-      'Couldn\'t connect this cold wallet';
+  String get desktopColdWalletSaveFailed => 'Couldn\'t connect this cold wallet';
 
   @override
   String get desktopCameraNoneTitle => 'No camera found';
 
   @override
-  String get desktopCameraNoneBody =>
-      'Connect a camera to this computer, then try again.';
+  String get desktopCameraNoneBody => 'Connect a camera to this computer, then try again.';
 
   @override
   String get desktopCameraPermissionTitle => 'Camera access is off';
 
   @override
-  String get desktopCameraPermissionMac =>
-      'Allow Quantus Wallet under Privacy & Security, Camera.';
+  String get desktopCameraPermissionMac => 'Allow Quantus Wallet under Privacy & Security, Camera.';
 
   @override
-  String get desktopCameraPermissionWindows =>
-      'Allow camera access under Privacy & security, Camera.';
+  String get desktopCameraPermissionWindows => 'Allow camera access under Privacy & security, Camera.';
 
   @override
-  String get desktopCameraPermissionLinux =>
-      'Check that your user is allowed to use the camera.';
+  String get desktopCameraPermissionLinux => 'Check that your user is allowed to use the camera.';
 
   @override
   String get desktopCameraOpenSettings => 'Open System Settings';
@@ -3556,36 +3393,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCameraBusyTitle => 'The camera is in use';
 
   @override
-  String get desktopCameraBusyBody =>
-      'Close the other app using it, then try again.';
+  String get desktopCameraBusyBody => 'Close the other app using it, then try again.';
 
   @override
   String get desktopCameraUnsupportedTitle => 'This camera can\'t be used';
 
   @override
-  String get desktopCameraUnsupportedBody =>
-      'It offers no picture format this app can read.';
+  String get desktopCameraUnsupportedBody => 'It offers no picture format this app can read.';
 
   @override
   String get desktopCameraMediaTitle => 'Camera support is missing';
 
   @override
-  String get desktopCameraMediaBody =>
-      'Install the Media Feature Pack for Windows, then try again.';
+  String get desktopCameraMediaBody => 'Install the Media Feature Pack for Windows, then try again.';
 
   @override
   String get desktopCameraStoppedTitle => 'The camera stopped';
 
   @override
-  String get desktopCameraStoppedBody =>
-      'Check that it\'s connected, then try again.';
+  String get desktopCameraStoppedBody => 'Check that it\'s connected, then try again.';
 
   @override
   String get desktopCameraFailedTitle => 'Couldn\'t use the camera';
 
   @override
-  String get desktopCameraFailedBody =>
-      'Something went wrong with the camera. Try again.';
+  String get desktopCameraFailedBody => 'Something went wrong with the camera. Try again.';
 
   @override
   String get settingsHelpDiscord => 'Discord';
@@ -3594,14 +3426,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapSaveAddressFailed => 'Could not save the address.';
 
   @override
-  String get commonSupportScamWarning =>
-      'Support will never DM you first or ask for your recovery phrase.';
+  String get commonSupportScamWarning => 'Support will never DM you first or ask for your recovery phrase.';
 
   @override
-  String desktopNotificationEncryptedSendFailedBody(
-    String amount,
-    String account,
-  ) {
+  String desktopNotificationEncryptedSendFailedBody(String amount, String account) {
     return '$amount from $account didn’t finish sending. Part of it may have gone through.';
   }
 
@@ -3697,8 +3525,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopNotificationOpenSystemSettings => 'Open System Settings';
 
   @override
-  String get desktopNotificationOpenSystemSettingsFailed =>
-      'Couldn’t open System Settings';
+  String get desktopNotificationOpenSystemSettingsFailed => 'Couldn’t open System Settings';
 
   @override
   String desktopNotificationUnavailable(String reason) {
@@ -3726,11 +3553,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String desktopStatusItemSwapFor(
-    String amount,
-    String foreignAmount,
-    String network,
-  ) {
+  String desktopStatusItemSwapFor(String amount, String foreignAmount, String network) {
     return '$amount for $foreignAmount on $network';
   }
 
@@ -3757,12 +3580,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopKeystoneOnColdWallet => 'On your cold wallet';
 
   @override
-  String get desktopKeystoneShowStepScan =>
-      'Open your cold wallet and choose Scan.';
+  String get desktopKeystoneShowStepScan => 'Open your cold wallet and choose Scan.';
 
   @override
-  String get desktopKeystoneShowStepHold =>
-      'Hold it up to this QR code until it shows the transaction.';
+  String get desktopKeystoneShowStepHold => 'Hold it up to this QR code until it shows the transaction.';
 
   @override
   String get desktopKeystoneShowStepContinue => 'Then continue here.';
@@ -3771,31 +3592,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopKeystoneCheckTitle => 'Check your cold wallet\'s screen';
 
   @override
-  String get desktopKeystoneCheckBody =>
-      'Approve there only if it shows exactly this.';
+  String get desktopKeystoneCheckBody => 'Approve there only if it shows exactly this.';
 
   @override
   String get desktopKeystoneThen => 'Then';
 
   @override
-  String get desktopKeystoneScanStepHold =>
-      'Hold its signature QR code up to this computer\'s camera.';
+  String get desktopKeystoneScanStepHold => 'Hold its signature QR code up to this computer\'s camera.';
 
   @override
-  String get desktopKeystoneScanStepKeep =>
-      'Keep it there until every part has arrived.';
+  String get desktopKeystoneScanStepKeep => 'Keep it there until every part has arrived.';
 
   @override
-  String get desktopKeystoneRejectStep2Title =>
-      'Don\'t retry from this computer.';
+  String get desktopKeystoneRejectStep2Title => 'Don\'t retry from this computer.';
 
   @override
   String get desktopKeystoneRejectStep3Body =>
       'Keys never left the device. Move to a trusted computer before sending again.';
 
   @override
-  String get desktopKeystoneRejectStep2Body =>
-      'If it\'s compromised, retrying gives the attacker another chance.';
+  String get desktopKeystoneRejectStep2Body => 'If it\'s compromised, retrying gives the attacker another chance.';
 
   @override
   String get desktopSidebarMultisigs => 'Multisigs';
@@ -3939,12 +3755,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopNetworkIndexerUrl => 'Indexer URL';
 
   @override
-  String get desktopNetworkRpcUrlInvalid =>
-      'Enter the RPC URL, starting with http:// or https://';
+  String get desktopNetworkRpcUrlInvalid => 'Enter the RPC URL, starting with http:// or https://';
 
   @override
-  String get desktopNetworkIndexerUrlInvalid =>
-      'Enter the indexer URL, starting with http:// or https://';
+  String get desktopNetworkIndexerUrlInvalid => 'Enter the indexer URL, starting with http:// or https://';
 
   @override
   String desktopNetworkCheckNoAnswer(String host) {
@@ -3966,8 +3780,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopNetworkChecking => 'checking…';
 
   @override
-  String get desktopNetworkBusy =>
-      'Something is still under way. Relaunch once it has finished.';
+  String get desktopNetworkBusy => 'Something is still under way. Relaunch once it has finished.';
 
   @override
   String desktopNetworkSaveFailed(String error) {
