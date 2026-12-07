@@ -5,6 +5,8 @@
 #include <cstring>
 #include <variant>
 
+#include "utf16_from_utf8.h"
+
 namespace {
 
 constexpr char kChannelName[] = "app.quantus/sensitive_clipboard";
@@ -17,23 +19,6 @@ constexpr wchar_t kCanUploadToCloud[] = L"CanUploadToCloudClipboard";
 
 std::string LastErrorText(const char* what) {
   return std::string(what) + " failed (error " + std::to_string(GetLastError()) + ")";
-}
-
-std::optional<std::wstring> Utf16FromUtf8(const std::string& utf8) {
-  if (utf8.empty()) {
-    return std::wstring();
-  }
-  const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data(),
-                                         static_cast<int>(utf8.size()), nullptr, 0);
-  if (length <= 0) {
-    return std::nullopt;
-  }
-  std::wstring utf16(length, L'\0');
-  if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8.data(), static_cast<int>(utf8.size()),
-                          utf16.data(), length) != length) {
-    return std::nullopt;
-  }
-  return utf16;
 }
 
 // Puts |size| bytes of |data| on the open clipboard as |format|. The

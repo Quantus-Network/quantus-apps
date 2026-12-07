@@ -14,9 +14,13 @@ class WindowsLauncher {
 
   /// Starts another instance of the app. Completes once it is started, and
   /// throws when it could not be.
-  Future<void> relaunch() => throw UnimplementedError();
+  Future<void> relaunch() => channel.invokeMethod<void>('relaunch');
 
   /// Has Windows open [url] with the program set for it, and says whether one
-  /// did.
-  Future<bool> openUrl(Uri url) => throw UnimplementedError();
+  /// was: false when none is set. Throws when it could not be asked.
+  Future<bool> openUrl(Uri url) async {
+    final opened = await channel.invokeMethod<bool>('openUrl', {'url': url.toString()});
+    if (opened == null) throw StateError('The runner did not say whether $url was opened');
+    return opened;
+  }
 }

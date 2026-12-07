@@ -7,6 +7,10 @@
 
 namespace {
 
+// The copy of the app's token from before the protection, which programs the
+// app starts get; kept for as long as the app runs.
+HANDLE usual_rules_token = nullptr;
+
 bool Fail(ProcessProtectionFailure* failure, const wchar_t* step, DWORD error) {
   failure->step = step;
   failure->error = error;
@@ -181,9 +185,33 @@ bool ProtectThreads(Acl* thread_rules, ProcessProtectionFailure* failure) {
   return true;
 }
 
+// Keeps a copy of the token while its rules and default rules are still the
+// usual ones. A restricted version of the app's own token, restricted in
+// nothing: Windows lets a program start others with that without the
+// privilege to assign tokens, which an ordinary user lacks.
+bool KeepUsualRulesToken(ProcessProtectionFailure* failure) {
+  if (usual_rules_token != nullptr) {
+    return true;
+  }
+  ScopedHandle own;
+  if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_DUPLICATE | TOKEN_QUERY | TOKEN_ASSIGN_PRIMARY, own.put())) {
+    return Fail(failure, L"OpenProcessToken (copy)", ::GetLastError());
+  }
+  HANDLE copy = nullptr;
+  if (!::CreateRestrictedToken(own.get(), 0, 0, nullptr, 0, nullptr, 0, nullptr, &copy)) {
+    return Fail(failure, L"CreateRestrictedToken", ::GetLastError());
+  }
+  usual_rules_token = copy;
+  return true;
+}
+
 }  // namespace
 
 bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure) {
+  if (!KeepUsualRulesToken(failure)) {
+    return false;
+  }
+
   ScopedHandle token;
   if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_DEFAULT | WRITE_DAC, token.put())) {
     return Fail(failure, L"OpenProcessToken", ::GetLastError());
@@ -247,10 +275,21 @@ bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure) {
   return ProtectThreads(&default_rules, failure);
 }
 
-bool StartProgramWithUsualRules(const std::wstring&, std::wstring, bool, STARTUPINFOW*, PROCESS_INFORMATION*,
-                                DWORD* error) {
-  *error = ERROR_CALL_NOT_IMPLEMENTED;
-  return false;
+bool StartProgramWithUsualRules(const std::wstring& path, std::wstring command_line, bool inherit_handles,
+                                STARTUPINFOW* startup, PROCESS_INFORMATION* program, DWORD* error) {
+  if (usual_rules_token == nullptr) {
+    *error = ERROR_INVALID_STATE;
+    return false;
+  }
+  STARTUPINFOW defaults = {};
+  defaults.cb = sizeof(defaults);
+  if (!::CreateProcessAsUserW(usual_rules_token, path.c_str(), command_line.data(), nullptr, nullptr,
+                              inherit_handles ? TRUE : FALSE, 0, nullptr, nullptr,
+                              startup != nullptr ? startup : &defaults, program)) {
+    *error = ::GetLastError();
+    return false;
+  }
+  return true;
 }
 
 std::wstring DescribeProcessProtectionFailure(const ProcessProtectionFailure& failure) {

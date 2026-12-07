@@ -3,12 +3,22 @@
 #include <shobjidl.h>
 #include <windows.h>
 
+#include <string>
+
 #include "flutter_window.h"
+#include "open_url_helper.h"
 #include "process_protection.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // The instance the app starts to open a link (open_url_helper.h): it opens
+  // the link and ends, holding no secret.
+  std::wstring url;
+  if (IsOpenUrlRequest(::GetCommandLineW(), &url)) {
+    return static_cast<int>(OpenUrlWithTheShell(url));
+  }
+
   // Before anything secret is in memory: other programs of the user can no
   // longer read it. The wallet does not run unprotected.
   ProcessProtectionFailure protection_failure;
