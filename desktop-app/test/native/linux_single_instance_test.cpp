@@ -9,6 +9,7 @@
 //     $(pkg-config --libs gtk+-3.0) -o /tmp/linux_single_instance_test \
 //     && dbus-run-session -- xvfb-run -a /tmp/linux_single_instance_test
 #include <gtk/gtk.h>
+#include <signal.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -46,19 +47,63 @@ int SecondLaunch(const char* id) {
   return g_application_get_is_remote(application) ? kFoundFirst : kRanOnItsOwn;
 }
 
+// How long the second launch may take before the check gives up on it.
+constexpr guint kSecondLaunchSeconds = 20;
+
+// The second launch's end, as the main loop learns of it.
+struct SecondLaunchEnd {
+  GMainLoop* loop;
+  gint status;
+  bool exited;
+};
+
 // Runs this program again as the second launch of |id|, and returns its exit
-// status.
+// status, or -1 if it could not start, was killed, or did not end in time.
+// This process's main loop runs meanwhile: the second launch's registration
+// asks the first, this one, for its actions over D-Bus, and waits for the
+// answer.
 int LaunchAgain(const std::string& id) {
   g_autofree gchar* self = g_file_read_link("/proc/self/exe", nullptr);
   const gchar* argv[] = {self, "--second", id.c_str(), nullptr};
-  gint status = -1;
+  GPid pid = 0;
   g_autoptr(GError) error = nullptr;
-  if (!g_spawn_sync(nullptr, const_cast<gchar**>(argv), nullptr, static_cast<GSpawnFlags>(0), nullptr, nullptr,
-                    nullptr, nullptr, &status, &error)) {
+  if (!g_spawn_async(nullptr, const_cast<gchar**>(argv), nullptr, G_SPAWN_DO_NOT_REAP_CHILD, nullptr, nullptr, &pid,
+                     &error)) {
     std::printf("The second launch could not start: %s\n", error->message);
     return -1;
   }
-  return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+
+  g_autoptr(GMainLoop) loop = g_main_loop_new(nullptr, FALSE);
+  SecondLaunchEnd end = {loop, -1, false};
+  guint watch = g_child_watch_add(
+      pid,
+      [](GPid, gint status, gpointer data) {
+        auto* end = static_cast<SecondLaunchEnd*>(data);
+        end->status = status;
+        end->exited = true;
+        g_main_loop_quit(end->loop);
+      },
+      &end);
+  guint timeout = g_timeout_add_seconds(
+      kSecondLaunchSeconds,
+      [](gpointer data) {
+        g_main_loop_quit(static_cast<SecondLaunchEnd*>(data)->loop);
+        return G_SOURCE_REMOVE;
+      },
+      &end);
+  g_main_loop_run(loop);
+
+  if (!end.exited) {
+    std::printf("The second launch did not end within %u seconds\n", kSecondLaunchSeconds);
+    g_source_remove(watch);
+    kill(pid, SIGKILL);
+    waitpid(pid, nullptr, 0);
+    g_spawn_close_pid(pid);
+    return -1;
+  }
+  g_source_remove(timeout);
+  g_spawn_close_pid(pid);
+  return WIFEXITED(end.status) ? WEXITSTATUS(end.status) : -1;
 }
 
 }  // namespace
