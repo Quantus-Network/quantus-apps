@@ -1,6 +1,7 @@
 #include "process_protection.h"
 
 #include <aclapi.h>
+#include <tlhelp32.h>
 
 #include <vector>
 
@@ -12,27 +13,191 @@ bool Fail(ProcessProtectionFailure* failure, const wchar_t* step, DWORD error) {
   return false;
 }
 
+// Closes the handle when it goes out of scope.
+class ScopedHandle {
+ public:
+  explicit ScopedHandle(HANDLE handle = nullptr) : handle_(handle) {}
+  ~ScopedHandle() {
+    if (handle_ != nullptr && handle_ != INVALID_HANDLE_VALUE) {
+      ::CloseHandle(handle_);
+    }
+  }
+  ScopedHandle(const ScopedHandle&) = delete;
+  ScopedHandle& operator=(const ScopedHandle&) = delete;
+
+  HANDLE get() const { return handle_; }
+  HANDLE* put() { return &handle_; }
+
+ private:
+  HANDLE handle_;
+};
+
+struct Entry {
+  PSID sid;
+  DWORD rights;
+};
+
+// An ACL that allows exactly its entries, in order.
+class Acl {
+ public:
+  bool Build(const std::vector<Entry>& entries, ProcessProtectionFailure* failure) {
+    entries_ = entries;
+    DWORD size = static_cast<DWORD>(sizeof(ACL));
+    for (const Entry& entry : entries) {
+      size += static_cast<DWORD>(sizeof(ACCESS_ALLOWED_ACE) - sizeof(DWORD)) + ::GetLengthSid(entry.sid);
+    }
+    // InitializeAcl wants the size, and the ACL, DWORD-aligned.
+    size = (size + 3) & ~static_cast<DWORD>(3);
+    buffer_.assign(size / sizeof(DWORD), 0);
+    if (!::InitializeAcl(get(), size, ACL_REVISION)) {
+      return Fail(failure, L"InitializeAcl", ::GetLastError());
+    }
+    for (const Entry& entry : entries) {
+      if (!::AddAccessAllowedAce(get(), ACL_REVISION, entry.rights, entry.sid)) {
+        return Fail(failure, L"AddAccessAllowedAce", ::GetLastError());
+      }
+    }
+    return true;
+  }
+
+  PACL get() { return reinterpret_cast<PACL>(buffer_.data()); }
+
+  // Whether |other| allows exactly the same entries, in the same order.
+  bool Matches(PACL other) const {
+    if (other == nullptr || static_cast<size_t>(other->AceCount) != entries_.size()) {
+      return false;
+    }
+    for (WORD i = 0; i < other->AceCount; i++) {
+      void* ace = nullptr;
+      if (!::GetAce(other, i, &ace)) {
+        return false;
+      }
+      auto allowed = static_cast<ACCESS_ALLOWED_ACE*>(ace);
+      if (allowed->Header.AceType != ACCESS_ALLOWED_ACE_TYPE || allowed->Mask != entries_[i].rights ||
+          !::EqualSid(&allowed->SidStart, entries_[i].sid)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+ private:
+  std::vector<Entry> entries_;
+  std::vector<DWORD> buffer_;
+};
+
+DWORD Protect(HANDLE object, Acl* acl) {
+  // Protected: nothing is inherited into it.
+  return ::SetSecurityInfo(object, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
+                           nullptr, nullptr, acl->get(), nullptr);
+}
+
+// Gives one thread of this process |thread_rules|. A thread started after the
+// token's default rules changed already has them, and refuses this process
+// the right to change them; its rules are checked instead.
+bool ProtectThread(DWORD thread_id, Acl* thread_rules, ProcessProtectionFailure* failure) {
+  ScopedHandle thread(::OpenThread(READ_CONTROL | WRITE_DAC | THREAD_QUERY_LIMITED_INFORMATION, FALSE, thread_id));
+  if (thread.get() != nullptr) {
+    // The thread may have ended since the snapshot, and its id gone to a
+    // thread of another program.
+    DWORD process_id = ::GetProcessIdOfThread(thread.get());
+    if (process_id == 0) {
+      return Fail(failure, L"GetProcessIdOfThread", ::GetLastError());
+    }
+    if (process_id != ::GetCurrentProcessId()) {
+      return true;
+    }
+    DWORD error = Protect(thread.get(), thread_rules);
+    if (error != ERROR_SUCCESS) {
+      return Fail(failure, L"SetSecurityInfo (thread)", error);
+    }
+    return true;
+  }
+  DWORD error = ::GetLastError();
+  // Ended since the snapshot.
+  if (error == ERROR_INVALID_PARAMETER) {
+    return true;
+  }
+  if (error != ERROR_ACCESS_DENIED) {
+    return Fail(failure, L"OpenThread", error);
+  }
+
+  ScopedHandle readable(::OpenThread(READ_CONTROL, FALSE, thread_id));
+  if (readable.get() == nullptr) {
+    error = ::GetLastError();
+    // Every thread of the app lets its owner read its rules, so one that does
+    // not belongs to another program now.
+    if (error == ERROR_INVALID_PARAMETER || error == ERROR_ACCESS_DENIED) {
+      return true;
+    }
+    return Fail(failure, L"OpenThread", error);
+  }
+  PACL dacl = nullptr;
+  PSECURITY_DESCRIPTOR descriptor = nullptr;
+  error = ::GetSecurityInfo(readable.get(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &dacl,
+                            nullptr, &descriptor);
+  if (error != ERROR_SUCCESS) {
+    return Fail(failure, L"GetSecurityInfo (thread)", error);
+  }
+  bool protected_already = thread_rules->Matches(dacl);
+  ::LocalFree(descriptor);
+  if (!protected_already) {
+    return Fail(failure, L"Protecting a thread", ERROR_ACCESS_DENIED);
+  }
+  return true;
+}
+
+// Gives every thread of this process |thread_rules|. Call it after the token's
+// default rules are |thread_rules|, so no thread is started without them.
+bool ProtectThreads(Acl* thread_rules, ProcessProtectionFailure* failure) {
+  ScopedHandle snapshot(::CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0));
+  if (snapshot.get() == INVALID_HANDLE_VALUE) {
+    return Fail(failure, L"CreateToolhelp32Snapshot", ::GetLastError());
+  }
+  const DWORD process_id = ::GetCurrentProcessId();
+  bool found_current_thread = false;
+  THREADENTRY32 entry = {};
+  entry.dwSize = sizeof(entry);
+  for (BOOL more = ::Thread32First(snapshot.get(), &entry); more;
+       entry.dwSize = sizeof(entry), more = ::Thread32Next(snapshot.get(), &entry)) {
+    if (entry.th32OwnerProcessID != process_id) {
+      continue;
+    }
+    if (entry.th32ThreadID == ::GetCurrentThreadId()) {
+      found_current_thread = true;
+    }
+    if (!ProtectThread(entry.th32ThreadID, thread_rules, failure)) {
+      return false;
+    }
+  }
+  DWORD error = ::GetLastError();
+  if (error != ERROR_NO_MORE_FILES) {
+    return Fail(failure, L"Thread32Next", error);
+  }
+  // The snapshot must at least list the thread that took it.
+  if (!found_current_thread) {
+    return Fail(failure, L"Listing the app's threads", ERROR_NOT_FOUND);
+  }
+  return true;
+}
+
 }  // namespace
 
 bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure) {
-  HANDLE token = nullptr;
-  if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)) {
+  ScopedHandle token;
+  if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_DEFAULT | WRITE_DAC, token.put())) {
     return Fail(failure, L"OpenProcessToken", ::GetLastError());
   }
   DWORD user_size = 0;
-  ::GetTokenInformation(token, TokenUser, nullptr, 0, &user_size);
+  ::GetTokenInformation(token.get(), TokenUser, nullptr, 0, &user_size);
   DWORD size_error = ::GetLastError();
   if (size_error != ERROR_INSUFFICIENT_BUFFER) {
-    ::CloseHandle(token);
     return Fail(failure, L"GetTokenInformation", size_error);
   }
   std::vector<BYTE> user(user_size);
-  if (!::GetTokenInformation(token, TokenUser, user.data(), user_size, &user_size)) {
-    DWORD error = ::GetLastError();
-    ::CloseHandle(token);
-    return Fail(failure, L"GetTokenInformation", error);
+  if (!::GetTokenInformation(token.get(), TokenUser, user.data(), user_size, &user_size)) {
+    return Fail(failure, L"GetTokenInformation", ::GetLastError());
   }
-  ::CloseHandle(token);
   PSID user_sid = reinterpret_cast<TOKEN_USER*>(user.data())->User.Sid;
 
   BYTE system_sid[SECURITY_MAX_SID_SIZE];
@@ -46,40 +211,40 @@ bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure) {
     return Fail(failure, L"CreateWellKnownSid", ::GetLastError());
   }
 
-  struct Entry {
-    PSID sid;
-    DWORD rights;
-  };
-  const Entry entries[] = {
-      {user_sid, kSameUserProcessRights},
-      {system_sid, PROCESS_ALL_ACCESS},
-      {owner_sid, kOwnerRights},
-  };
-  DWORD acl_size = static_cast<DWORD>(sizeof(ACL));
-  for (const Entry& entry : entries) {
-    acl_size += static_cast<DWORD>(sizeof(ACCESS_ALLOWED_ACE) - sizeof(DWORD)) + ::GetLengthSid(entry.sid);
-  }
-  // InitializeAcl wants the size, and the ACL, DWORD-aligned.
-  acl_size = (acl_size + 3) & ~static_cast<DWORD>(3);
-  std::vector<DWORD> acl_buffer(acl_size / sizeof(DWORD));
-  auto acl = reinterpret_cast<PACL>(acl_buffer.data());
-  if (!::InitializeAcl(acl, acl_size, ACL_REVISION)) {
-    return Fail(failure, L"InitializeAcl", ::GetLastError());
-  }
-  for (const Entry& entry : entries) {
-    if (!::AddAccessAllowedAce(acl, ACL_REVISION, entry.rights, entry.sid)) {
-      return Fail(failure, L"AddAccessAllowedAce", ::GetLastError());
-    }
+  Acl process_rules;
+  Acl default_rules;
+  Acl token_rules;
+  if (!process_rules.Build({{user_sid, kSameUserProcessRights},
+                            {system_sid, PROCESS_ALL_ACCESS},
+                            {owner_sid, kOwnerRights}},
+                           failure) ||
+      !default_rules.Build({{user_sid, kSameUserDefaultRights},
+                            {system_sid, kSystemDefaultRights},
+                            {owner_sid, kOwnerRights}},
+                           failure) ||
+      !token_rules.Build({{user_sid, kSameUserTokenRights}, {system_sid, TOKEN_ALL_ACCESS}, {owner_sid, kOwnerRights}},
+                         failure)) {
+    return false;
   }
 
-  // Protected: nothing is inherited into it.
-  DWORD error = ::SetSecurityInfo(::GetCurrentProcess(), SE_KERNEL_OBJECT,
-                                  DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION, nullptr, nullptr,
-                                  acl, nullptr);
+  DWORD error = Protect(::GetCurrentProcess(), &process_rules);
   if (error != ERROR_SUCCESS) {
     return Fail(failure, L"SetSecurityInfo", error);
   }
-  return true;
+
+  // Threads started from now on, and programs the app starts, get these.
+  TOKEN_DEFAULT_DACL default_dacl = {default_rules.get()};
+  if (!::SetTokenInformation(token.get(), TokenDefaultDacl, &default_dacl, static_cast<DWORD>(sizeof(default_dacl)))) {
+    return Fail(failure, L"SetTokenInformation", ::GetLastError());
+  }
+  // Otherwise another program could put the default rules back.
+  error = Protect(token.get(), &token_rules);
+  if (error != ERROR_SUCCESS) {
+    return Fail(failure, L"SetSecurityInfo (token)", error);
+  }
+
+  // The threads started before.
+  return ProtectThreads(&default_rules, failure);
 }
 
 std::wstring DescribeProcessProtectionFailure(const ProcessProtectionFailure& failure) {
