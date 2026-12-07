@@ -13,18 +13,3 @@ abstract interface class RecoveryPhraseSeal {
   /// before can be opened after.
   Future<void> forget();
 }
-
-/// Writing the recovery phrases sealed again failed with [writeError], and
-/// putting back what was there failed too, with [restoreError]: some phrases
-/// may now be sealed the new way and the rest the old
-/// ([SettingsService.resealPhrases]).
-class RecoveryPhrasesSplit implements Exception {
-  const RecoveryPhrasesSplit(this.writeError, this.restoreError);
-
-  final Object writeError;
-  final Object restoreError;
-
-  @override
-  String toString() =>
-      'Sealing the recovery phrases again failed ($writeError), and putting them back failed too ($restoreError)';
-}

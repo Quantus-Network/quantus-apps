@@ -2507,11 +2507,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String desktopWalletPasswordChangeSplit(String error) {
-    return 'The password was not changed, and putting the recovery phrases back failed too: $error. Some recovery phrases may now open only with the new password, the others with the current one.';
-  }
-
-  @override
   String get desktopBalanceLabel => 'Balance';
 
   @override

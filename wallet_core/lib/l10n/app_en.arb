@@ -3573,16 +3573,7 @@
     },
     "desktopWalletPasswordChangeFailed": "The password was not changed: {error}. The current one still works.",
     "@desktopWalletPasswordChangeFailed": {
-      "description": "Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; everything was put back",
-      "placeholders": {
-        "error": {
-          "type": "String"
-        }
-      }
-    },
-    "desktopWalletPasswordChangeSplit": "The password was not changed, and putting the recovery phrases back failed too: {error}. Some recovery phrases may now open only with the new password, the others with the current one.",
-    "@desktopWalletPasswordChangeSplit": {
-      "description": "Desktop on Linux, Settings › Wallet Password: error when sealing the recovery phrases again failed and putting them back failed too",
+      "description": "Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed",
       "placeholders": {
         "error": {
           "type": "String"

@@ -665,9 +665,30 @@ class SettingsService {
 
   RecoveryPhraseSeal? _phraseSeal;
 
+  /// Where [resealPhrases] stores every phrase sealed again, in one write,
+  /// until each is in place: key → sealed phrase, as JSON.
+  static const _resealedPhrasesKey = 'mnemonic_reseal';
+
+  /// Before a phrase is read, written or deleted: puts in place the phrases
+  /// a change of seal stored and did not finish putting there, as when the
+  /// app was stopped. Fails with the storage's error, the change kept to
+  /// finish. Only a seal changes, so with none in use there is nothing to
+  /// look for.
+  Future<void> _finishResealing() async {
+    if (_phraseSeal == null) return;
+    final pending = await _secureStorage.read(key: _resealedPhrasesKey);
+    if (pending == null) return;
+    final resealed = (jsonDecode(pending) as Map<String, dynamic>).cast<String, String>();
+    for (final MapEntry(:key, :value) in resealed.entries) {
+      await _secureStorage.write(key: key, value: value);
+    }
+    await _secureStorage.delete(key: _resealedPhrasesKey);
+  }
+
   // Mnemonic Settings - Using secure storage
   Future<void> setMnemonic(String mnemonic, int walletIndex) async {
     await _ensureKeychainMigrated();
+    await _finishResealing();
     final seal = _phraseSeal;
     await _secureStorage.write(
       key: getMnemonicKey(walletIndex),
@@ -679,6 +700,7 @@ class SettingsService {
   /// stored and cannot be opened throws the seal's error.
   Future<String?> getMnemonic(int walletIndex) async {
     await _ensureKeychainMigrated();
+    await _finishResealing();
     final stored = await _secureStorage.read(key: getMnemonicKey(walletIndex));
     final seal = _phraseSeal;
     if (stored == null || seal == null) return stored;
@@ -691,36 +713,28 @@ class SettingsService {
   /// under the old seal could not be read when its wallet index is used
   /// again.
   ///
-  /// Each is opened and sealed again before the first is written, so a
-  /// phrase that cannot be stops it with nothing written. A write that fails
-  /// puts back what was there before every phrase written so far, then its
-  /// error goes on; when that fails too, [RecoveryPhrasesSplit] names both.
-  /// Fails with no seal in use.
+  /// Each is opened and sealed again, then all are stored in one write: if
+  /// anything up to that write fails, nothing has changed, and its error
+  /// goes on. Once it is stored the change holds, whatever stops the app
+  /// after: each phrase is then put in its place, and what is not finished
+  /// here is finished before the next phrase is read, written or deleted.
+  /// So no phrase is ever left to open with the old seal and another with
+  /// the new. A failure to put them in place is logged, not thrown: the
+  /// change is made. Fails with no seal in use.
   Future<void> resealPhrases(Future<String> Function(String phrase) sealAgain) async {
     final seal = _phraseSeal;
     if (seal == null) throw StateError('No recovery phrase seal is in use.');
     await _ensureKeychainMigrated();
-    final stored = Map.of(await _secureStorage.readAll());
+    await _finishResealing();
+    final stored = await _secureStorage.readAll();
     final keys = stored.keys.where(_isMnemonicKey).toList()..sort();
     final resealed = {for (final key in keys) key: await sealAgain(await seal.open(stored[key]!))};
 
-    final written = <String>[];
-    for (final key in keys) {
-      written.add(key);
-      try {
-        await _secureStorage.write(key: key, value: resealed[key]!);
-      } catch (writeError) {
-        Object? restoreError;
-        for (final done in written) {
-          try {
-            await _secureStorage.write(key: done, value: stored[done]!);
-          } catch (e) {
-            restoreError ??= e;
-          }
-        }
-        if (restoreError != null) throw RecoveryPhrasesSplit(writeError, restoreError);
-        rethrow;
-      }
+    await _secureStorage.write(key: _resealedPhrasesKey, value: jsonEncode(resealed));
+    try {
+      await _finishResealing();
+    } catch (e) {
+      quantusPrint('The recovery phrases sealed again are not all in place yet; the next phrase read finishes it: $e');
     }
   }
 
@@ -730,6 +744,7 @@ class SettingsService {
 
   Future<void> deleteMnemonic(int walletIndex) async {
     await _ensureKeychainMigrated();
+    await _finishResealing();
     await _secureStorage.delete(key: getMnemonicKey(walletIndex));
     // A wallet already off the account list was not moved.
     if (_movesMacPhrases) await _legacyStorage.delete(key: getMnemonicKey(walletIndex));

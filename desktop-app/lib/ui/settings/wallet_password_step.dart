@@ -103,11 +103,7 @@ class _WalletPasswordStepState extends ConsumerState<WalletPasswordStep> {
       quantusPrint('Changing the wallet password failed: $e');
       if (!mounted) return;
       _setBusy(false);
-      setState(
-        () => _error = e is RecoveryPhrasesSplit
-            ? l10n.desktopWalletPasswordChangeSplit('$e')
-            : l10n.desktopWalletPasswordChangeFailed('$e'),
-      );
+      setState(() => _error = l10n.desktopWalletPasswordChangeFailed('$e'));
       return;
     }
     if (!mounted) return;

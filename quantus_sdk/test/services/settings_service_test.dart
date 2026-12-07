@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -183,6 +184,37 @@ class _FailingWrites extends TestFlutterSecureStoragePlatform {
   Future<void> write({required String key, required String value, required Map<String, String> options}) async {
     if (failsOn(key, value) case final failure?) throw failure;
     return super.write(key: key, value: value, options: options);
+  }
+}
+
+/// What [_StoppingStorage] throws once its writes run out: the app was
+/// stopped there.
+class _Stopped implements Exception {
+  const _Stopped();
+}
+
+/// Secure storage that takes [writesLeft] writes or deletes, then refuses
+/// every one after, as if the app were stopped there.
+class _StoppingStorage extends TestFlutterSecureStoragePlatform {
+  _StoppingStorage(super.data, {required this.writesLeft});
+
+  int writesLeft;
+
+  void _spend() {
+    if (writesLeft == 0) throw const _Stopped();
+    writesLeft--;
+  }
+
+  @override
+  Future<void> write({required String key, required String value, required Map<String, String> options}) async {
+    _spend();
+    return super.write(key: key, value: value, options: options);
+  }
+
+  @override
+  Future<void> delete({required String key, required Map<String, String> options}) async {
+    _spend();
+    return super.delete(key: key, options: options);
   }
 }
 
@@ -1632,37 +1664,109 @@ void main() {
       expect(storage.data, before);
     });
 
-    test('a write that fails puts back every phrase written before it, and its error goes on', () async {
+    test('when the one write that holds every phrase sealed again fails, nothing changes, and its error goes '
+        'on', () async {
       final refusal = PlatformException(code: 'write-failed', message: 'The keyring refused the write');
-      storage.failsOn = (key, value) => key == 'mnemonic_5' && value.startsWith('again:') ? refusal : null;
+      storage.failsOn = (key, _) => key == 'mnemonic_reseal' ? refusal : null;
 
       await expectLater(settings.resealPhrases(sealAgain), throwsA(same(refusal)));
 
       expect(storage.data, before);
     });
 
-    test('when putting them back fails too, the error names both: the phrases may be split between the two '
-        'passwords', () async {
-      final refusal = PlatformException(code: 'write-failed', message: 'The keyring refused the write');
-      final restoreRefusal = PlatformException(code: 'write-failed', message: 'The keyring is locked');
-      storage.failsOn = (key, value) => switch (key) {
-        'mnemonic_5' when value.startsWith('again:') => refusal,
-        'mnemonic' when !value.startsWith('again:') => restoreRefusal,
-        _ => null,
-      };
+    test('once that write is stored the change holds: a phrase that cannot be put in place is logged, not '
+        'thrown, and the next phrase read finishes it', () async {
+      final refusal = PlatformException(code: 'write-failed', message: 'The keyring is locked');
+      storage.failsOn = (key, value) => key == 'mnemonic_2' && value.startsWith('again:') ? refusal : null;
+      final logged = <String>[];
 
-      await expectLater(
-        settings.resealPhrases(sealAgain),
-        throwsA(
-          isA<RecoveryPhrasesSplit>()
-              .having((e) => e.writeError, 'writeError', same(refusal))
-              .having((e) => e.restoreError, 'restoreError', same(restoreRefusal))
-              .having((e) => '$e', 'message', allOf(contains('$refusal'), contains('$restoreRefusal'))),
-        ),
+      await runZoned(
+        () => settings.resealPhrases(sealAgain),
+        zoneSpecification: ZoneSpecification(print: (_, _, _, line) => logged.add(line)),
       );
 
-      expect(storage.data['mnemonic'], again('phrase zero'), reason: 'the one that could not be put back');
-      expect(storage.data['mnemonic_2'], before['mnemonic_2'], reason: 'the others are put back still');
+      expect(logged, [contains('$refusal')]);
+      expect(storage.data['mnemonic_2'], before['mnemonic_2'], reason: 'not yet in place');
+
+      storage.failsOn = (_, _) => null;
+      expect(await settings.getMnemonic(7), isNull);
+
+      expect(storage.data, {
+        'mnemonic': again('phrase zero'),
+        'mnemonic_2': again('phrase two'),
+        'mnemonic_5': again('phrase five'),
+        'not_a_phrase': 'kept as it is',
+      });
+    });
+
+    test('stopped after any number of writes, every phrase then opens with one password: the old one until the '
+        'change holds, the new one after', () async {
+      final resealed = {
+        ...before,
+        'mnemonic': again('phrase zero'),
+        'mnemonic_2': again('phrase two'),
+        'mnemonic_5': again('phrase five'),
+      };
+      // The one write that holds them all, three put in place, and the
+      // clean-up: five, so a sixth is never reached.
+      for (var writes = 0; writes <= 5; writes++) {
+        final stopping = _StoppingStorage(Map.of(before), writesLeft: writes);
+        FlutterSecureStoragePlatform.instance = stopping;
+
+        final logged = <String>[];
+        Object? thrown;
+        await runZoned(
+          () => settings.resealPhrases(sealAgain).catchError((Object e) => thrown = e),
+          zoneSpecification: ZoneSpecification(print: (_, _, _, line) => logged.add(line)),
+        );
+        expect(thrown, writes == 0 ? isA<_Stopped>() : isNull, reason: 'after $writes writes');
+
+        // The next run, over what was stored.
+        final next = TestFlutterSecureStoragePlatform(Map.of(stopping.data));
+        FlutterSecureStoragePlatform.instance = next;
+        expect(await settings.getMnemonic(7), isNull);
+
+        expect(next.data, writes == 0 ? before : resealed, reason: 'after $writes writes');
+      }
+    });
+
+    test('a phrase written or deleted while a change is unfinished is written after the change is finished, so '
+        'it is not undone', () async {
+      storage.data['mnemonic_reseal'] = jsonEncode({
+        'mnemonic': again('phrase zero'),
+        'mnemonic_2': again('phrase two'),
+        'mnemonic_5': again('phrase five'),
+      });
+
+      await settings.deleteMnemonic(5);
+      await settings.setMnemonic('phrase two, new', 2);
+
+      expect(storage.data.keys, isNot(contains('mnemonic_reseal')));
+      expect(storage.data['mnemonic'], again('phrase zero'));
+      expect(storage.data.keys, isNot(contains('mnemonic_5')));
+      expect(await settings.getMnemonic(2), 'phrase two, new');
+    });
+
+    test('a change that cannot be finished stops the phrase read with its error, and stays to finish', () async {
+      final unfinished = jsonEncode({'mnemonic': again('phrase zero'), 'mnemonic_2': again('phrase two')});
+      storage.data['mnemonic_reseal'] = unfinished;
+      final refusal = PlatformException(code: 'write-failed', message: 'The keyring is locked');
+      storage.failsOn = (key, _) => key == 'mnemonic_2' ? refusal : null;
+
+      await expectLater(settings.getMnemonic(0), throwsA(same(refusal)));
+
+      expect(storage.data['mnemonic_reseal'], unfinished);
+      expect(seal.opened, isEmpty);
+    });
+
+    test('with no seal in use, no unfinished change is looked for', () async {
+      settings.usePhraseSeal(null);
+      final recording = _RecordingSecureStorage(Map.of(before));
+      FlutterSecureStoragePlatform.instance = recording;
+
+      await settings.getMnemonic(0);
+
+      expect(recording.calls.map((call) => call.$2), ['mnemonic']);
     });
 
     test('with no seal in use it refuses, and writes nothing', () async {

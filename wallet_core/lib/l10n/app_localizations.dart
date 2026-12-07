@@ -4616,17 +4616,11 @@ abstract class AppLocalizations {
   /// **'Wallet password changed.'**
   String get desktopWalletPasswordChanged;
 
-  /// Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; everything was put back
+  /// Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed
   ///
   /// In en, this message translates to:
   /// **'The password was not changed: {error}. The current one still works.'**
   String desktopWalletPasswordChangeFailed(String error);
-
-  /// Desktop on Linux, Settings › Wallet Password: error when sealing the recovery phrases again failed and putting them back failed too
-  ///
-  /// In en, this message translates to:
-  /// **'The password was not changed, and putting the recovery phrases back failed too: {error}. Some recovery phrases may now open only with the new password, the others with the current one.'**
-  String desktopWalletPasswordChangeSplit(String error);
 
   /// Desktop account panel: label over the account's balance, shown in capitals
   ///

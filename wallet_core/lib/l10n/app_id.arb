@@ -719,7 +719,6 @@
   "desktopWalletPasswordChangeButton": "Ubah Kata Sandi",
   "desktopWalletPasswordChanged": "Kata sandi dompet telah diubah.",
   "desktopWalletPasswordChangeFailed": "Kata sandi tidak diubah: {error}. Kata sandi saat ini masih berlaku.",
-  "desktopWalletPasswordChangeSplit": "Kata sandi tidak diubah, dan mengembalikan frasa pemulihan juga gagal: {error}. Sebagian frasa pemulihan kini mungkin hanya terbuka dengan kata sandi baru, sisanya dengan kata sandi saat ini.",
   "desktopBalanceLabel": "Saldo",
   "desktopImportHeadline": "Pulihkan dompet Anda.",
   "desktopImportTipWordCount": "12 atau 24 kata",

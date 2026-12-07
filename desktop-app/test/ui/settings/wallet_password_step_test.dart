@@ -14,7 +14,6 @@ import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/settings/wallet_password_step.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
-import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../fakes.dart';
@@ -286,26 +285,6 @@ void main() {
       expect(find.text(_changed), findsOneWidget);
     },
   );
-
-  testOnLinux('when putting the phrases back failed too, it says they may be split between the two passwords', (
-    tester,
-  ) async {
-    final device = await _openStep(tester);
-    final split = RecoveryPhrasesSplit(StateError('write refused'), StateError('keyring locked'));
-    device.storage.resealError = split;
-    await _fill(tester);
-
-    await _tap(tester, find.byKey(WalletPasswordStep.changeKey));
-
-    expect(
-      find.text(
-        'The password was not changed, and putting the recovery phrases back failed too: $split. '
-        'Some recovery phrases may now open only with the new password, the others with the current one.',
-      ),
-      findsOneWidget,
-    );
-    expect(await device.walletPassword.verify('correct horse'), isTrue);
-  });
 
   testOnLinux('in an X11 session the step says other apps can see what is typed, above the fields', (tester) async {
     await _openStep(tester, x11Session: true);

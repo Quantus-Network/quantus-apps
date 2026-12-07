@@ -2513,11 +2513,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String desktopWalletPasswordChangeSplit(String error) {
-    return 'Kata sandi tidak diubah, dan mengembalikan frasa pemulihan juga gagal: $error. Sebagian frasa pemulihan kini mungkin hanya terbuka dengan kata sandi baru, sisanya dengan kata sandi saat ini.';
-  }
-
-  @override
   String get desktopBalanceLabel => 'Saldo';
 
   @override
