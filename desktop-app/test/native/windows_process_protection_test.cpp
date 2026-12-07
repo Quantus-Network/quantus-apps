@@ -1,6 +1,7 @@
-// Whether other programs of the same user can still open the app's process
-// once it protects itself. It needs the real Windows, so only CI's Windows
-// job runs it, in a Visual Studio developer prompt:
+// Whether other programs of the same user can still open the app's process,
+// its threads or its token once it protects itself. It needs the real
+// Windows, so only CI's Windows job runs it, in a Visual Studio developer
+// prompt:
 //
 //   cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
 //     test\native\windows_process_protection_test.cpp windows\runner\process_protection.cpp ^
@@ -8,9 +9,13 @@
 //   %TEMP%\windows_process_protection_test.exe
 //
 // Each check starts a copy of this program as a probe: another program of
-// the same user, which opens this process with the rights it is given.
-#include <aclapi.h>
+// the same user, which opens this process, one of its threads or its token
+// with the rights it is given. Lines starting with NOTE record what the
+// protection changes for the app itself and for the programs it starts.
 #include <windows.h>
+
+#include <aclapi.h>
+#include <sddl.h>
 
 #include <cstdint>
 #include <cstdio>
@@ -34,18 +39,43 @@ static int failures = 0;
 
 namespace {
 
-// What a probe exits with besides a Windows error code from OpenProcess
-// (ERROR_ACCESS_DENIED when it is refused).
+// What a probe exits with besides a Windows error code from OpenProcess,
+// OpenThread or OpenProcessToken (ERROR_ACCESS_DENIED when it is refused).
 constexpr DWORD kProbeOpened = 0;
 constexpr DWORD kProbeReadFailed = 0x10001;
 constexpr DWORD kProbeSetupFailed = 0x10002;
+// What RunProgram returns for a program that did not end in time.
+constexpr DWORD kProgramTimedOut = 0x10003;
+constexpr DWORD kProgramTimeoutMs = 60000;
+
+// What a test thread ends with.
+constexpr DWORD kWorkerExitCode = 7;
 
 // What a probe that may read memory looks for in this process.
 const char kMarker[] = "quantus-process-protection-marker";
 
+// Each lets a program pause one of the app's threads, read or change its
+// registers (and so run the app's code its own way), run it as someone else,
+// or rewrite its rules.
+const DWORD kThreadTakeoverRights[] = {
+    THREAD_SUSPEND_RESUME,
+    THREAD_GET_CONTEXT,
+    THREAD_SET_CONTEXT,
+    THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT,
+    THREAD_QUERY_INFORMATION,
+    THREAD_SET_INFORMATION,
+    THREAD_SET_LIMITED_INFORMATION,
+    THREAD_SET_THREAD_TOKEN,
+    THREAD_IMPERSONATE,
+    THREAD_DIRECT_IMPERSONATION,
+    THREAD_ALL_ACCESS,
+    WRITE_DAC,
+    WRITE_OWNER,
+};
+
 // A probe stands for an ordinary program, so it drops the privileges that let
-// administrators open any process (debug) or take it over (take ownership).
-// CI runs as an administrator.
+// administrators open any process or thread (debug) or take it over (take
+// ownership). CI runs as an administrator.
 bool DropPrivilege(const wchar_t* name) {
   HANDLE token = nullptr;
   if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
@@ -62,7 +92,9 @@ bool DropPrivilege(const wchar_t* name) {
   return dropped && (error == ERROR_SUCCESS || error == ERROR_NOT_ALL_ASSIGNED);
 }
 
-// probe <pid> <access> [<marker address>]
+// probe <pid> <access> [<marker address>]: opens the process.
+// probe-thread <tid> <access>: opens the thread.
+// probe-token <pid> <access>: opens the process's token.
 int RunProbe(int argc, wchar_t** argv) {
   if (argc != 4 && argc != 5) {
     return static_cast<int>(kProbeSetupFailed);
@@ -70,9 +102,35 @@ int RunProbe(int argc, wchar_t** argv) {
   if (!DropPrivilege(L"SeDebugPrivilege") || !DropPrivilege(L"SeTakeOwnershipPrivilege")) {
     return static_cast<int>(kProbeSetupFailed);
   }
-  DWORD pid = static_cast<DWORD>(std::wcstoul(argv[2], nullptr, 16));
+  DWORD id = static_cast<DWORD>(std::wcstoul(argv[2], nullptr, 16));
   DWORD access = static_cast<DWORD>(std::wcstoul(argv[3], nullptr, 16));
-  HANDLE process = ::OpenProcess(access, FALSE, pid);
+
+  if (std::wcscmp(argv[1], L"probe-thread") == 0) {
+    HANDLE thread = ::OpenThread(access, FALSE, id);
+    if (thread == nullptr) {
+      return static_cast<int>(::GetLastError());
+    }
+    ::CloseHandle(thread);
+    return static_cast<int>(kProbeOpened);
+  }
+
+  if (std::wcscmp(argv[1], L"probe-token") == 0) {
+    HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+    if (process == nullptr) {
+      return static_cast<int>(kProbeSetupFailed);
+    }
+    HANDLE token = nullptr;
+    BOOL opened = ::OpenProcessToken(process, access, &token);
+    DWORD error = ::GetLastError();
+    ::CloseHandle(process);
+    if (!opened) {
+      return static_cast<int>(error);
+    }
+    ::CloseHandle(token);
+    return static_cast<int>(kProbeOpened);
+  }
+
+  HANDLE process = ::OpenProcess(access, FALSE, id);
   if (process == nullptr) {
     return static_cast<int>(::GetLastError());
   }
@@ -90,67 +148,142 @@ int RunProbe(int argc, wchar_t** argv) {
   return static_cast<int>(result);
 }
 
-// Starts a probe against this process and returns what it exited with.
-DWORD Probe(DWORD access, bool read_marker = false) {
+std::wstring ThisProgram() {
   wchar_t path[MAX_PATH];
   DWORD path_length = ::GetModuleFileNameW(nullptr, path, MAX_PATH);
   if (path_length == 0 || path_length == MAX_PATH) {
     std::printf("Could not find this program's path (error %lu)\n", ::GetLastError());
     std::exit(1);
   }
-  wchar_t arguments[200];
-  if (read_marker) {
-    std::swprintf(arguments, 200, L" probe %lx %lx %llx", ::GetCurrentProcessId(), access,
-                  static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(kMarker)));
-  } else {
-    std::swprintf(arguments, 200, L" probe %lx %lx", ::GetCurrentProcessId(), access);
-  }
-  std::wstring command_line = std::wstring(L"\"") + path + L"\"" + arguments;
+  return path;
+}
 
-  STARTUPINFOW startup = {};
-  startup.cb = sizeof(startup);
-  PROCESS_INFORMATION probe = {};
-  if (!::CreateProcessW(path, command_line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &startup, &probe)) {
-    std::printf("Could not start a probe (error %lu)\n", ::GetLastError());
+std::wstring SystemProgram(const wchar_t* relative_path) {
+  wchar_t directory[MAX_PATH];
+  UINT length = ::GetSystemDirectoryW(directory, MAX_PATH);
+  if (length == 0 || length >= MAX_PATH) {
+    std::printf("Could not find the system folder (error %lu)\n", ::GetLastError());
     std::exit(1);
   }
-  ::WaitForSingleObject(probe.hProcess, INFINITE);
-  DWORD exit_code = kProbeSetupFailed;
-  ::GetExitCodeProcess(probe.hProcess, &exit_code);
-  ::CloseHandle(probe.hThread);
-  ::CloseHandle(probe.hProcess);
-  if (exit_code == kProbeSetupFailed) {
-    std::printf("A probe could not set itself up\n");
+  return std::wstring(directory) + L"\\" + relative_path;
+}
+
+// Starts |path| with |arguments| as a program of the same user and returns
+// what it exited with. With |share_output| it writes into this program's
+// output.
+DWORD RunProgram(const std::wstring& path, const std::wstring& arguments, bool share_output = false) {
+  std::wstring command_line = L"\"" + path + L"\" " + arguments;
+  STARTUPINFOW startup = {};
+  startup.cb = sizeof(startup);
+  if (share_output) {
+    std::fflush(stdout);
+    HANDLE output = ::GetStdHandle(STD_OUTPUT_HANDLE);
+    if (!::SetHandleInformation(output, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT)) {
+      std::printf("Could not share the output (error %lu)\n", ::GetLastError());
+      std::exit(1);
+    }
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdOutput = output;
+    startup.hStdError = output;
+  }
+  PROCESS_INFORMATION program = {};
+  if (!::CreateProcessW(path.c_str(), command_line.data(), nullptr, nullptr, share_output ? TRUE : FALSE, 0, nullptr,
+                        nullptr, &startup, &program)) {
+    std::printf("Could not start %ls (error %lu)\n", path.c_str(), ::GetLastError());
+    std::exit(1);
+  }
+  DWORD exit_code = kProgramTimedOut;
+  if (::WaitForSingleObject(program.hProcess, kProgramTimeoutMs) == WAIT_OBJECT_0) {
+    ::GetExitCodeProcess(program.hProcess, &exit_code);
+  } else {
+    std::printf("%ls did not end within %lu ms\n", path.c_str(), kProgramTimeoutMs);
+    ::TerminateProcess(program.hProcess, kProgramTimedOut);
+  }
+  ::CloseHandle(program.hThread);
+  ::CloseHandle(program.hProcess);
+  return exit_code;
+}
+
+DWORD StartProbe(const std::wstring& arguments) {
+  DWORD exit_code = RunProgram(ThisProgram(), arguments);
+  if (exit_code == kProbeSetupFailed || exit_code == kProgramTimedOut) {
+    std::printf("A probe could not set itself up or did not end\n");
     std::exit(1);
   }
   return exit_code;
 }
 
-void TestUnprotectedProcessMemoryIsReadable() {
-  CHECK(Probe(PROCESS_VM_READ, /*read_marker=*/true) == kProbeOpened);
+std::wstring Hex(unsigned long long value) {
+  wchar_t text[32];
+  std::swprintf(text, 32, L"%llx", value);
+  return text;
 }
 
-void TestMemoryReadRefused() {
-  CHECK(Probe(PROCESS_VM_READ, /*read_marker=*/true) == ERROR_ACCESS_DENIED);
+// Starts a probe against this process and returns what it exited with.
+DWORD Probe(DWORD access, bool read_marker = false) {
+  std::wstring arguments = L"probe " + Hex(::GetCurrentProcessId()) + L" " + Hex(access);
+  if (read_marker) {
+    arguments += L" " + Hex(static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(kMarker)));
+  }
+  return StartProbe(arguments);
 }
 
-void TestMemoryWriteAndThreadInjectionRefused() {
-  CHECK(Probe(PROCESS_VM_WRITE | PROCESS_VM_OPERATION) == ERROR_ACCESS_DENIED);
-  CHECK(Probe(PROCESS_CREATE_THREAD) == ERROR_ACCESS_DENIED);
-  // Would copy the process's own handle to itself, which has every right.
-  CHECK(Probe(PROCESS_DUP_HANDLE) == ERROR_ACCESS_DENIED);
-  CHECK(Probe(PROCESS_ALL_ACCESS) == ERROR_ACCESS_DENIED);
+DWORD ProbeThread(DWORD thread_id, DWORD access) {
+  return StartProbe(L"probe-thread " + Hex(thread_id) + L" " + Hex(access));
 }
 
-void TestRewritingTheRulesRefused() {
-  CHECK(Probe(WRITE_DAC) == ERROR_ACCESS_DENIED);
-  CHECK(Probe(WRITE_OWNER) == ERROR_ACCESS_DENIED);
+DWORD ProbeToken(DWORD access) {
+  return StartProbe(L"probe-token " + Hex(::GetCurrentProcessId()) + L" " + Hex(access));
 }
 
-void TestCloseAndQueryStillAllowed() {
-  CHECK(Probe(PROCESS_QUERY_LIMITED_INFORMATION) == kProbeOpened);
-  CHECK(Probe(PROCESS_TERMINATE) == kProbeOpened);
-  CHECK(Probe(SYNCHRONIZE) == kProbeOpened);
+// A thread of this process that waits until it is told to stop, as the app's
+// engine and plugin threads do.
+struct Worker {
+  HANDLE handle = nullptr;
+  DWORD id = 0;
+  HANDLE ready = nullptr;
+  HANDLE stop = nullptr;
+  // What the thread could do to itself.
+  bool set_own_priority = false;
+  HRESULT set_own_description = E_FAIL;
+};
+
+DWORD WINAPI RunWorker(void* parameter) {
+  auto worker = static_cast<Worker*>(parameter);
+  HANDLE self = ::GetCurrentThread();
+  worker->set_own_priority =
+      ::SetThreadPriority(self, THREAD_PRIORITY_ABOVE_NORMAL) && ::SetThreadPriority(self, THREAD_PRIORITY_NORMAL);
+  worker->set_own_description = ::SetThreadDescription(self, L"protection test worker");
+  ::SetEvent(worker->ready);
+  ::WaitForSingleObject(worker->stop, INFINITE);
+  return kWorkerExitCode;
+}
+
+void StartWorker(Worker* worker) {
+  worker->ready = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  worker->stop = ::CreateEventW(nullptr, TRUE, FALSE, nullptr);
+  if (worker->ready == nullptr || worker->stop == nullptr) {
+    std::printf("Could not create a worker's events (error %lu)\n", ::GetLastError());
+    std::exit(1);
+  }
+  worker->handle = ::CreateThread(nullptr, 0, RunWorker, worker, 0, &worker->id);
+  if (worker->handle == nullptr || ::WaitForSingleObject(worker->ready, kProgramTimeoutMs) != WAIT_OBJECT_0) {
+    std::printf("Could not start a worker (error %lu)\n", ::GetLastError());
+    std::exit(1);
+  }
+}
+
+// Also checks that the app still has full use of the thread and events it
+// created.
+void StopWorker(Worker* worker) {
+  CHECK(::SetEvent(worker->stop));
+  CHECK(::WaitForSingleObject(worker->handle, kProgramTimeoutMs) == WAIT_OBJECT_0);
+  DWORD exit_code = 0;
+  CHECK(::GetExitCodeThread(worker->handle, &exit_code));
+  CHECK(exit_code == kWorkerExitCode);
+  ::CloseHandle(worker->handle);
+  ::CloseHandle(worker->ready);
+  ::CloseHandle(worker->stop);
 }
 
 std::vector<BYTE> CurrentUserSid() {
@@ -181,35 +314,35 @@ std::vector<BYTE> WellKnownSid(WELL_KNOWN_SID_TYPE type) {
   return sid;
 }
 
-void TestSystemKeepsFullAccess() {
-  std::vector<BYTE> user_sid = CurrentUserSid();
-  std::vector<BYTE> system_sid = WellKnownSid(WinLocalSystemSid);
-  std::vector<BYTE> owner_sid = WellKnownSid(WinCreatorOwnerRightsSid);
+// Checks that |dacl| has exactly one entry each for the user, SYSTEM and the
+// owner, with these rights, and nothing else.
+void CheckRules(const char* what, PACL dacl, DWORD user_rights, DWORD system_rights) {
+  static const std::vector<BYTE> user_sid = CurrentUserSid();
+  static const std::vector<BYTE> system_sid = WellKnownSid(WinLocalSystemSid);
+  static const std::vector<BYTE> owner_sid = WellKnownSid(WinCreatorOwnerRightsSid);
   CHECK(!user_sid.empty() && !system_sid.empty() && !owner_sid.empty());
   if (user_sid.empty() || system_sid.empty() || owner_sid.empty()) {
     return;
   }
-
-  PACL dacl = nullptr;
-  PSECURITY_DESCRIPTOR descriptor = nullptr;
-  DWORD error = ::GetSecurityInfo(::GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr,
-                                  &dacl, nullptr, &descriptor);
-  CHECK(error == ERROR_SUCCESS);
-  if (error != ERROR_SUCCESS) {
+  if (dacl == nullptr || dacl->AceCount != 3) {
+    std::printf("FAILED %s:%d: %s: %u entries, expected 3\n", __FILE__, __LINE__, what,
+                dacl == nullptr ? 0u : static_cast<unsigned>(dacl->AceCount));
+    failures++;
     return;
   }
 
-  // Not inherited from anything that could add entries later.
-  SECURITY_DESCRIPTOR_CONTROL control = 0;
-  DWORD revision = 0;
-  CHECK(::GetSecurityDescriptorControl(descriptor, &control, &revision));
-  CHECK((control & SE_DACL_PROTECTED) != 0);
-
-  CHECK(dacl != nullptr && dacl->AceCount == 3);
-  int user_entries = 0;
-  int system_entries = 0;
-  int owner_entries = 0;
-  for (WORD i = 0; dacl != nullptr && i < dacl->AceCount; i++) {
+  struct Expected {
+    const char* who;
+    const std::vector<BYTE>* sid;
+    DWORD rights;
+    int found;
+  };
+  Expected expected[] = {
+      {"the user", &user_sid, user_rights, 0},
+      {"SYSTEM", &system_sid, system_rights, 0},
+      {"the owner", &owner_sid, kOwnerRights, 0},
+  };
+  for (WORD i = 0; i < dacl->AceCount; i++) {
     void* entry = nullptr;
     CHECK(::GetAce(dacl, i, &entry));
     if (entry == nullptr) {
@@ -218,22 +351,270 @@ void TestSystemKeepsFullAccess() {
     auto allowed = static_cast<ACCESS_ALLOWED_ACE*>(entry);
     CHECK(allowed->Header.AceType == ACCESS_ALLOWED_ACE_TYPE);
     PSID sid = &allowed->SidStart;
-    if (::EqualSid(sid, user_sid.data())) {
-      user_entries++;
-      CHECK(allowed->Mask == kSameUserProcessRights);
-    } else if (::EqualSid(sid, system_sid.data())) {
-      system_entries++;
-      CHECK(allowed->Mask == PROCESS_ALL_ACCESS);
-    } else if (::EqualSid(sid, owner_sid.data())) {
-      owner_entries++;
-      CHECK(allowed->Mask == kOwnerProcessRights);
-    } else {
-      std::printf("FAILED %s:%d: an entry for another account\n", __FILE__, __LINE__);
+    bool known = false;
+    for (Expected& entry_expected : expected) {
+      if (!::EqualSid(sid, const_cast<BYTE*>(entry_expected.sid->data()))) {
+        continue;
+      }
+      known = true;
+      entry_expected.found++;
+      if (allowed->Mask != entry_expected.rights) {
+        std::printf("FAILED %s:%d: %s: %s has 0x%08lx, expected 0x%08lx\n", __FILE__, __LINE__, what,
+                    entry_expected.who, allowed->Mask, entry_expected.rights);
+        failures++;
+      }
+    }
+    if (!known) {
+      std::printf("FAILED %s:%d: %s: an entry for another account\n", __FILE__, __LINE__, what);
       failures++;
     }
   }
-  CHECK(user_entries == 1 && system_entries == 1 && owner_entries == 1);
+  for (const Expected& entry_expected : expected) {
+    if (entry_expected.found != 1) {
+      std::printf("FAILED %s:%d: %s: %d entries for %s, expected 1\n", __FILE__, __LINE__, what, entry_expected.found,
+                  entry_expected.who);
+      failures++;
+    }
+  }
+}
+
+// Checks the rules of a kernel object of this process, which nothing may add
+// to by inheritance.
+void CheckObjectRules(const char* what, HANDLE object, DWORD user_rights, DWORD system_rights) {
+  PACL dacl = nullptr;
+  PSECURITY_DESCRIPTOR descriptor = nullptr;
+  DWORD error = ::GetSecurityInfo(object, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &dacl,
+                                  nullptr, &descriptor);
+  if (error != ERROR_SUCCESS) {
+    std::printf("FAILED %s:%d: %s: GetSecurityInfo (error %lu)\n", __FILE__, __LINE__, what, error);
+    failures++;
+    return;
+  }
+  CheckRules(what, dacl, user_rights, system_rights);
   ::LocalFree(descriptor);
+}
+
+void CheckProtectedRules(const char* what, HANDLE object) {
+  PACL dacl = nullptr;
+  PSECURITY_DESCRIPTOR descriptor = nullptr;
+  DWORD error = ::GetSecurityInfo(object, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, &dacl,
+                                  nullptr, &descriptor);
+  CHECK(error == ERROR_SUCCESS);
+  if (error != ERROR_SUCCESS) {
+    return;
+  }
+  SECURITY_DESCRIPTOR_CONTROL control = 0;
+  DWORD revision = 0;
+  CHECK(::GetSecurityDescriptorControl(descriptor, &control, &revision));
+  if ((control & SE_DACL_PROTECTED) == 0) {
+    std::printf("FAILED %s:%d: %s: the rules are not protected from inheritance\n", __FILE__, __LINE__, what);
+    failures++;
+  }
+  ::LocalFree(descriptor);
+}
+
+std::wstring RulesText(PSECURITY_DESCRIPTOR descriptor) {
+  wchar_t* text = nullptr;
+  if (!::ConvertSecurityDescriptorToStringSecurityDescriptorW(descriptor, SDDL_REVISION_1, DACL_SECURITY_INFORMATION,
+                                                              &text, nullptr)) {
+    return L"(unreadable, error " + std::to_wstring(::GetLastError()) + L")";
+  }
+  std::wstring result = text;
+  ::LocalFree(text);
+  return result;
+}
+
+// child: a program this test starts after the protection. It reports the
+// rules it was given and whether it can still reopen what it creates.
+int RunChild() {
+  int result = 0;
+
+  PACL process_dacl = nullptr;
+  PSECURITY_DESCRIPTOR process_descriptor = nullptr;
+  DWORD error = ::GetSecurityInfo(::GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr,
+                                  nullptr, &process_dacl, nullptr, &process_descriptor);
+  if (error == ERROR_SUCCESS) {
+    std::printf("NOTE: a program the app starts gets these process rules: %ls\n",
+                RulesText(process_descriptor).c_str());
+    ::LocalFree(process_descriptor);
+  } else {
+    std::printf("child: GetSecurityInfo (error %lu)\n", error);
+    result = 1;
+  }
+
+  HANDLE token = nullptr;
+  std::vector<BYTE> default_dacl;
+  DWORD size = 0;
+  if (::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &token)) {
+    ::GetTokenInformation(token, TokenDefaultDacl, nullptr, 0, &size);
+    default_dacl.resize(size);
+    if (size == 0 || !::GetTokenInformation(token, TokenDefaultDacl, default_dacl.data(), size, &size)) {
+      std::printf("child: GetTokenInformation (error %lu)\n", ::GetLastError());
+      result = 1;
+      default_dacl.clear();
+    }
+    ::CloseHandle(token);
+  } else {
+    std::printf("child: OpenProcessToken (error %lu)\n", ::GetLastError());
+    result = 1;
+  }
+  if (!default_dacl.empty()) {
+    SECURITY_DESCRIPTOR descriptor;
+    if (::InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) &&
+        ::SetSecurityDescriptorDacl(&descriptor, TRUE,
+                                    reinterpret_cast<TOKEN_DEFAULT_DACL*>(default_dacl.data())->DefaultDacl, FALSE)) {
+      std::printf("NOTE: and these default rules for what it creates: %ls\n", RulesText(&descriptor).c_str());
+    } else {
+      std::printf("child: InitializeSecurityDescriptor (error %lu)\n", ::GetLastError());
+      result = 1;
+    }
+  }
+
+  std::wstring name = L"Local\\quantus-process-protection-child-" + std::to_wstring(::GetCurrentProcessId());
+  HANDLE event = ::CreateEventW(nullptr, TRUE, FALSE, name.c_str());
+  if (event == nullptr) {
+    std::printf("child: CreateEventW (error %lu)\n", ::GetLastError());
+    result = 1;
+  } else {
+    HANDLE reopened = ::OpenEventW(EVENT_MODIFY_STATE | SYNCHRONIZE, FALSE, name.c_str());
+    if (reopened != nullptr) {
+      std::printf("NOTE: it can reopen a named event it created\n");
+      ::CloseHandle(reopened);
+    } else {
+      std::printf("NOTE: it can NOT reopen a named event it created (error %lu)\n", ::GetLastError());
+    }
+    ::CloseHandle(event);
+  }
+  std::fflush(stdout);
+  return result;
+}
+
+void TestUnprotectedProcessMemoryIsReadable() {
+  CHECK(Probe(PROCESS_VM_READ, /*read_marker=*/true) == kProbeOpened);
+}
+
+void TestUnprotectedThreadCanBeTakenOver(DWORD thread_id) {
+  CHECK(ProbeThread(thread_id, THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_SET_CONTEXT) == kProbeOpened);
+}
+
+void TestUnprotectedTokenDefaultRulesCanBeChanged() {
+  CHECK(ProbeToken(TOKEN_ADJUST_DEFAULT) == kProbeOpened);
+}
+
+void TestMemoryReadRefused() {
+  CHECK(Probe(PROCESS_VM_READ, /*read_marker=*/true) == ERROR_ACCESS_DENIED);
+}
+
+void TestMemoryWriteAndThreadInjectionRefused() {
+  CHECK(Probe(PROCESS_VM_WRITE | PROCESS_VM_OPERATION) == ERROR_ACCESS_DENIED);
+  CHECK(Probe(PROCESS_CREATE_THREAD) == ERROR_ACCESS_DENIED);
+  // Would copy the process's own handle to itself, which has every right.
+  CHECK(Probe(PROCESS_DUP_HANDLE) == ERROR_ACCESS_DENIED);
+  CHECK(Probe(PROCESS_ALL_ACCESS) == ERROR_ACCESS_DENIED);
+}
+
+void TestRewritingTheRulesRefused() {
+  CHECK(Probe(WRITE_DAC) == ERROR_ACCESS_DENIED);
+  CHECK(Probe(WRITE_OWNER) == ERROR_ACCESS_DENIED);
+}
+
+void TestCloseAndQueryStillAllowed() {
+  CHECK(Probe(PROCESS_QUERY_LIMITED_INFORMATION) == kProbeOpened);
+  CHECK(Probe(PROCESS_TERMINATE) == kProbeOpened);
+  CHECK(Probe(SYNCHRONIZE) == kProbeOpened);
+}
+
+void TestThreadTakeoverRefused(const char* which, DWORD thread_id) {
+  for (DWORD access : kThreadTakeoverRights) {
+    DWORD result = ProbeThread(thread_id, access);
+    if (result != ERROR_ACCESS_DENIED) {
+      std::printf("FAILED %s:%d: %s: opening it with 0x%08lx gave %lu, expected refused\n", __FILE__, __LINE__, which,
+                  access, result);
+      failures++;
+    }
+  }
+}
+
+void TestThreadEndResumeAndWaitStillAllowed(DWORD thread_id) {
+  CHECK(ProbeThread(thread_id, THREAD_TERMINATE) == kProbeOpened);
+  CHECK(ProbeThread(thread_id, THREAD_RESUME) == kProbeOpened);
+  CHECK(ProbeThread(thread_id, SYNCHRONIZE) == kProbeOpened);
+}
+
+void TestTokenRulesCannotBeChanged() {
+  CHECK(ProbeToken(TOKEN_ADJUST_DEFAULT) == ERROR_ACCESS_DENIED);
+  CHECK(ProbeToken(WRITE_DAC) == ERROR_ACCESS_DENIED);
+  CHECK(ProbeToken(WRITE_OWNER) == ERROR_ACCESS_DENIED);
+}
+
+void TestTokenStillReadable() {
+  CHECK(ProbeToken(TOKEN_QUERY) == kProbeOpened);
+  CHECK(ProbeToken(kSameUserTokenRights) == kProbeOpened);
+}
+
+void TestSystemKeepsFullAccess() {
+  CheckProtectedRules("the process", ::GetCurrentProcess());
+  CheckObjectRules("the process", ::GetCurrentProcess(), kSameUserProcessRights, PROCESS_ALL_ACCESS);
+}
+
+void TestThreadRules(const char* which, DWORD thread_id) {
+  HANDLE thread = ::OpenThread(READ_CONTROL, FALSE, thread_id);
+  if (thread == nullptr) {
+    std::printf("FAILED %s:%d: %s: OpenThread (error %lu)\n", __FILE__, __LINE__, which, ::GetLastError());
+    failures++;
+    return;
+  }
+  CheckObjectRules(which, thread, kSameUserDefaultRights, kSystemDefaultRights);
+  ::CloseHandle(thread);
+}
+
+void TestTokenRules() {
+  HANDLE token = nullptr;
+  if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY | READ_CONTROL, &token)) {
+    std::printf("FAILED %s:%d: OpenProcessToken (error %lu)\n", __FILE__, __LINE__, ::GetLastError());
+    failures++;
+    return;
+  }
+  CheckProtectedRules("the token", token);
+  CheckObjectRules("the token", token, kSameUserTokenRights, TOKEN_ALL_ACCESS);
+
+  DWORD size = 0;
+  ::GetTokenInformation(token, TokenDefaultDacl, nullptr, 0, &size);
+  std::vector<BYTE> default_dacl(size);
+  if (size > 0 && ::GetTokenInformation(token, TokenDefaultDacl, default_dacl.data(), size, &size)) {
+    CheckRules("the token's default rules", reinterpret_cast<TOKEN_DEFAULT_DACL*>(default_dacl.data())->DefaultDacl,
+               kSameUserDefaultRights, kSystemDefaultRights);
+  } else {
+    std::printf("FAILED %s:%d: GetTokenInformation (error %lu)\n", __FILE__, __LINE__, ::GetLastError());
+    failures++;
+  }
+  ::CloseHandle(token);
+}
+
+void TestAppKeepsUseOfItsThreads(const Worker& worker) {
+  CHECK(worker.set_own_priority);
+  CHECK(::SetThreadPriority(worker.handle, THREAD_PRIORITY_BELOW_NORMAL));
+  CHECK(::SetThreadPriority(worker.handle, THREAD_PRIORITY_NORMAL));
+
+  std::printf("NOTE: a thread started after the protection naming itself: %s (0x%08lx)\n",
+              SUCCEEDED(worker.set_own_description) ? "allowed" : "refused",
+              static_cast<unsigned long>(worker.set_own_description));
+  // As Dart's profiler does in debug builds.
+  HANDLE sampled =
+      ::OpenThread(THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION | THREAD_SUSPEND_RESUME, FALSE, worker.id);
+  if (sampled != nullptr) {
+    std::printf("NOTE: the app opening its own thread to sample it: allowed\n");
+    ::CloseHandle(sampled);
+  } else {
+    std::printf("NOTE: the app opening its own thread to sample it: refused (error %lu)\n", ::GetLastError());
+  }
+}
+
+void TestProgramsTheAppStartsStillRun() {
+  CHECK(RunProgram(ThisProgram(), L"child", /*share_output=*/true) == 0);
+  CHECK(RunProgram(SystemProgram(L"cmd.exe"), L"/c exit 7") == 7);
+  CHECK(RunProgram(SystemProgram(L"WindowsPowerShell\\v1.0\\powershell.exe"),
+                   L"-NoProfile -NonInteractive -Command exit 7") == 7);
 }
 
 void TestFailureNamesTheCallAndItsError() {
@@ -249,11 +630,23 @@ void TestFailureNamesTheCallAndItsError() {
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
-  if (argc >= 2 && std::wcscmp(argv[1], L"probe") == 0) {
+  if (argc >= 2 && (std::wcscmp(argv[1], L"probe") == 0 || std::wcscmp(argv[1], L"probe-thread") == 0 ||
+                    std::wcscmp(argv[1], L"probe-token") == 0)) {
     return RunProbe(argc, argv);
   }
+  if (argc == 2 && std::wcscmp(argv[1], L"child") == 0) {
+    return RunChild();
+  }
+
+  const DWORD main_thread = ::GetCurrentThreadId();
+  // Stands for the threads that exist before the app protects itself.
+  Worker before;
+  StartWorker(&before);
 
   TestUnprotectedProcessMemoryIsReadable();
+  TestUnprotectedThreadCanBeTakenOver(main_thread);
+  TestUnprotectedThreadCanBeTakenOver(before.id);
+  TestUnprotectedTokenDefaultRulesCanBeChanged();
   TestFailureNamesTheCallAndItsError();
 
   ProcessProtectionFailure failure;
@@ -262,11 +655,35 @@ int wmain(int argc, wchar_t** argv) {
     return 1;
   }
 
+  // Stands for the engine and plugin threads started later.
+  Worker after;
+  StartWorker(&after);
+
   TestMemoryReadRefused();
   TestMemoryWriteAndThreadInjectionRefused();
   TestRewritingTheRulesRefused();
   TestCloseAndQueryStillAllowed();
   TestSystemKeepsFullAccess();
+
+  TestThreadTakeoverRefused("the main thread", main_thread);
+  TestThreadTakeoverRefused("a thread started before the protection", before.id);
+  TestThreadTakeoverRefused("a thread started after the protection", after.id);
+  TestThreadEndResumeAndWaitStillAllowed(main_thread);
+  TestThreadEndResumeAndWaitStillAllowed(before.id);
+  TestThreadEndResumeAndWaitStillAllowed(after.id);
+  TestThreadRules("the main thread", main_thread);
+  TestThreadRules("a thread started before the protection", before.id);
+  TestThreadRules("a thread started after the protection", after.id);
+
+  TestTokenRulesCannotBeChanged();
+  TestTokenStillReadable();
+  TestTokenRules();
+
+  TestAppKeepsUseOfItsThreads(after);
+  TestProgramsTheAppStartsStillRun();
+
+  StopWorker(&after);
+  StopWorker(&before);
 
   if (failures > 0) {
     std::printf("%d check(s) failed\n", failures);

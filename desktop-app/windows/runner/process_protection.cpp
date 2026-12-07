@@ -53,7 +53,7 @@ bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure) {
   const Entry entries[] = {
       {user_sid, kSameUserProcessRights},
       {system_sid, PROCESS_ALL_ACCESS},
-      {owner_sid, kOwnerProcessRights},
+      {owner_sid, kOwnerRights},
   };
   DWORD acl_size = static_cast<DWORD>(sizeof(ACL));
   for (const Entry& entry : entries) {
