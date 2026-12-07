@@ -109,8 +109,8 @@ class _ActivitySkeletonState extends State<ActivitySkeleton> with SingleTickerPr
             if (!constraints.hasBoundedHeight) {
               throw FlutterError("A first load's ActivitySkeleton fills its height, so it needs a bounded one.");
             }
-            // 8 in from the panel's sides, as the list's rows are.
-            final form = ActivityRowForm.of(constraints.maxWidth - 16);
+            // 14 in from the panel's sides, as the list's rows are.
+            final form = ActivityRowForm.of(constraints.maxWidth - 28);
             final days = ActivitySkeleton.daysFor(
               height: constraints.maxHeight,
               rowHeight: shapes.rowHeight(form),
@@ -120,7 +120,7 @@ class _ActivitySkeletonState extends State<ActivitySkeleton> with SingleTickerPr
             var index = 0;
             return ListView(
               physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               children: [
                 for (final (day, size) in days.indexed) ...[
                   shapes.heading(day),
@@ -151,7 +151,7 @@ class _Shapes {
 
   AppTextThemeV3 get _text => context.themeTextV3;
   TextStyle get _address => _text.dataAddress.copyWith(height: 1.3, letterSpacing: 0.3);
-  TextStyle get _heading => _text.caption.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0.8);
+  TextStyle get _heading => _text.labelChip.copyWith(letterSpacing: 2);
 
   /// How tall a line of [style] is, as the real words take it.
   double _line(TextStyle style) {

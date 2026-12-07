@@ -13,16 +13,18 @@ import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 /// made is kept; a wider window gives it back. In the smallest window (960)
 /// the three least widths (200, 308 and 360) fit with room to spare.
 
-/// The least the account's lists keep: what they are at the smallest window
-/// with the widths the panels start at, where every row's form fits.
+/// The least the account's lists keep, where every row's form fits.
 const double listsLeast = 308;
+
+/// The hairline at the sidebar's right, between it and the panels.
+const double sidebarEdge = 1;
 
 /// The sidebar's width as shown in a window [windowWidth] wide, made [made]
 /// wide, beside an account whose panel at the right is [inspector] wide when
 /// one is open.
 double shownSidebarWidth({required double windowWidth, required double made, double? inspector}) {
-  // The window's gaps at either side, and the sidebar's handle.
-  final room = windowWidth - 3 * Panel.gap;
+  // The sidebar's edge, and the space at either side of the panels.
+  final room = windowWidth - sidebarEdge - Panel.paneInsets.horizontal;
   final pane = listsLeast + (inspector == null ? 0 : Panel.gap + inspector);
   return math.max(SidebarWidthNotifier.minimum, math.min(made, room - pane));
 }

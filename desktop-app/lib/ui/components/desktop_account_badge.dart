@@ -4,8 +4,9 @@ import 'package:flutter/widgets.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
-/// The badge that stands for [account]: the lock for the encrypted account,
-/// which is always told apart, and the account's initials for any other.
+/// The badge that stands for [account]: the lock in an orange ring for the
+/// encrypted account, which is always told apart, and the account's initials
+/// for any other.
 ///
 /// What is inside grows with the badge: the lock is half of it, and the
 /// initials are 10pt beside a line of text (24) and 12pt in the sidebar (32),
@@ -15,7 +16,13 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 /// glacier, cut out of what is behind it; a screen reader hears what it
 /// counts from the row that names the account.
 class DesktopAccountBadge extends StatelessWidget {
-  const DesktopAccountBadge({super.key, required this.account, required this.size, this.count = 0});
+  const DesktopAccountBadge({
+    super.key,
+    required this.account,
+    required this.size,
+    this.count = 0,
+    this.sansInitials = false,
+  });
 
   final BaseAccount account;
   final double size;
@@ -23,16 +30,22 @@ class DesktopAccountBadge extends StatelessWidget {
   /// How many things of the account need a look; none shows nothing.
   final int count;
 
+  /// Whether the initials are in Geist, as the sidebar draws them, rather
+  /// than in its monospace face.
+  final bool sansInitials;
+
   static const countKey = Key('account-badge-count');
 
   @override
   Widget build(BuildContext context) {
     final badge = isEncryptedAccount(account)
-        ? EncryptedLockBadge(size: size, iconSize: size / 2)
+        ? EncryptedRingBadge(size: size)
         : AccountBadge(
             name: account.name,
             size: size,
-            textStyle: context.themeTextV3.labelMonogram.copyWith(fontSize: math.max(10, size * 0.375)),
+            textStyle: (sansInitials ? context.themeTextV3.labelChip : context.themeTextV3.labelMonogram).copyWith(
+              fontSize: math.max(10, size * 0.375),
+            ),
           );
     if (count == 0) return badge;
 
@@ -69,6 +82,29 @@ class DesktopAccountBadge extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The encrypted account's badge: the lock, half the badge's size, in a ring
+/// of the accent with nothing filled behind.
+class EncryptedRingBadge extends StatelessWidget {
+  const EncryptedRingBadge({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = context.colorsV3.accentFlare;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: accent.useOpacity(0.45)),
+      ),
+      child: QuantusIcon(QuantusIcons.lock, size: size / 2, color: accent),
     );
   }
 }

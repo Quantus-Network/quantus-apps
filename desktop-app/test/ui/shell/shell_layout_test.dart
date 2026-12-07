@@ -4,9 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
-import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel_resize_handle.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
+import 'package:quantus_desktop_wallet/ui/shell/panel_widths.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_footer.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -41,36 +41,38 @@ Future<void> _dragHandle(WidgetTester tester, double by) async {
 }
 
 void main() {
-  testOnMac('the sidebar is the Accounts panel, 240pt wide, 8pt from the window\'s edge, between the top bar and the '
-      'footer, and 8pt from the balance\'s panel', (tester) async {
-    await _open(tester);
+  testOnMac(
+    'the sidebar is flush with the window\'s edge, 300pt wide, between the hairlines under the top bar and over '
+    'the footer; the balance\'s panel stands 20pt from the sidebar\'s edge and the window\'s, 18pt under the top '
+    'bar',
+    (tester) async {
+      await _open(tester);
 
-    expect(_sidebar(tester), const Rect.fromLTWH(Panel.gap, 52, 240, 800 - 52 - ShellFooter.height));
-    expect(find.descendant(of: find.byType(Sidebar), matching: find.text('Accounts')), findsOneWidget);
-    expect(_balance(tester).left, _sidebar(tester).right + Panel.gap);
-    expect(_balance(tester).top, 52);
-    expect(_balance(tester).right, 1200 - Panel.gap);
-  });
+      expect(_sidebar(tester), const Rect.fromLTWH(0, 52 + 1, 300, 800 - 52 - 1 - 1 - ShellFooter.height));
+      expect(find.descendant(of: find.byType(Sidebar), matching: find.text('Accounts')), findsOneWidget);
+      expect(_balance(tester).left, _sidebar(tester).right + sidebarEdge + 20);
+      expect(_balance(tester).top, 52 + 1 + 18);
+      expect(_balance(tester).right, 1200 - 20);
+    },
+  );
 
-  testOnMac('with the sidebar hidden the panels start 8pt from the window\'s edge', (tester) async {
+  testOnMac('with the sidebar hidden the panels start 20pt from the window\'s edge', (tester) async {
     await _open(tester);
     ProviderScope.containerOf(tester.element(find.byType(DesktopShell))).read(sidebarVisibleProvider.notifier).toggle();
     await tester.pumpAndSettle();
 
-    expect(_balance(tester).left, Panel.gap);
+    expect(_balance(tester).left, 20);
     expect(_handle, findsNothing);
   });
 
-  testOnMac('dragging the gap beside the sidebar resizes it, stopping at 200 and 360, and saves the width', (
-    tester,
-  ) async {
+  testOnMac('dragging the sidebar\'s edge resizes it, stopping at 200 and 360, and saves the width', (tester) async {
     final settings = await _open(tester);
 
-    await _dragHandle(tester, 60);
+    await _dragHandle(tester, -60);
 
-    expect(_sidebar(tester).width, 300);
-    expect(_balance(tester).left, _sidebar(tester).right + Panel.gap);
-    expect(settings.strings[SidebarWidthNotifier.settingsKey], '300.0');
+    expect(_sidebar(tester).width, 240);
+    expect(_balance(tester).left, _sidebar(tester).right + sidebarEdge + 20);
+    expect(settings.strings[SidebarWidthNotifier.settingsKey], '240.0');
 
     await _dragHandle(tester, 200);
 
@@ -86,12 +88,12 @@ void main() {
     await _open(tester);
     final gesture = await tester.startGesture(tester.getCenter(_handle));
 
-    await gesture.moveBy(const Offset(200, 0));
+    await gesture.moveBy(const Offset(150, 0));
     await tester.pump();
-    await gesture.moveBy(const Offset(-100, 0));
+    await gesture.moveBy(const Offset(-110, 0));
     await tester.pump();
 
-    // 240 + 100 is short of the limit: the edge follows the pointer, not
+    // 300 + 40 is short of the limit: the edge follows the pointer, not
     // where it would be had the edge gone past 360.
     expect(_sidebar(tester).width, 340);
 
@@ -100,9 +102,9 @@ void main() {
   });
 
   testOnMac('the sidebar opens at the width saved before', (tester) async {
-    await _open(tester, savedWidth: '300.0');
+    await _open(tester, savedWidth: '280.0');
 
-    expect(_sidebar(tester).width, 300);
+    expect(_sidebar(tester).width, 280);
   });
 
   testOnMac('a saved width outside the limits opens within them', (tester) async {
@@ -111,13 +113,13 @@ void main() {
     expect(_sidebar(tester).width, 360);
   });
 
-  testOnMac('a saved width that cannot be read opens the sidebar at 240', (tester) async {
+  testOnMac('a saved width that cannot be read opens the sidebar at 300', (tester) async {
     await _open(tester, savedWidth: 'wide');
 
-    expect(_sidebar(tester).width, 240);
+    expect(_sidebar(tester).width, 300);
   });
 
-  testOnMac('a line shows in the gap while the pointer is over it', (tester) async {
+  testOnMac('a line shows on the sidebar\'s edge while the pointer is over it', (tester) async {
     await _open(tester);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
@@ -150,7 +152,7 @@ void main() {
       }
 
       expect(tester.takeException(), isNull);
-      expect(_balance(tester).right, 960 - Panel.gap);
+      expect(_balance(tester).right, 960 - 20);
     });
   }
 }

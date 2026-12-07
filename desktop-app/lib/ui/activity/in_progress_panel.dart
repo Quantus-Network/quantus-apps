@@ -4,6 +4,7 @@ import 'package:quantus_desktop_wallet/ui/activity/activity_entry.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_panel.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_row_view.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
@@ -58,17 +59,19 @@ class _InProgressPanelState extends ConsumerState<InProgressPanel> {
         constraints: BoxConstraints(maxHeight: widget.maxHeight - Panel.headerHeight - 1),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final form = ActivityRowForm.of(constraints.maxWidth - 16);
-            return ListView(
-              controller: _scroll,
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(8),
-              children: [
-                for (final swap in widget.swaps)
-                  SwapEntry(key: ValueKey(swap.id), swap: swap, form: form, hasFocus: widget.rowsHaveKeys),
-                for (final tx in widget.transactions)
-                  ActivityEntry(key: ValueKey(tx.id), tx: tx, form: form, hasFocus: widget.rowsHaveKeys),
-              ],
+            final form = ActivityRowForm.of(constraints.maxWidth - 28);
+            return ScrollEdgeFade(
+              child: ListView(
+                controller: _scroll,
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                children: [
+                  for (final swap in widget.swaps)
+                    SwapEntry(key: ValueKey(swap.id), swap: swap, form: form, hasFocus: widget.rowsHaveKeys),
+                  for (final tx in widget.transactions)
+                    ActivityEntry(key: ValueKey(tx.id), tx: tx, form: form, hasFocus: widget.rowsHaveKeys),
+                ],
+              ),
             );
           },
         ),

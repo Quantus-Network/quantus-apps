@@ -449,32 +449,51 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           key: _topBar,
           child: const ShellTopBar(key: DesktopShell.topBarKey),
         ),
+        const MenuDivider(),
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Panel.gap),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (isSidebarVisible) ...[
-                  SizedBox(
-                    width: sidebarWidth,
-                    child: Sidebar(onNewWallet: _createWallet),
+          child: Stack(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (isSidebarVisible) ...[
+                    SizedBox(
+                      width: sidebarWidth,
+                      child: Sidebar(onNewWallet: _createWallet),
+                    ),
+                    VerticalDivider(width: sidebarEdge, thickness: sidebarEdge, color: context.colorsV3.borderHairline),
+                  ],
+                  const Expanded(
+                    child: Padding(padding: Panel.paneInsets, child: AccountPane()),
                   ),
-                  PanelResizeHandle(
+                ],
+              ),
+              // Over the sidebar's edge, reaching a little to either side of
+              // the hairline so it can be caught.
+              if (isSidebarVisible)
+                Positioned(
+                  left: sidebarWidth + sidebarEdge / 2 - _sidebarHandleWidth / 2,
+                  width: _sidebarHandleWidth,
+                  top: 0,
+                  bottom: 0,
+                  child: PanelResizeHandle(
                     width: sidebarWidth,
+                    thickness: _sidebarHandleWidth,
                     onResize: sidebar.resizeTo,
                     onResizeEnd: () => unawaited(sidebar.save()),
                   ),
-                ],
-                const Expanded(child: AccountPane()),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
+        const MenuDivider(),
         const ShellFooter(),
       ],
     );
   }
+
+  /// How wide the sidebar's edge can be caught to resize it.
+  static const double _sidebarHandleWidth = 9;
 }
 
 /// Where a sheet goes: hanging from the bottom of the top bar, [top] down
@@ -492,12 +511,12 @@ class _SheetPlacement extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final panelsLeft = ref.watch(sidebarVisibleProvider)
-        ? Panel.gap + shownSidebarWidthOf(context, ref) + Panel.gap
-        : Panel.gap;
+    final panelsLeft =
+        (ref.watch(sidebarVisibleProvider) ? shownSidebarWidthOf(context, ref) + sidebarEdge : 0) +
+        Panel.paneInsets.left;
 
     return Padding(
-      padding: EdgeInsets.only(left: panelsLeft, right: Panel.gap, top: top),
+      padding: EdgeInsets.only(left: panelsLeft, right: Panel.paneInsets.right, top: top),
       // Clipped at the bar, so the sheet comes out from under it.
       child: ClipRect(
         child: Align(

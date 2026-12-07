@@ -5264,6 +5264,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load the activity'**
   String get desktopActivityLoadFailed;
 
+  /// Desktop: the sentence under "No transactions yet" in an empty Activity panel, above a Receive button
+  ///
+  /// In en, this message translates to:
+  /// **'Receive QTC to this account and it will show up here.'**
+  String get desktopActivityEmptyReceive;
+
   /// Desktop: a note at the top of the Activity panel when a refresh failed; the rows already shown stay under it, with Try Again beside it
   ///
   /// In en, this message translates to:

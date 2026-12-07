@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantus_desktop_wallet/ui/components/hidden_amount_text.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
+import 'package:quantus_desktop_wallet/ui/components/hidden_amount_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/activity/decoded_call_headline.dart';
 import 'package:wallet_core/activity/multisig_activity.dart';
@@ -62,49 +63,51 @@ class OpenProposalsPanel extends ConsumerWidget {
       ),
       AsyncValue(:final value?) => LayoutBuilder(
         builder: (context, constraints) {
-          final form = ActivityRowForm.of(constraints.maxWidth - 16);
-          return ListView(
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            children: [
-              for (final pending in value.proposing)
-                OpenProposalRowView(
-                  key: ValueKey(pending.id),
-                  id: pending.id,
-                  amount: pending.amount,
-                  recipient: pending.recipient,
-                  wait: null,
-                  needed: multisig.threshold,
-                  form: form,
-                  l10n: l10n,
-                  isSelected: opened?.id == pending.id,
-                  hasFocus: rowsHaveKeys,
-                  onTap: () => ref.read(openedActivityProvider.notifier).open(OpenedTransaction(pending)),
-                ),
-              for (final proposal in value.open)
-                OpenProposalRowView(
-                  key: ValueKey(proposal.entityId),
-                  id: proposal.entityId,
-                  amount: proposal.amount,
-                  recipient: proposal.recipient,
-                  call: proposal.hasUndecodableCall ? null : proposal.decodedCall,
-                  callUnreadable: proposal.hasUndecodableCall,
-                  wait: proposalWaitOf(
-                    proposal,
-                    localSignerIds: localSignerIds,
-                    approvals: approvals,
-                    executions: executions,
-                    cancellations: cancellations,
+          final form = ActivityRowForm.of(constraints.maxWidth - 28);
+          return ScrollEdgeFade(
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children: [
+                for (final pending in value.proposing)
+                  OpenProposalRowView(
+                    key: ValueKey(pending.id),
+                    id: pending.id,
+                    amount: pending.amount,
+                    recipient: pending.recipient,
+                    wait: null,
+                    needed: multisig.threshold,
+                    form: form,
+                    l10n: l10n,
+                    isSelected: opened?.id == pending.id,
+                    hasFocus: rowsHaveKeys,
+                    onTap: () => ref.read(openedActivityProvider.notifier).open(OpenedTransaction(pending)),
                   ),
-                  approved: proposal.approvalCount,
-                  needed: proposal.threshold,
-                  form: form,
-                  l10n: l10n,
-                  isSelected: opened?.id == proposal.entityId,
-                  hasFocus: rowsHaveKeys,
-                  onTap: () => ref.read(openedActivityProvider.notifier).open(OpenedProposal(proposal)),
-                ),
-            ],
+                for (final proposal in value.open)
+                  OpenProposalRowView(
+                    key: ValueKey(proposal.entityId),
+                    id: proposal.entityId,
+                    amount: proposal.amount,
+                    recipient: proposal.recipient,
+                    call: proposal.hasUndecodableCall ? null : proposal.decodedCall,
+                    callUnreadable: proposal.hasUndecodableCall,
+                    wait: proposalWaitOf(
+                      proposal,
+                      localSignerIds: localSignerIds,
+                      approvals: approvals,
+                      executions: executions,
+                      cancellations: cancellations,
+                    ),
+                    approved: proposal.approvalCount,
+                    needed: proposal.threshold,
+                    form: form,
+                    l10n: l10n,
+                    isSelected: opened?.id == proposal.entityId,
+                    hasFocus: rowsHaveKeys,
+                    onTap: () => ref.read(openedActivityProvider.notifier).open(OpenedProposal(proposal)),
+                  ),
+              ],
+            ),
           );
         },
       ),
@@ -118,7 +121,7 @@ class OpenProposalsPanel extends ConsumerWidget {
       isFocused: isFocused,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight - Panel.headerHeight - 1),
-        child: Padding(padding: const EdgeInsets.all(8), child: body),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8), child: body),
       ),
     );
   }

@@ -63,21 +63,29 @@ class MissingPhraseDialog extends StatelessWidget {
                   const SizedBox(height: 6),
                   Text(l10n.walletInitErrorMessage, style: text.body.copyWith(height: 1.5, color: colors.textMuted)),
                   const SizedBox(height: 22),
-                  Row(
+                  // Remove at the left, the others at the right; where the
+                  // words are too long for one line, those go under it.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    runSpacing: 10,
                     children: [
                       SheetButton(
                         label: l10n.desktopWalletInitErrorRemoveWallet,
                         kind: SheetButtonKind.destructive,
                         onTap: () => choose(MissingPhraseChoice.removeWallet),
                       ),
-                      const Spacer(),
-                      SheetButton(
-                        label: l10n.desktopSystemQuit,
-                        kind: SheetButtonKind.secondary,
-                        onTap: () => choose(MissingPhraseChoice.quit),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 10,
+                        children: [
+                          SheetButton(
+                            label: l10n.desktopSystemQuit,
+                            kind: SheetButtonKind.secondary,
+                            onTap: () => choose(MissingPhraseChoice.quit),
+                          ),
+                          SheetButton(label: l10n.commonTryAgain, onTap: () => choose(MissingPhraseChoice.tryAgain)),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      SheetButton(label: l10n.commonTryAgain, onTap: () => choose(MissingPhraseChoice.tryAgain)),
                     ],
                   ),
                 ],

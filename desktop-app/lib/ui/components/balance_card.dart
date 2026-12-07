@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/account_balance.dart';
 import 'package:quantus_desktop_wallet/providers/balances_hidden.dart';
+import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/hidden_amount_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
@@ -34,7 +35,7 @@ class BalanceCard extends ConsumerWidget {
     final text = context.themeTextV3;
     final formatting = ref.watch(numberFormattingServiceProvider);
     final amountStyle = text.displayBalance.copyWith(color: colors.textContent);
-    final fiatStyle = text.body.copyWith(color: colors.textMuted);
+    final fiatStyle = text.body.copyWith(color: colors.textMuted2);
     final isHidden = ref.watch(isBalanceHiddenProvider);
 
     return Panel(
@@ -47,15 +48,11 @@ class BalanceCard extends ConsumerWidget {
           children: [
             Row(
               children: [
-                // Drawn in capitals, which is a look: a screen reader gets the word.
+                // As the sidebar's wallet headings are drawn.
                 Expanded(
-                  child: Semantics(
-                    label: l10n.desktopBalanceLabel,
-                    excludeSemantics: true,
-                    child: Text(
-                      l10n.desktopBalanceLabel.toUpperCase(),
-                      style: text.dataAddress.copyWith(color: colors.textMuted2, letterSpacing: 1.4, height: 1),
-                    ),
+                  child: CapsText(
+                    l10n.desktopBalanceLabel,
+                    style: text.labelChip.copyWith(color: colors.textMuted2, letterSpacing: 2, height: 1),
                   ),
                 ),
                 ToolbarAction.symbol(
@@ -98,10 +95,7 @@ class BalanceCard extends ConsumerWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            Text(
-                              AppConstants.tokenSymbol,
-                              style: text.dataAddressLarge.copyWith(color: colors.textMuted),
-                            ),
+                            Text(AppConstants.tokenSymbol, style: text.bodyLarge.copyWith(color: colors.textMuted)),
                           ],
                         ),
                         if (fiatAmountWith(ref.watch, balance) case final fiat?) Text('≈ $fiat', style: fiatStyle),

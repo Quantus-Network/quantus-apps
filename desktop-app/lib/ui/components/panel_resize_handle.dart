@@ -6,8 +6,8 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 /// Which of the two panels beside a [PanelResizeHandle] it resizes.
 enum ResizedPanel { left, right }
 
-/// The gap between two panels, which resizes the one at its left, or the
-/// one at its right ([resizes]). Over it the pointer becomes the resize
+/// The gap between two panels, or the hairline at a panel's edge, which
+/// resizes the one at its left, or the one at its right ([resizes]). Over it the pointer becomes the resize
 /// arrows and a line shows in the gap, as it does while it is dragged.
 ///
 /// A drag sets the width to what it was when the drag began plus how far
@@ -20,6 +20,7 @@ class PanelResizeHandle extends StatefulWidget {
     required this.onResize,
     required this.onResizeEnd,
     this.resizes = ResizedPanel.left,
+    this.thickness = Panel.gap,
   });
 
   /// The width of the panel it resizes, now.
@@ -33,6 +34,9 @@ class PanelResizeHandle extends StatefulWidget {
 
   /// The panel it resizes: dragging away from that panel widens it.
   final ResizedPanel resizes;
+
+  /// How wide it is: the gap it fills, or more than a hairline it lies over.
+  final double thickness;
 
   /// The line in the gap.
   static const lineKey = Key('panel-resize-line');
@@ -76,7 +80,7 @@ class _PanelResizeHandleState extends State<PanelResizeHandle> {
         onHorizontalDragEnd: (_) => _end(),
         onHorizontalDragCancel: _end,
         child: SizedBox(
-          width: Panel.gap,
+          width: widget.thickness,
           child: _isHovered || _isDragging
               ? Center(
                   child: Container(

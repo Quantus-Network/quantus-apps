@@ -77,3 +77,28 @@ String renderAsciiField({
 (int, int) waveModeAt(double nx, double ny) {
   return _waveModes[(nx * ny * _waveModes.length * 3.1).floor() % _waveModes.length];
 }
+
+/// The characters of a density field, from still to moving most.
+const chladniDensityRamp = " `.',:;!+=*xX\$&#";
+
+/// How far a point must move to be drawn with the densest character.
+const _densityFull = 1.4;
+
+/// The Chladni figure of wave mode ([m], [n]), still, as [rows] lines of
+/// [cols] characters joined by newlines, every cell drawn by how far the
+/// plate moves there: blank on its still lines, densest where it moves most.
+/// Where [renderAsciiField] draws the lines alone, this fills the field.
+String renderChladniDensity({required int m, required int n, required int cols, required int rows}) {
+  final lines = <String>[];
+  for (var row = 0; row < rows; row++) {
+    final py = ((row + 0.5) / rows) * 2 - 1;
+    final line = StringBuffer();
+    for (var col = 0; col < cols; col++) {
+      final px = ((col + 0.5) / cols) * 2 - 1;
+      final height = (chladniRect(px, py, m, n, 0).abs() / _densityFull).clamp(0.0, 1.0);
+      line.write(chladniDensityRamp[(height * (chladniDensityRamp.length - 1)).round()]);
+    }
+    lines.add(line.toString());
+  }
+  return lines.join('\n');
+}

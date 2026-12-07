@@ -25,19 +25,17 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 class ShellFooter extends ConsumerStatefulWidget {
   const ShellFooter({super.key});
 
-  /// Its height, with the space above it that parts it from the panels.
+  /// Its height, under the hairline that parts it from the panels; its items
+  /// sit in the middle.
   static const double height = 34;
 
   /// The space between its ends and what it holds.
-  static const double edgePadding = 18;
+  static const double edgePadding = 20;
 
   static const networkDotKey = Key('shell-footer-network-dot');
 
   /// How often "how long ago" is worked out again.
   static const tick = Duration(seconds: 30);
-
-  /// The space above the items, inside [height].
-  static const double _spaceAbove = 4;
 
   /// The space between one item and the next.
   static const double _itemGap = 22;
@@ -121,12 +119,7 @@ class _ShellFooterState extends ConsumerState<ShellFooter> {
     return SizedBox(
       height: ShellFooter.height,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          ShellFooter.edgePadding,
-          ShellFooter._spaceAbove,
-          ShellFooter.edgePadding,
-          0,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: ShellFooter.edgePadding),
         child: Row(
           children: [
             for (final item in items)
@@ -137,7 +130,7 @@ class _ShellFooterState extends ConsumerState<ShellFooter> {
             const Spacer(),
             Text(
               l10n.desktopFooterVersion(appVersion),
-              style: context.themeTextV3.body.copyWith(color: colors.textMuted2),
+              style: context.themeTextV3.caption.copyWith(color: colors.textMuted2),
             ),
           ],
         ),
@@ -164,7 +157,7 @@ class _Item extends StatelessWidget {
   final Widget? mark;
   final String label;
 
-  /// The words' colour; muted unless given.
+  /// The words' colour; the quietest muted unless given.
   final Color? color;
 
   @override
@@ -173,7 +166,7 @@ class _Item extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (mark case final mark?) ...[mark, const SizedBox(width: 7)],
-        Text(label, style: context.themeTextV3.body.copyWith(color: color ?? context.colorsV3.textMuted)),
+        Text(label, style: context.themeTextV3.caption.copyWith(color: color ?? context.colorsV3.textMuted2)),
       ],
     );
   }
@@ -186,7 +179,7 @@ class _Symbol extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => Icon(icon, size: 13, color: color ?? context.colorsV3.textMuted);
+  Widget build(BuildContext context) => Icon(icon, size: 12, color: color ?? context.colorsV3.textMuted2);
 }
 
 /// The network's mark: a small round dot.

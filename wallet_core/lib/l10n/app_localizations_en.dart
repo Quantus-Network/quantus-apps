@@ -2890,6 +2890,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopActivityLoadFailed => 'Couldn\'t load the activity';
 
   @override
+  String get desktopActivityEmptyReceive => 'Receive QTC to this account and it will show up here.';
+
+  @override
   String get desktopActivityRefreshFailed => 'Couldn\'t refresh the activity';
 
   @override

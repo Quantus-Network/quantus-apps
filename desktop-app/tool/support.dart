@@ -22,7 +22,12 @@ String _packageRoot(String package) {
 /// from `setUpAll`: inside a test the clock is faked and loading never ends.
 Future<void> loadRealFonts() async {
   final flutterRoot = Platform.environment['FLUTTER_ROOT']!;
-  await _loadFont('Geist', ['assets/fonts/Geist-Regular.ttf', 'assets/fonts/Geist-Medium.ttf']);
+  await _loadFont('Geist', [
+    'assets/fonts/Geist-Light.ttf',
+    'assets/fonts/Geist-Regular.ttf',
+    'assets/fonts/Geist-Medium.ttf',
+    'assets/fonts/Geist-SemiBold.ttf',
+  ]);
   await _loadFont('Geist Mono', ['assets/fonts/GeistMono-Regular.ttf', 'assets/fonts/GeistMono-Medium.ttf']);
   await _loadFont('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
   await _loadFont('packages/cupertino_icons/CupertinoIcons', [

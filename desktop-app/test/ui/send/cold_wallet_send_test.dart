@@ -25,6 +25,7 @@ import 'package:wallet_core/send/send_fee_notifier.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../../../tool/support.dart';
 
 /// [tokens] in the chain's smallest unit.
 BigInt _qtc(num tokens) => BigInt.from((tokens * 10000).round()) * oneToken ~/ BigInt.from(10000);
@@ -131,6 +132,11 @@ Future<void> _readSignature(WidgetTester tester, FakeScanSource camera, {int tot
 }
 
 void main() {
+  // Whether the camera's messages fit their box is measured in the fonts the
+  // app ships with: the test font draws every letter a full square, far
+  // wider than Geist. Fonts once loaded stay for the whole file.
+  setUpAll(loadRealFonts);
+
   group('opening Send on a cold wallet', () {
     test('a transparent account whose key is on a cold wallet sends', () {
       expect(
