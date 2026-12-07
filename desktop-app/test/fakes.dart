@@ -317,6 +317,27 @@ class FakeWalletStorage extends FakeSettingsService {
     return seal.open(stored);
   }
 
+  /// When set, re-sealing the recovery phrases waits for this first.
+  Future<void>? resealGate;
+
+  /// When set, re-sealing the recovery phrases fails with this, with
+  /// nothing written.
+  Object? resealError;
+
+  /// As the app's settings do: every stored phrase, opened with [phraseSeal]
+  /// and sealed by [sealAgain].
+  @override
+  Future<void> resealPhrases(Future<String> Function(String phrase) sealAgain) async {
+    final seal = phraseSeal;
+    if (seal == null) throw StateError('No recovery phrase seal is in use.');
+    if (resealGate case final gate?) await gate;
+    if (resealError case final error?) throw error;
+    final resealed = {
+      for (final MapEntry(:key, :value) in mnemonics.entries) key: await sealAgain(await seal.open(value)),
+    };
+    mnemonics.addAll(resealed);
+  }
+
   /// How many times the device was asked whether it has a wallet.
   int hasWalletChecks = 0;
 
@@ -2389,7 +2410,7 @@ class FakeEncryptedSendController extends EncryptedSendController {
 Future<void> pumpShell(
   WidgetTester tester, {
   required List<Override> overrides,
-  FakeLoginPassword? loginPassword,
+  LoginPassword? loginPassword,
   FakeHistoryPollingManager? polling,
   bool realPolling = false,
   FakeNetwork? network,

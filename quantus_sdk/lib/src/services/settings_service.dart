@@ -685,6 +685,49 @@ class SettingsService {
     return seal.open(stored);
   }
 
+  /// Writes every stored recovery phrase again, opened with the seal in use
+  /// and sealed by [sealAgain], as changing the wallet password does. Every
+  /// phrase stored counts, one left with no account included: one left
+  /// under the old seal could not be read when its wallet index is used
+  /// again.
+  ///
+  /// Each is opened and sealed again before the first is written, so a
+  /// phrase that cannot be stops it with nothing written. A write that fails
+  /// puts back what was there before every phrase written so far, then its
+  /// error goes on; when that fails too, [RecoveryPhrasesSplit] names both.
+  /// Fails with no seal in use.
+  Future<void> resealPhrases(Future<String> Function(String phrase) sealAgain) async {
+    final seal = _phraseSeal;
+    if (seal == null) throw StateError('No recovery phrase seal is in use.');
+    await _ensureKeychainMigrated();
+    final stored = Map.of(await _secureStorage.readAll());
+    final keys = stored.keys.where(_isMnemonicKey).toList()..sort();
+    final resealed = {for (final key in keys) key: await sealAgain(await seal.open(stored[key]!))};
+
+    final written = <String>[];
+    for (final key in keys) {
+      written.add(key);
+      try {
+        await _secureStorage.write(key: key, value: resealed[key]!);
+      } catch (writeError) {
+        Object? restoreError;
+        for (final done in written) {
+          try {
+            await _secureStorage.write(key: done, value: stored[done]!);
+          } catch (e) {
+            restoreError ??= e;
+          }
+        }
+        if (restoreError != null) throw RecoveryPhrasesSplit(writeError, restoreError);
+        rethrow;
+      }
+    }
+  }
+
+  /// Whether [key] is where a wallet's recovery phrase is kept
+  /// ([getMnemonicKey]).
+  static bool _isMnemonicKey(String key) => key == 'mnemonic' || RegExp(r'^mnemonic_\d+$').hasMatch(key);
+
   Future<void> deleteMnemonic(int walletIndex) async {
     await _ensureKeychainMigrated();
     await _secureStorage.delete(key: getMnemonicKey(walletIndex));

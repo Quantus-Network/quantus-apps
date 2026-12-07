@@ -171,6 +171,21 @@ class _MacKeychains extends FlutterSecureStoragePlatform {
   }
 }
 
+/// Secure storage whose writes fail where [failsOn] says, as a keyring that
+/// refuses one does.
+class _FailingWrites extends TestFlutterSecureStoragePlatform {
+  _FailingWrites(super.data);
+
+  /// Which writes fail, with what.
+  Object? Function(String key, String value) failsOn = (_, _) => null;
+
+  @override
+  Future<void> write({required String key, required String value, required Map<String, String> options}) async {
+    if (failsOn(key, value) case final failure?) throw failure;
+    return super.write(key: key, value: value, options: options);
+  }
+}
+
 /// Secure storage that records each call, with the options it carried.
 class _RecordingSecureStorage extends TestFlutterSecureStoragePlatform {
   _RecordingSecureStorage(super.data);
@@ -1546,6 +1561,116 @@ void main() {
       expect(storage.data.values, contains(phrase));
       expect(await settings.getMnemonic(0), phrase);
       expect(seal.sealed, isEmpty);
+    });
+  });
+
+  group('re-sealing the recovery phrases', () {
+    late SettingsService settings;
+    late _FailingWrites storage;
+    late _RecordingSeal seal;
+
+    /// What [sealAgain] makes of a phrase: plain to read in a test.
+    String again(String phrase) => 'again:$phrase';
+    Future<String> sealAgain(String phrase) async => again(phrase);
+
+    /// Wallets 0 and 2 have accounts; wallet 5's phrase was left with none.
+    late Map<String, String> before;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      storage = _FailingWrites({});
+      FlutterSecureStoragePlatform.instance = storage;
+      seal = _RecordingSeal(storage);
+      settings = SettingsService();
+      await settings.initialize();
+      settings.usePhraseSeal(seal);
+      await settings.saveAccounts([
+        const Account(walletIndex: 0, index: 0, name: 'Main', accountId: 'id_main'),
+        const Account(walletIndex: 2, index: 0, name: 'Second', accountId: 'id_second'),
+      ]);
+      await settings.setMnemonic('phrase zero', 0);
+      await settings.setMnemonic('phrase two', 2);
+      await settings.setMnemonic('phrase five', 5);
+      storage.data['not_a_phrase'] = 'kept as it is';
+      before = Map.of(storage.data);
+      seal.opened.clear();
+    });
+
+    tearDown(() => SettingsService().usePhraseSeal(null));
+
+    test('every stored phrase is opened with the seal in use and written sealed again, one left with no account '
+        'included; nothing else is touched', () async {
+      await settings.resealPhrases(sealAgain);
+
+      expect(storage.data, {
+        'mnemonic': again('phrase zero'),
+        'mnemonic_2': again('phrase two'),
+        'mnemonic_5': again('phrase five'),
+        'not_a_phrase': 'kept as it is',
+      });
+      expect(seal.opened, hasLength(3));
+    });
+
+    test('a phrase that cannot be opened stops it before anything is written, with the seal\'s error', () async {
+      final refusal = StateError('it does not match its seal');
+      seal.openFailure = refusal;
+
+      await expectLater(settings.resealPhrases(sealAgain), throwsA(same(refusal)));
+
+      expect(storage.data, before);
+    });
+
+    test('a phrase that cannot be sealed again stops it before anything is written', () async {
+      final refusal = StateError('no key');
+      var sealed = 0;
+
+      await expectLater(
+        settings.resealPhrases((phrase) async => ++sealed < 3 ? again(phrase) : throw refusal),
+        throwsA(same(refusal)),
+      );
+
+      expect(storage.data, before);
+    });
+
+    test('a write that fails puts back every phrase written before it, and its error goes on', () async {
+      final refusal = PlatformException(code: 'write-failed', message: 'The keyring refused the write');
+      storage.failsOn = (key, value) => key == 'mnemonic_5' && value.startsWith('again:') ? refusal : null;
+
+      await expectLater(settings.resealPhrases(sealAgain), throwsA(same(refusal)));
+
+      expect(storage.data, before);
+    });
+
+    test('when putting them back fails too, the error names both: the phrases may be split between the two '
+        'passwords', () async {
+      final refusal = PlatformException(code: 'write-failed', message: 'The keyring refused the write');
+      final restoreRefusal = PlatformException(code: 'write-failed', message: 'The keyring is locked');
+      storage.failsOn = (key, value) => switch (key) {
+        'mnemonic_5' when value.startsWith('again:') => refusal,
+        'mnemonic' when !value.startsWith('again:') => restoreRefusal,
+        _ => null,
+      };
+
+      await expectLater(
+        settings.resealPhrases(sealAgain),
+        throwsA(
+          isA<RecoveryPhrasesSplit>()
+              .having((e) => e.writeError, 'writeError', same(refusal))
+              .having((e) => e.restoreError, 'restoreError', same(restoreRefusal))
+              .having((e) => '$e', 'message', allOf(contains('$refusal'), contains('$restoreRefusal'))),
+        ),
+      );
+
+      expect(storage.data['mnemonic'], again('phrase zero'), reason: 'the one that could not be put back');
+      expect(storage.data['mnemonic_2'], before['mnemonic_2'], reason: 'the others are put back still');
+    });
+
+    test('with no seal in use it refuses, and writes nothing', () async {
+      settings.usePhraseSeal(null);
+
+      await expectLater(settings.resealPhrases(sealAgain), throwsStateError);
+
+      expect(storage.data, before);
     });
   });
 

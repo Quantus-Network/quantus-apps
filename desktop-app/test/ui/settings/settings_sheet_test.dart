@@ -20,6 +20,7 @@ import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/boot_intro.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
+import 'package:quantus_desktop_wallet/ui/settings/wallet_password_step.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
@@ -955,6 +956,40 @@ void main() {
       expect(find.byType(LoginPasswordDialog), findsNothing);
       expect(find.byType(ShellSheetView), findsNothing);
       expect(find.byType(WelcomePage), findsOneWidget);
+    });
+  });
+
+  group('the Wallet Password row', () {
+    _testOnLinux('on Linux it sits between Recovery Phrase and Reset Wallet, and says what it changes', (tester) async {
+      await _openSettings(tester);
+
+      final row = find.byKey(SettingsSheet.walletPasswordRowKey);
+      expect(find.descendant(of: row, matching: find.text('Wallet Password')), findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('Change the password that seals the recovery phrase')),
+        findsOneWidget,
+      );
+      final top = tester.getRect(row).top;
+      expect(top, greaterThan(tester.getRect(find.byKey(SettingsSheet.recoveryPhraseRowKey)).top));
+      expect(top, lessThan(tester.getRect(find.byKey(SettingsSheet.resetRowKey)).top));
+    });
+
+    testWidgets('macOS and Windows have none', (tester) async {
+      await _openSettings(tester);
+
+      expect(find.byKey(SettingsSheet.walletPasswordRowKey), findsNothing);
+      expect(_inSheet(find.text('Wallet Password')), findsNothing);
+    }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
+
+    _testOnLinux('it opens the Wallet Password step, named in the header under Settings', (tester) async {
+      await _openSettings(tester);
+
+      await _tap(tester, find.byKey(SettingsSheet.walletPasswordRowKey));
+
+      expect(find.byType(WalletPasswordStep), findsOneWidget);
+      final header = find.byType(ShellSheetHeader);
+      expect(find.descendant(of: header, matching: find.text('Wallet Password')), findsOneWidget);
+      expect(find.descendant(of: header, matching: find.text('Settings')), findsOneWidget);
     });
   });
 
