@@ -100,38 +100,6 @@
     "@recoveryPhraseBodyCopiedMessage": {
       "description": "Toast when recovery phrase is copied"
     },
-    "accountReadyAccountCreated": "Account Created",
-    "@accountReadyAccountCreated": {
-      "description": "Title when a new account is created"
-    },
-    "accountReadyWalletCreated": "Wallet Created",
-    "@accountReadyWalletCreated": {
-      "description": "Title when a new wallet is created"
-    },
-    "accountReadyWalletImported": "Wallet Imported",
-    "@accountReadyWalletImported": {
-      "description": "Title when a wallet is imported"
-    },
-    "accountReadyDone": "Done",
-    "@accountReadyDone": {
-      "description": "Done button on the account ready screen"
-    },
-    "accountReadyTwoAccountsCreated": "Two accounts were created for you.",
-    "@accountReadyTwoAccountsCreated": {
-      "description": "Subtitle on wallet created ready screen explaining the two accounts"
-    },
-    "accountReadyMainAccountDescription": "Your main account. Fast, visible on chain.",
-    "@accountReadyMainAccountDescription": {
-      "description": "Description under the transparent main account card after wallet creation"
-    },
-    "accountReadyEncryptedAccountDescription": "For private transactions. Shielded, slower.",
-    "@accountReadyEncryptedAccountDescription": {
-      "description": "Description under the encrypted account card after wallet creation"
-    },
-    "accountReadyGoToWallet": "Go to Wallet",
-    "@accountReadyGoToWallet": {
-      "description": "Primary CTA on the wallet created ready screen"
-    },
     "importWalletAppBarTitle": "Import Wallet",
     "@importWalletAppBarTitle": {
       "description": "App bar title on the import wallet screen"
@@ -3613,22 +3581,6 @@
       "placeholders": {
         "count": {
           "type": "int"
-        }
-      }
-    },
-    "desktopWalletReadyHeadline": "Your wallet is ready.",
-    "@desktopWalletReadyHeadline": {
-      "description": "Desktop Wallet Created: the headline"
-    },
-    "desktopWalletReadyBody": "{account} is transparent: fast, and visible on chain. The {encrypted} is for private transactions, and slower.",
-    "@desktopWalletReadyBody": {
-      "description": "Desktop Wallet Created: sentence under the headline; {account} is the new account's name, {encrypted} is createAccountEncryptedDefaultName",
-      "placeholders": {
-        "account": {
-          "type": "String"
-        },
-        "encrypted": {
-          "type": "String"
         }
       }
     },

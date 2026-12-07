@@ -8,17 +8,16 @@ import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_desktop_wallet/ui/components/recovery_phrase_input.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/choose_password_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart';
-import 'package:quantus_desktop_wallet/ui/onboarding/wallet_created_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/wallet_creation_service.dart';
 
-enum _Step { welcome, importWallet, choosePassword, walletCreated }
+enum _Step { welcome, importWallet, choosePassword }
 
-/// What fills the window while the device has no wallet: Welcome, then either
-/// a new wallet and the page that announces it, or the import page.
+/// What fills the window while the device has no wallet: Welcome, and the
+/// import page it opens.
 ///
 /// On Linux the wallet password that seals the recovery phrase (finding 67)
 /// is chosen before anything is saved: after Create New Wallet, and after
@@ -27,7 +26,7 @@ enum _Step { welcome, importWallet, choosePassword, walletCreated }
 /// fails: trying again then asks for the same password and opens the wallet.
 ///
 /// [createWallet] and [importWallet] do the work; [onFinished] is called once
-/// the wallet is there and the user is done here.
+/// the wallet is there.
 class OnboardingFlow extends ConsumerStatefulWidget {
   const OnboardingFlow({
     super.key,
@@ -37,7 +36,7 @@ class OnboardingFlow extends ConsumerStatefulWidget {
     required this.onFinished,
   });
 
-  final Future<Account> Function() createWallet;
+  final Future<void> Function() createWallet;
   final ImportWallet importWallet;
 
   /// Checks a recovery phrase as importing it does, before anything is
@@ -53,7 +52,6 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
   _Step _step = _Step.welcome;
   bool _isCreating = false;
   String? _createError;
-  Account? _created;
 
   /// The checked phrase the password page imports; null when it creates.
   String? _phraseToImport;
@@ -78,12 +76,8 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
     });
 
     try {
-      final account = await widget.createWallet();
-      if (!mounted) return;
-      setState(() {
-        _created = account;
-        _step = _Step.walletCreated;
-      });
+      await widget.createWallet();
+      if (mounted) widget.onFinished();
     } catch (e) {
       quantusPrint('Wallet creation failed: $e');
       if (mounted) {
@@ -134,16 +128,11 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
         return;
       }
       if (phrase == null) {
-        final account = await widget.createWallet();
-        if (!mounted) return;
-        setState(() {
-          _created = account;
-          _step = _Step.walletCreated;
-        });
+        await widget.createWallet();
       } else {
         await widget.importWallet(phrase, onScanFailed: _askToScanAgain);
-        if (mounted) widget.onFinished();
       }
+      if (mounted) widget.onFinished();
     } on InvalidRecoveryPhraseException catch (e) {
       if (mounted) setState(() => _sealError = e.message);
     } catch (e) {
@@ -211,7 +200,6 @@ class _OnboardingFlowState extends ConsumerState<OnboardingFlow> {
         // A saved wallet's password stays: there is no way back to choose another.
         onBack: _walletSaved ? null : _leavePassword,
       ),
-      _Step.walletCreated => WalletCreatedPage(account: _created!, onGoToWallet: widget.onFinished),
     };
   }
 }

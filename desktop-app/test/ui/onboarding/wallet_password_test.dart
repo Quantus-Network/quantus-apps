@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/services/app_exit.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/choose_password_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart';
-import 'package:quantus_desktop_wallet/ui/onboarding/wallet_created_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/wallet_password_locked_page.dart';
@@ -51,16 +50,6 @@ Future<void> _type(WidgetTester tester, Key key, String text) async {
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pumpAndSettle();
-}
-
-/// Taps [finder] and pumps until [page] is up, without waiting for anything
-/// to settle: Wallet Created's lines keep moving.
-Future<void> _tapUntil(WidgetTester tester, Finder finder, Type page) async {
-  await tester.tap(finder);
-  for (var i = 0; i < 20 && find.byType(page).evaluate().isEmpty; i++) {
-    await tester.pump();
-  }
-  expect(find.byType(page), findsOneWidget);
 }
 
 /// Types [password] into both fields of the password page.
@@ -148,12 +137,14 @@ void main() {
       expect(find.text(_mismatch), findsNothing);
     });
 
-    testOnLinux('matching passwords: Create Wallet seals the new phrase with the password, then shows '
-        'Wallet Created', (tester) async {
+    testOnLinux('matching passwords: Create Wallet seals the new phrase with the password, then opens '
+        'the wallet', (tester) async {
       final device = await toPasswordPage(tester);
       await _choose(tester, 'correct horse');
 
-      await _tapUntil(tester, _button('Create Wallet'), WalletCreatedPage);
+      await _tap(tester, _button('Create Wallet'));
+
+      expect(_inSidebar('Account 1'), findsOneWidget);
 
       expect(device.storage.mnemonics[0], startsWith('qwp1:'));
       expect(await device.storage.getMnemonic(0), 'created wallet recovery phrase');
@@ -166,11 +157,9 @@ void main() {
       await _choose(tester, 'correct horse');
 
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      for (var i = 0; i < 20 && find.byType(WalletCreatedPage).evaluate().isEmpty; i++) {
-        await tester.pump();
-      }
+      await tester.pumpAndSettle();
 
-      expect(find.byType(WalletCreatedPage), findsOneWidget);
+      expect(_inSidebar('Account 1'), findsOneWidget);
       expect(device.storage.mnemonics[0], startsWith('qwp1:'));
     });
 
@@ -207,7 +196,9 @@ void main() {
       expect(find.text(_suggestion), findsOneWidget);
 
       await _choose(tester, 'x');
-      await _tapUntil(tester, _button('Create Wallet'), WalletCreatedPage);
+      await _tap(tester, _button('Create Wallet'));
+
+      expect(_inSidebar('Account 1'), findsOneWidget);
 
       expect(await device.walletPassword.verify('x'), isTrue);
     });
@@ -233,7 +224,9 @@ void main() {
     final device = FakeWalletDevice();
     await pumpShell(tester, overrides: device.overrides);
 
-    await _tapUntil(tester, _button('Create New Wallet'), WalletCreatedPage);
+    await _tap(tester, _button('Create New Wallet'));
+
+    expect(_inSidebar('Account 1'), findsOneWidget);
 
     expect(find.byType(ChoosePasswordPage), findsNothing);
     expect(device.storage.mnemonics[0], 'created wallet recovery phrase');

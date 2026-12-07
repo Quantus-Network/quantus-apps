@@ -13,8 +13,6 @@ class Selectors {
   static const Key welcomeCreateWalletButton = Key(E2EKeys.welcomeCreateWalletButton);
   static const Key welcomeImportWalletButton = Key(E2EKeys.welcomeImportWalletButton);
 
-  static const Key accountReadyDoneButton = Key(E2EKeys.accountReadyDoneButton);
-
   static const Key importWalletScreen = Key(E2EKeys.importWalletScreen);
   static const Key importWalletSeedPhraseField = Key(E2EKeys.importWalletSeedPhraseField);
   static const Key importWalletButton = Key(E2EKeys.importWalletButton);

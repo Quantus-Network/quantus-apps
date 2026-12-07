@@ -169,12 +169,24 @@ class FakeSubstrateService extends Fake implements SubstrateService {
   Future<void> logout() async => logoutCalls++;
 
   @override
+  Future<String> generateMnemonic() async => 'a generated recovery phrase';
+
+  @override
   Future<ExtrinsicFeeData> getFeeForCall(Account account, RuntimeCall call) async {
     feeCalls++;
     lastFeeAccount = account;
     lastFeeCall = call;
     return ExtrinsicFeeData(fee: fee, blockHash: '0x00', blockNumber: 1);
   }
+}
+
+class FakeHdWalletService extends Fake implements HdWalletService {
+  @override
+  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) =>
+      Keypair(publicKey: Uint8List(0), secretKey: Uint8List(0), scheme: scheme);
+
+  @override
+  String addressOf(Keypair keypair) => 'qzCreated';
 }
 
 class FakeRecentAddressesService extends Fake implements RecentAddressesService {
@@ -345,6 +357,16 @@ class FakePushRegistration implements PushRegistration {
 
   @override
   Future<void> registerAddress(String address) async => _record('registerAddress($address)');
+
+  /// When set, a removal of an address is recorded and then answers only
+  /// once this completes.
+  Completer<void>? holdRemovals;
+
+  @override
+  Future<void> unregisterAddress(String address) async {
+    _record('unregisterAddress($address)');
+    await holdRemovals?.future;
+  }
 
   @override
   Future<void> unregister() async => _record('unregister');

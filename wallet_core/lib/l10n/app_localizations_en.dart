@@ -85,30 +85,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recoveryPhraseBodyCopiedMessage => 'Recovery phrase copied to clipboard';
 
   @override
-  String get accountReadyAccountCreated => 'Account Created';
-
-  @override
-  String get accountReadyWalletCreated => 'Wallet Created';
-
-  @override
-  String get accountReadyWalletImported => 'Wallet Imported';
-
-  @override
-  String get accountReadyDone => 'Done';
-
-  @override
-  String get accountReadyTwoAccountsCreated => 'Two accounts were created for you.';
-
-  @override
-  String get accountReadyMainAccountDescription => 'Your main account. Fast, visible on chain.';
-
-  @override
-  String get accountReadyEncryptedAccountDescription => 'For private transactions. Shielded, slower.';
-
-  @override
-  String get accountReadyGoToWallet => 'Go to Wallet';
-
-  @override
   String get importWalletAppBarTitle => 'Import Wallet';
 
   @override
@@ -2532,14 +2508,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String desktopImportWordCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count words', one: '1 word');
     return '$_temp0';
-  }
-
-  @override
-  String get desktopWalletReadyHeadline => 'Your wallet is ready.';
-
-  @override
-  String desktopWalletReadyBody(String account, String encrypted) {
-    return '$account is transparent: fast, and visible on chain. The $encrypted is for private transactions, and slower.';
   }
 
   @override

@@ -60,4 +60,42 @@ void main() {
       );
     });
   });
+
+  group('SenotiAuthClient.removeAddress', () {
+    late List<http.Request> requests;
+    var answer = 202;
+    var answerBody = '';
+
+    SenotiAuthClient client() => SenotiAuthClient(
+      'https://senoti.test/api',
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(answerBody, answer);
+      }),
+    );
+
+    setUp(() {
+      requests = [];
+      answer = 202;
+      answerBody = '';
+    });
+
+    test('asks the service to stop pushing what one address receives to this device', () async {
+      await client().removeAddress(address: 'qzSavings', deviceToken: 'fcm-token');
+
+      expect(requests.single.method, 'DELETE');
+      expect(requests.single.url, Uri.parse('https://senoti.test/api/devices/addresses'));
+      expect(jsonDecode(requests.single.body), {'address': 'qzSavings', 'device_token': 'fcm-token'});
+    });
+
+    test('a removal the service does not take fails, with its answer', () async {
+      answer = 500;
+      answerBody = 'queue down';
+
+      await expectLater(
+        client().removeAddress(address: 'qzSavings', deviceToken: 'fcm-token'),
+        throwsA(isA<Exception>().having((e) => '$e', 'message', allOf(contains('500'), contains('queue down')))),
+      );
+    });
+  });
 }

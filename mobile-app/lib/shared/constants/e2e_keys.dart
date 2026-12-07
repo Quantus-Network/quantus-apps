@@ -19,8 +19,6 @@ class E2EKeys {
   static const String mainnetMigrationGoToWalletButton = 'mainnet_migration_go_to_wallet_button';
   static const String welcomeImportWalletButton = 'welcome_import_wallet_button';
 
-  static const String accountReadyDoneButton = 'account_ready_done_button';
-
   static const String importWalletScreen = 'import_wallet_screen';
   static const String importWalletSeedPhraseField = 'import_wallet_seed_phrase_field';
   static const String importWalletButton = 'import_wallet_button';

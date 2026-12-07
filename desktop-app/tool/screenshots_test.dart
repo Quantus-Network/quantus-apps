@@ -247,12 +247,6 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  _scene('wallet_created', (tester) async {
-    await _open(tester, FakeWalletDevice(), reduceMotion: true);
-    await tester.tap(find.widgetWithText(QuantusButton, 'Create New Wallet'));
-    await tester.pumpAndSettle();
-  });
-
   for (final (name, x11, repeat) in [
     ('wallet_password_create', false, 'correct horse'),
     ('wallet_password_mismatch', false, 'correct hors'),

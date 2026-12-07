@@ -117,6 +117,7 @@ void main() {
         exchangeRateServiceProvider.overrideWithValue(ExchangeRateService(rates: {})),
         balancesServiceProvider.overrideWithValue(FakeBalancesService()),
         substrateServiceProvider.overrideWithValue(FakeSubstrateService()),
+        hdWalletServiceProvider.overrideWithValue(FakeHdWalletService()),
         remoteConfigProvider.overrideWith((ref) {
           final config = RemoteConfigModel.fromJson({});
           return RemoteConfigNotifier(FakeRemoteConfigService(config, remote: config));
@@ -256,6 +257,19 @@ void main() {
     await tap(tester, button('Try Again'));
 
     expect(find.byType(HomeScreen), findsOneWidget);
+  });
+
+  testWidgets('Create New Wallet on Welcome opens Home, with no page in between', (tester) async {
+    await SettingsService().saveAccounts([]);
+    await pumpStart(tester);
+    expect(find.byType(WelcomeScreenV2), findsOneWidget);
+
+    await tap(tester, button('Create New Wallet'));
+
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect(find.byType(WelcomeScreenV2), findsNothing);
+    expect(button('Go to Wallet'), findsNothing);
+    expect(await SettingsService().getMnemonic(0), 'a generated recovery phrase');
   });
 
   testWidgets('Remove Wallet, once confirmed, wipes and shows Welcome', (tester) async {

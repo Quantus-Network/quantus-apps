@@ -2,7 +2,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart';
-import 'package:quantus_desktop_wallet/ui/onboarding/wallet_created_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/wave_field.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
 import 'package:quantus_desktop_wallet/utils/ascii_field.dart';
@@ -105,7 +104,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.byType(WalletCreatedPage), findsOneWidget);
+    expect(find.byType(WelcomePage), findsNothing);
   });
 
   testOnMac('the top strip still drags the window over the moving field', (tester) async {
@@ -119,22 +118,13 @@ void main() {
     expect(requests, ['startDrag']);
   });
 
-  testOnMac('Import Wallet and Wallet Created have no field', (tester) async {
+  testOnMac('Import Wallet has no field', (tester) async {
     await _pumpWelcome(tester);
 
     await tester.tap(find.widgetWithText(QuantusButton, 'Import Wallet'));
     await tester.pumpAndSettle();
 
     expect(find.byType(ImportWalletPage), findsOneWidget);
-    expect(find.byType(WaveField), findsNothing);
-
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pump();
-    await tester.tap(find.widgetWithText(QuantusButton, 'Create New Wallet'));
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(find.byType(WalletCreatedPage), findsOneWidget);
     expect(find.byType(WaveField), findsNothing);
   });
 

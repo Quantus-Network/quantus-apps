@@ -236,54 +236,6 @@ abstract class AppLocalizations {
   /// **'Recovery phrase copied to clipboard'**
   String get recoveryPhraseBodyCopiedMessage;
 
-  /// Title when a new account is created
-  ///
-  /// In en, this message translates to:
-  /// **'Account Created'**
-  String get accountReadyAccountCreated;
-
-  /// Title when a new wallet is created
-  ///
-  /// In en, this message translates to:
-  /// **'Wallet Created'**
-  String get accountReadyWalletCreated;
-
-  /// Title when a wallet is imported
-  ///
-  /// In en, this message translates to:
-  /// **'Wallet Imported'**
-  String get accountReadyWalletImported;
-
-  /// Done button on the account ready screen
-  ///
-  /// In en, this message translates to:
-  /// **'Done'**
-  String get accountReadyDone;
-
-  /// Subtitle on wallet created ready screen explaining the two accounts
-  ///
-  /// In en, this message translates to:
-  /// **'Two accounts were created for you.'**
-  String get accountReadyTwoAccountsCreated;
-
-  /// Description under the transparent main account card after wallet creation
-  ///
-  /// In en, this message translates to:
-  /// **'Your main account. Fast, visible on chain.'**
-  String get accountReadyMainAccountDescription;
-
-  /// Description under the encrypted account card after wallet creation
-  ///
-  /// In en, this message translates to:
-  /// **'For private transactions. Shielded, slower.'**
-  String get accountReadyEncryptedAccountDescription;
-
-  /// Primary CTA on the wallet created ready screen
-  ///
-  /// In en, this message translates to:
-  /// **'Go to Wallet'**
-  String get accountReadyGoToWallet;
-
   /// App bar title on the import wallet screen
   ///
   /// In en, this message translates to:
@@ -4675,18 +4627,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 word} other{{count} words}}'**
   String desktopImportWordCount(int count);
-
-  /// Desktop Wallet Created: the headline
-  ///
-  /// In en, this message translates to:
-  /// **'Your wallet is ready.'**
-  String get desktopWalletReadyHeadline;
-
-  /// Desktop Wallet Created: sentence under the headline; {account} is the new account's name, {encrypted} is createAccountEncryptedDefaultName
-  ///
-  /// In en, this message translates to:
-  /// **'{account} is transparent: fast, and visible on chain. The {encrypted} is for private transactions, and slower.'**
-  String desktopWalletReadyBody(String account, String encrypted);
 
   /// Desktop Receive sheet: label above the encrypted account's next unused deposit address, shown in capitals
   ///
