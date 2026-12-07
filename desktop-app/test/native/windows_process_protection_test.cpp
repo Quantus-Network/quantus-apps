@@ -5,13 +5,16 @@
 //
 //   cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
 //     test\native\windows_process_protection_test.cpp windows\runner\process_protection.cpp ^
-//     advapi32.lib /Fe:%TEMP%\windows_process_protection_test.exe
+//     windows\runner\open_url_helper.cpp advapi32.lib shell32.lib ole32.lib ^
+//     /Fe:%TEMP%\windows_process_protection_test.exe
 //   %TEMP%\windows_process_protection_test.exe
 //
 // Each check starts a copy of this program as a probe: another program of
 // the same user, which opens this process, one of its threads or its token
-// with the rights it is given. Lines starting with NOTE record what the
-// protection changes for the app itself and for the programs it starts.
+// with the rights it is given. Once this program is protected it starts
+// programs as the app does, with the usual rules, so a probe is an ordinary
+// program of the user. Lines starting with NOTE record what the protection
+// changes for the app itself and for the programs it starts.
 #include <windows.h>
 
 #include <aclapi.h>
@@ -25,9 +28,13 @@
 #include <string>
 #include <vector>
 
+#include "open_url_helper.h"
 #include "process_protection.h"
 
 static int failures = 0;
+
+// Set once this program has protected itself.
+static bool app_protected = false;
 
 #define CHECK(condition)                                                   \
   do {                                                                     \
@@ -168,10 +175,15 @@ std::wstring SystemProgram(const wchar_t* relative_path) {
   return std::wstring(directory) + L"\\" + relative_path;
 }
 
+// How a program is started: as the app starts programs (with the usual rules
+// once it is protected), or with a plain CreateProcessW.
+enum class Start { kAsTheApp, kPlain };
+
 // Starts |path| with |arguments| as a program of the same user and returns
 // what it exited with. With |share_output| it writes into this program's
 // output.
-DWORD RunProgram(const std::wstring& path, const std::wstring& arguments, bool share_output = false) {
+DWORD RunProgram(const std::wstring& path, const std::wstring& arguments, bool share_output = false,
+                 Start start = Start::kAsTheApp) {
   std::wstring command_line = L"\"" + path + L"\" " + arguments;
   STARTUPINFOW startup = {};
   startup.cb = sizeof(startup);
@@ -187,8 +199,14 @@ DWORD RunProgram(const std::wstring& path, const std::wstring& arguments, bool s
     startup.hStdError = output;
   }
   PROCESS_INFORMATION program = {};
-  if (!::CreateProcessW(path.c_str(), command_line.data(), nullptr, nullptr, share_output ? TRUE : FALSE, 0, nullptr,
-                        nullptr, &startup, &program)) {
+  if (app_protected && start == Start::kAsTheApp) {
+    DWORD error = ERROR_SUCCESS;
+    if (!StartProgramWithUsualRules(path, command_line, share_output, &startup, &program, &error)) {
+      std::printf("Could not start %ls with the usual rules (error %lu)\n", path.c_str(), error);
+      std::exit(1);
+    }
+  } else if (!::CreateProcessW(path.c_str(), command_line.data(), nullptr, nullptr, share_output ? TRUE : FALSE, 0,
+                               nullptr, nullptr, &startup, &program)) {
     std::printf("Could not start %ls (error %lu)\n", path.c_str(), ::GetLastError());
     std::exit(1);
   }
@@ -627,9 +645,282 @@ void TestFailureNamesTheCallAndItsError() {
   CHECK(text.find(L"(error 5)") != std::wstring::npos);
 }
 
+// An ordinary user does not hold these; CI's administrator does. Without them
+// this program can start programs only as an ordinary user's app can.
+void RemovePrivilegeAnOrdinaryUserLacks(const wchar_t* name) {
+  HANDLE token = nullptr;
+  if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
+    std::printf("Could not open this program's token (error %lu)\n", ::GetLastError());
+    std::exit(1);
+  }
+  TOKEN_PRIVILEGES privileges = {};
+  privileges.PrivilegeCount = 1;
+  privileges.Privileges[0].Attributes = SE_PRIVILEGE_REMOVED;
+  if (!::LookupPrivilegeValueW(nullptr, name, &privileges.Privileges[0].Luid) ||
+      !::AdjustTokenPrivileges(token, FALSE, &privileges, 0, nullptr, nullptr)) {
+    std::printf("Could not remove %ls (error %lu)\n", name, ::GetLastError());
+    std::exit(1);
+  }
+  // ERROR_NOT_ALL_ASSIGNED: it was not held.
+  DWORD error = ::GetLastError();
+  ::CloseHandle(token);
+  if (error != ERROR_SUCCESS && error != ERROR_NOT_ALL_ASSIGNED) {
+    std::printf("Could not remove %ls (error %lu)\n", name, error);
+    std::exit(1);
+  }
+}
+
+std::wstring Outcome(bool allowed, DWORD error) {
+  return allowed ? L"allowed" : L"refused (error " + std::to_wstring(error) + L")";
+}
+
+std::wstring ObjectRulesText(HANDLE object) {
+  PSECURITY_DESCRIPTOR descriptor = nullptr;
+  DWORD error = ::GetSecurityInfo(object, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, nullptr, nullptr, nullptr,
+                                  nullptr, &descriptor);
+  if (error != ERROR_SUCCESS) {
+    return L"(unreadable, error " + std::to_wstring(error) + L")";
+  }
+  std::wstring text = RulesText(descriptor);
+  ::LocalFree(descriptor);
+  return text;
+}
+
+std::wstring DefaultRulesText(HANDLE token) {
+  DWORD size = 0;
+  ::GetTokenInformation(token, TokenDefaultDacl, nullptr, 0, &size);
+  std::vector<BYTE> default_dacl(size);
+  if (size == 0 || !::GetTokenInformation(token, TokenDefaultDacl, default_dacl.data(), size, &size)) {
+    return L"(unreadable, error " + std::to_wstring(::GetLastError()) + L")";
+  }
+  SECURITY_DESCRIPTOR descriptor;
+  if (!::InitializeSecurityDescriptor(&descriptor, SECURITY_DESCRIPTOR_REVISION) ||
+      !::SetSecurityDescriptorDacl(&descriptor, TRUE,
+                                   reinterpret_cast<TOKEN_DEFAULT_DACL*>(default_dacl.data())->DefaultDacl, FALSE)) {
+    return L"(unreadable, error " + std::to_wstring(::GetLastError()) + L")";
+  }
+  return RulesText(&descriptor);
+}
+
+// What a program can do with itself, and the rules it got: one line, the same
+// for every program started with the usual rules.
+std::wstring RulesReport() {
+  HANDLE token = nullptr;
+  BOOL token_opened = ::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY | TOKEN_ADJUST_PRIVILEGES, &token);
+  std::wstring report = L"opening its own token: " + Outcome(token_opened != FALSE, ::GetLastError());
+  if (token_opened) {
+    ::CloseHandle(token);
+  }
+  HANDLE process = ::OpenProcess(PROCESS_ALL_ACCESS, FALSE, ::GetCurrentProcessId());
+  report += L"; its own process: " + Outcome(process != nullptr, ::GetLastError());
+  if (process != nullptr) {
+    ::CloseHandle(process);
+  }
+  HANDLE thread = ::OpenThread(THREAD_ALL_ACCESS, FALSE, ::GetCurrentThreadId());
+  report += L"; its own thread: " + Outcome(thread != nullptr, ::GetLastError());
+  if (thread != nullptr) {
+    ::CloseHandle(thread);
+  }
+  HANDLE readable_token = nullptr;
+  if (::OpenProcessToken(::GetCurrentProcess(), READ_CONTROL, &readable_token)) {
+    report += L"; token rules " + ObjectRulesText(readable_token);
+    ::CloseHandle(readable_token);
+  } else {
+    report += L"; token rules (unreadable, error " + std::to_wstring(::GetLastError()) + L")";
+  }
+  report += L"; process rules " + ObjectRulesText(::GetCurrentProcess());
+  report += L"; thread rules " + ObjectRulesText(::GetCurrentThread());
+  report += L"; default rules " + DefaultRulesText(::GetCurrentProcessToken());
+  return report;
+}
+
+// report-rules <file>: writes RulesReport() to |file|, whole or not at all.
+int RunReportRules(const wchar_t* file) {
+  std::wstring report = RulesReport();
+  std::wstring partial = std::wstring(file) + L".partial";
+  HANDLE output = ::CreateFileW(partial.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+                                nullptr);
+  if (output == INVALID_HANDLE_VALUE) {
+    return 1;
+  }
+  DWORD bytes = static_cast<DWORD>(report.size() * sizeof(wchar_t));
+  DWORD written = 0;
+  BOOL wrote = ::WriteFile(output, report.data(), bytes, &written, nullptr);
+  ::CloseHandle(output);
+  if (!wrote || written != bytes || !::MoveFileExW(partial.c_str(), file, MOVEFILE_REPLACE_EXISTING)) {
+    return 1;
+  }
+  return 0;
+}
+
+// protect-self: protects itself as a new instance of the app does.
+int RunProtectSelf() {
+  ProcessProtectionFailure failure;
+  if (!ProtectProcessFromSameUser(&failure)) {
+    std::printf("A program the app started could not protect itself: %ls (error %lu)\n", failure.step,
+                failure.error);
+    return 1;
+  }
+  return 0;
+}
+
+std::wstring TempFile(const wchar_t* name) {
+  wchar_t directory[MAX_PATH + 1];
+  DWORD length = ::GetTempPathW(MAX_PATH + 1, directory);
+  if (length == 0 || length > MAX_PATH) {
+    std::printf("Could not find the temporary folder (error %lu)\n", ::GetLastError());
+    std::exit(1);
+  }
+  return std::wstring(directory) + L"quantus-protection-" + std::to_wstring(::GetCurrentProcessId()) + L"-" + name;
+}
+
+// Waits for a report-rules file, which another program may still be writing,
+// and returns it; empty when none came in time.
+std::wstring WaitForReport(const std::wstring& file) {
+  for (DWORD waited = 0; waited < kProgramTimeoutMs; waited += 100) {
+    HANDLE input = ::CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                 FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (input != INVALID_HANDLE_VALUE) {
+      std::wstring report(::GetFileSize(input, nullptr) / sizeof(wchar_t), L'\0');
+      DWORD bytes = static_cast<DWORD>(report.size() * sizeof(wchar_t));
+      DWORD read = 0;
+      BOOL ok = ::ReadFile(input, report.data(), bytes, &read, nullptr);
+      ::CloseHandle(input);
+      ::DeleteFileW(file.c_str());
+      return ok && read == bytes ? report : std::wstring();
+    }
+    ::Sleep(100);
+  }
+  return std::wstring();
+}
+
+// The report of a program started now with |start|.
+std::wstring ReportOfAProgram(const wchar_t* name, Start start) {
+  std::wstring file = TempFile(name);
+  DWORD exit_code = RunProgram(ThisProgram(), L"report-rules \"" + file + L"\"", /*share_output=*/false, start);
+  if (exit_code != 0) {
+    std::printf("FAILED %s:%d: %ls: report-rules exited with %lu\n", __FILE__, __LINE__, name, exit_code);
+    failures++;
+    return std::wstring();
+  }
+  return WaitForReport(file);
+}
+
+void CheckSameReport(const char* what, const std::wstring& report, const std::wstring& expected) {
+  if (report != expected) {
+    std::printf("FAILED %s:%d: %s:\n  got      %ls\n  expected %ls\n", __FILE__, __LINE__, what, report.c_str(),
+                expected.c_str());
+    failures++;
+  }
+}
+
+void TestStartingWithUsualRulesRefusedBeforeTheCopyIsKept() {
+  std::wstring path = SystemProgram(L"cmd.exe");
+  PROCESS_INFORMATION program = {};
+  DWORD error = ERROR_SUCCESS;
+  CHECK(!StartProgramWithUsualRules(path, L"\"" + path + L"\" /c exit 7", false, nullptr, &program, &error));
+  CHECK(error == ERROR_INVALID_STATE);
+}
+
+void TestOpenUrlRequestIsExact() {
+  std::wstring url;
+  CHECK(IsOpenUrlRequest(L"\"C:\\Program Files\\Quantus Wallet\\w.exe\" --open-url https://www.quantus.com/", &url));
+  CHECK(url == L"https://www.quantus.com/");
+  CHECK(IsOpenUrlRequest(L"w.exe --open-url \"https://x.example/?a=1&b=2 c\"", &url));
+  CHECK(url == L"https://x.example/?a=1&b=2 c");
+
+  CHECK(!IsOpenUrlRequest(L"\"C:\\Program Files\\Quantus Wallet\\w.exe\"", &url));
+  CHECK(!IsOpenUrlRequest(L"w.exe --open-url", &url));
+  CHECK(!IsOpenUrlRequest(L"w.exe --open-url https://a.example/ https://b.example/", &url));
+  CHECK(!IsOpenUrlRequest(L"w.exe https://www.quantus.com/", &url));
+  CHECK(!IsOpenUrlRequest(L"w.exe --OPEN-URL https://www.quantus.com/", &url));
+}
+
+void TestOpenUrlCommandLineCarriesTheUrlWhole() {
+  const std::wstring exe = L"C:\\Program Files\\Quantus Wallet\\w.exe";
+  for (const wchar_t* sent : {L"https://www.quantus.com/", L"https://x.example/?a=1&b=2 c", L"C:\\a folder\\",
+                              L"C:\\a\\\\b", L"mailto:a@b.example"}) {
+    std::wstring command_line;
+    CHECK(OpenUrlCommandLine(exe, sent, &command_line));
+    std::wstring received;
+    if (!IsOpenUrlRequest(command_line.c_str(), &received) || received != sent) {
+      std::printf("FAILED %s:%d: %ls came back as %ls from %ls\n", __FILE__, __LINE__, sent, received.c_str(),
+                  command_line.c_str());
+      failures++;
+    }
+  }
+  std::wstring command_line;
+  CHECK(!OpenUrlCommandLine(exe, L"https://x.example/\" --other", &command_line));
+}
+
+void TestProgramsStartedWithUsualRulesGetThem(const std::wstring& before_protection) {
+  CHECK(before_protection.find(L"opening its own token: allowed; its own process: allowed; its own thread: allowed") ==
+        0);
+  CheckSameReport("a program the app starts", ReportOfAProgram(L"started", Start::kAsTheApp), before_protection);
+}
+
+void TestNewInstanceOfTheAppProtectsItself() {
+  CHECK(RunProgram(ThisProgram(), L"protect-self", /*share_output=*/true) == 0);
+}
+
+// The app opens a link by starting itself with --open-url; Windows then starts
+// the program set for the link. A script stands for the link, as CI has no
+// browser.
+void TestProgramsOpenedForALinkGetUsualRules(const std::wstring& before_protection) {
+  std::wstring report = TempFile(L"link");
+  std::wstring script = TempFile(L"link.cmd");
+  std::string script_text = "@\"";
+  for (wchar_t c : ThisProgram() + L"\" report-rules \"" + report + L"\"\r\n") {
+    script_text += static_cast<char>(c);
+  }
+  HANDLE output =
+      ::CreateFileW(script.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  DWORD written = 0;
+  CHECK(output != INVALID_HANDLE_VALUE);
+  if (output == INVALID_HANDLE_VALUE) {
+    return;
+  }
+  CHECK(::WriteFile(output, script_text.data(), static_cast<DWORD>(script_text.size()), &written, nullptr));
+  ::CloseHandle(output);
+
+  std::wstring command_line;
+  size_t flag = std::wstring::npos;
+  if (OpenUrlCommandLine(ThisProgram(), script, &command_line)) {
+    flag = command_line.find(L" --open-url ");
+  }
+  if (flag == std::wstring::npos) {
+    std::printf("FAILED %s:%d: no --open-url command line for %ls: %ls\n", __FILE__, __LINE__, script.c_str(),
+                command_line.c_str());
+    failures++;
+    ::DeleteFileW(script.c_str());
+    return;
+  }
+  CHECK(RunProgram(ThisProgram(), command_line.substr(flag + 1)) == 0);
+  CheckSameReport("a program opened for a link", WaitForReport(report), before_protection);
+  ::DeleteFileW(script.c_str());
+}
+
+// Only recorded: what any program started some other way would meet.
+void NoteProgramsStartedThePlainWay() {
+  std::wstring file = TempFile(L"plain");
+  DWORD exit_code = RunProgram(ThisProgram(), L"report-rules \"" + file + L"\"", /*share_output=*/false, Start::kPlain);
+  std::wstring report = exit_code == 0 ? WaitForReport(file) : L"(no report, exit code " + std::to_wstring(exit_code) + L")";
+  std::printf("NOTE: a program started without StartProgramWithUsualRules: %ls\n", report.c_str());
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
+  std::wstring url;
+  if (IsOpenUrlRequest(::GetCommandLineW(), &url)) {
+    return static_cast<int>(OpenUrlWithTheShell(url));
+  }
+  if (argc == 3 && std::wcscmp(argv[1], L"report-rules") == 0) {
+    return RunReportRules(argv[2]);
+  }
+  if (argc == 2 && std::wcscmp(argv[1], L"protect-self") == 0) {
+    return RunProtectSelf();
+  }
   if (argc >= 2 && (std::wcscmp(argv[1], L"probe") == 0 || std::wcscmp(argv[1], L"probe-thread") == 0 ||
                     std::wcscmp(argv[1], L"probe-token") == 0)) {
     return RunProbe(argc, argv);
@@ -637,6 +928,10 @@ int wmain(int argc, wchar_t** argv) {
   if (argc == 2 && std::wcscmp(argv[1], L"child") == 0) {
     return RunChild();
   }
+
+  RemovePrivilegeAnOrdinaryUserLacks(L"SeAssignPrimaryTokenPrivilege");
+  RemovePrivilegeAnOrdinaryUserLacks(L"SeIncreaseQuotaPrivilege");
+  RemovePrivilegeAnOrdinaryUserLacks(L"SeTcbPrivilege");
 
   const DWORD main_thread = ::GetCurrentThreadId();
   // Stands for the threads that exist before the app protects itself.
@@ -648,12 +943,23 @@ int wmain(int argc, wchar_t** argv) {
   TestUnprotectedThreadCanBeTakenOver(before.id);
   TestUnprotectedTokenDefaultRulesCanBeChanged();
   TestFailureNamesTheCallAndItsError();
+  TestStartingWithUsualRulesRefusedBeforeTheCopyIsKept();
+  TestOpenUrlRequestIsExact();
+  TestOpenUrlCommandLineCarriesTheUrlWhole();
+  // What the usual rules are.
+  const std::wstring before_protection = ReportOfAProgram(L"before", Start::kPlain);
 
   ProcessProtectionFailure failure;
   if (!ProtectProcessFromSameUser(&failure)) {
     std::printf("FAILED: the process could not be protected: %ls (error %lu)\n", failure.step, failure.error);
     return 1;
   }
+  app_protected = true;
+
+  TestProgramsStartedWithUsualRulesGetThem(before_protection);
+  TestNewInstanceOfTheAppProtectsItself();
+  TestProgramsOpenedForALinkGetUsualRules(before_protection);
+  NoteProgramsStartedThePlainWay();
 
   // Stands for the engine and plugin threads started later.
   Worker after;

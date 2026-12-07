@@ -38,6 +38,11 @@ constexpr DWORD kSystemDefaultRights = STANDARD_RIGHTS_ALL | SPECIFIC_RIGHTS_ALL
 // the object anyway.
 constexpr DWORD kOwnerRights = READ_CONTROL;
 
+// A program the app starts gets a copy of the app's token, whose rules come
+// from the default rules above: it could not open its own token, so a new
+// instance of the app would refuse to start and a browser might not run.
+// Programs the app starts therefore go through StartProgramWithUsualRules.
+
 // Which Windows call failed, and its error code.
 struct ProcessProtectionFailure {
   const wchar_t* step = L"";
@@ -48,9 +53,18 @@ struct ProcessProtectionFailure {
 // threads it will start and of its token: the user gets kSameUserProcessRights,
 // kSameUserDefaultRights and kSameUserTokenRights, the owner kOwnerRights,
 // SYSTEM everything. Administrators with the debug privilege are not stopped.
+// First it keeps a copy of the token as it is, for StartProgramWithUsualRules.
 // Returns false and fills |failure| when the rules could not be set; the app
 // must not start then.
 bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure);
+
+// Starts the program at |path| with |command_line| (the program's own quoted
+// path first), with the copy of the token ProtectProcessFromSameUser kept, so
+// it gets the usual rules, not the app's. |startup| may be null. Fills
+// |program|, whose handles the caller closes. Returns false and sets |error|
+// when it could not start; ERROR_INVALID_STATE before the copy was kept.
+bool StartProgramWithUsualRules(const std::wstring& path, std::wstring command_line, bool inherit_handles,
+                                STARTUPINFOW* startup, PROCESS_INFORMATION* program, DWORD* error);
 
 // What the app shows before quitting when the rules could not be set.
 std::wstring DescribeProcessProtectionFailure(const ProcessProtectionFailure& failure);

@@ -247,6 +247,12 @@ bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure) {
   return ProtectThreads(&default_rules, failure);
 }
 
+bool StartProgramWithUsualRules(const std::wstring&, std::wstring, bool, STARTUPINFOW*, PROCESS_INFORMATION*,
+                                DWORD* error) {
+  *error = ERROR_CALL_NOT_IMPLEMENTED;
+  return false;
+}
+
 std::wstring DescribeProcessProtectionFailure(const ProcessProtectionFailure& failure) {
   std::wstring text =
       L"Quantus Wallet could not stop other programs from reading its memory, so it will not start.\n\n";
