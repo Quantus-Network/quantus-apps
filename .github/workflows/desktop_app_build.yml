@@ -172,6 +172,30 @@ jobs:
         run: flutter build linux --debug
         working-directory: ./desktop-app
 
+  # The Windows runner keeps the user's other programs out of the app's
+  # memory. Only the real Windows can say whether it does, so this runs
+  # apart from the app's build and needs no Flutter.
+  check-windows-process-protection:
+    name: Check the Windows process protection
+    runs-on: windows-latest
+    # A probe that hangs would otherwise hold the runner for hours.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and run the check
+        working-directory: ./desktop-app
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          if not defined VS_PATH exit /b 1
+          call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
+            test\native\windows_process_protection_test.cpp windows\runner\process_protection.cpp ^
+            advapi32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
+          "%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
+
   build-windows:
     name: Build Windows
     runs-on: windows-latest
