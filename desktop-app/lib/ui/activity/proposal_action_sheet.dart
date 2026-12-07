@@ -15,6 +15,7 @@ import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
@@ -411,45 +412,47 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
       // The lines scroll where the window is too low for them all; what is
       // paid and the buttons stay under them in the sheet.
       Flexible(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ..._subject(call),
-              if (confirm.callUnavailable) ...[
-                const SizedBox(height: 14),
-                Text(l10n.multisigProposalCallUnavailable, style: context.sendBody(color: colors.semanticEmber)),
+        child: ScrollEdgeFade(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ..._subject(call),
+                if (confirm.callUnavailable) ...[
+                  const SizedBox(height: 14),
+                  Text(l10n.multisigProposalCallUnavailable, style: context.sendBody(color: colors.semanticEmber)),
+                ],
+                const SizedBox(height: 18),
+                const MenuDivider(),
+                const SizedBox(height: 4),
+                if (isCancel)
+                  Padding(
+                    padding: SummaryRow.padding,
+                    child: Text(l10n.multisigCancelConfirmBody, style: context.sendBody(color: colors.textContent)),
+                  ),
+                _signsAs(l10n, choosing: true),
+                switch (_kind) {
+                  MultisigActionKind.approve => _approvals(
+                    count: _proposal.approvalCount,
+                    after: _proposal.approvalCount + 1,
+                  ),
+                  MultisigActionKind.execute => _approvals(count: _proposal.approvalCount),
+                  MultisigActionKind.cancel => FigureRow(
+                    label: l10n.desktopProposalDepositRefunded,
+                    value: _money(_proposal.deposit),
+                  ),
+                },
+                if (fee != null)
+                  FigureRow(label: l10n.swapReviewNetworkFee, value: _money(fee), updating: confirm.loadingFee)
+                else if (confirm.loadingFee)
+                  FigureRow.loading(label: l10n.swapReviewNetworkFee),
+                if (confirm.feeUnavailable)
+                  Padding(
+                    padding: SummaryRow.padding,
+                    child: Text(l10n.multisigFeeEstimateUnavailable, style: context.sendBody()),
+                  ),
               ],
-              const SizedBox(height: 18),
-              const MenuDivider(),
-              const SizedBox(height: 4),
-              if (isCancel)
-                Padding(
-                  padding: SummaryRow.padding,
-                  child: Text(l10n.multisigCancelConfirmBody, style: context.sendBody(color: colors.textContent)),
-                ),
-              _signsAs(l10n, choosing: true),
-              switch (_kind) {
-                MultisigActionKind.approve => _approvals(
-                  count: _proposal.approvalCount,
-                  after: _proposal.approvalCount + 1,
-                ),
-                MultisigActionKind.execute => _approvals(count: _proposal.approvalCount),
-                MultisigActionKind.cancel => FigureRow(
-                  label: l10n.desktopProposalDepositRefunded,
-                  value: _money(_proposal.deposit),
-                ),
-              },
-              if (fee != null)
-                FigureRow(label: l10n.swapReviewNetworkFee, value: _money(fee), updating: confirm.loadingFee)
-              else if (confirm.loadingFee)
-                FigureRow.loading(label: l10n.swapReviewNetworkFee),
-              if (confirm.feeUnavailable)
-                Padding(
-                  padding: SummaryRow.padding,
-                  child: Text(l10n.multisigFeeEstimateUnavailable, style: context.sendBody()),
-                ),
-            ],
+            ),
           ),
         ),
       ),
@@ -607,21 +610,23 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
       Text(body, style: context.sendBody(color: bodyColor)),
       const SizedBox(height: 22),
       Flexible(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (call != null && call.summary is TransferSummary) ...[
-                // Who it pays, without the amount the headline already says.
-                ..._subject(call).skip(2),
-                const SizedBox(height: 18),
+        child: ScrollEdgeFade(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (call != null && call.summary is TransferSummary) ...[
+                  // Who it pays, without the amount the headline already says.
+                  ..._subject(call).skip(2),
+                  const SizedBox(height: 18),
+                ],
+                const MenuDivider(),
+                const SizedBox(height: 4),
+                _signsAs(l10n, choosing: false),
+                if (_kind == MultisigActionKind.approve) _approvals(count: settled ? after : _proposal.approvalCount),
+                if (fee != null) FigureRow(label: l10n.swapReviewNetworkFee, value: _money(fee)),
               ],
-              const MenuDivider(),
-              const SizedBox(height: 4),
-              _signsAs(l10n, choosing: false),
-              if (_kind == MultisigActionKind.approve) _approvals(count: settled ? after : _proposal.approvalCount),
-              if (fee != null) FigureRow(label: l10n.swapReviewNetworkFee, value: _money(fee)),
-            ],
+            ),
           ),
         ),
       ),

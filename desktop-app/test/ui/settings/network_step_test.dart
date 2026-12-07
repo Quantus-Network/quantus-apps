@@ -24,6 +24,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import '../../fakes.dart';
 import '../../services/fake_network_settings.dart';
 import '../../../tool/support.dart';
+import '../components/expect_scrolling_fades.dart';
 
 const _local = CustomNetwork(rpcUrl: 'http://127.0.0.1:9944', indexerUrl: 'http://127.0.0.1:4350/v1/graphql');
 
@@ -149,6 +150,12 @@ void main() {
   });
 
   group('the Network step', () {
+    testOnMac('fades the edges of what scrolls', (tester) async {
+      await _App(_mainnetRevealed).openStep(tester);
+
+      expectScrollingFades(tester, find.byType(NetworkStep));
+    });
+
     testOnMac('opens on the network in use: both nodes and the indexer listed, "in use", nothing to relaunch to', (
       tester,
     ) async {

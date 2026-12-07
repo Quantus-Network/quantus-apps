@@ -26,6 +26,7 @@ import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 
@@ -189,6 +190,12 @@ final _limitSentence = _l10n.swapTooManyFollowed(ActiveSwapsNotifier.maxFollowed
 
 void main() {
   group('opening', () {
+    testOnMac('the form fades its edges', (tester) async {
+      await _openSheet(tester);
+
+      expectScrollingFades(tester, find.byType(SwapSheet));
+    });
+
     testOnMac('opens on the form: QTC paid from the account on top, the first token listed below', (tester) async {
       await _openSheet(tester);
 
@@ -455,6 +462,13 @@ void main() {
   });
 
   group('direction and tokens', () {
+    testOnMac('the list of tokens fades its edges', (tester) async {
+      await _openSheet(tester);
+      await _press(tester, SwapSheet.tokenButtonKey);
+
+      expectScrollingFades(tester, _key(SwapSheet.tokenListKey));
+    });
+
     testOnMac('the arrows turn the swap around: the address stays, in its new role, and the amount goes', (
       tester,
     ) async {
@@ -605,6 +619,13 @@ void main() {
   });
 
   group('the review', () {
+    testOnMac('its lines fade their edges', (tester) async {
+      await _openSheet(tester);
+      await _openReview(tester);
+
+      expectScrollingFades(tester, find.byType(SwapSheet));
+    });
+
     testOnMac('lists the swap as quoted: what is paid and what for, the address whole, the terms and the total', (
       tester,
     ) async {
@@ -1057,6 +1078,12 @@ void main() {
 
     String addressTyped(WidgetTester tester) =>
         tester.widget<EditableText>(_in(SwapSheet.addressFieldKey, find.byType(EditableText))).controller.text;
+
+    testOnMac('the list of saved addresses fades its edges', (tester) async {
+      await _openSheet(tester, swaps: withSaved());
+
+      expectScrollingFades(tester, _key(SwapSheet.savedListKey));
+    });
 
     testOnMac("an empty address field offers the chain's saved addresses, the most recent first", (tester) async {
       await _openSheet(tester, swaps: withSaved());

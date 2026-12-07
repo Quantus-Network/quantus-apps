@@ -25,6 +25,7 @@ import 'package:wallet_core/services/user_approval.dart';
 import 'package:wallet_core/utils/account_actions.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 /// The account a send's summary names after "From": its label, on the same
 /// line as that word and ending on the edge the figures end on.
@@ -239,6 +240,12 @@ void main() {
   });
 
   group('the form', () {
+    testOnMac('the recents fade their edges', (tester) async {
+      await _openSend(tester, chain: FakeSendChain()..recents = _fourRecents);
+
+      expectScrollingFades(tester, find.byKey(SendSheet.recentsKey));
+    });
+
     testOnMac('opens titled Send for the account, the address field ready for typing, Review unavailable', (
       tester,
     ) async {
@@ -740,6 +747,13 @@ void main() {
   });
 
   group('the review', () {
+    testOnMac('its lines fade their edges', (tester) async {
+      await _openSend(tester);
+      await _toReview(tester);
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
+
     testOnMac('the row with the account\'s badge is as tall as the rows without', (tester) async {
       await _openSend(tester);
 

@@ -22,6 +22,7 @@ import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 const _cold = Account(walletIndex: 1, index: 0, name: 'Cold', accountId: 'qzCold', accountType: AccountType.keystone);
 const _trading = Account(walletIndex: 2, index: 0, name: 'Trading', accountId: 'qzTrading');
@@ -119,6 +120,13 @@ Future<void> _confirm(WidgetTester tester) async {
 
 void main() {
   group('Get Info', () {
+    testOnMac('its body fades its edges', (tester) async {
+      await _pump(tester);
+      await _openInfo(tester, savingsAccount);
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
+
     testOnMac('a local account: its name, its address over its checkphrase, then its wallet\'s rows', (tester) async {
       await _pump(tester);
       await _openInfo(tester, savingsAccount);

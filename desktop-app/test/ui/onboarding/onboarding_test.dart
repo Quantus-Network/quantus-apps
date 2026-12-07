@@ -12,6 +12,7 @@ import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/window_drag_area.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart';
+import 'package:quantus_desktop_wallet/ui/onboarding/onboarding_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
@@ -21,6 +22,7 @@ import 'package:wallet_core/l10n/app_localizations.dart';
 
 import '../../fakes.dart';
 import '../../services/fake_windows_hello.dart';
+import '../components/expect_scrolling_fades.dart';
 
 const _twelveWords = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
@@ -1067,6 +1069,12 @@ void main() {
   });
 
   group('the window during onboarding', () {
+    testOnMac('an onboarding page fades the edges of what scrolls', (tester) async {
+      await pumpShell(tester, overrides: FakeWalletDevice().overrides);
+
+      expectScrollingFades(tester, find.byType(OnboardingPage));
+    });
+
     testOnMac('the top of every onboarding page drags the window', (tester) async {
       final requests = recordWindowRequests(tester);
       await pumpShell(tester, overrides: FakeWalletDevice().overrides);

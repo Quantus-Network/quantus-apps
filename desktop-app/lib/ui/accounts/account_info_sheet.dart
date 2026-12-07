@@ -12,6 +12,7 @@ import 'package:quantus_desktop_wallet/ui/components/inline_name_field.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/copy_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/settings_group.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
@@ -203,7 +204,9 @@ class _AccountInfoSheetState extends ConsumerState<AccountInfoSheet> {
           ),
           const SizedBox(height: 18),
           // Longer than the window, it scrolls within the sheet.
-          Flexible(child: SingleChildScrollView(child: body)),
+          Flexible(
+            child: ScrollEdgeFade(child: SingleChildScrollView(child: body)),
+          ),
         ],
       ),
     );

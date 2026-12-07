@@ -27,6 +27,7 @@ import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
 import '../../services/fake_notification_plugin.dart';
+import '../components/expect_scrolling_fades.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 const _colors = AppColorsV3.dark();
@@ -726,6 +727,14 @@ void main() {
       expect(find.byKey(SendSheet.closeKey), findsOneWidget);
     });
 
+    testOnMac('what ended it fades its edges', (tester) async {
+      final proving = await _startSend(tester);
+
+      await _report(tester, proving, _partWay(EncryptedSendPhase.failed, errorMessage: 'The network refused it'));
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
+
     testOnMac('failed: the line it failed at says so, with what went wrong and no way to try again', (tester) async {
       final proving = await _startSend(tester);
 
@@ -812,6 +821,14 @@ void main() {
 
       expect(_opened, [Uri.parse(_wormholePage('0xproof'))]);
       expect(_shared, [(_wormholePage('0xproof'), share)]);
+    });
+
+    testOnMac('the list of its transactions fades its edges', (tester) async {
+      final proving = await _startSend(tester);
+
+      await _report(tester, proving, _partWay(EncryptedSendPhase.succeeded, txHashes: const ['0xa', '0xb', '0xc']));
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
     });
 
     testOnMac('a send that took several transactions lists each with its own page, and shares them all', (

@@ -4,6 +4,7 @@ import 'package:quantus_desktop_wallet/providers/account_management_providers.da
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_switch.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
@@ -136,22 +137,24 @@ class _ManageMultisigsSheetState extends ConsumerState<ManageMultisigsSheet> {
                   borderRadius: context.radiusV3.smBorder,
                   border: Border.all(color: colors.borderHairline),
                 ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (index, multisig) in _rows.indexed)
-                        _MultisigRow(
-                          key: ValueKey(multisig.accountId),
-                          multisig: multisig,
-                          isOn: savedIds.contains(multisig.accountId),
-                          hasNameLine: _rowsWithNameLine.contains(multisig.accountId),
-                          detail: _detail(l10n, multisig, accounts),
-                          error: _errors[multisig.accountId],
-                          hasDivider: index < _rows.length - 1,
-                          onChanged: _saving.contains(multisig.accountId) ? null : (on) => _toggle(multisig, on: on),
-                        ),
-                    ],
+                child: ScrollEdgeFade(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (index, multisig) in _rows.indexed)
+                          _MultisigRow(
+                            key: ValueKey(multisig.accountId),
+                            multisig: multisig,
+                            isOn: savedIds.contains(multisig.accountId),
+                            hasNameLine: _rowsWithNameLine.contains(multisig.accountId),
+                            detail: _detail(l10n, multisig, accounts),
+                            error: _errors[multisig.accountId],
+                            hasDivider: index < _rows.length - 1,
+                            onChanged: _saving.contains(multisig.accountId) ? null : (on) => _toggle(multisig, on: on),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

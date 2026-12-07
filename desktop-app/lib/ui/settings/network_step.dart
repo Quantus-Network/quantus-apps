@@ -6,6 +6,7 @@ import 'package:quantus_desktop_wallet/services/app_relaunch.dart';
 import 'package:quantus_desktop_wallet/services/background_mode.dart';
 import 'package:quantus_desktop_wallet/services/network_probe.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/segmented_control.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
@@ -202,98 +203,100 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
       color: isShownInUse ? context.colorsV3.semanticSage : context.colorsV3.textMuted,
     );
 
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SegmentedControl<NetworkKind>(
-            key: NetworkStep.segmentsKey,
-            label: l10n.desktopNetworkTitle,
-            segments: [for (final kind in NetworkKind.values) (kind, networkKindName(l10n, kind))],
-            value: _shown,
-            onChanged: _isBusy ? null : _show,
-          ),
-          if (_shown == NetworkKind.custom) ...[
-            const SizedBox(height: 6),
-            SendFieldLabel(label: l10n.desktopNetworkRpcUrl),
-            SendField(
-              key: NetworkStep.rpcFieldKey,
-              controller: _rpc,
-              focusNode: _rpcFocus,
-              hint: NetworkStep.rpcHint,
-              style: context.sendMono(context.colorsV3.textContent),
-              enabled: !_isBusy,
-              error: _isRpcRefused ? l10n.desktopNetworkRpcUrlInvalid : null,
-              onChanged: (_) => setState(() {
-                _isRpcRefused = false;
-                _forgetCheck();
-              }),
+    return ScrollEdgeFade(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SegmentedControl<NetworkKind>(
+              key: NetworkStep.segmentsKey,
+              label: l10n.desktopNetworkTitle,
+              segments: [for (final kind in NetworkKind.values) (kind, networkKindName(l10n, kind))],
+              value: _shown,
+              onChanged: _isBusy ? null : _show,
             ),
-            const SizedBox(height: 10),
-            SendFieldLabel(label: l10n.desktopNetworkIndexerUrl),
-            SendField(
-              key: NetworkStep.indexerFieldKey,
-              controller: _indexer,
-              focusNode: _indexerFocus,
-              hint: NetworkStep.indexerHint,
-              style: context.sendMono(context.colorsV3.textContent),
-              enabled: !_isBusy,
-              error: _isIndexerRefused ? l10n.desktopNetworkIndexerUrlInvalid : null,
-              onChanged: (_) => setState(() {
-                _isIndexerRefused = false;
-                _forgetCheck();
-              }),
-            ),
-          ],
-          const SizedBox(height: 12),
-          _Lines(
-            key: NetworkStep.linesKey,
-            lines: switch (_shown) {
-              NetworkKind.mainnet => [
-                _Line(l10n.desktopNetworkLineNetwork, l10n.desktopFooterMainnet),
-                ..._endpointLines(l10n, AppConstants.mainnetRpcEndpoints, AppConstants.mainnetGraphQlEndpoints),
-                stateLine,
-              ],
-              NetworkKind.testnet => [
-                _Line(l10n.desktopNetworkLineNetwork, l10n.desktopNetworkTestnetName),
-                ..._endpointLines(l10n, AppConstants.testnetRpcEndpoints, AppConstants.testnetGraphQlEndpoints),
-                stateLine,
-              ],
-              NetworkKind.custom => [..._checkLines(context, l10n), stateLine],
-            },
-          ),
-          const SizedBox(height: 14),
-          Text(l10n.desktopNetworkRelaunchNote, style: context.sendBody()),
-          if (workUnderWay) ...[
-            const SizedBox(height: 12),
-            NoticeBox(
-              tone: context.colorsV3.semanticSand,
-              child: Text(l10n.desktopNetworkBusy, style: context.sendBody(color: context.colorsV3.textContent)),
-            ),
-          ],
-          const SizedBox(height: 22),
-          SettingsStepFooter(
-            error: _failure,
-            buttons: [
-              SheetButton(
-                key: NetworkStep.cancelKey,
-                label: l10n.commonCancel,
-                kind: SheetButtonKind.secondary,
-                onTap: widget.onCancel,
+            if (_shown == NetworkKind.custom) ...[
+              const SizedBox(height: 6),
+              SendFieldLabel(label: l10n.desktopNetworkRpcUrl),
+              SendField(
+                key: NetworkStep.rpcFieldKey,
+                controller: _rpc,
+                focusNode: _rpcFocus,
+                hint: NetworkStep.rpcHint,
+                style: context.sendMono(context.colorsV3.textContent),
+                enabled: !_isBusy,
+                error: _isRpcRefused ? l10n.desktopNetworkRpcUrlInvalid : null,
+                onChanged: (_) => setState(() {
+                  _isRpcRefused = false;
+                  _forgetCheck();
+                }),
               ),
-              SheetButton(
-                key: NetworkStep.relaunchKey,
-                label: isShownInUse
-                    ? l10n.desktopNetworkRelaunch
-                    : l10n.desktopNetworkRelaunchOn(networkKindName(l10n, _shown)),
-                isDisabled: isShownInUse || workUnderWay,
-                isLoading: _isBusy,
-                onTap: _relaunch,
+              const SizedBox(height: 10),
+              SendFieldLabel(label: l10n.desktopNetworkIndexerUrl),
+              SendField(
+                key: NetworkStep.indexerFieldKey,
+                controller: _indexer,
+                focusNode: _indexerFocus,
+                hint: NetworkStep.indexerHint,
+                style: context.sendMono(context.colorsV3.textContent),
+                enabled: !_isBusy,
+                error: _isIndexerRefused ? l10n.desktopNetworkIndexerUrlInvalid : null,
+                onChanged: (_) => setState(() {
+                  _isIndexerRefused = false;
+                  _forgetCheck();
+                }),
               ),
             ],
-          ),
-        ],
+            const SizedBox(height: 12),
+            _Lines(
+              key: NetworkStep.linesKey,
+              lines: switch (_shown) {
+                NetworkKind.mainnet => [
+                  _Line(l10n.desktopNetworkLineNetwork, l10n.desktopFooterMainnet),
+                  ..._endpointLines(l10n, AppConstants.mainnetRpcEndpoints, AppConstants.mainnetGraphQlEndpoints),
+                  stateLine,
+                ],
+                NetworkKind.testnet => [
+                  _Line(l10n.desktopNetworkLineNetwork, l10n.desktopNetworkTestnetName),
+                  ..._endpointLines(l10n, AppConstants.testnetRpcEndpoints, AppConstants.testnetGraphQlEndpoints),
+                  stateLine,
+                ],
+                NetworkKind.custom => [..._checkLines(context, l10n), stateLine],
+              },
+            ),
+            const SizedBox(height: 14),
+            Text(l10n.desktopNetworkRelaunchNote, style: context.sendBody()),
+            if (workUnderWay) ...[
+              const SizedBox(height: 12),
+              NoticeBox(
+                tone: context.colorsV3.semanticSand,
+                child: Text(l10n.desktopNetworkBusy, style: context.sendBody(color: context.colorsV3.textContent)),
+              ),
+            ],
+            const SizedBox(height: 22),
+            SettingsStepFooter(
+              error: _failure,
+              buttons: [
+                SheetButton(
+                  key: NetworkStep.cancelKey,
+                  label: l10n.commonCancel,
+                  kind: SheetButtonKind.secondary,
+                  onTap: widget.onCancel,
+                ),
+                SheetButton(
+                  key: NetworkStep.relaunchKey,
+                  label: isShownInUse
+                      ? l10n.desktopNetworkRelaunch
+                      : l10n.desktopNetworkRelaunchOn(networkKindName(l10n, _shown)),
+                  isDisabled: isShownInUse || workUnderWay,
+                  isLoading: _isBusy,
+                  onTap: _relaunch,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

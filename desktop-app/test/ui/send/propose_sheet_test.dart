@@ -28,6 +28,7 @@ import 'package:wallet_core/send/send_strategy.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 /// A multisig of three signers that needs two of them, of which Main, an
 /// account of this wallet, is one.
@@ -787,6 +788,13 @@ void main() {
   });
 
   group('the receipt', () {
+    testOnMac('its lines fade their edges', (tester) async {
+      await _openPropose(tester);
+      await _toReceipt(tester);
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
+
     testOnMac('until the network has created the proposal it says it is waiting, counts no approval and says '
         'nothing was paid', (tester) async {
       await _openPropose(tester);
