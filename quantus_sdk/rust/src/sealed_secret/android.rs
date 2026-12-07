@@ -47,15 +47,22 @@ pub unsafe extern "system" fn Java_com_quantus_sealedsecret_SealedSecretStore_at
     env: *mut JNIEnv,
     store: jobject,
 ) {
+    if ATTACHED.get().is_some() {
+        return;
+    }
     let jni = &**env;
     let mut vm = ptr::null_mut();
     if (jni.GetJavaVM.unwrap())(env, &mut vm) != JNI_OK {
         return;
     }
-    ATTACHED.get_or_init(|| Attached {
-        vm,
-        store: (jni.NewGlobalRef.unwrap())(env, store),
-    });
+    let global = (jni.NewGlobalRef.unwrap())(env, store);
+    if global.is_null() {
+        (jni.ExceptionClear.unwrap())(env);
+        return;
+    }
+    if ATTACHED.set(Attached { vm, store: global }).is_err() {
+        (jni.DeleteGlobalRef.unwrap())(env, global);
+    }
 }
 
 fn call(operation: jint, slot: &str, prompt: &str, secret: &[u8]) -> Result<SensitiveVec, Refusal> {
@@ -102,8 +109,14 @@ unsafe fn exchange(
     prompt: &CStr,
     secret: &[u8],
 ) -> Result<SensitiveVec, Refusal> {
+    let secret_len = jint::try_from(secret.len())
+        .map_err(|_| platform("Secret length exceeds JNI array limit"))?;
     let jni = &**env;
     let class = (jni.GetObjectClass.unwrap())(env, store);
+    if class.is_null() {
+        (jni.ExceptionClear.unwrap())(env);
+        return Err(platform("SealedSecretStore class lookup failed"));
+    }
     let method = (jni.GetMethodID.unwrap())(
         env,
         class,
@@ -112,41 +125,63 @@ unsafe fn exchange(
     );
     if method.is_null() {
         (jni.ExceptionClear.unwrap())(env);
+        (jni.DeleteLocalRef.unwrap())(env, class);
         return Err(platform("SealedSecretStore.call is missing"));
     }
     let java_slot = (jni.NewStringUTF.unwrap())(env, slot.as_ptr());
     let java_prompt = (jni.NewStringUTF.unwrap())(env, prompt.as_ptr());
-    let java_secret: jbyteArray = (jni.NewByteArray.unwrap())(env, secret.len() as jint);
-    (jni.SetByteArrayRegion.unwrap())(
-        env,
-        java_secret,
-        0,
-        secret.len() as jint,
-        secret.as_ptr().cast(),
-    );
-    let arguments = [
-        jvalue { i: operation },
-        jvalue { l: java_slot },
-        jvalue { l: java_prompt },
-        jvalue { l: java_secret },
-    ];
-    let java_reply: jbyteArray =
-        (jni.CallObjectMethodA.unwrap())(env, store, method, arguments.as_ptr());
-    let threw = (jni.ExceptionCheck.unwrap())(env) != 0;
-    if threw {
-        (jni.ExceptionDescribe.unwrap())(env);
+    let java_secret: jbyteArray = (jni.NewByteArray.unwrap())(env, secret_len);
+    let mut java_reply: jbyteArray = ptr::null_mut();
+    let reply = if java_slot.is_null()
+        || java_prompt.is_null()
+        || java_secret.is_null()
+        || (jni.ExceptionCheck.unwrap())(env) != 0
+    {
         (jni.ExceptionClear.unwrap())(env);
-    }
-    let reply = if threw || java_reply.is_null() {
-        Err(platform("SealedSecretStore.call threw"))
+        Err(platform("JNI could not allocate call arguments"))
     } else {
-        let length = (jni.GetArrayLength.unwrap())(env, java_reply);
-        let mut reply = SensitiveVec(vec![0u8; length as usize]);
-        (jni.GetByteArrayRegion.unwrap())(env, java_reply, 0, length, reply.0.as_mut_ptr().cast());
-        blank(env, java_reply, length);
-        Ok(reply)
+        if secret_len > 0 {
+            (jni.SetByteArrayRegion.unwrap())(
+                env,
+                java_secret,
+                0,
+                secret_len,
+                secret.as_ptr().cast(),
+            );
+        }
+        let arguments = [
+            jvalue { i: operation },
+            jvalue { l: java_slot },
+            jvalue { l: java_prompt },
+            jvalue { l: java_secret },
+        ];
+        java_reply = (jni.CallObjectMethodA.unwrap())(env, store, method, arguments.as_ptr());
+        let threw = (jni.ExceptionCheck.unwrap())(env) != 0;
+        if threw {
+            (jni.ExceptionDescribe.unwrap())(env);
+            (jni.ExceptionClear.unwrap())(env);
+        }
+        if threw || java_reply.is_null() {
+            Err(platform("SealedSecretStore.call threw"))
+        } else {
+            let length = (jni.GetArrayLength.unwrap())(env, java_reply);
+            let mut reply = SensitiveVec(vec![0u8; length as usize]);
+            if length > 0 {
+                (jni.GetByteArrayRegion.unwrap())(
+                    env,
+                    java_reply,
+                    0,
+                    length,
+                    reply.0.as_mut_ptr().cast(),
+                );
+                blank(env, java_reply, length);
+            }
+            Ok(reply)
+        }
     };
-    blank(env, java_secret, secret.len() as jint);
+    if !java_secret.is_null() && secret_len > 0 {
+        blank(env, java_secret, secret_len);
+    }
     for local in [class, java_slot, java_prompt, java_secret, java_reply] {
         if !local.is_null() {
             (jni.DeleteLocalRef.unwrap())(env, local);

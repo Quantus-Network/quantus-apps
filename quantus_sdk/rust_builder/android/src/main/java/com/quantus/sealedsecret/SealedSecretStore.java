@@ -69,9 +69,19 @@ public final class SealedSecretStore {
         }
     }
 
+    private static final class PendingPrompt {
+        final FragmentActivity activity;
+        final BlockingQueue<Object> answer;
+
+        PendingPrompt(FragmentActivity activity, BlockingQueue<Object> answer) {
+            this.activity = activity;
+            this.answer = answer;
+        }
+    }
+
     private volatile Context context;
     private volatile FragmentActivity activity;
-    private volatile BlockingQueue<Object> answer;
+    private volatile PendingPrompt pending;
 
     private SealedSecretStore() {}
 
@@ -79,6 +89,10 @@ public final class SealedSecretStore {
     public static void bind(FragmentActivity activity) {
         INSTANCE.context = activity.getApplicationContext();
         INSTANCE.activity = activity;
+        PendingPrompt waiting = INSTANCE.pending;
+        if (waiting != null && waiting.activity != activity) {
+            waiting.answer.offer(new Refusal(CANCELLED, "A new activity replaced the prompt"));
+        }
         activity.getLifecycle().addObserver((LifecycleEventObserver) (owner, event) -> {
             if (event == Lifecycle.Event.ON_DESTROY) INSTANCE.unbind(activity);
         });
@@ -88,10 +102,11 @@ public final class SealedSecretStore {
     private native void attach();
 
     private void unbind(FragmentActivity closed) {
-        if (activity != closed) return;
-        activity = null;
-        BlockingQueue<Object> waiting = answer;
-        if (waiting != null) waiting.offer(new Refusal(CANCELLED, "An activity closed under the prompt"));
+        if (activity == closed) activity = null;
+        PendingPrompt waiting = pending;
+        if (waiting != null && waiting.activity == closed) {
+            waiting.answer.offer(new Refusal(CANCELLED, "An activity closed under the prompt"));
+        }
     }
 
     private byte[] call(int operation, String slot, String prompt, byte[] secret) {
@@ -299,7 +314,8 @@ public final class SealedSecretStore {
         }
         BiometricPrompt.PromptInfo promptInfo = info.build();
         BlockingQueue<Object> answer = new ArrayBlockingQueue<>(1);
-        this.answer = answer;
+        PendingPrompt prompt = new PendingPrompt(activity, answer);
+        this.pending = prompt;
         Handler mainHandler = new Handler(Looper.getMainLooper());
         try {
             mainHandler.post(() -> showWhenResumed(mainHandler, activity, cipher, promptInfo, answer));
@@ -307,7 +323,7 @@ public final class SealedSecretStore {
             if (given instanceof Exception) throw (Exception) given;
             return (Cipher) given;
         } finally {
-            if (this.answer == answer) this.answer = null;
+            if (this.pending == prompt) this.pending = null;
         }
     }
 

@@ -82,7 +82,7 @@ extern "C" {
     static kSecReturnData: CFTypeRef;
     static kSecMatchLimit: CFTypeRef;
     static kSecMatchLimitOne: CFTypeRef;
-    static kSecUseOperationPrompt: CFTypeRef;
+    static kSecUseAuthenticationContext: CFTypeRef;
     fn SecAccessControlCreateWithFlags(
         allocator: CFTypeRef,
         protection: CFTypeRef,
@@ -160,6 +160,7 @@ fn item(slot: &str, extra: &[(CFTypeRef, CFTypeRef)]) -> Result<Owned, Refusal> 
             (kSecClass, kSecClassGenericPassword),
             (kSecAttrService, service.0),
             (kSecAttrAccount, account.0),
+            (kSecAttrSynchronizable, kCFBooleanFalse),
         ]
     };
     pairs.extend_from_slice(extra);
@@ -181,36 +182,98 @@ fn selector(name: &CStr) -> Id {
     unsafe { sel_registerName(name.as_ptr()) }
 }
 
+/// Ensures Objective-C autoreleased objects created on Rust worker threads are
+/// drained even on early error returns.
+struct AutoreleasePool(*mut c_void);
+
+impl AutoreleasePool {
+    fn new() -> Self {
+        Self(unsafe { objc_autoreleasePoolPush() })
+    }
+}
+
+impl Drop for AutoreleasePool {
+    fn drop(&mut self) {
+        unsafe { objc_autoreleasePoolPop(self.0) }
+    }
+}
+
+struct LaContext(Id);
+
+impl LaContext {
+    fn new() -> Result<Self, Refusal> {
+        unsafe {
+            let class = objc_getClass(c"LAContext".as_ptr());
+            if class.is_null() {
+                return Err(platform("LocalAuthentication is not linked"));
+            }
+            let create: unsafe extern "C" fn(Id, Id) -> Id =
+                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+            let context = create(class, selector(c"new"));
+            if context.is_null() {
+                return Err(platform("LAContext could not be created"));
+            }
+            Ok(Self(context))
+        }
+    }
+
+    fn set_localized_reason(&self, reason: &Owned) {
+        unsafe {
+            let set_reason: unsafe extern "C" fn(Id, Id, CFTypeRef) =
+                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+            set_reason(self.0, selector(c"setLocalizedReason:"), reason.0);
+        }
+    }
+
+    fn set_interaction_not_allowed(&self, disallow: bool) {
+        unsafe {
+            let set_flag: unsafe extern "C" fn(Id, Id, c_char) =
+                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+            set_flag(
+                self.0,
+                selector(c"setInteractionNotAllowed:"),
+                c_char::from(disallow),
+            );
+        }
+    }
+
+    fn as_cf(&self) -> CFTypeRef {
+        self.0 as CFTypeRef
+    }
+}
+
+impl Drop for LaContext {
+    fn drop(&mut self) {
+        unsafe {
+            let release: unsafe extern "C" fn(Id, Id) =
+                std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
+            release(self.0, selector(c"release"));
+        }
+    }
+}
+
 /// Checks `LAContext.canEvaluatePolicy(LAPolicyDeviceOwnerAuthentication)`.
 pub(crate) fn available() -> Result<bool, Refusal> {
+    let _pool = AutoreleasePool::new();
+    let context = LaContext::new()?;
     unsafe {
-        let class = objc_getClass(c"LAContext".as_ptr());
-        if class.is_null() {
-            return Err(platform("LocalAuthentication is not linked"));
-        }
         let send = objc_msgSend as unsafe extern "C" fn();
-        let create: unsafe extern "C" fn(Id, Id) -> Id = std::mem::transmute(send);
-        let can_evaluate: unsafe extern "C" fn(Id, Id, isize, *mut Id) -> bool =
+        let can_evaluate: unsafe extern "C" fn(Id, Id, isize, *mut Id) -> c_char =
             std::mem::transmute(send);
         let integer: unsafe extern "C" fn(Id, Id) -> isize = std::mem::transmute(send);
-        let release: unsafe extern "C" fn(Id, Id) = std::mem::transmute(send);
 
-        let pool = objc_autoreleasePoolPush();
-        let context = create(class, selector(c"new"));
         let mut error: Id = ptr::null_mut();
         let able = can_evaluate(
-            context,
+            context.0,
             selector(c"canEvaluatePolicy:error:"),
             DEVICE_OWNER_AUTH,
             &mut error,
-        );
+        ) != 0;
         let code = if error.is_null() {
             0
         } else {
             integer(error, selector(c"code"))
         };
-        release(context, selector(c"release"));
-        objc_autoreleasePoolPop(pool);
 
         if able {
             Ok(true)
@@ -223,7 +286,11 @@ pub(crate) fn available() -> Result<bool, Refusal> {
 }
 
 pub(crate) fn stored(slot: &str) -> Result<bool, Refusal> {
-    match unsafe { SecItemCopyMatching(item(slot, &[])?.0, ptr::null_mut()) } {
+    let _pool = AutoreleasePool::new();
+    let context = LaContext::new()?;
+    context.set_interaction_not_allowed(true);
+    let query = unsafe { item(slot, &[(kSecUseAuthenticationContext, context.as_cf())])? };
+    match unsafe { SecItemCopyMatching(query.0, ptr::null_mut()) } {
         SUCCESS => Ok(true),
         ITEM_NOT_FOUND => Ok(false),
         status => Err(keychain(status)),
@@ -256,11 +323,7 @@ pub(crate) fn store(slot: &str, secret: &[u8]) -> Result<(), Refusal> {
     let attributes = unsafe {
         item(
             slot,
-            &[
-                (kSecAttrAccessControl, access.0),
-                (kSecAttrSynchronizable, kCFBooleanFalse),
-                (kSecValueData, data.0),
-            ],
+            &[(kSecAttrAccessControl, access.0), (kSecValueData, data.0)],
         )?
     };
     check(unsafe { SecItemAdd(attributes.0, ptr::null_mut()) })
@@ -269,14 +332,17 @@ pub(crate) fn store(slot: &str, secret: &[u8]) -> Result<(), Refusal> {
 /// Copies the immutable keychain buffer into a `SensitiveVec` (wiped on drop)
 /// and releases the keychain buffer.
 pub(crate) fn read(slot: &str, prompt: &str) -> Result<SensitiveVec, Refusal> {
+    let _pool = AutoreleasePool::new();
     let reason = string(prompt)?;
+    let context = LaContext::new()?;
+    context.set_localized_reason(&reason);
     let query = unsafe {
         item(
             slot,
             &[
                 (kSecReturnData, kCFBooleanTrue),
                 (kSecMatchLimit, kSecMatchLimitOne),
-                (kSecUseOperationPrompt, reason.0),
+                (kSecUseAuthenticationContext, context.as_cf()),
             ],
         )?
     };
