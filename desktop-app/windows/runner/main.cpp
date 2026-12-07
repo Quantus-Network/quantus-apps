@@ -4,10 +4,20 @@
 #include <windows.h>
 
 #include "flutter_window.h"
+#include "process_protection.h"
 #include "utils.h"
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
+  // Before anything secret is in memory: other programs of the user can no
+  // longer read it. The wallet does not run unprotected.
+  ProcessProtectionFailure protection_failure;
+  if (!ProtectProcessFromSameUser(&protection_failure)) {
+    ::MessageBoxW(nullptr, DescribeProcessProtectionFailure(protection_failure).c_str(), L"Quantus Wallet",
+                  MB_OK | MB_ICONERROR);
+    return EXIT_FAILURE;
+  }
+
   // Attach to console when present (e.g., 'flutter run') or create a
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
