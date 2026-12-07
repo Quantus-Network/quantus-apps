@@ -385,6 +385,7 @@ void main() {
         expect(find.bySemanticsLabel('Wallet locked'), findsOneWidget);
         expect(find.text(lockedTitle), findsOneWidget);
         expect(find.text('Windows Hello keeps your recovery phrase sealed on this PC.'), findsOneWidget);
+        expect(find.byType(EditableText), findsNothing, reason: 'Windows Hello asks in its own prompt');
         expect(_isEnabled(tester, 'Unlock'), isTrue);
         expect(_isEnabled(tester, 'Quit'), isTrue);
         expect(find.byType(Sidebar), findsNothing);

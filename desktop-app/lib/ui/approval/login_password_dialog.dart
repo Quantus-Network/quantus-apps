@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/password_prompt_provider.dart';
 import 'package:quantus_desktop_wallet/services/login_password.dart';
+import 'package:quantus_desktop_wallet/ui/components/password_field.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/x11_notice.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
@@ -35,9 +37,9 @@ Future<bool> showLoginPasswordDialog(BuildContext context, PasswordPromptRequest
   };
 }
 
-/// Asks for the login password of the person at the computer, where the
-/// system has no prompt of its own for the app to use (Linux). The password
-/// is checked by the system; a wrong one can be tried again.
+/// Asks for the wallet password, where the system has no prompt of its own
+/// for the app to use (Linux). In an X11 session it says first that other
+/// apps can see what is typed. A wrong password can be tried again.
 class LoginPasswordDialog extends ConsumerStatefulWidget {
   const LoginPasswordDialog({super.key, required this.request});
 
@@ -164,33 +166,22 @@ class _LoginPasswordDialogState extends ConsumerState<LoginPasswordDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(l10n.desktopPasswordPromptTitle, style: text.titleScreen.copyWith(color: colors.textContent)),
+              Text(l10n.desktopWalletPasswordPromptTitle, style: text.titleScreen.copyWith(color: colors.textContent)),
               const SizedBox(height: 6),
               Text(widget.request.reason, style: body),
               const SizedBox(height: 18),
-              Opacity(
-                opacity: _isChecking ? 0.5 : 1,
-                child: QuantusTextField(
-                  key: LoginPasswordDialog.fieldKey,
-                  controller: _password,
-                  focusNode: _field,
-                  enabled: !_isChecking,
-                  obscureText: true,
-                  enableSuggestions: false,
-                  autocorrect: false,
-                  hint: l10n.desktopPasswordPromptHint,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  textStyle: text.body,
-                  fillColor: colors.bgVoid,
-                  borderRadius: context.radiusV3.smBorder,
-                ),
+              const X11Notice(gap: 14),
+              PasswordField(
+                key: LoginPasswordDialog.fieldKey,
+                controller: _password,
+                focusNode: _field,
+                enabled: !_isChecking,
+                hint: l10n.desktopWalletPasswordHint,
+                onSubmitted: (_) => _submit(),
               ),
               if (_wasRefused) ...[
                 const SizedBox(height: 8),
-                Text(l10n.desktopPasswordPromptWrong, style: body.copyWith(color: colors.semanticEmber)),
+                Text(l10n.desktopWalletPasswordWrong, style: body.copyWith(color: colors.semanticEmber)),
               ],
               if (message != null) ...[const SizedBox(height: 8), Text(message, style: body)],
               const SizedBox(height: 20),

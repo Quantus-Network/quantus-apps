@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
+import 'package:cryptography/cryptography.dart' show Sha256;
 import 'package:desktop_qr_camera/desktop_qr_camera.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,13 +15,16 @@ import 'package:quantus_desktop_wallet/providers/boot_intro_provider.dart';
 import 'package:quantus_desktop_wallet/providers/keystone_signing_providers.dart';
 import 'package:quantus_desktop_wallet/services/background_window.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/services/login_password.dart';
 import 'package:quantus_desktop_wallet/services/mac_push.dart';
 import 'package:quantus_desktop_wallet/services/notification_plugin.dart';
 import 'package:quantus_desktop_wallet/services/qr_scan_source.dart';
 import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
+import 'package:quantus_desktop_wallet/services/session_type.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/services/window_chrome.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_sdk/generated/bell/pallets/balances.dart' as balances_pallet;
@@ -298,12 +302,19 @@ class FakeWalletStorage extends FakeSettingsService {
   /// When set, reading a recovery phrase fails with this.
   Object? mnemonicReadError;
 
+  /// The seal the phrases are kept under, as the app's settings keep them on
+  /// Linux and Windows; null keeps them as they are.
+  RecoveryPhraseSeal? phraseSeal;
+
   @override
   Future<String?> getMnemonic(int walletIndex) async {
     mnemonicReads++;
     if (mnemonicGate case final gate?) await gate;
     if (mnemonicReadError case final error?) throw error;
-    return super.getMnemonic(walletIndex);
+    final stored = await super.getMnemonic(walletIndex);
+    final seal = phraseSeal;
+    if (stored == null || seal == null) return stored;
+    return seal.open(stored);
   }
 
   /// How many times the device was asked whether it has a wallet.
@@ -367,7 +378,8 @@ class FakeWalletStorage extends FakeSettingsService {
   @override
   Future<void> setMnemonic(String mnemonic, int walletIndex) async {
     if (mnemonicWriteError case final error?) throw error;
-    mnemonics[walletIndex] = mnemonic;
+    final seal = phraseSeal;
+    mnemonics[walletIndex] = seal == null ? mnemonic : await seal.seal(mnemonic);
   }
 
   @override
@@ -391,8 +403,14 @@ class FakeWalletStorage extends FakeSettingsService {
     }
   }
 
+  /// When set, recording the mainnet migration as done fails with this: the
+  /// last step of an import, after the wallet is saved.
+  Object? mainnetMigrationError;
+
   @override
-  Future<void> setMainnetMigrationDone() async {}
+  Future<void> setMainnetMigrationDone() async {
+    if (mainnetMigrationError case final error?) throw error;
+  }
 
   @override
   void setReferralCheckCompleted() {}
@@ -603,12 +621,20 @@ class _StoredAccountsService extends Fake implements AccountsService {
 /// Key derivation without the Rust library: the "key" is its own address,
 /// `qz(<first word of the phrase>)`.
 class _FakeHdWalletService extends Fake implements HdWalletService {
+  _FakeHdWalletService([this.device]);
+
+  /// The device whose [FakeWalletDevice.keyError] making keys fails with.
+  final FakeWalletDevice? device;
+
   @override
-  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) => Keypair(
-    publicKey: Uint8List.fromList(utf8.encode('qz(${mnemonic.split(' ').first})')),
-    secretKey: Uint8List(0),
-    scheme: scheme,
-  );
+  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) {
+    if (device?.keyError case final error?) throw error;
+    return Keypair(
+      publicKey: Uint8List.fromList(utf8.encode('qz(${mnemonic.split(' ').first})')),
+      secretKey: Uint8List(0),
+      scheme: scheme,
+    );
+  }
 
   @override
   String addressOf(Keypair keypair) => utf8.decode(keypair.publicKey);
@@ -1512,6 +1538,8 @@ class _WipingLogoutService extends Fake implements LogoutService {
   Future<void> logout() async {
     if (device.logoutError case final error?) throw error;
     device.logouts++;
+    // As the app's settings do: the seal forgets its key first.
+    await device.walletPassword.forget();
     device._wipeStorage();
   }
 }
@@ -1542,6 +1570,10 @@ class FakeWalletDevice {
   /// What generating a recovery phrase answers.
   Future<String> Function() generateMnemonic = () async => 'created wallet recovery phrase';
 
+  /// When set, making keys from any recovery phrase fails with this, as a
+  /// phrase with a word outside the word list or a bad checksum does.
+  Object? keyError;
+
   /// What the chain scan for a wallet's accounts answers.
   Future<List<Account>> Function() scan = () async => [];
 
@@ -1563,6 +1595,25 @@ class FakeWalletDevice {
     ..strings.clear()
     ..activeAccount = null;
 
+  /// The wallet password seal, with a key derivation quick enough for a test.
+  final walletPassword = WalletPasswordSeal(derive: fakeWalletKey);
+
+  /// Keeps recovery phrases under the wallet password from now on, as the
+  /// app does on Linux.
+  void useWalletPassword() => storage.phraseSeal = walletPassword;
+
+  /// Seals the stored recovery phrases with [password] and keeps the ones
+  /// stored after under it, as on Linux; then forgets it, as the app does
+  /// when it quits, so the wallet starts locked.
+  Future<void> lockWithPassword(String password) async {
+    await walletPassword.choose(password);
+    for (final MapEntry(:key, :value) in storage.mnemonics.entries.toList()) {
+      storage.mnemonics[key] = await walletPassword.seal(value);
+    }
+    await walletPassword.forget();
+    useWalletPassword();
+  }
+
   /// Puts a software wallet with [accounts] on the device.
   void store(List<Account> accounts, {String? mnemonic = 'a stored recovery phrase'}) {
     storage.accounts.addAll(accounts);
@@ -1572,11 +1623,12 @@ class FakeWalletDevice {
 
   List<Override> get overrides => [
     settingsServiceProvider.overrideWithValue(storage),
+    walletPasswordSealProvider.overrideWithValue(walletPassword),
     swapServiceProvider.overrideWithValue(swaps),
     // No logo is fetched: the marks are their letters.
     swapTokenIconServiceProvider.overrideWithValue(FakeSwapTokenIcons()),
     accountsServiceProvider.overrideWithValue(_StoredAccountsService(storage)),
-    hdWalletServiceProvider.overrideWithValue(_FakeHdWalletService()),
+    hdWalletServiceProvider.overrideWithValue(_FakeHdWalletService(this)),
     substrateServiceProvider.overrideWithValue(_FakeSubstrateService(chain, device: this)),
     ...chain.overrides(substrate: false),
     accountDiscoveryServiceProvider.overrideWithValue(_FakeAccountDiscoveryService(this)),
@@ -2346,6 +2398,7 @@ Future<void> pumpShell(
   FakeAppUpdates? appUpdates,
   RecordingTelemetry? telemetry,
   FakeWindowsHello? windowsHello,
+  bool x11Session = false,
   bool settle = true,
   bool reduceMotion = true,
 }) async {
@@ -2376,6 +2429,8 @@ Future<void> pumpShell(
         // Never the PC's own Windows Hello: one that is set up, unless a test
         // gives one.
         windowsHelloKeysProvider.overrideWithValue(windowsHello ?? FakeWindowsHello()),
+        // Never the session the tests run in.
+        isX11SessionProvider.overrideWithValue(x11Session),
       ],
     ),
   );
@@ -2396,6 +2451,16 @@ void testOnMac(String description, WidgetTesterCallback body) {
 void testOnWindows(String description, WidgetTesterCallback body) {
   testWidgets(description, body, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
+
+/// A widget test run as the Linux app.
+void testOnLinux(String description, WidgetTesterCallback body) {
+  testWidgets(description, body, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+}
+
+/// Stands in for the wallet password's Argon2id, which takes a second per
+/// call in a test: as deterministic, and quick.
+Future<List<int>> fakeWalletKey(String password, List<int> salt) async =>
+    (await Sha256().hash([...utf8.encode(password), ...salt])).bytes;
 
 /// A widget test run once as the Windows app and once as the Linux app.
 void testOnWindowsAndLinux(String description, WidgetTesterCallback body) {

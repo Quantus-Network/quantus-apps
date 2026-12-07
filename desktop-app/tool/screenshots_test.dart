@@ -36,6 +36,7 @@ import 'package:quantus_desktop_wallet/services/network_settings_store.dart';
 import 'package:quantus_desktop_wallet/services/notification_plugin.dart';
 import 'package:quantus_desktop_wallet/services/qr_scan_source.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
+import 'package:quantus_desktop_wallet/services/session_type.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/account_info_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/create_multisig_sheet.dart';
@@ -47,6 +48,7 @@ import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/hover_popover.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
+import 'package:quantus_desktop_wallet/ui/onboarding/choose_password_page.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
@@ -60,6 +62,7 @@ import 'package:quantus_desktop_wallet/ui/activity/proposal_actions.dart';
 import 'package:wallet_core/providers/multisig_action_confirmations_provider.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
+import 'package:quantus_desktop_wallet/ui/shell/wallet_password_locked_page.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -243,6 +246,56 @@ void main() {
     await tester.tap(find.widgetWithText(QuantusButton, 'Import Wallet'));
     await tester.pumpAndSettle();
   });
+
+  for (final (name, x11, repeat) in [
+    ('wallet_password_create', false, 'correct horse'),
+    ('wallet_password_mismatch', false, 'correct hors'),
+    ('wallet_password_x11', true, ''),
+  ]) {
+    _scene(name, (tester) async {
+      await _open(
+        tester,
+        FakeWalletDevice()..useWalletPassword(),
+        reduceMotion: true,
+        overrides: [isX11SessionProvider.overrideWithValue(x11)],
+      );
+      await _tapAndSettle(tester, find.widgetWithText(QuantusButton, 'Create New Wallet'));
+      if (repeat.isEmpty) return;
+      await _typeInto(tester, ChoosePasswordPage.passwordKey, 'correct horse');
+      await _typeInto(tester, ChoosePasswordPage.repeatKey, repeat);
+    }, platform: TargetPlatform.linux);
+  }
+
+  _scene('wallet_password_import', (tester) async {
+    await _open(tester, FakeWalletDevice()..useWalletPassword(), reduceMotion: true);
+    await _tapAndSettle(tester, find.widgetWithText(QuantusButton, 'Import Wallet'));
+    await tester.enterText(find.byType(EditableText), _phrase);
+    await _tapAndSettle(tester, find.widgetWithText(QuantusButton, 'Continue'));
+  }, platform: TargetPlatform.linux);
+
+  for (final (name, x11, wrong) in [
+    ('wallet_password_locked', false, false),
+    ('wallet_password_locked_wrong', false, true),
+    ('wallet_password_locked_x11', true, false),
+  ]) {
+    _scene(name, (tester) async {
+      final device = FakeWalletDevice()..store([_root, _second, _encrypted], mnemonic: _phrase);
+      await device.lockWithPassword('correct horse');
+      await _open(tester, device, reduceMotion: true, overrides: [isX11SessionProvider.overrideWithValue(x11)]);
+      await tester.pumpAndSettle();
+      if (!wrong) return;
+      await _typeInto(tester, WalletPasswordLockedPage.fieldKey, 'a guess at');
+      await _tapAndSettle(tester, find.widgetWithText(QuantusButton, 'Unlock'));
+    }, platform: TargetPlatform.linux);
+  }
+
+  _scene('wallet_password_forgot', (tester) async {
+    final device = FakeWalletDevice()..store([_root, _second, _encrypted], mnemonic: _phrase);
+    await device.lockWithPassword('correct horse');
+    await _open(tester, device, reduceMotion: true);
+    await tester.pumpAndSettle();
+    await _tapAndSettle(tester, find.text('Forgot the password?'));
+  }, platform: TargetPlatform.linux);
 
   _scene('shell', (tester) async {
     await _open(tester, FakeWalletDevice()..store([_root, _second, _encrypted]), reduceMotion: true);
@@ -886,6 +939,11 @@ void main() {
     await _openPasswordPrompt(tester, FakeLoginPassword());
   }, platform: TargetPlatform.linux);
 
+  _scene('password_prompt_x11', (tester) async {
+    await _openPasswordPrompt(tester, FakeLoginPassword(), overrides: [isX11SessionProvider.overrideWithValue(true)]);
+    await _typePassword(tester, 'a guess at');
+  }, platform: TargetPlatform.linux);
+
   _scene('password_prompt_wrong', (tester) async {
     await _openPasswordPrompt(tester, FakeLoginPassword());
     await _typePassword(tester, 'a guess at');
@@ -1129,10 +1187,19 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 
 /// Opens Settings as Linux does and presses Continue on the Recovery Phrase
 /// caution, which asks for the login password.
-Future<void> _openPasswordPrompt(WidgetTester tester, FakeLoginPassword loginPassword) async {
-  await _openSettings(tester, loginPassword: loginPassword);
+Future<void> _openPasswordPrompt(
+  WidgetTester tester,
+  FakeLoginPassword loginPassword, {
+  List<Override> overrides = const [],
+}) async {
+  await _openSettings(tester, loginPassword: loginPassword, overrides: overrides);
   await _tapAndSettle(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
   await _press(tester, find.byKey(SettingsSheet.continueKey));
+}
+
+Future<void> _typeInto(WidgetTester tester, Key field, String text) async {
+  await tester.enterText(find.descendant(of: find.byKey(field), matching: find.byType(EditableText)), text);
+  await tester.pump();
 }
 
 Future<void> _typePassword(WidgetTester tester, String password) async {

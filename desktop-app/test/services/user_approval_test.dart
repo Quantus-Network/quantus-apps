@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:quantus_desktop_wallet/providers/password_prompt_provider.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/services/login_password.dart';
 import 'package:quantus_desktop_wallet/services/pam/pam_session.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../fakes.dart';
@@ -149,6 +151,44 @@ void main() {
       promptAnswer = () async => throw const PamException(9, 'Authentication service cannot retrieve information');
 
       await expectLater(approval.approve(reason: 'why'), throwsA(isA<PamException>()));
+    });
+  });
+
+  group('WalletPasswordLogin', () {
+    late WalletPasswordSeal seal;
+
+    setUp(() async {
+      seal = WalletPasswordSeal(derive: fakeWalletKey);
+      await seal.choose('correct horse');
+    });
+
+    test('is always set up: the wallet password is there whenever the wallet is', () async {
+      expect(await WalletPasswordLogin(seal).isSetUp(), isTrue);
+    });
+
+    test('accepts the wallet password and refuses any other, saying nothing meanwhile', () async {
+      final login = WalletPasswordLogin(seal);
+      final said = <String>[];
+
+      expect(await login.check('correct horse', onMessage: said.add), LoginPasswordResult.accepted);
+      expect(await login.check('wrong horse', onMessage: said.add), LoginPasswordResult.refused);
+      expect(said, isEmpty);
+    });
+
+    test('is what an approval checks on Linux, through the app\'s own prompt', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final container = ProviderContainer(overrides: [walletPasswordSealProvider.overrideWithValue(seal)]);
+      addTearDown(container.dispose);
+
+      expect(container.read(loginPasswordProvider), isA<WalletPasswordLogin>());
+
+      final result = container.read(systemApprovalProvider).approve(reason: 'Authenticate to see recovery phrase');
+      final request = container.read(passwordPromptProvider)!;
+      expect(await request.check('correct horse', onMessage: (_) {}), LoginPasswordResult.accepted);
+      expect(await request.check('wrong horse', onMessage: (_) {}), LoginPasswordResult.refused);
+      container.read(passwordPromptProvider.notifier).finish(approved: true);
+      expect(await result, ApprovalResult.approved);
     });
   });
 
