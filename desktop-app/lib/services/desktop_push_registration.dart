@@ -13,5 +13,8 @@ class DesktopPushRegistration implements PushRegistration {
   Future<void> registerAddress(String address) async {}
 
   @override
+  Future<void> unregisterAddress(String address) async {}
+
+  @override
   Future<void> unregister() async {}
 }

@@ -7,6 +7,10 @@ void main() {
 
     await expectLater(pushRegistration.registerDevice(), completes);
     await expectLater(pushRegistration.registerAddress('qzpyxSr48YN9EQe2ito734iCReTXjnungmNCSY4Yph1YznEda'), completes);
+    await expectLater(
+      pushRegistration.unregisterAddress('qzpyxSr48YN9EQe2ito734iCReTXjnungmNCSY4Yph1YznEda'),
+      completes,
+    );
     await expectLater(pushRegistration.unregister(), completes);
   });
 }

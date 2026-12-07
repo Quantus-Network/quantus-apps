@@ -98,14 +98,19 @@ class MacPushRegistration implements PushRegistration {
 
   /// As [registerDevice]: true once the push service holds the registration
   /// for the addresses there are now, as it already did or does from this
-  /// request; false when nothing was sent. Throws when it failed.
+  /// request; false when there is none to register, or nothing was sent.
+  /// Throws when it failed.
+  ///
+  /// With none to register, as in a wallet of Encrypted accounts only, the
+  /// addresses held are still removed, under the token they are held for.
   Future<bool> register() {
     final session = _ref.read(walletSessionProvider);
     final ticket = session.ticket;
     return _inTurn(() async {
       if (!await _stillThisWallet(session, ticket)) return false;
       if (!isWanted) return false;
-      if (notifiableAddresses?.isEmpty ?? true) return false;
+      final known = notifiableAddresses;
+      if (known == null) return false;
       final push = _ref.read(macPushProvider);
       final environment = await push.environment();
       if (environment == null) {
@@ -115,6 +120,14 @@ class MacPushRegistration implements PushRegistration {
       // A removal not yet made, a reset's whose wallet is gone among them,
       // is made before anything else is registered.
       if ((await _held()).removalOwed && !await _removeNow()) return false;
+      if (known.isEmpty) {
+        final heldToken = (await _held()).token;
+        if (heldToken != null) await _removeAddressesGone(heldToken, const []);
+        // The registration last sent may hold addresses removed since: one
+        // added back is sent again.
+        _registeredFor = null;
+        return false;
+      }
       final token = await push.requestToken();
       // Asked again after waiting for Apple: the person may have switched
       // notifications off meanwhile.
@@ -122,16 +135,41 @@ class MacPushRegistration implements PushRegistration {
       final addresses = notifiableAddresses;
       if (addresses == null || addresses.isEmpty) return false;
       final registration = _keyOf(token, addresses);
-      if (registration == _registeredFor) return true;
-      // Kept before it is sent: the push service may take a registration
-      // whose answer never arrives, and must then be told to remove it.
-      await _keep(MacPushHold(token: token));
-      await _ref
-          .read(senotiClientProvider)
-          .registerDevice(addresses: addresses, deviceToken: token, platform: platform, apnsEnvironment: environment);
-      _registeredFor = registration;
+      if (registration != _registeredFor) {
+        // Kept before it is sent: the push service may take a registration
+        // whose answer never arrives, and must then be told to remove it.
+        // What it holds under an earlier token is never removed under this
+        // one.
+        final held = await _held();
+        await _keep(
+          MacPushHold(token: token, addresses: {if (held.token == token) ...held.addresses, ...addresses}.toList()),
+        );
+        await _ref
+            .read(senotiClientProvider)
+            .registerDevice(addresses: addresses, deviceToken: token, platform: platform, apnsEnvironment: environment);
+        _registeredFor = registration;
+      }
+      await _removeAddressesGone(token, addresses);
       return true;
     });
+  }
+
+  /// Removes from what the push service holds for [token] each address the
+  /// wallet no longer has. One whose removal failed is reported, and stays
+  /// held until one goes through: it is tried again at the next
+  /// registration, in this launch or a later one.
+  Future<void> _removeAddressesGone(String token, List<String> addresses) async {
+    final gone = (await _held()).addresses.where((address) => !addresses.contains(address)).toList();
+    for (final address in gone) {
+      try {
+        await _ref.read(senotiClientProvider).removeAddress(address: address, deviceToken: token);
+        final held = await _held();
+        await _keep(MacPushHold(token: held.token, addresses: [...held.addresses]..remove(address)));
+      } catch (e) {
+        quantusPrint('Removing an address from the push service failed: $e');
+        _ref.read(telemetryProvider).sendError('desktop_push_remove_address_failed', error: e);
+      }
+    }
   }
 
   /// Waits out a reset under way: false once it wiped the wallet [ticket]
@@ -144,6 +182,11 @@ class MacPushRegistration implements PushRegistration {
   /// to answer with this Mac's token.
   @override
   Future<void> registerAddress(String address) async {}
+
+  /// Nothing to do here either: [MacPushSync] removes the addresses the
+  /// wallet no longer has whenever its accounts change.
+  @override
+  Future<void> unregisterAddress(String address) async {}
 
   /// A reset does not wait for this and cannot be failed by it, so a failure
   /// is reported here.

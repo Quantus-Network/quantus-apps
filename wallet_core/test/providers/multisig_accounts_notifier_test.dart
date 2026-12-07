@@ -6,6 +6,8 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
+import '../fakes.dart';
+
 final _team = MultisigAccount(
   name: 'Team',
   accountId: 'qzTeam',
@@ -69,5 +71,40 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(container.read(multisigAccountsProvider).isLoading, isTrue);
+  });
+
+  test('removing a multisig stops the pushes its address receives on this device', () async {
+    final bed = WalletTestBed();
+    bed.settings.multisigs.addAll([_team, _board]);
+    final container = ProviderContainer(overrides: bed.overrides);
+    addTearDown(container.dispose);
+
+    await container.read(multisigAccountsProvider.notifier).remove(_team.accountId);
+    // The push service is told after the removal, which does not wait for it.
+    await pumpEventQueue();
+
+    expect(bed.pushRegistration.unregisteredAddresses, [_team.accountId]);
+    expect(bed.settings.multisigs, [_board]);
+  });
+
+  test('removing a multisig takes it off the list without waiting for the push service', () async {
+    final bed = WalletTestBed();
+    bed.settings.multisigs.addAll([_team, _board]);
+    bed.pushRegistration.holdRemovals = Completer<void>();
+    final container = ProviderContainer(overrides: bed.overrides);
+    addTearDown(container.dispose);
+    container.listen(multisigAccountsProvider, (_, _) {});
+    await pumpEventQueue();
+
+    final removal = container.read(multisigAccountsProvider.notifier).remove(_team.accountId);
+    await pumpEventQueue();
+
+    expect(container.read(multisigAccountsProvider).value, [_board]);
+    expect(bed.pushRegistration.unregisteredAddresses, [_team.accountId]);
+    var finished = false;
+    unawaited(removal.then((_) => finished = true));
+    await pumpEventQueue();
+    expect(finished, isTrue, reason: 'the removal is done once the multisig is off the device');
+    bed.pushRegistration.holdRemovals!.complete();
   });
 }
