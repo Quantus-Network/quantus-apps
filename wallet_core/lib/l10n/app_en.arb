@@ -5276,7 +5276,7 @@
     },
     "desktopSwapAtLeastAfterSlippage": "At least {amount} after {percent}% slippage",
     "@desktopSwapAtLeastAfterSlippage": {
-      "description": "Desktop swap review: the line under what is received; amount includes the token symbol, percent is a number such as 1",
+      "description": "Desktop swap review: the line under what is received; amount is a number without the token symbol (the symbol sits beside the figure), percent is a number such as 1",
       "placeholders": {
         "amount": {
           "type": "String"
@@ -5286,14 +5286,9 @@
         }
       }
     },
-    "desktopSwapExactAmount": "Exact amount, the {percent}% slippage is on what you pay",
+    "desktopSwapExactAmount": "Exact amount, slippage is on what you pay",
     "@desktopSwapExactAmount": {
-      "description": "Desktop swap review: the line under what is received when the user asked for an exact amount out; percent is a number such as 1",
-      "placeholders": {
-        "percent": {
-          "type": "String"
-        }
-      }
+      "description": "Desktop swap review: the line under what is received when the user asked for an exact amount out"
     },
     "desktopSwapRefundFeeIfFails": "Refund fee if the swap fails",
     "@desktopSwapRefundFeeIfFails": {

@@ -6446,17 +6446,17 @@ abstract class AppLocalizations {
   /// **'Sent by you on {network}, its fee paid there'**
   String desktopSwapSentByYouOn(String network);
 
-  /// Desktop swap review: the line under what is received; amount includes the token symbol, percent is a number such as 1
+  /// Desktop swap review: the line under what is received; amount is a number without the token symbol (the symbol sits beside the figure), percent is a number such as 1
   ///
   /// In en, this message translates to:
   /// **'At least {amount} after {percent}% slippage'**
   String desktopSwapAtLeastAfterSlippage(String amount, String percent);
 
-  /// Desktop swap review: the line under what is received when the user asked for an exact amount out; percent is a number such as 1
+  /// Desktop swap review: the line under what is received when the user asked for an exact amount out
   ///
   /// In en, this message translates to:
-  /// **'Exact amount, the {percent}% slippage is on what you pay'**
-  String desktopSwapExactAmount(String percent);
+  /// **'Exact amount, slippage is on what you pay'**
+  String get desktopSwapExactAmount;
 
   /// Desktop swap review: label of the fee taken from a refund if the swap fails
   ///

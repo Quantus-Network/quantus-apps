@@ -662,7 +662,7 @@ void main() {
       expect(find.text(_l10n.desktopSwapSwappedPlusFee('250', '0.0012')), findsOneWidget);
       expect(_caps(_l10n.swapYouReceive), findsOneWidget);
       expect(_inSheet(find.text('104.37')), findsOneWidget);
-      expect(find.text(_l10n.desktopSwapAtLeastAfterSlippage('103.33 USDC', '1')), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapAtLeastAfterSlippage('103.33', '1')), findsOneWidget);
       expect(find.text(swapRecipient), findsOneWidget);
       for (final label in [
         _l10n.swapRate,
@@ -804,7 +804,7 @@ void main() {
       final fmt = _container(tester).read(numberFormattingServiceProvider);
       final swapped = fmt.formatAmount(quoted.amountIn, decimals: quoted.fromToken.decimals);
       expect(find.text(_l10n.desktopSwapSwappedPlusFee(swapped, '0.0012')), findsOneWidget);
-      expect(find.text(_l10n.desktopSwapExactAmount('1')), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapExactAmount), findsOneWidget);
       expect(find.textContaining('after 1% slippage'), findsNothing);
       expect(find.text(_l10n.swapReviewUnusedRefunded), findsOneWidget);
     });
@@ -964,7 +964,7 @@ void main() {
       await _press(tester, SwapSheet.confirmKey);
 
       expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewPriceMoved);
-      expect(find.text(_l10n.desktopSwapAtLeastAfterSlippage('98 USDC', '1')), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapAtLeastAfterSlippage('98', '1')), findsOneWidget);
       expect(chain.transfers, isEmpty);
       expect(find.byType(SwapSheet), findsOneWidget);
 

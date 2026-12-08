@@ -1240,8 +1240,8 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         : l10n.desktopSwapSwappedPlusFee(figure(quote.amountIn, from), figure(feeValue, from));
     final slippage = slippagePercentLabel(quote.slippageBps);
     final receivedLine = quote.swapType == SwapType.exactOutput
-        ? l10n.desktopSwapExactAmount(slippage)
-        : l10n.desktopSwapAtLeastAfterSlippage(formatSwapAmount(l10n, fmt, quote.minAmountOut, to), slippage);
+        ? l10n.desktopSwapExactAmount
+        : l10n.desktopSwapAtLeastAfterSlippage(figure(quote.minAmountOut, to), slippage);
     // The terms under the figures. The network fee and the guaranteed minimum
     // are in the figures' lines, so they have no line of their own.
     final terms = [

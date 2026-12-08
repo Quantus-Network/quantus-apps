@@ -3609,9 +3609,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String desktopSwapExactAmount(String percent) {
-    return 'Jumlah pasti, slippage $percent% ada pada yang Anda bayar';
-  }
+  String get desktopSwapExactAmount => 'Jumlah pasti, slippage ada pada yang Anda bayar';
 
   @override
   String get desktopSwapRefundFeeIfFails => 'Biaya refund jika swap gagal';
