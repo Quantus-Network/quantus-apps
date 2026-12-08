@@ -94,7 +94,7 @@ class _MigrateVaultScreenState extends ConsumerState<MigrateVaultScreen> {
                         : lockMissing
                         ? lockRequiredTitle
                         : needsPassword
-                        ? 'One last password'
+                        ? 'Enter password'
                         : 'Confirm every signature',
                     style: text.titleHero.copyWith(color: colors.textContent),
                     textAlign: TextAlign.center,
@@ -106,8 +106,7 @@ class _MigrateVaultScreenState extends ConsumerState<MigrateVaultScreen> {
                         : lockMissing
                         ? lockRequiredMessage
                         : needsPassword
-                        ? 'Enter your password once to move the signing key behind $userPresenceLabel. You will not '
-                              'need it again: from now on every signature asks to confirm it is you.'
+                        ? 'Needed once to finish this update.'
                         : 'This update keeps the signing key behind $userPresenceLabel and asks at every signature. '
                               'You are asked up to twice now: to open the wallet as it is stored today, and to '
                               'confirm the new key.',

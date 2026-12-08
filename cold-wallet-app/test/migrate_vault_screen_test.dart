@@ -66,13 +66,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('password vault explains the one-time step', (tester) async {
+  testWidgets('password vault asks for the password', (tester) async {
     await pump(tester, _MigrationController(hasDeviceKey: false));
 
-    final title = tester.widget<Text>(find.text('One last password'));
+    final title = tester.widget<Text>(find.text('Enter password'));
     expect(title.style?.fontSize, text.titleHero.fontSize);
     expect(title.style?.color, colors.textContent);
-    final body = tester.widget<Text>(find.textContaining('Enter your password once'));
+    final body = tester.widget<Text>(find.text('Needed once to finish this update.'));
     expect(body.style?.color, colors.textMuted);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
@@ -135,7 +135,7 @@ void main() {
     await tester.tap(find.text('Check again'));
     await tester.pumpAndSettle();
 
-    expect(find.text('One last password'), findsOneWidget);
+    expect(find.text('Enter password'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
   });
 
