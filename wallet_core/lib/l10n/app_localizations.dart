@@ -4700,18 +4700,6 @@ abstract class AppLocalizations {
   /// **'Set up Windows Hello to use this.'**
   String get desktopApprovalNeedsWindowsHello;
 
-  /// Desktop Settings: under Recovery Phrase and Reset Wallet on a Linux system where the file that lets the app check the login password is not installed
-  ///
-  /// In en, this message translates to:
-  /// **'Install Quantus Wallet’s PAM service (/etc/pam.d/quantus-wallet) to use this.'**
-  String get desktopApprovalNeedsLinuxService;
-
-  /// Desktop, Linux: the system's login asked for something besides the password, such as a one-time code, so approval could not be given
-  ///
-  /// In en, this message translates to:
-  /// **'This computer’s login asks for more than a password, which Quantus Wallet can’t answer yet.'**
-  String get desktopApprovalLoginAsksMore;
-
   /// Desktop, Linux: the button that submits the login password
   ///
   /// In en, this message translates to:
