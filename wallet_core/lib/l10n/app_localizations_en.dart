@@ -2550,14 +2550,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopApprovalNeedsWindowsHello => 'Set up Windows Hello to use this.';
 
   @override
-  String get desktopApprovalNeedsLinuxService =>
-      'Install Quantus Wallet’s PAM service (/etc/pam.d/quantus-wallet) to use this.';
-
-  @override
-  String get desktopApprovalLoginAsksMore =>
-      'This computer’s login asks for more than a password, which Quantus Wallet can’t answer yet.';
-
-  @override
   String get desktopPasswordPromptConfirm => 'Confirm';
 
   @override

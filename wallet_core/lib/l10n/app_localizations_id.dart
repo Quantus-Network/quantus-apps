@@ -2556,14 +2556,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopApprovalNeedsWindowsHello => 'Atur Windows Hello agar dapat menggunakan fitur ini.';
 
   @override
-  String get desktopApprovalNeedsLinuxService =>
-      'Pasang layanan PAM Quantus Wallet (/etc/pam.d/quantus-wallet) agar dapat menggunakan fitur ini.';
-
-  @override
-  String get desktopApprovalLoginAsksMore =>
-      'Login komputer ini meminta lebih dari kata sandi, yang belum dapat dijawab oleh Quantus Wallet.';
-
-  @override
   String get desktopPasswordPromptConfirm => 'Konfirmasi';
 
   @override

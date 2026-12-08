@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:quantus_desktop_wallet/providers/password_prompt_provider.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
-import 'package:quantus_desktop_wallet/services/pam/pam_session.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:wallet_core/services/user_approval.dart';
@@ -101,8 +99,8 @@ void main() {
   });
 
   group('PasswordApproval', () {
-    late FakeLoginPassword loginPassword;
-    late List<({String reason, LoginPasswordCheck check})> prompts;
+    late FakeWalletPasswordCheck walletPassword;
+    late List<({String reason, WalletPasswordCheck check})> prompts;
 
     /// What the prompt answers; it may throw.
     late Future<bool> Function() promptAnswer;
@@ -110,35 +108,25 @@ void main() {
     late PasswordApproval approval;
 
     setUp(() {
-      loginPassword = FakeLoginPassword();
+      walletPassword = FakeWalletPasswordCheck();
       prompts = [];
       promptAnswer = () async => true;
-      approval = PasswordApproval(loginPassword, ({required reason, required check}) {
+      approval = PasswordApproval(walletPassword.check, ({required reason, required check}) {
         prompts.add((reason: reason, check: check));
         return promptAnswer();
       });
     });
 
-    test('is available where the login password check is set up, and not set up where it is not', () async {
+    test('is always available: the wallet password is there whenever the wallet is', () async {
       expect(await approval.availability(), ApprovalAvailability.available);
-
-      loginPassword.isSetUpAnswer = false;
-
-      expect(await approval.availability(), ApprovalAvailability.notSetUp);
     });
 
-    test('a system that cannot check passwords at all is not hidden as "not set up"', () async {
-      loginPassword.isSetUpError = ArgumentError('Failed to load dynamic library libpam.so.0');
-
-      await expectLater(approval.availability(), throwsArgumentError);
-    });
-
-    test('prompts with the reason and the login password check, and is approved when the prompt is', () async {
+    test('prompts with the reason and the wallet password check, and is approved when the prompt is', () async {
       expect(await approval.approve(reason: 'Authenticate to see recovery phrase'), ApprovalResult.approved);
 
       expect(prompts.single.reason, 'Authenticate to see recovery phrase');
-      await prompts.single.check('correct horse', onMessage: (_) {});
-      expect(loginPassword.checked, ['correct horse']);
+      expect(await prompts.single.check('correct horse'), isTrue);
+      expect(walletPassword.checked, ['correct horse']);
     });
 
     test('a cancelled prompt is declined', () async {
@@ -148,47 +136,9 @@ void main() {
     });
 
     test('a prompt that failed is not hidden', () async {
-      promptAnswer = () async => throw const PamException(9, 'Authentication service cannot retrieve information');
+      promptAnswer = () async => throw StateError('The wallet password has not been typed in this run.');
 
-      await expectLater(approval.approve(reason: 'why'), throwsA(isA<PamException>()));
-    });
-  });
-
-  group('WalletPasswordLogin', () {
-    late WalletPasswordSeal seal;
-
-    setUp(() async {
-      seal = WalletPasswordSeal(derive: fakeWalletKey);
-      await seal.choose('correct horse');
-    });
-
-    test('is always set up: the wallet password is there whenever the wallet is', () async {
-      expect(await WalletPasswordLogin(seal).isSetUp(), isTrue);
-    });
-
-    test('accepts the wallet password and refuses any other, saying nothing meanwhile', () async {
-      final login = WalletPasswordLogin(seal);
-      final said = <String>[];
-
-      expect(await login.check('correct horse', onMessage: said.add), LoginPasswordResult.accepted);
-      expect(await login.check('wrong horse', onMessage: said.add), LoginPasswordResult.refused);
-      expect(said, isEmpty);
-    });
-
-    test('is what an approval checks on Linux, through the app\'s own prompt', () async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final container = ProviderContainer(overrides: [walletPasswordSealProvider.overrideWithValue(seal)]);
-      addTearDown(container.dispose);
-
-      expect(container.read(loginPasswordProvider), isA<WalletPasswordLogin>());
-
-      final result = container.read(systemApprovalProvider).approve(reason: 'Authenticate to see recovery phrase');
-      final request = container.read(passwordPromptProvider)!;
-      expect(await request.check('correct horse', onMessage: (_) {}), LoginPasswordResult.accepted);
-      expect(await request.check('wrong horse', onMessage: (_) {}), LoginPasswordResult.refused);
-      container.read(passwordPromptProvider.notifier).finish(approved: true);
-      expect(await result, ApprovalResult.approved);
+      await expectLater(approval.approve(reason: 'why'), throwsStateError);
     });
   });
 
@@ -205,26 +155,24 @@ void main() {
       });
     }
 
-    test(
-      'asks for the login password on Linux, checked by the system and asked for in the app\'s own prompt',
-      () async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-        final loginPassword = FakeLoginPassword();
-        final container = ProviderContainer(overrides: [loginPasswordProvider.overrideWithValue(loginPassword)]);
-        addTearDown(container.dispose);
+    test('asks for the wallet password on Linux, in the app\'s own prompt, checked against the seal', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final seal = WalletPasswordSeal(derive: fakeWalletKey);
+      await seal.choose('correct horse');
+      final container = ProviderContainer(overrides: [walletPasswordSealProvider.overrideWithValue(seal)]);
+      addTearDown(container.dispose);
 
-        final approval = container.read(systemApprovalProvider);
-        expect(approval, isA<PasswordApproval>());
+      final approval = container.read(systemApprovalProvider);
+      expect(approval, isA<PasswordApproval>());
 
-        final result = approval.approve(reason: 'Authenticate to see recovery phrase');
-        final request = container.read(passwordPromptProvider)!;
-        expect(request.reason, 'Authenticate to see recovery phrase');
-        await request.check('correct horse', onMessage: (_) {});
-        expect(loginPassword.checked, ['correct horse']);
+      final result = approval.approve(reason: 'Authenticate to see recovery phrase');
+      final request = container.read(passwordPromptProvider)!;
+      expect(request.reason, 'Authenticate to see recovery phrase');
+      expect(await request.check('correct horse'), isTrue);
+      expect(await request.check('wrong horse'), isFalse);
 
-        container.read(passwordPromptProvider.notifier).finish(approved: true);
-        expect(await result, ApprovalResult.approved);
-      },
-    );
+      container.read(passwordPromptProvider.notifier).finish(approved: true);
+      expect(await result, ApprovalResult.approved);
+    });
   });
 }
