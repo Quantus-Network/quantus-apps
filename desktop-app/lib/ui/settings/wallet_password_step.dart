@@ -4,7 +4,6 @@ import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/password_field.dart';
 import 'package:quantus_desktop_wallet/ui/components/recovery_phrase_input.dart';
-import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/x11_notice.dart';
@@ -151,70 +150,66 @@ class _WalletPasswordStepState extends ConsumerState<WalletPasswordStep> {
     // Nothing leaves the step while the phrases are sealed again.
     return PopScope(
       canPop: !_isBusy,
-      child: ScrollEdgeFade(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const X11Notice(gap: 18),
-              ...field(
-                l10n.desktopWalletPasswordCurrentLabel,
-                WalletPasswordStep.currentKey,
-                _current,
-                _currentFocus,
-                onSubmitted: (_) => _newFocus.requestFocus(),
-                below: [
-                  if (_isWrong)
-                    Text(l10n.desktopWalletPasswordWrong, style: line.copyWith(color: colors.semanticEmber)),
-                ],
-              ),
-              const SizedBox(height: 18),
-              ...field(
-                l10n.desktopWalletPasswordNewLabel,
-                WalletPasswordStep.newKey,
-                _new,
-                _newFocus,
-                onSubmitted: (_) => _repeatFocus.requestFocus(),
-                below: [Text(l10n.desktopWalletPasswordSuggestion, style: line)],
-              ),
-              const SizedBox(height: 18),
-              ...field(
-                l10n.desktopWalletPasswordRepeatLabel,
-                WalletPasswordStep.repeatKey,
-                _repeat,
-                _repeatFocus,
-                action: TextInputAction.done,
-                onSubmitted: (_) => _change(),
-                below: [
-                  if (differs)
-                    Text(l10n.desktopWalletPasswordMismatch, style: line.copyWith(color: colors.semanticEmber)),
-                ],
-              ),
-              const SizedBox(height: 24),
-              SheetFooter(
-                error: _error,
-                buttons: [
-                  SheetButton(
-                    key: WalletPasswordStep.cancelKey,
-                    label: l10n.commonCancel,
-                    kind: SheetButtonKind.secondary,
-                    isDisabled: _isBusy,
-                    onTap: () {
-                      if (!_isBusy) widget.onCancel();
-                    },
-                  ),
-                  SheetButton(
-                    key: WalletPasswordStep.changeKey,
-                    label: l10n.desktopWalletPasswordChangeButton,
-                    isDisabled: !_canChange,
-                    isLoading: _isBusy,
-                    onTap: _change,
-                  ),
-                ],
-              ),
-            ],
-          ),
+      child: SheetScaffold(
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const X11Notice(gap: 18),
+            ...field(
+              l10n.desktopWalletPasswordCurrentLabel,
+              WalletPasswordStep.currentKey,
+              _current,
+              _currentFocus,
+              onSubmitted: (_) => _newFocus.requestFocus(),
+              below: [
+                if (_isWrong) Text(l10n.desktopWalletPasswordWrong, style: line.copyWith(color: colors.semanticEmber)),
+              ],
+            ),
+            const SizedBox(height: 18),
+            ...field(
+              l10n.desktopWalletPasswordNewLabel,
+              WalletPasswordStep.newKey,
+              _new,
+              _newFocus,
+              onSubmitted: (_) => _repeatFocus.requestFocus(),
+              below: [Text(l10n.desktopWalletPasswordSuggestion, style: line)],
+            ),
+            const SizedBox(height: 18),
+            ...field(
+              l10n.desktopWalletPasswordRepeatLabel,
+              WalletPasswordStep.repeatKey,
+              _repeat,
+              _repeatFocus,
+              action: TextInputAction.done,
+              onSubmitted: (_) => _change(),
+              below: [
+                if (differs)
+                  Text(l10n.desktopWalletPasswordMismatch, style: line.copyWith(color: colors.semanticEmber)),
+              ],
+            ),
+          ],
+        ),
+        footer: SheetFooter(
+          error: _error,
+          buttons: [
+            SheetButton(
+              key: WalletPasswordStep.cancelKey,
+              label: l10n.commonCancel,
+              kind: SheetButtonKind.secondary,
+              isDisabled: _isBusy,
+              onTap: () {
+                if (!_isBusy) widget.onCancel();
+              },
+            ),
+            SheetButton(
+              key: WalletPasswordStep.changeKey,
+              label: l10n.desktopWalletPasswordChangeButton,
+              isDisabled: !_canChange,
+              isLoading: _isBusy,
+              onTap: _change,
+            ),
+          ],
         ),
       ),
     );
