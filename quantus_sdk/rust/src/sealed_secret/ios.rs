@@ -285,13 +285,16 @@ pub(crate) fn available() -> Result<bool, Refusal> {
     }
 }
 
+/// The keychain decrypts an access-controlled item even for an existence
+/// query, so a phone answers `errSecInteractionNotAllowed` for an item that is
+/// there. The simulator does not enforce access control and answers success.
 pub(crate) fn stored(slot: &str) -> Result<bool, Refusal> {
     let _pool = AutoreleasePool::new();
     let context = LaContext::new()?;
     context.set_interaction_not_allowed(true);
     let query = unsafe { item(slot, &[(kSecUseAuthenticationContext, context.as_cf())])? };
     match unsafe { SecItemCopyMatching(query.0, ptr::null_mut()) } {
-        SUCCESS => Ok(true),
+        SUCCESS | INTERACTION_NOT_ALLOWED => Ok(true),
         ITEM_NOT_FOUND => Ok(false),
         status => Err(keychain(status)),
     }
