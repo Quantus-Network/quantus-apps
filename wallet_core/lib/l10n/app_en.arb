@@ -5244,6 +5244,61 @@
         }
       }
     },
+    "desktopSwapSwappedPlusFee": "{swapped} swapped plus {fee} network fee",
+    "@desktopSwapSwappedPlusFee": {
+      "description": "Desktop swap review: the line under what is paid, for a swap out of QTC; swapped and fee are plain figures without a symbol",
+      "placeholders": {
+        "swapped": {
+          "type": "String"
+        },
+        "fee": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapSwappedPlusTheFee": "{swapped} swapped plus the network fee",
+    "@desktopSwapSwappedPlusTheFee": {
+      "description": "Desktop swap review: the line under what is paid while the network fee is not known; swapped is a plain figure without a symbol",
+      "placeholders": {
+        "swapped": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapSentByYouOn": "Sent by you on {network}, its fee paid there",
+    "@desktopSwapSentByYouOn": {
+      "description": "Desktop swap review: the line under what is paid, for a swap into QTC, whose deposit the user sends on the other chain",
+      "placeholders": {
+        "network": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapAtLeastAfterSlippage": "At least {amount} after {percent}% slippage",
+    "@desktopSwapAtLeastAfterSlippage": {
+      "description": "Desktop swap review: the line under what is received; amount includes the token symbol, percent is a number such as 1",
+      "placeholders": {
+        "amount": {
+          "type": "String"
+        },
+        "percent": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapExactAmount": "Exact amount, the {percent}% slippage is on what you pay",
+    "@desktopSwapExactAmount": {
+      "description": "Desktop swap review: the line under what is received when the user asked for an exact amount out; percent is a number such as 1",
+      "placeholders": {
+        "percent": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapRefundFeeIfFails": "Refund fee if the swap fails",
+    "@desktopSwapRefundFeeIfFails": {
+      "description": "Desktop swap review: label of the fee taken from a refund if the swap fails"
+    },
     "desktopSwapMaximum": "Swap the maximum amount",
     "@desktopSwapMaximum": {
       "description": "Desktop swap sheet: checkbox that puts in the most QTC the account can swap"

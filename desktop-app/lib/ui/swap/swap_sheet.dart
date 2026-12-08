@@ -1228,9 +1228,30 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final spendable = sendsDeposit ? ref.watch(effectiveBalanceProviderFamily(_account.accountId)).value : null;
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
     final address = review.rows.whereType<SwapRowAddress>().single;
+    String figure(BigInt value, SwapToken token) => fmt.formatAmount(value, decimals: token.decimals);
+    final feeValue = fee?.value;
     // What leaves the paying side in all: the app's own deposit carries its
-    // chain fee.
-    final total = formatSwapAmount(l10n, fmt, quote.amountIn + (fee?.value ?? BigInt.zero), from);
+    // chain fee. One made by hand pays its fee on its own chain.
+    final paid = figure(quote.amountIn + (feeValue ?? BigInt.zero), from);
+    final paidLine = fee == null
+        ? l10n.desktopSwapSentByYouOn(from.networkName)
+        : feeValue == null
+        ? l10n.desktopSwapSwappedPlusTheFee(figure(quote.amountIn, from))
+        : l10n.desktopSwapSwappedPlusFee(figure(quote.amountIn, from), figure(feeValue, from));
+    final slippage = slippagePercentLabel(quote.slippageBps);
+    final receivedLine = quote.swapType == SwapType.exactOutput
+        ? l10n.desktopSwapExactAmount(slippage)
+        : l10n.desktopSwapAtLeastAfterSlippage(formatSwapAmount(l10n, fmt, quote.minAmountOut, to), slippage);
+    // The terms under the figures. The network fee and the guaranteed minimum
+    // are in the figures' lines, so they have no line of their own.
+    final terms = [
+      for (final row in review.rows)
+        if (row case SwapRowText(
+          :final label,
+          :final value,
+        ) when label != l10n.swapReviewNetworkFee && label != l10n.swapReviewGuaranteedMinimum)
+          (label == l10n.swapReviewRefundFee ? l10n.desktopSwapRefundFeeIfFails : label, value),
+    ];
     // Beside the buttons: what stops the swap, or why the last press started
     // nothing.
     final (String? notice, bool isCaution) = !available
@@ -1248,29 +1269,24 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CapsText(l10n.swapStepSwapping, style: context.sendCaps()),
-          const SizedBox(height: 12),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Flexible(
-                child: Text(
-                  fmt.formatAmount(quote.amountIn, decimals: from.decimals),
-                  overflow: TextOverflow.ellipsis,
-                  style: text.displayBalance.copyWith(color: colors.textContent),
+              Expanded(
+                child: _ReviewFigure(label: l10n.swapYouPay, figure: paid, symbol: from.symbol, line: paidLine),
+              ),
+              const SizedBox(width: 24),
+              Expanded(
+                child: _ReviewFigure(
+                  label: l10n.swapYouReceive,
+                  figure: figure(quote.amountOut, to),
+                  symbol: to.symbol,
+                  line: receivedLine,
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(from.symbol, style: text.dataAddressLarge.copyWith(color: colors.textMuted)),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            l10n.desktopSwapForAmountOnNetwork(formatSwapAmount(l10n, fmt, quote.amountOut, to), to.networkName),
-            style: text.body.copyWith(color: colors.textContent),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 28),
           CapsText(
             swapOut
                 ? l10n.desktopSwapRecipientOn(foreign.networkName)
@@ -1283,20 +1299,15 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           const SizedBox(height: 14),
           const MenuDivider(),
           const SizedBox(height: 4),
-          // The lines scroll where the window is too low for them all; what is
-          // paid in all and the buttons stay under them in the sheet.
+          // The terms scroll where the window is too low for them all; the
+          // buttons stay under them in the sheet.
           Flexible(
             child: ScrollEdgeFade(
               child: SingleChildScrollView(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SummaryRow(
-                      label: inspectorLabel(context, swapOut ? l10n.swapFrom : l10n.swapTo),
-                      value: AccountLabel(account: _account),
-                    ),
-                    for (final row in review.rows)
-                      if (row case SwapRowText(:final label, :final value)) FigureRow(label: label, value: value),
+                    for (final (label, value) in terms) FigureRow(label: label, value: value, isQuiet: true),
                     if (review.unusedRefunded)
                       Padding(
                         padding: const EdgeInsets.only(top: 4, bottom: 6),
@@ -1310,9 +1321,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
               ),
             ),
           ),
-          const MenuDivider(),
-          const SizedBox(height: 4),
-          FigureRow(label: l10n.swapYouPay, value: total, isStrong: true),
         ],
       ),
       footer: SheetFooter(
@@ -1348,6 +1356,48 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One side of the swap on its review: what is paid or received, large, with
+/// the line that says how it was arrived at.
+class _ReviewFigure extends StatelessWidget {
+  const _ReviewFigure({required this.label, required this.figure, required this.symbol, required this.line});
+
+  final String label;
+  final String figure;
+  final String symbol;
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorsV3;
+    final text = context.themeTextV3;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CapsText(label, style: context.sendCaps()),
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              child: Text(
+                figure,
+                overflow: TextOverflow.ellipsis,
+                style: text.amountHero.copyWith(color: colors.textContent),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(symbol, style: text.amountRow.copyWith(color: colors.textMuted)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(line, style: text.body.copyWith(color: colors.textMuted2)),
+      ],
     );
   }
 }

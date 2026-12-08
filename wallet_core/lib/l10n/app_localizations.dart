@@ -6428,6 +6428,42 @@ abstract class AppLocalizations {
   /// **'Refund address on {network}'**
   String desktopSwapRefundAddressOn(String network);
 
+  /// Desktop swap review: the line under what is paid, for a swap out of QTC; swapped and fee are plain figures without a symbol
+  ///
+  /// In en, this message translates to:
+  /// **'{swapped} swapped plus {fee} network fee'**
+  String desktopSwapSwappedPlusFee(String swapped, String fee);
+
+  /// Desktop swap review: the line under what is paid while the network fee is not known; swapped is a plain figure without a symbol
+  ///
+  /// In en, this message translates to:
+  /// **'{swapped} swapped plus the network fee'**
+  String desktopSwapSwappedPlusTheFee(String swapped);
+
+  /// Desktop swap review: the line under what is paid, for a swap into QTC, whose deposit the user sends on the other chain
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by you on {network}, its fee paid there'**
+  String desktopSwapSentByYouOn(String network);
+
+  /// Desktop swap review: the line under what is received; amount includes the token symbol, percent is a number such as 1
+  ///
+  /// In en, this message translates to:
+  /// **'At least {amount} after {percent}% slippage'**
+  String desktopSwapAtLeastAfterSlippage(String amount, String percent);
+
+  /// Desktop swap review: the line under what is received when the user asked for an exact amount out; percent is a number such as 1
+  ///
+  /// In en, this message translates to:
+  /// **'Exact amount, the {percent}% slippage is on what you pay'**
+  String desktopSwapExactAmount(String percent);
+
+  /// Desktop swap review: label of the fee taken from a refund if the swap fails
+  ///
+  /// In en, this message translates to:
+  /// **'Refund fee if the swap fails'**
+  String get desktopSwapRefundFeeIfFails;
+
   /// Desktop swap sheet: checkbox that puts in the most QTC the account can swap
   ///
   /// In en, this message translates to:
