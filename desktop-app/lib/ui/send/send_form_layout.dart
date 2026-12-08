@@ -35,7 +35,8 @@ class SendFormColumn extends MultiChildRenderObjectWidget {
   RenderObject createRenderObject(BuildContext context) => _RenderSendFormColumn(height);
 
   @override
-  void updateRenderObject(BuildContext context, _RenderSendFormColumn renderObject) => renderObject.height = height;
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderSendFormColumn).height = height;
 }
 
 class _SendFormColumnElement extends MultiChildRenderObjectElement {
