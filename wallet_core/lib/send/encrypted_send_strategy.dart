@@ -135,9 +135,14 @@ class EncryptedSendStrategy extends SendStrategy {
 
     return [
       SendReviewText(l10n.sendReviewTo, recipientAddress.trim(), kind: SendReviewRowKind.recipient),
-      SendReviewText(l10n.sendReviewAmount, amt(amount), kind: SendReviewRowKind.amount),
-      SendReviewText(l10n.encryptedSendFeeLabel, amt(feeAmount), kind: SendReviewRowKind.fee),
-      SendReviewText(l10n.sendReviewYouPay, amt(amount + feeAmount), kind: SendReviewRowKind.total),
+      SendReviewText(l10n.sendReviewAmount, amt(amount), kind: SendReviewRowKind.amount, raw: amount),
+      SendReviewText(l10n.encryptedSendFeeLabel, amt(feeAmount), kind: SendReviewRowKind.fee, raw: feeAmount),
+      SendReviewText(
+        l10n.sendReviewYouPay,
+        amt(amount + feeAmount),
+        kind: SendReviewRowKind.total,
+        raw: amount + feeAmount,
+      ),
     ];
   }
 

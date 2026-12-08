@@ -330,31 +330,37 @@ void main() {
 
     final l10n = lookupAppLocalizations(const Locale('en'));
     const symbol = AppConstants.tokenSymbol;
+    final one = NumberFormattingService.scaleFactorBigInt;
+    final five = BigInt.from(5) * one;
+    final six = BigInt.from(6) * one;
 
-    testWidgets('are the recipient, the amount, the network fee and their sum, each named as such', (tester) async {
-      expect(await rows(tester), [
-        SendReviewText(l10n.sendReviewTo, recipient.accountId, kind: SendReviewRowKind.recipient),
-        SendReviewText(l10n.sendReviewAmount, '5 $symbol', kind: SendReviewRowKind.amount),
-        SendReviewText(l10n.sendReviewNetworkFee, '1 $symbol', kind: SendReviewRowKind.fee),
-        SendReviewText(l10n.sendReviewYouPay, '6 $symbol', kind: SendReviewRowKind.total),
-      ]);
-    });
+    testWidgets(
+      'are the recipient, the amount, the network fee and their sum, each named as such and carrying its figure',
+      (tester) async {
+        expect(await rows(tester), [
+          SendReviewText(l10n.sendReviewTo, recipient.accountId, kind: SendReviewRowKind.recipient),
+          SendReviewText(l10n.sendReviewAmount, '5 $symbol', kind: SendReviewRowKind.amount, raw: five),
+          SendReviewText(l10n.sendReviewNetworkFee, '1 $symbol', kind: SendReviewRowKind.fee, raw: one),
+          SendReviewText(l10n.sendReviewYouPay, '6 $symbol', kind: SendReviewRowKind.total, raw: six),
+        ]);
+      },
+    );
 
     testWidgets('mark the fee and the sum as estimates until the fee is exact', (tester) async {
       expect(await rows(tester, feeIsEstimate: true), [
         SendReviewText(l10n.sendReviewTo, recipient.accountId, kind: SendReviewRowKind.recipient),
-        SendReviewText(l10n.sendReviewAmount, '5 $symbol', kind: SendReviewRowKind.amount),
-        SendReviewText(l10n.sendReviewNetworkFee, '~1 $symbol', kind: SendReviewRowKind.fee),
-        SendReviewText(l10n.sendReviewYouPay, '~6 $symbol', kind: SendReviewRowKind.total),
+        SendReviewText(l10n.sendReviewAmount, '5 $symbol', kind: SendReviewRowKind.amount, raw: five),
+        SendReviewText(l10n.sendReviewNetworkFee, '~1 $symbol', kind: SendReviewRowKind.fee, raw: one),
+        SendReviewText(l10n.sendReviewYouPay, '~6 $symbol', kind: SendReviewRowKind.total, raw: six),
       ]);
     });
 
     testWidgets('of a max send mark the fee and the amount instead: the sum is the whole balance', (tester) async {
       expect(await rows(tester, feeIsEstimate: true, sendAll: true), [
         SendReviewText(l10n.sendReviewTo, recipient.accountId, kind: SendReviewRowKind.recipient),
-        SendReviewText(l10n.sendReviewAmount, '~5 $symbol', kind: SendReviewRowKind.amount),
-        SendReviewText(l10n.sendReviewNetworkFee, '~1 $symbol', kind: SendReviewRowKind.fee),
-        SendReviewText(l10n.sendReviewYouPay, '6 $symbol', kind: SendReviewRowKind.total),
+        SendReviewText(l10n.sendReviewAmount, '~5 $symbol', kind: SendReviewRowKind.amount, raw: five),
+        SendReviewText(l10n.sendReviewNetworkFee, '~1 $symbol', kind: SendReviewRowKind.fee, raw: one),
+        SendReviewText(l10n.sendReviewYouPay, '6 $symbol', kind: SendReviewRowKind.total, raw: six),
       ]);
     });
   });

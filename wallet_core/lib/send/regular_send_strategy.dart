@@ -170,12 +170,19 @@ class RegularSendStrategy extends SendStrategy {
         l10n.sendReviewAmount,
         amt(amount, estimate: feeIsEstimate && sendAll),
         kind: SendReviewRowKind.amount,
+        raw: amount,
       ),
-      SendReviewText(l10n.sendReviewNetworkFee, amt(networkFee, estimate: feeIsEstimate), kind: SendReviewRowKind.fee),
+      SendReviewText(
+        l10n.sendReviewNetworkFee,
+        amt(networkFee, estimate: feeIsEstimate),
+        kind: SendReviewRowKind.fee,
+        raw: networkFee,
+      ),
       SendReviewText(
         l10n.sendReviewYouPay,
         amt(amount + networkFee, estimate: feeIsEstimate && !sendAll),
         kind: SendReviewRowKind.total,
+        raw: amount + networkFee,
       ),
     ];
   }
