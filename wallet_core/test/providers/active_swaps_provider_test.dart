@@ -9,6 +9,7 @@ import 'package:wallet_core/providers/active_swaps_provider.dart';
 import 'package:wallet_core/providers/app_lifecycle_state_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/services/telemetry.dart';
 
 import '../fakes.dart';
 
@@ -56,12 +57,14 @@ ActiveSwap _swapIn(String depositAddress, {required bool sent}) => ActiveSwap(
 /// A swap out of QTC the app sent the deposit of to [depositAddress], with
 /// 1Click: still within its time, or [overdue], ten minutes and more past
 /// its deadline with nothing settled, or overdue once [overdueIn] has passed.
-/// It is under way unless its [status] says otherwise.
+/// It is under way unless its [status] says otherwise, and worth
+/// [amountInUsd].
 ActiveSwap _swapOut(
   String depositAddress, {
   required bool overdue,
   Duration? overdueIn,
   SwapStatus status = SwapStatus.processing,
+  double amountInUsd = 25,
 }) {
   final deadline = overdueIn != null
       ? clock.now().subtract(ActiveSwap.finishGrace).add(overdueIn)
@@ -77,7 +80,7 @@ ActiveSwap _swapOut(
         minAmountIn: BigInt.from(250),
         amountOut: BigInt.from(25000000),
         minAmountOut: BigInt.from(24700000),
-        amountInUsd: 25,
+        amountInUsd: amountInUsd,
         amountOutUsd: 24.8,
         slippageBps: 100,
         refundAddress: 'qzaccount',
@@ -286,6 +289,43 @@ void main() {
       expect(oneClick.polled, isEmpty);
       await close(tester, container);
     }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.macOS}));
+  });
+
+  group('swap_started telemetry', () {
+    /// The size range swap_started sends for a swap worth [usd].
+    String sizeSentFor(double usd) {
+      final telemetry = FakeTelemetry();
+      final container = ProviderContainer(
+        overrides: [
+          settingsServiceProvider.overrideWithValue(FakeSettingsService()),
+          swapServiceProvider.overrideWithValue(_OneClick()),
+          telemetryProvider.overrideWithValue(telemetry),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(activeSwapsProvider.notifier).start(_swapOut('0xsized', overdue: false, amountInUsd: usd));
+
+      expect(telemetry.events, ['swap_started']);
+      return telemetry.parameters.single!['size_usd']!;
+    }
+
+    const ranges = [
+      (99.99, '<100'),
+      (100.0, '<1000'),
+      (999.99, '<1000'),
+      (1000.0, '<10000'),
+      (9999.99, '<10000'),
+      (10000.0, '<50000'),
+      (49999.99, '<50000'),
+      (50000.0, '<100000'),
+      (99999.99, '<100000'),
+      (100000.0, '100000+'),
+      (250000.0, '100000+'),
+    ];
+    for (final (usd, range) in ranges) {
+      test('puts a swap worth \$$usd in range $range', () => expect(sizeSentFor(usd), range));
+    }
   });
 
   group('the limit on swaps followed', () {

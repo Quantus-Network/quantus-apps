@@ -294,10 +294,16 @@ class FakeAccountDiscoveryService extends Fake implements AccountDiscoveryServic
 
 class FakeTelemetry implements Telemetry {
   final List<String> events = [];
+
+  /// The parameters of each event in [events], in the same order.
+  final List<Map<String, String>?> parameters = [];
   final List<String> errors = [];
 
   @override
-  void sendEvent(String eventName, {Map<String, String>? parameters}) => events.add(eventName);
+  void sendEvent(String eventName, {Map<String, String>? parameters}) {
+    events.add(eventName);
+    this.parameters.add(parameters);
+  }
 
   @override
   void sendError(String errorName, {required Object error}) => errors.add(errorName);

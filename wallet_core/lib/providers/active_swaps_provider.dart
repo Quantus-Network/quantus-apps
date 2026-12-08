@@ -261,7 +261,9 @@ String _sizeBucket(double usd) => switch (usd) {
   < 100 => '<100',
   < 1000 => '<1000',
   < 10000 => '<10000',
-  _ => '10000+',
+  < 50000 => '<50000',
+  < 100000 => '<100000',
+  _ => '100000+',
 };
 
 /// The time, once a second while any followed swap is still running, so
