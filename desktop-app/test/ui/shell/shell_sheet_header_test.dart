@@ -169,10 +169,10 @@ void main() {
   testOnMac('with an account, the title starts on the content\'s edge, and the account ends 22 before the cross', (
     tester,
   ) async {
-    await _openSheet(tester, ShellSheet.receive);
+    await _openSheet(tester, ShellSheet.send);
     final edges = _contentEdges(tester);
 
-    final title = tester.getRect(_inHeader(find.text('Receive')));
+    final title = tester.getRect(_inHeader(find.text('Send')));
     final badge = tester.getRect(_inHeader(find.byType(DesktopAccountBadge)));
     final name = tester.getRect(_inHeader(find.text('Main')));
     final close = tester.getRect(find.byKey(ShellSheetHeader.closeGlyphKey));
@@ -201,11 +201,11 @@ void main() {
     );
     ProviderScope.containerOf(
       tester.element(find.byType(DesktopShell)),
-    ).read(shellSheetProvider.notifier).open(ShellSheet.receive);
+    ).read(shellSheetProvider.notifier).open(ShellSheet.send);
     await tester.pumpAndSettle();
     final edges = _contentEdges(tester);
 
-    final title = _inHeader(find.text('Receive'));
+    final title = _inHeader(find.text('Send'));
     final nameText = tester.widget<Text>(_inHeader(find.textContaining('A name for an account')));
     final close = tester.getRect(find.byKey(ShellSheetHeader.closeGlyphKey));
     expect(nameText.overflow, TextOverflow.ellipsis);

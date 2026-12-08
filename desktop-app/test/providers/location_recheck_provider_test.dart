@@ -94,7 +94,7 @@ void main() {
       final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
       await _openWallet(tester, config);
 
-      await _pressInToolbar(tester, _l10n.homeReceive);
+      await _pressInToolbar(tester, _l10n.homeSend);
 
       expect(find.byType(ShellSheetView), findsOneWidget);
       expect(config.reads, 1);

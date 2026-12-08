@@ -40,8 +40,7 @@ class ActivityPanel extends ConsumerStatefulWidget {
   static const refreshKey = Key('activity-refresh');
   static const loadingMoreKey = Key('activity-loading-more');
 
-  /// The empty Activity's Receive, and the figure behind it.
-  static const emptyReceiveKey = Key('activity-empty-receive');
+  /// The figure behind the empty Activity.
   static const emptyFieldKey = Key('activity-empty-field');
 
   static const revealAfter = Duration(milliseconds: 400);
@@ -148,9 +147,7 @@ class _ActivityPanelState extends ConsumerState<ActivityPanel> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: _RefreshFailed(l10n: l10n),
               ),
-            const Expanded(
-              child: ActivityEmpty(receiveKey: ActivityPanel.emptyReceiveKey, fieldKey: ActivityPanel.emptyFieldKey),
-            ),
+            const Expanded(child: ActivityEmpty(fieldKey: ActivityPanel.emptyFieldKey)),
           ],
         ),
         AsyncValue(:final value?) => _List(

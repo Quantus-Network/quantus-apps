@@ -160,13 +160,13 @@ void main() {
   testOnMac('with another sheet open and no text field focused, it is remembered and the sheet stays', (tester) async {
     final store = FakeNetworkSettingsStore(_mainnet);
     await _open(tester, store);
-    await _container(tester).read(shellSheetProvider.notifier).open(ShellSheet.receive);
+    await _container(tester).read(shellSheetProvider.notifier).open(ShellSheet.about);
     await tester.pumpAndSettle();
 
     await _typeKeys(tester, 'freedommoney');
 
     expect(store.writes, [const NetworkSettings(kind: NetworkKind.mainnet, isRevealed: true)]);
-    expect(_container(tester).read(shellSheetProvider), ShellSheet.receive);
+    expect(_container(tester).read(shellSheetProvider), ShellSheet.about);
   });
 
   testOnMac('with Settings open on its list, the Network row appears there', (tester) async {

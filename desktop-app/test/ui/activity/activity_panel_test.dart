@@ -5,9 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
-import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_panel.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_skeleton.dart';
@@ -15,7 +13,6 @@ import 'package:quantus_desktop_wallet/ui/activity/in_progress_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
-import 'package:quantus_desktop_wallet/ui/receive/receive_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_pane.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
@@ -344,47 +341,16 @@ void main() {
     },
   );
 
-  testOnMac('with no activity at all it says there are no transactions yet, how to get some, and offers Receive', (
-    tester,
-  ) async {
+  testOnMac('with no activity at all it says there are no transactions yet and how to get some, with no button: '
+      'Receive is beside the balance', (tester) async {
     await _open(tester, chain: FakeSendChain());
 
     Finder inPanel(Finder finder) => find.descendant(of: find.byType(ActivityPanel), matching: finder);
     expect(inPanel(find.text(_l10n.activityEmpty)), findsOne);
     expect(inPanel(find.text(_l10n.desktopActivityEmptyReceive)), findsOne);
-    expect(inPanel(find.byKey(ActivityPanel.emptyReceiveKey)), findsOne);
-    // As the Figma draws it: 42 tall, as wide as its icon and word.
-    expect(tester.getSize(find.byKey(ActivityPanel.emptyReceiveKey)).height, 42);
-    final word = find.descendant(of: find.byKey(ActivityPanel.emptyReceiveKey), matching: find.text(_l10n.homeReceive));
-    expect(
-      tester.getSize(find.byKey(ActivityPanel.emptyReceiveKey)).width,
-      20 + 15 + 8 + tester.getSize(word).width + 20,
-    );
-    expect(
-      find.descendant(of: find.byKey(ActivityPanel.emptyReceiveKey), matching: find.text(_l10n.homeReceive)),
-      findsOne,
-    );
+    expect(inPanel(find.text(_l10n.homeReceive)), findsNothing);
+    expect(inPanel(find.byType(QuantusButton)), findsNothing);
     expect(find.byType(ActivityRowView), findsNothing);
-  });
-
-  testOnMac("the empty Activity's Receive opens the Receive sheet for the open account", (tester) async {
-    await _open(tester, chain: FakeSendChain());
-
-    await tester.tap(find.byKey(ActivityPanel.emptyReceiveKey));
-    await tester.pumpAndSettle();
-
-    expect(_container(tester).read(shellSheetProvider), ShellSheet.receive);
-    expect(find.byType(ReceiveSheet), findsOne);
-  });
-
-  testOnMac('where the account offers no Receive, the empty Activity has no button, only its two lines', (
-    tester,
-  ) async {
-    await _open(tester, chain: FakeSendChain(), extra: [activeAccountActionsProvider.overrideWithValue(const [])]);
-
-    expect(find.text(_l10n.activityEmpty), findsOne);
-    expect(find.text(_l10n.desktopActivityEmptyReceive), findsOne);
-    expect(find.byKey(ActivityPanel.emptyReceiveKey), findsNothing);
   });
 
   testOnMac("behind the empty Activity stands the website's Chladni figure in orange, still and unread", (
@@ -888,7 +854,6 @@ void main() {
       Finder inPanel(String text) => find.descendant(of: find.byType(ActivityPanel), matching: find.text(text));
       expect(inPanel(_l10n.activityEmpty), findsOne);
       expect(inPanel(_l10n.desktopActivityEmptyReceive), findsOne);
-      expect(find.byKey(ActivityPanel.emptyReceiveKey), findsOne);
       expect(inPanel(_l10n.desktopActivityRefreshFailed), findsOne);
       expect(inPanel(_l10n.desktopActivityLoadFailed), findsNothing);
       expect(

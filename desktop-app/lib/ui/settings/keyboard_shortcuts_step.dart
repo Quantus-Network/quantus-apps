@@ -178,7 +178,6 @@ class _KeyboardShortcutsStepState extends ConsumerState<KeyboardShortcutsStep> {
           SettingsGroup(
             label: l10n.desktopMenuAccount,
             rows: [
-              row(AppCommand.receive),
               row(AppCommand.send),
               row(AppCommand.propose),
               row(AppCommand.swap),
@@ -297,7 +296,6 @@ class _Row extends StatelessWidget {
 
 /// What Settings and the refusals call [command].
 String commandName(AppLocalizations l10n, AppCommand command) => switch (command) {
-  AppCommand.receive => sheetTitle(l10n, ShellSheet.receive),
   AppCommand.send => sheetTitle(l10n, ShellSheet.send),
   AppCommand.propose => sheetTitle(l10n, ShellSheet.propose),
   AppCommand.swap => sheetTitle(l10n, ShellSheet.swap),

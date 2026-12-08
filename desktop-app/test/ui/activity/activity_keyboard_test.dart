@@ -171,7 +171,7 @@ void main() {
     await _click(tester, 'first');
 
     await tester.tap(
-      find.descendant(of: find.byType(AccountToolbar), matching: find.widgetWithText(ToolbarAction, 'Receive')),
+      find.descendant(of: find.byType(AccountToolbar), matching: find.widgetWithText(ToolbarAction, 'Send')),
     );
     await tester.pumpAndSettle();
 

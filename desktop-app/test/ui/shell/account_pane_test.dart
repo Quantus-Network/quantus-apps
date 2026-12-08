@@ -231,10 +231,10 @@ void main() {
     expect(find.descendant(of: find.byType(BalanceCard), matching: find.byType(Panel)), findsOneWidget);
   });
 
-  testOnMac('a local account\'s toolbar offers Receive, Send and Swap', (tester) async {
+  testOnMac('a local account\'s toolbar offers Send and Swap: Receive is on Home, beside the balance', (tester) async {
     await _pumpWithActive(tester, const RegularAccount(mainAccount));
 
-    expect(_toolbarLabels(tester), ['Receive', 'Send', 'Swap']);
+    expect(_toolbarLabels(tester), ['Send', 'Swap']);
   });
 
   testOnMac('each toolbar action carries the icon the mobile app gives it', (tester) async {
@@ -243,7 +243,6 @@ void main() {
 
     await _pumpWithActive(tester, const RegularAccount(mainAccount));
 
-    expect(iconOf('Receive'), QuantusIcons.actionReceive);
     expect(iconOf('Send'), QuantusIcons.actionSend);
     expect(iconOf('Swap'), QuantusIcons.actionSwap);
   });
@@ -262,19 +261,19 @@ void main() {
   testOnMac('where swaps are not offered the toolbar has no Swap', (tester) async {
     await _pumpWithActive(tester, const RegularAccount(mainAccount), swapAvailable: false);
 
-    expect(_toolbarLabels(tester), ['Receive', 'Send']);
+    expect(_toolbarLabels(tester), ['Send']);
   });
 
-  testOnMac('a multisig\'s toolbar offers Receive and Propose', (tester) async {
+  testOnMac('a multisig\'s toolbar offers Propose', (tester) async {
     await _pumpWithActive(tester, MultisigDisplayAccount(teamMultisig));
 
-    expect(_toolbarLabels(tester), ['Receive', 'Propose']);
+    expect(_toolbarLabels(tester), ['Propose']);
   });
 
   testOnMac('a Keystone account\'s Swap is shown disabled and opens nothing', (tester) async {
     await _pumpWithActive(tester, const RegularAccount(vaultAccount));
 
-    expect(_toolbarLabels(tester), ['Receive', 'Send', 'Swap']);
+    expect(_toolbarLabels(tester), ['Send', 'Swap']);
 
     await tester.tap(_toolbarButton('Swap'), warnIfMissed: false);
     await tester.pumpAndSettle();
@@ -283,7 +282,6 @@ void main() {
   });
 
   for (final (account, label) in <(DisplayAccount, String)>[
-    (const RegularAccount(mainAccount), 'Receive'),
     (const RegularAccount(mainAccount), 'Send'),
     (const RegularAccount(mainAccount), 'Swap'),
     (MultisigDisplayAccount(teamMultisig), 'Propose'),
@@ -313,10 +311,10 @@ void main() {
 
     expect(find.byType(ShellSheetView), findsNothing);
 
-    await tester.tap(_toolbarButton('Receive'));
+    await tester.tap(_toolbarButton('Swap'));
     await tester.pumpAndSettle();
 
-    expect(_sheetTitled('Receive'), findsOneWidget);
+    expect(_sheetTitled('Swap'), findsOneWidget);
   });
 
   // The sidebar's row and its lock already say it is the Encrypted account
@@ -453,7 +451,7 @@ void main() {
       await openSent(tester);
 
       await tester.tap(
-        find.descendant(of: find.byType(AccountToolbar), matching: find.widgetWithText(ToolbarAction, 'Receive')),
+        find.descendant(of: find.byType(AccountToolbar), matching: find.widgetWithText(ToolbarAction, 'Send')),
       );
       await tester.pumpAndSettle();
 

@@ -291,7 +291,6 @@ void main() {
         'a local account',
         const RegularAccount(mainAccount),
         [
-          ('Receive', true),
           ('Send', true),
           ('Swap', true),
           ('New Account', true),
@@ -307,7 +306,6 @@ void main() {
         'a Keystone account',
         const RegularAccount(vaultAccount),
         [
-          ('Receive', true),
           ('Send', true),
           ('Swap', false),
           ('New Account', true),
@@ -322,7 +320,6 @@ void main() {
         'a multisig',
         MultisigDisplayAccount(teamMultisig),
         [
-          ('Receive', true),
           ('Propose', true),
           ('New Account', true),
           ('New Wallet', true),
@@ -388,10 +385,9 @@ void main() {
       ]);
     });
 
-    testOnMac('Receive, Send, Swap and New Account answer to ⌘R, ⌘S, ⇧⌘S and ⌘N', (tester) async {
+    testOnMac('Send, Swap and New Account answer to ⌘S, ⇧⌘S and ⌘N', (tester) async {
       await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
 
-      expect(_nativeItem(tester, 'Account', 'Receive').shortcut, _isShortcut(LogicalKeyboardKey.keyR, meta: true));
       expect(_nativeItem(tester, 'Account', 'Send').shortcut, _isShortcut(LogicalKeyboardKey.keyS, meta: true));
       expect(
         _nativeItem(tester, 'Account', 'Swap').shortcut,
@@ -531,12 +527,21 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testOnMac('⌘R, pressed, opens Receive: the app answers its shortcuts itself', (tester) async {
+    testOnMac('⌘S, pressed, opens Send: the app answers its shortcuts itself', (tester) async {
+      await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
+
+      await pressWithCommand(tester, [LogicalKeyboardKey.keyS]);
+
+      expect(_sheetTitled('Send'), findsOneWidget);
+    });
+
+    testOnMac('⌘R, pressed, opens nothing: Receive is on Home, beside the balance', (tester) async {
       await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
 
       await pressWithCommand(tester, [LogicalKeyboardKey.keyR]);
 
-      expect(_sheetTitled('Receive'), findsOneWidget);
+      expect(find.byType(ShellSheetView), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     /// Presses ⇧⌘S.
@@ -637,19 +642,19 @@ void main() {
       expect(find.byType(ShellSheetView), findsNothing);
     });
 
-    testOnMac('⌘2 then ⌘R while the switch is still being saved opens Receive on the second account', (tester) async {
+    testOnMac('⌘2 then ⌘S while the switch is still being saved opens Send on the second account', (tester) async {
       final settings = SlowSettingsService(activeAccount: const RegularAccount(mainAccount));
       await pumpShell(tester, overrides: _withSlowSettings(settings));
 
       _accountMenuAccounts(tester).singleWhere((item) => item.label == 'Savings').onSelected!();
       await tester.pumpAndSettle();
-      _nativeItem(tester, 'Account', 'Receive').onSelected!();
+      _nativeItem(tester, 'Account', 'Send').onSelected!();
       await tester.pumpAndSettle();
       await settings.finishWrites(tester);
 
-      expect(_sheetTitled('Receive'), findsOneWidget);
+      expect(find.byType(SendSheet), findsOneWidget);
       expect(_inSheet(find.text('Savings')), findsOneWidget);
-      expect(_inSheet(find.text('qzSavings')), findsOneWidget);
+      expect(_inSheet(find.text('Main')), findsNothing);
     });
 
     group('the account\'s own items, pressed while a switch is still being saved', () {
@@ -782,13 +787,13 @@ void main() {
     ) async {
       final polling = FakeHistoryPollingManager();
       await pumpShell(tester, polling: polling, overrides: _withActive(const RegularAccount(mainAccount)));
-      _nativeItem(tester, 'Account', 'Receive').onSelected!();
+      _nativeItem(tester, 'Account', 'Send').onSelected!();
       await tester.pumpAndSettle();
 
       _nativeItem(tester, 'View', 'Refresh').onSelected!();
       await tester.pumpAndSettle();
 
-      expect(_sheetTitled('Receive'), findsOneWidget);
+      expect(_sheetTitled('Send'), findsOneWidget);
       expect(polling.calls, ['manualRefresh']);
     });
 
@@ -807,10 +812,10 @@ void main() {
     testOnMac('while a sheet is open, the items that open sheets are disabled', (tester) async {
       await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
 
-      _nativeItem(tester, 'Account', 'Receive').onSelected!();
+      _nativeItem(tester, 'Account', 'Send').onSelected!();
       await tester.pumpAndSettle();
 
-      expect(_sheetTitled('Receive'), findsOneWidget);
+      expect(_sheetTitled('Send'), findsOneWidget);
       expect(_nativeItem(tester, 'Quantus Wallet', 'Settings…').onSelected, isNull);
       // The accounts it lists among them: a sheet is for the account it opened on.
       expect(_itemsOf(_nativeMenu(tester, 'Account')).map((item) => item.label), contains('Vault'));
@@ -957,7 +962,6 @@ void main() {
       expect(
         [for (final item in items) ((item.child! as Text).data, item.onPressed != null)],
         [
-          ('Receive', true),
           ('Send', true),
           ('Swap', false),
           ('Get Info', true),
@@ -1020,7 +1024,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(polling.calls, ['manualRefresh', 'manualRefresh']);
-      // Ctrl+Shift+R is not Ctrl+R: Receive stays shut.
+      // Ctrl+Shift+R opens no sheet.
       expect(find.byType(ShellSheetView), findsNothing);
     });
 
@@ -1125,14 +1129,14 @@ void main() {
       final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
       await container
           .read(shortcutBindingsProvider.notifier)
-          .setShortcut(AppCommand.receive, const KeyCombo(LogicalKeyboardKey.keyJ, KeyModifiers(control: true)));
+          .setShortcut(AppCommand.send, const KeyCombo(LogicalKeyboardKey.keyJ, KeyModifiers(control: true)));
       await tester.pumpAndSettle();
 
-      await press(tester, LogicalKeyboardKey.keyR);
+      await press(tester, LogicalKeyboardKey.keyS);
       expect(find.byType(ShellSheetView), findsNothing);
 
       await press(tester, LogicalKeyboardKey.keyJ);
-      expect(_sheetTitled('Receive'), findsOneWidget);
+      expect(_sheetTitled('Send'), findsOneWidget);
     });
 
     testOnWindowsAndLinux('changed account keys reach the accounts', (tester) async {
@@ -1151,18 +1155,22 @@ void main() {
       expect(_selected(tester), 'Team');
     });
 
-    for (final (key, name, title) in [
-      (LogicalKeyboardKey.keyR, 'Ctrl+R', 'Receive'),
-      (LogicalKeyboardKey.keyS, 'Ctrl+S', 'Send'),
-    ]) {
-      testOnWindowsAndLinux('$name opens $title', (tester) async {
-        await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
+    testOnWindowsAndLinux('Ctrl+S opens Send', (tester) async {
+      await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
 
-        await press(tester, key);
+      await press(tester, LogicalKeyboardKey.keyS);
 
-        expect(_sheetTitled(title), findsOneWidget);
-      });
-    }
+      expect(_sheetTitled('Send'), findsOneWidget);
+    });
+
+    testOnWindowsAndLinux('Ctrl+R opens nothing: Receive is on Home, beside the balance', (tester) async {
+      await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
+
+      await press(tester, LogicalKeyboardKey.keyR);
+
+      expect(find.byType(ShellSheetView), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
 
     testOnWindowsAndLinux('Account → Swap shows Ctrl+Shift+S, which opens Swap', (tester) async {
       await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
@@ -1198,8 +1206,8 @@ void main() {
       tester,
     ) async {
       await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
-      await press(tester, LogicalKeyboardKey.keyR);
-      expect(_sheetTitled('Receive'), findsOneWidget);
+      await press(tester, LogicalKeyboardKey.keyS);
+      expect(_sheetTitled('Send'), findsOneWidget);
 
       await press(tester, LogicalKeyboardKey.digit3);
       await next(tester);
@@ -1207,28 +1215,11 @@ void main() {
       await press(tester, LogicalKeyboardKey.keyN);
 
       expect(_selected(tester), 'Main');
-      expect(_sheetTitled('Receive'), findsOneWidget);
+      expect(_sheetTitled('Send'), findsOneWidget);
       expect(find.byType(ShellSheetView), findsOneWidget);
     });
 
     group('while an account switch is still being saved', () {
-      testOnWindowsAndLinux('Ctrl+2 then Ctrl+R opens Receive on the second account, its header and address alike', (
-        tester,
-      ) async {
-        final settings = SlowSettingsService(activeAccount: const RegularAccount(mainAccount));
-        await pumpShell(tester, overrides: _withSlowSettings(settings));
-
-        await press(tester, LogicalKeyboardKey.digit2);
-        await press(tester, LogicalKeyboardKey.keyR);
-        await settings.finishWrites(tester);
-
-        expect(_sheetTitled('Receive'), findsOneWidget);
-        expect(_inSheet(find.text('Savings')), findsOneWidget);
-        expect(_inSheet(find.text('Main')), findsNothing);
-        expect(_inSheet(find.text('qzSavings')), findsOneWidget);
-        expect(tester.widget<QuantusQr>(_inSheet(find.byType(QuantusQr))).accountId, 'qzSavings');
-      });
-
       testOnWindowsAndLinux('Ctrl+2 then Ctrl+S opens Send on the second account', (tester) async {
         final settings = SlowSettingsService(activeAccount: const RegularAccount(mainAccount));
         await pumpShell(tester, overrides: _withSlowSettings(settings));
@@ -1263,10 +1254,7 @@ void main() {
         expect(_selected(tester), 'Vault');
       });
 
-      for (final (key, name, sheet) in [
-        (LogicalKeyboardKey.keyS, 'Ctrl+S', 'Send'),
-        (LogicalKeyboardKey.keyR, 'Ctrl+R', 'Receive'),
-      ]) {
+      for (final (key, name, sheet) in [(LogicalKeyboardKey.keyS, 'Ctrl+S', 'Send')]) {
         testOnWindowsAndLinux('when the switch fails, $name pressed while it waited opens nothing, and says why', (
           tester,
         ) async {
@@ -1426,10 +1414,10 @@ void main() {
         await tester.tap(find.text('Close'));
         await tester.pumpAndSettle();
 
-        await press(tester, LogicalKeyboardKey.keyR);
+        await press(tester, LogicalKeyboardKey.keyS);
 
-        expect(_sheetTitled('Receive'), findsOneWidget);
-        expect(_inSheet(find.text('qzMain')), findsOneWidget);
+        expect(_sheetTitled('Send'), findsOneWidget);
+        expect(_inSheet(find.text('Main')), findsOneWidget);
       });
 
       testOnWindowsAndLinux('a switch pressed after a sheet\'s shortcut does nothing once that sheet is open', (
@@ -1439,13 +1427,14 @@ void main() {
         await pumpShell(tester, overrides: _withSlowSettings(settings));
 
         await press(tester, LogicalKeyboardKey.digit2);
-        await press(tester, LogicalKeyboardKey.keyR);
+        await press(tester, LogicalKeyboardKey.keyS);
         await press(tester, LogicalKeyboardKey.digit1);
         await settings.finishWrites(tester);
 
         expect(_selected(tester), 'Savings');
+        expect(find.byType(SendSheet), findsOneWidget);
         expect(_inSheet(find.text('Savings')), findsOneWidget);
-        expect(_inSheet(find.text('qzSavings')), findsOneWidget);
+        expect(_inSheet(find.text('Main')), findsNothing);
       });
     });
 

@@ -43,10 +43,12 @@ import 'package:quantus_desktop_wallet/ui/accounts/disconnect_wallet_sheet.dart'
 import 'package:quantus_desktop_wallet/ui/approval/login_password_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
+import 'package:quantus_desktop_wallet/ui/components/checkphrase_info.dart';
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/hover_popover.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
+import 'package:quantus_desktop_wallet/ui/shell/account_pane.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
@@ -198,7 +200,7 @@ const _encrypted = Account(
   walletIndex: 0,
   index: AppConstants.encryptedAccountIndex,
   name: 'Encrypted Account',
-  accountId: 'qzEncrypted0',
+  accountId: 'qzEnc7Hq2VtR9xLm4WbK8sYp3DfN6aJ1cGuZ5oTr8XwKy2',
   accountType: AccountType.encrypted,
 );
 
@@ -297,12 +299,24 @@ void main() {
     }
   });
 
-  _scene('receive', (tester) async {
-    await _openReceive(tester, 'Account 1');
+  _scene('home_receive_beside', (tester) async {
+    await _openHomeReceive(tester, 'Account 1');
   });
 
-  _scene('receive_encrypted', (tester) async {
-    await _openReceive(tester, 'Encrypted Account');
+  // Too narrow for the details beside the balance: under it, the QR code
+  // still beside the address.
+  _scene('home_receive_under', (tester) async {
+    await _openHomeReceive(tester, 'Account 1', window: const Size(1040, 760));
+  });
+
+  _scene('home_receive_encrypted', (tester) async {
+    await _openHomeReceive(tester, 'Encrypted Account');
+  });
+
+  _scene('checkphrase_info', (tester) async {
+    await _openHomeReceive(tester, 'Account 1');
+    await tester.tap(find.byType(CheckphraseInfoButton));
+    await tester.pumpAndSettle();
   });
 
   _scene('send_form_empty', (tester) async {
@@ -1338,6 +1352,8 @@ Future<void> _openAccounts(
       for (var i = 0; i < moreWallets; i++) 3 + i,
     ].join(',');
   }
+  // Before the window opens: Home shows the active account's checkphrase.
+  useFakeCheckphrases((address) async => 'Harbor-Velvet-Signal-Mirror-Canyon');
   await _open(
     tester,
     device,
@@ -1353,7 +1369,6 @@ Future<void> _openAccounts(
       ...overrides,
     ],
   );
-  useFakeCheckphrases((address) async => 'Harbor-Velvet-Signal-Mirror-Canyon');
   await tester.pumpAndSettle();
 }
 
@@ -1582,7 +1597,9 @@ Future<void> _fillSend(WidgetTester tester, {String address = _depositAddress, S
 }
 
 /// Opens the wallet, selects the account named [name] and opens its Receive.
-Future<void> _openReceive(WidgetTester tester, String name) async {
+/// Home on the account called [name], its receive details beside or under
+/// the balance as the [window] has room.
+Future<void> _openHomeReceive(WidgetTester tester, String name, {Size window = _windowSize}) async {
   useFakeCheckphrases(
     (address) async =>
         address == _depositAddress ? 'Lantern-Copper-Meadow-Quartz-Harbor' : 'Harbor-Velvet-Signal-Mirror-Canyon',
@@ -1600,7 +1617,7 @@ Future<void> _openReceive(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.tap(find.descendant(of: find.byType(Sidebar), matching: find.text(name)));
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(ToolbarAction, 'Receive'));
+  tester.view.physicalSize = window * _pixelRatio;
   await tester.pumpAndSettle();
 }
 
@@ -1716,7 +1733,11 @@ Future<ProviderContainer> _openActivity(WidgetTester tester, {FakeWalletDevice? 
 }
 
 Future<void> _openActivityRow(WidgetTester tester, String id) async {
-  await tester.tap(find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id));
+  final row = find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id);
+  // The main column scrolls: in a short window the row may sit below its fold.
+  await tester.dragUntilVisible(row, find.byKey(AccountPane.columnKey), const Offset(0, -100));
+  await tester.pumpAndSettle();
+  await tester.tap(row);
   await tester.pumpAndSettle();
 }
 
