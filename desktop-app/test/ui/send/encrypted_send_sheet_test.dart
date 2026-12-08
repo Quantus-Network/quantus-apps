@@ -18,6 +18,7 @@ import 'package:quantus_desktop_wallet/ui/send/send_summary.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
@@ -471,7 +472,7 @@ void main() {
       final from = find.descendant(of: find.byType(SendSummary), matching: find.byType(AccountLabel));
       expect(from, findsOneWidget);
       expect(find.descendant(of: from, matching: find.text('Encrypted Account')), findsOneWidget);
-      expect(find.descendant(of: from, matching: find.byType(EncryptedLockBadge)), findsOneWidget);
+      expect(find.descendant(of: from, matching: find.byType(EncryptedRingBadge)), findsOneWidget);
       expect(find.descendant(of: from, matching: find.byType(AccountBadge)), findsNothing);
     });
 

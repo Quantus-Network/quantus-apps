@@ -34,7 +34,7 @@ class SidebarVisibilityNotifier extends Notifier<bool> {
 final sidebarWidthProvider = NotifierProvider<SidebarWidthNotifier, double>(SidebarWidthNotifier.new);
 
 class SidebarWidthNotifier extends SavedWidthNotifier {
-  static const double initial = 240;
+  static const double initial = 300;
   static const double minimum = 200;
   static const double maximum = 360;
 

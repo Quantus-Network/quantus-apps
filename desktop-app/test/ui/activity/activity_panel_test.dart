@@ -5,17 +5,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
+import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_panel.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_skeleton.dart';
 import 'package:quantus_desktop_wallet/ui/activity/in_progress_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
+import 'package:quantus_desktop_wallet/ui/receive/receive_sheet.dart';
+import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
+import 'package:quantus_desktop_wallet/utils/ascii_field.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
-import 'package:wallet_core/services/global_history_polling_service.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_account_transactions_provider.dart';
@@ -25,6 +30,7 @@ import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_proposals_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/services/global_history_polling_service.dart';
 
 import '../../fakes.dart';
 
@@ -49,6 +55,19 @@ TransferEvent _sent(String id, Duration ago, {DateTime? now}) =>
 TransferEvent _received(String id, Duration ago, {DateTime? now}) =>
     _transfer(id, from: 'qzBob', to: 'qzMain', ago: ago, now: now);
 
+ReversibleTransferEvent _scheduled(String id, Duration fromNow) => ReversibleTransferEvent(
+  id: id,
+  from: 'qzMain',
+  to: 'qzBob',
+  amount: oneToken,
+  timestamp: _now,
+  txId: '0x$id',
+  status: ReversibleTransferStatus.SCHEDULED,
+  scheduledAt: _now.add(fromNow),
+  blockNumber: 1,
+  blockHash: '0xblock',
+);
+
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
 
@@ -63,6 +82,7 @@ Future<void> _open(
   List<Override> extra = const [],
   bool settle = true,
   bool realPolling = false,
+  bool phraseSeen = true,
 }) => pumpShell(
   tester,
   polling: polling,
@@ -71,8 +91,10 @@ Future<void> _open(
   overrides: [
     ...shellOverrides(
       accounts: const [mainAccount, savingsAccount, encryptedAccount],
-      // The phrase has been seen: no backup reminder sits over the lists.
-      settings: FakeSettingsService(activeAccount: active, multisigs: multisigs)..viewedPhrases.add(0),
+      // Unless asked otherwise, the phrase has been seen: no backup reminder
+      // sits over the lists.
+      settings: FakeSettingsService(activeAccount: active, multisigs: multisigs)
+        ..viewedPhrases.addAll([if (phraseSeen) 0]),
       balances: oneTokenEach,
       encryptedBalances: {0: oneToken},
       chain: chain,
@@ -235,11 +257,170 @@ void main() {
     expect(find.descendant(of: find.byType(InProgressPanel), matching: find.byType(Scrollable)), findsOne);
   });
 
-  testOnMac('with no activity at all it says there are no transactions yet', (tester) async {
+  testOnMac('rows stand 14 in from their panel\'s edges, their form chosen from the width between', (tester) async {
+    await _open(
+      tester,
+      chain: FakeSendChain()
+        ..scheduledTransfers = [_scheduled('scheduled', const Duration(hours: 23))]
+        ..historyPages = [
+          [_sent('settled', const Duration(hours: 2))],
+        ],
+    );
+
+    for (final (panel, id) in [(InProgressPanel, 'scheduled'), (ActivityPanel, 'settled')]) {
+      final box = tester.getRect(find.byType(panel));
+      final row = find.descendant(
+        of: find.byType(panel),
+        matching: find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id),
+      );
+      expect(tester.getRect(row).left - box.left, 14, reason: '$panel');
+      expect(box.right - tester.getRect(row).right, 14, reason: '$panel');
+      expect(tester.widget<ActivityRowView>(row).form, ActivityRowForm.of(box.width - 28), reason: '$panel');
+    }
+  });
+
+  testOnMac('In progress and Activity fade the edges of their lists', (tester) async {
+    await _open(
+      tester,
+      chain: FakeSendChain()
+        ..scheduledTransfers = [_scheduled('scheduled', const Duration(hours: 23))]
+        ..historyPages = [
+          [_sent('settled', const Duration(hours: 2))],
+        ],
+    );
+
+    for (final panel in [InProgressPanel, ActivityPanel]) {
+      final list = find.descendant(of: find.byType(panel), matching: find.byType(Scrollable));
+      expect(
+        find.ancestor(of: list, matching: find.byType(ScrollEdgeFade)),
+        findsOne,
+        reason: '$panel',
+      );
+    }
+  });
+
+  // The bug: with the backup reminder over the lists in the smallest window,
+  // the second row of In progress was cut at the panel's edge, as if broken.
+  testOnMac('in the smallest window under the backup reminder, a cut In progress fades into more to scroll to', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      phraseSeen: false,
+      chain: FakeSendChain()
+        ..scheduledTransfers = [_scheduled('scheduled', const Duration(hours: 23))]
+        ..historyPages = [
+          [_received('settled', const Duration(hours: 2))],
+        ],
+    );
+    _container(tester)
+        .read(pendingTransactionsProvider.notifier)
+        .add(
+          PendingTransactionEvent(
+            tempId: 'sending',
+            from: 'qzMain',
+            to: 'qzBob',
+            amount: oneToken,
+            timestamp: _now,
+            fee: null,
+          ),
+        );
+    tester.view.physicalSize = const Size(960, 640);
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupReminder), findsOne);
+
+    final inProgress = find.byType(InProgressPanel);
+    final fade = find.descendant(of: inProgress, matching: find.byType(EdgeFade));
+    final pending = find.descendant(of: inProgress, matching: find.byKey(const ValueKey('scheduled')));
+    expect(tester.getRect(pending).bottom, greaterThan(tester.getRect(inProgress).bottom));
+    expect(tester.widget<EdgeFade>(fade).bottom, isTrue);
+
+    await tester.drag(inProgress, const Offset(0, -300));
+    await tester.pumpAndSettle();
+
+    expect(tester.getRect(pending).bottom, lessThanOrEqualTo(tester.getRect(inProgress).bottom));
+    expect(tester.widget<EdgeFade>(fade).bottom, isFalse);
+    expect(tester.widget<EdgeFade>(fade).top, isTrue);
+  });
+
+  testOnMac('with no activity at all it says there are no transactions yet, how to get some, and offers Receive', (
+    tester,
+  ) async {
     await _open(tester, chain: FakeSendChain());
 
-    expect(find.descendant(of: find.byType(ActivityPanel), matching: find.text(_l10n.activityEmpty)), findsOne);
+    Finder inPanel(Finder finder) => find.descendant(of: find.byType(ActivityPanel), matching: finder);
+    expect(inPanel(find.text(_l10n.activityEmpty)), findsOne);
+    expect(inPanel(find.text(_l10n.desktopActivityEmptyReceive)), findsOne);
+    expect(inPanel(find.byKey(ActivityPanel.emptyReceiveKey)), findsOne);
+    // As the Figma draws it: 42 tall, as wide as its icon and word.
+    expect(tester.getSize(find.byKey(ActivityPanel.emptyReceiveKey)).height, 42);
+    final word = find.descendant(of: find.byKey(ActivityPanel.emptyReceiveKey), matching: find.text(_l10n.homeReceive));
+    expect(
+      tester.getSize(find.byKey(ActivityPanel.emptyReceiveKey)).width,
+      20 + 15 + 8 + tester.getSize(word).width + 20,
+    );
+    expect(
+      find.descendant(of: find.byKey(ActivityPanel.emptyReceiveKey), matching: find.text(_l10n.homeReceive)),
+      findsOne,
+    );
     expect(find.byType(ActivityRowView), findsNothing);
+  });
+
+  testOnMac("the empty Activity's Receive opens the Receive sheet for the open account", (tester) async {
+    await _open(tester, chain: FakeSendChain());
+
+    await tester.tap(find.byKey(ActivityPanel.emptyReceiveKey));
+    await tester.pumpAndSettle();
+
+    expect(_container(tester).read(shellSheetProvider), ShellSheet.receive);
+    expect(find.byType(ReceiveSheet), findsOne);
+  });
+
+  testOnMac('where the account offers no Receive, the empty Activity has no button, only its two lines', (
+    tester,
+  ) async {
+    await _open(tester, chain: FakeSendChain(), extra: [activeAccountActionsProvider.overrideWithValue(const [])]);
+
+    expect(find.text(_l10n.activityEmpty), findsOne);
+    expect(find.text(_l10n.desktopActivityEmptyReceive), findsOne);
+    expect(find.byKey(ActivityPanel.emptyReceiveKey), findsNothing);
+  });
+
+  testOnMac("behind the empty Activity stands the website's Chladni figure in orange, still and unread", (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _open(tester, chain: FakeSendChain());
+
+    final field = find.byKey(ActivityPanel.emptyFieldKey);
+    final text = find.descendant(of: field, matching: find.byType(Text));
+    expect(find.descendant(of: find.byType(ActivityPanel), matching: field), findsOne);
+
+    final drawn = tester.widget<Text>(text).data!;
+    final lines = drawn.split('\n');
+    expect(drawn, renderChladniDensity(m: 7, n: 4, cols: lines.first.length, rows: lines.length));
+    expect(drawn.trim(), isNotEmpty);
+    final context = tester.element(field);
+    expect(tester.widget<Text>(text).style?.color, context.colorsV3.accentFlare);
+
+    await tester.pump(const Duration(seconds: 5));
+    expect(tester.widget<Text>(text).data, drawn);
+    // The window around it may move; the figure runs no ticker of its own.
+    final tickers = <State>[];
+    void visit(Element element) {
+      if (element is StatefulElement && element.state is TickerProvider) tickers.add(element.state);
+      element.visitChildren(visit);
+    }
+
+    visit(tester.element(field));
+    expect(tickers, isEmpty);
+
+    expect(
+      find.ancestor(of: field, matching: find.byWidgetPredicate((w) => w is ExcludeSemantics && w.excluding)),
+      findsWidgets,
+    );
+    expect(find.bySemanticsLabel(RegExp(r'[#\$&]{3}')), findsNothing);
+    semantics.dispose();
   });
 
   group('loading', () {
@@ -705,6 +886,8 @@ void main() {
 
       Finder inPanel(String text) => find.descendant(of: find.byType(ActivityPanel), matching: find.text(text));
       expect(inPanel(_l10n.activityEmpty), findsOne);
+      expect(inPanel(_l10n.desktopActivityEmptyReceive), findsOne);
+      expect(find.byKey(ActivityPanel.emptyReceiveKey), findsOne);
       expect(inPanel(_l10n.desktopActivityRefreshFailed), findsOne);
       expect(inPanel(_l10n.desktopActivityLoadFailed), findsNothing);
       expect(

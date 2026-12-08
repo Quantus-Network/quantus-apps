@@ -9,6 +9,7 @@ import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/receive/receive_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 import '../../fakes.dart';
@@ -118,7 +119,7 @@ void main() {
     _recordClipboard(tester);
     await _openReceive(tester, const RegularAccount(encryptedAccount), depositAddress: () async => 'qzDeposit7');
 
-    expect(_inSheet(find.byType(EncryptedLockBadge)), findsOneWidget);
+    expect(_inSheet(find.byType(EncryptedRingBadge)), findsOneWidget);
     expect(_inSheet(find.text('Encrypted Account')), findsOneWidget);
     expect(_inSheet(find.text('DEPOSIT ADDRESS')), findsOneWidget);
     expect(_inSheet(find.text('qzDeposit7')), findsOneWidget);

@@ -40,8 +40,19 @@ void main() {
   const desktop = AppTextThemeV3.desktop();
   const standard = AppTextThemeV3.standard();
 
-  test('desktop body text is 13pt', () {
-    expect(desktop.body.fontSize, 13);
+  test('desktop body text is 14pt', () {
+    expect(desktop.body.fontSize, 14);
+  });
+
+  test('desktop styles take the sizes of the desktop Figma', () {
+    expect(desktop.body.fontSize, 14);
+    expect(desktop.bodyEmphasis.fontSize, 14);
+    expect(desktop.caption.fontSize, 12);
+    expect(desktop.bodyLarge.fontSize, 16);
+    expect(desktop.headingRow.fontSize, 14.5);
+    expect(desktop.labelChip.fontSize, 10);
+    expect(desktop.displayBalance.fontSize, 44);
+    expect(desktop.displayBalance.fontWeight, FontWeight.w300);
   });
 
   test('no desktop style is smaller than 10pt', () {
@@ -51,11 +62,15 @@ void main() {
   });
 
   test('every desktop style keeps the family, weight and number features of its standard counterpart', () {
+    // The desktop Figma draws the balance in Geist Light.
+    const lighterOnDesktop = {'displayBalance'};
     final standardStyles = _stylesOf(standard);
     for (final entry in _stylesOf(desktop).entries) {
       final reference = standardStyles[entry.key]!;
       expect(entry.value.fontFamily, reference.fontFamily, reason: entry.key);
-      expect(entry.value.fontWeight, reference.fontWeight, reason: entry.key);
+      if (!lighterOnDesktop.contains(entry.key)) {
+        expect(entry.value.fontWeight, reference.fontWeight, reason: entry.key);
+      }
       expect(entry.value.fontFeatures, reference.fontFeatures, reason: entry.key);
     }
   });
@@ -66,7 +81,7 @@ void main() {
     final theme = AppTheme.darkTheme(context, text: desktop);
 
     expect(theme.extension<AppTextThemeV3>(), same(desktop));
-    expect(theme.inputDecorationTheme.hintStyle?.fontSize, 13);
+    expect(theme.inputDecorationTheme.hintStyle?.fontSize, 14);
   });
 
   testWidgets('darkTheme installs the standard text theme when given none', (tester) async {

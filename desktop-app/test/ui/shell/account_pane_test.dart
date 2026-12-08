@@ -20,6 +20,7 @@ import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
@@ -89,6 +90,20 @@ void main() {
     final pane = tester.getRect(find.byType(AccountPane));
     expect(card.left, pane.left);
     expect(card.right, pane.right);
+  });
+
+  testOnMac('the balance as the Figma draws it: BALANCE in 10 spaced 2, the amount in Geist Light 44', (tester) async {
+    await _pumpWithActive(tester, const RegularAccount(mainAccount));
+
+    final label = tester.widget<Text>(_inBalanceCard(find.text('BALANCE'))).style!;
+    expect(label.fontSize, 10);
+    expect(label.letterSpacing, 2);
+    final container = ProviderScope.containerOf(tester.element(find.byType(AccountPane)));
+    final amount = _inBalanceCard(find.text(container.read(numberFormattingServiceProvider).formatBalance(oneToken)));
+    expect(tester.widget<Text>(amount).style!.fontSize, 44);
+    expect(tester.widget<Text>(amount).style!.fontWeight, FontWeight.w300);
+    final dollars = _inBalanceCard(find.textContaining('≈ '));
+    expect(tester.widget<Text>(dollars).style!.color, tester.element(dollars).colorsV3.textMuted2);
   });
 
   group('the balance in dollars', () {
@@ -203,12 +218,12 @@ void main() {
     expect(_inBalanceCard(find.text(AppConstants.tokenSymbol)), findsNothing);
   });
 
-  testOnMac('the balance is a panel right under the top bar', (tester) async {
+  testOnMac('the balance is a panel 18pt under the top bar\'s hairline', (tester) async {
     await _pumpWithActive(tester, const RegularAccount(mainAccount));
 
     final bar = tester.getRect(find.byType(ShellTopBar));
     final balance = tester.getRect(find.byType(BalanceCard));
-    expect(balance.top, bar.bottom);
+    expect(balance.top, bar.bottom + 1 + 18);
     expect(find.descendant(of: find.byType(BalanceCard), matching: find.byType(Panel)), findsOneWidget);
   });
 
@@ -313,7 +328,7 @@ void main() {
     await _pumpWithActive(tester, const RegularAccount(mainAccount));
 
     expect(_inPane(find.byType(PrivateActivityNotice)), findsNothing);
-    expect(_inPane(find.byType(EncryptedLockBadge)), findsNothing);
+    expect(_inPane(find.byType(EncryptedRingBadge)), findsNothing);
   });
 
   testOnMac('with no active account the pane says so and has no toolbar', (tester) async {
@@ -388,7 +403,11 @@ void main() {
       ];
 
     Future<void> openSent(WidgetTester tester) async {
-      await tester.tap(find.byWidgetPredicate((w) => w is ActivityRowView && w.id == 'sent'));
+      final sent = find.byWidgetPredicate((w) => w is ActivityRowView && w.id == 'sent');
+      // The smallest window's list may hold it below what it shows.
+      await tester.ensureVisible(sent);
+      await tester.pumpAndSettle();
+      await tester.tap(sent);
       await tester.pumpAndSettle();
     }
 
@@ -403,9 +422,10 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'nothing overflows');
       expect(widthOf(tester, Sidebar), SidebarWidthNotifier.minimum);
-      // 960, less the window's gaps and the two handles (8 each), the
-      // sidebar's 200 and the lists' least.
-      expect(widthOf(tester, ActivityInspector), 960 - 4 * 8 - 200 - listsLeast);
+      // 960, less the sidebar's 200 and its edge, the 20 at either side of
+      // the panels, the 14 between the lists and the panel at the right, and
+      // the lists' least.
+      expect(widthOf(tester, ActivityInspector), 960 - 200 - sidebarEdge - 2 * 20 - 14 - listsLeast);
       expect(widthOf(tester, ActivityPanel), listsLeast);
     });
 
@@ -433,8 +453,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final left = tester.getRect(find.byType(Sidebar)).right + 8;
-      expect(tester.getRect(find.byType(ShellSheetView)).center.dx, moreOrLessEquals((left + 960 - 8) / 2));
+      final left = tester.getRect(find.byType(Sidebar)).right + sidebarEdge + 20;
+      expect(tester.getRect(find.byType(ShellSheetView)).center.dx, moreOrLessEquals((left + 960 - 20) / 2));
     });
 
     testOnMac('with room, both keep the widths they were made', (tester) async {

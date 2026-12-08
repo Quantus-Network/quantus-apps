@@ -69,7 +69,8 @@ void main() {
     expect(footer.left, 0);
     expect(footer.right, 1200);
     expect(footer.bottom, 800);
-    expect(tester.getRect(find.byType(Sidebar)).bottom, footer.top);
+    // The hairline over the footer between them.
+    expect(tester.getRect(find.byType(Sidebar)).bottom, footer.top - 1);
 
     final network = _text('Mainnet');
     final synced = _text('Synced just now');

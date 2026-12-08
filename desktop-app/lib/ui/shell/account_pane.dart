@@ -190,47 +190,52 @@ class _AccountPaneState extends ConsumerState<AccountPane> {
       onKeyEvent: _onListsKey,
       child: Listener(
         onPointerDown: (_) => _lists.requestFocus(),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // What sits over Activity takes half the column at most, or a
-            // third each when both do.
-            final shares = (showsInProgress ? 1 : 0) + (multisig == null ? 0 : 1);
-            final limit = shares == 0 ? 0.0 : constraints.maxHeight / (shares == 1 ? 2 : 3);
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BalanceCard(account: account),
+            if (backupWallet != null) ...[const SizedBox(height: Panel.gap), BackupReminder(walletIndex: backupWallet)],
+            const SizedBox(height: Panel.gap),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // What sits over Activity takes half the room under the
+                  // balance at most, or a third each when both do, so
+                  // Activity keeps the rest even in the smallest window.
+                  final shares = (showsInProgress ? 1 : 0) + (multisig == null ? 0 : 1);
+                  final limit = shares == 0 ? 0.0 : constraints.maxHeight / (shares == 1 ? 2 : 3);
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                BalanceCard(account: account),
-                if (backupWallet != null) ...[
-                  const SizedBox(height: Panel.gap),
-                  BackupReminder(walletIndex: backupWallet),
-                ],
-                if (showsInProgress) ...[
-                  const SizedBox(height: Panel.gap),
-                  InProgressPanel(
-                    transactions: inProgress,
-                    swaps: swaps,
-                    maxHeight: limit,
-                    isFocused: holds(InProgressPanel),
-                    rowsHaveKeys: listsHaveKeys,
-                  ),
-                ],
-                if (multisig != null) ...[
-                  const SizedBox(height: Panel.gap),
-                  OpenProposalsPanel(
-                    multisig: multisig,
-                    maxHeight: limit,
-                    isFocused: holds(OpenProposalsPanel),
-                    rowsHaveKeys: listsHaveKeys,
-                  ),
-                ],
-                const SizedBox(height: Panel.gap),
-                Expanded(
-                  child: ActivityPanel(isFocused: holds(ActivityPanel), rowsHaveKeys: listsHaveKeys),
-                ),
-              ],
-            );
-          },
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (showsInProgress) ...[
+                        InProgressPanel(
+                          transactions: inProgress,
+                          swaps: swaps,
+                          maxHeight: limit,
+                          isFocused: holds(InProgressPanel),
+                          rowsHaveKeys: listsHaveKeys,
+                        ),
+                        const SizedBox(height: Panel.gap),
+                      ],
+                      if (multisig != null) ...[
+                        OpenProposalsPanel(
+                          multisig: multisig,
+                          maxHeight: limit,
+                          isFocused: holds(OpenProposalsPanel),
+                          rowsHaveKeys: listsHaveKeys,
+                        ),
+                        const SizedBox(height: Panel.gap),
+                      ],
+                      Expanded(
+                        child: ActivityPanel(isFocused: holds(ActivityPanel), rowsHaveKeys: listsHaveKeys),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -4,11 +4,13 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
+import 'package:quantus_desktop_wallet/ui/activity/activity_empty.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_entry.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_skeleton.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/live_data_scope.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -37,6 +39,10 @@ class ActivityPanel extends ConsumerStatefulWidget {
 
   static const refreshKey = Key('activity-refresh');
   static const loadingMoreKey = Key('activity-loading-more');
+
+  /// The empty Activity's Receive, and the figure behind it.
+  static const emptyReceiveKey = Key('activity-empty-receive');
+  static const emptyFieldKey = Key('activity-empty-field');
 
   static const revealAfter = Duration(milliseconds: 400);
   static const shownAtLeast = Duration(milliseconds: 500);
@@ -139,16 +145,11 @@ class _ActivityPanelState extends ConsumerState<ActivityPanel> {
             // Where the list holds it, over the rows.
             if (value.reloadFailure != null)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: _RefreshFailed(l10n: l10n),
               ),
-            Expanded(
-              child: Center(
-                child: Text(
-                  l10n.activityEmpty,
-                  style: context.themeTextV3.body.copyWith(color: context.colorsV3.textMuted),
-                ),
-              ),
+            const Expanded(
+              child: ActivityEmpty(receiveKey: ActivityPanel.emptyReceiveKey, fieldKey: ActivityPanel.emptyFieldKey),
             ),
           ],
         ),
@@ -212,29 +213,27 @@ class _List extends StatelessWidget {
     final days = activityDaysOf(view.settled, l10n, l10n.localeName);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final form = ActivityRowForm.of(constraints.maxWidth - 16);
-        return ListView(
-          controller: scroll,
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          children: [
-            if (view.reloadFailure != null) _RefreshFailed(l10n: l10n),
-            for (final (index, day) in days.indexed) ...[
-              Padding(
-                padding: EdgeInsets.fromLTRB(8, index == 0 ? 14 : 20, 8, 6),
-                child: CapsText(
-                  day.label,
-                  style: context.themeTextV3.caption.copyWith(
-                    color: colors.textMuted2,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0.8,
+        final form = ActivityRowForm.of(constraints.maxWidth - 28);
+        return ScrollEdgeFade(
+          child: ListView(
+            controller: scroll,
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            children: [
+              if (view.reloadFailure != null) _RefreshFailed(l10n: l10n),
+              for (final (index, day) in days.indexed) ...[
+                Padding(
+                  padding: EdgeInsets.fromLTRB(8, index == 0 ? 14 : 20, 8, 6),
+                  child: CapsText(
+                    day.label,
+                    style: context.themeTextV3.labelChip.copyWith(color: colors.textMuted2, letterSpacing: 2),
                   ),
                 ),
-              ),
-              for (final tx in day.transactions)
-                ActivityEntry(key: ValueKey(tx.id), tx: tx, form: form, hasFocus: rowsHaveKeys),
+                for (final tx in day.transactions)
+                  ActivityEntry(key: ValueKey(tx.id), tx: tx, form: form, hasFocus: rowsHaveKeys),
+              ],
+              if (view.isLoadingMore) const ActivitySkeleton(key: ActivityPanel.loadingMoreKey, rows: 2),
             ],
-            if (view.isLoadingMore) const ActivitySkeleton(key: ActivityPanel.loadingMoreKey, rows: 2),
-          ],
+          ),
         );
       },
     );

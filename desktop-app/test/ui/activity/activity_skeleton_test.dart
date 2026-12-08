@@ -38,7 +38,7 @@ Future<void> _pumpBoth(WidgetTester tester, double width) async {
                 children: [
                   const SizedBox(height: 600, child: ActivitySkeleton()),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: ActivityRowView(
                       id: 'tx',
                       row: ActivityRow(
@@ -53,7 +53,7 @@ Future<void> _pumpBoth(WidgetTester tester, double width) async {
                         movedNothing: false,
                       ),
                       amountText: '1 QTC',
-                      form: ActivityRowForm.of(width - 16),
+                      form: ActivityRowForm.of(width - 28),
                       l10n: _l10n,
                       isSelected: false,
                       hasFocus: true,

@@ -70,7 +70,7 @@ void main() {
   testWidgets('the Encrypted account has its lock, never initials', (tester) async {
     await _pump(tester, const AccountLabel(account: encryptedAccount));
 
-    expect(find.byType(EncryptedLockBadge), findsOneWidget);
+    expect(find.byType(EncryptedRingBadge), findsOneWidget);
     expect(find.byType(AccountBadge), findsNothing);
     expect(find.text('Encrypted Account'), findsOneWidget);
   });

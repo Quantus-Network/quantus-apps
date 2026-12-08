@@ -2966,6 +2966,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopActivityLoadFailed => 'Tidak dapat memuat aktivitas';
 
   @override
+  String get desktopActivityEmptyReceive => 'Terima QTC ke akun ini dan transaksinya akan muncul di sini.';
+
+  @override
   String get desktopActivityRefreshFailed => 'Tidak dapat memperbarui aktivitas';
 
   @override

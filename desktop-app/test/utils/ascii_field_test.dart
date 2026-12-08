@@ -93,4 +93,30 @@ void main() {
       expect(waveModeAt(0.999, 0.999), (2, 1));
     });
   });
+
+  group('renderChladniDensity', () {
+    test('draws rows of cols characters, all from the dense ramp', () {
+      final lines = renderChladniDensity(m: 7, n: 4, cols: 40, rows: 12).split('\n');
+
+      expect(lines, hasLength(12));
+      for (final line in lines) {
+        expect(line.length, 40);
+        expect(line.split('').every(chladniDensityRamp.contains), isTrue, reason: line);
+      }
+    });
+
+    test('is densest where the plate moves most and blank on its still lines', () {
+      // One cell, at the plate's centre: wave mode 1,1 moves most there, 2,2
+      // not at all.
+      expect(renderChladniDensity(m: 1, n: 1, cols: 1, rows: 1), chladniDensityRamp[chladniDensityRamp.length - 1]);
+      expect(renderChladniDensity(m: 2, n: 2, cols: 1, rows: 1), ' ');
+    });
+
+    test('fills most of the field, unlike the line drawing', () {
+      final field = renderChladniDensity(m: 7, n: 4, cols: 140, rows: 48).replaceAll('\n', '');
+      final drawn = field.split('').where((c) => c != ' ').length;
+
+      expect(drawn / field.length, greaterThan(0.8));
+    });
+  });
 }

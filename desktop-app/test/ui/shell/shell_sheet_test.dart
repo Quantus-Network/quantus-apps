@@ -8,6 +8,7 @@ import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
+import 'package:quantus_desktop_wallet/ui/shell/panel_widths.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -35,8 +36,10 @@ double _paneTop(WidgetTester tester) => tester.getRect(find.byKey(DesktopShell.t
 /// hidden: what a sheet is centred on.
 double _panelsCentre(WidgetTester tester) {
   final sidebar = find.byType(Sidebar);
-  final left = sidebar.evaluate().isEmpty ? Panel.gap : tester.getRect(sidebar).right + Panel.gap;
-  return (left + 1200 - Panel.gap) / 2;
+  final left = sidebar.evaluate().isEmpty
+      ? Panel.paneInsets.left
+      : tester.getRect(sidebar).right + sidebarEdge + Panel.paneInsets.left;
+  return (left + 1200 - Panel.paneInsets.right) / 2;
 }
 
 Rect _sheet(WidgetTester tester) => tester.getRect(find.byType(ShellSheetView));

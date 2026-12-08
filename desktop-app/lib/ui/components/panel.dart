@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
-/// A part of the window: a rounded, bordered box on the window's darker
-/// ground, under a header line when it has a [title]. Panels stand [gap]
-/// apart, and [gap] in from the window's edges.
+/// A part of the window: a rounded box drawn by its border alone on the
+/// window's ground, under a header line when it has a [title]. Panels stand
+/// [gap] apart, and [paneInsets] in from the sidebar and the window's edges.
 ///
 /// While what it shows is being fetched again ([isBusy]) a light runs along
 /// the hairline under its header. The panel the keys are in ([isFocused])
@@ -19,14 +19,18 @@ class Panel extends StatelessWidget {
     this.isFocused = false,
   });
 
-  /// The space between panels, and between a panel and the window's edge.
-  static const double gap = 8;
+  /// The space between panels.
+  static const double gap = 14;
+
+  /// The space between the panels and what is around them: the sidebar's
+  /// edge, the window's sides, the top bar and the footer.
+  static const paneInsets = EdgeInsets.fromLTRB(20, 18, 20, 18);
 
   /// The height of a panel's header line, above its hairline.
-  static const double headerHeight = 40;
+  static const double headerHeight = 48;
 
   /// The space between the header's ends and what it holds.
-  static const double headerPadding = 16;
+  static const double headerPadding = 22;
 
   /// The light that runs under the header while the panel is busy.
   static const busyLineKey = Key('panel-busy-line');
@@ -53,7 +57,6 @@ class Panel extends StatelessWidget {
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.bgSurface,
         borderRadius: context.radiusV3.smBorder,
         border: Border.all(color: isFocused ? colors.textContent.useOpacity(0.28) : colors.borderHairline),
       ),
@@ -75,7 +78,7 @@ class Panel extends StatelessWidget {
                           header: true,
                           child: Text(
                             title,
-                            style: context.themeTextV3.bodyEmphasis.copyWith(color: colors.textContent),
+                            style: context.themeTextV3.headingRow.copyWith(color: colors.textContent),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

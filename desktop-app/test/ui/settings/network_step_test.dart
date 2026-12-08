@@ -23,6 +23,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 
 import '../../fakes.dart';
 import '../../services/fake_network_settings.dart';
+import '../../../tool/support.dart';
 
 const _local = CustomNetwork(rpcUrl: 'http://127.0.0.1:9944', indexerUrl: 'http://127.0.0.1:4350/v1/graphql');
 
@@ -664,6 +665,10 @@ void main() {
   });
 
   group('the smallest window, 960 by 640', () {
+    // Whether it fits is measured in the fonts the app ships with: the test
+    // font draws every letter a full square, far wider than Geist.
+    setUpAll(loadRealFonts);
+
     Future<void> shrink(WidgetTester tester) async {
       tester.view.physicalSize = const Size(960, 640);
       await tester.pumpAndSettle();

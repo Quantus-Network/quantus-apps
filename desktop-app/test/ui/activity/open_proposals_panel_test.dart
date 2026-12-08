@@ -11,6 +11,7 @@ import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/activity/open_proposals_panel.dart';
 import 'package:quantus_desktop_wallet/ui/activity/proposal_actions.dart';
 import 'package:quantus_desktop_wallet/ui/activity/proposal_detail.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
@@ -73,6 +74,13 @@ List<BigInt> _openAmounts(WidgetTester tester) => [
 ];
 
 void main() {
+  testOnMac('Open proposals fades the edges of its list', (tester) async {
+    await _openTeam(tester, FakeSendChain()..openProposals = [_proposal(id: 1, tokens: 100, changed: Duration.zero)]);
+
+    final list = find.descendant(of: find.byType(OpenProposalsPanel), matching: find.byType(Scrollable));
+    expect(find.ancestor(of: list, matching: find.byType(ScrollEdgeFade)), findsOne);
+  });
+
   testOnMac('a multisig\'s open proposals are a panel above Activity: being proposed first, then the latest changed', (
     tester,
   ) async {

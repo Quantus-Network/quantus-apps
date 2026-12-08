@@ -4247,6 +4247,10 @@
     "@desktopActivityLoadFailed": {
       "description": "Desktop: shown in the Activity panel when the account's history could not be loaded, above the error"
     },
+    "desktopActivityEmptyReceive": "Receive QTC to this account and it will show up here.",
+    "@desktopActivityEmptyReceive": {
+      "description": "Desktop: the sentence under \"No transactions yet\" in an empty Activity panel, above a Receive button"
+    },
     "desktopActivityRefreshFailed": "Couldn't refresh the activity",
     "@desktopActivityRefreshFailed": {
       "description": "Desktop: a note at the top of the Activity panel when a refresh failed; the rows already shown stay under it, with Try Again beside it"

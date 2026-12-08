@@ -852,6 +852,7 @@
   "desktopFooterVersion": "Quantus Wallet {version}",
   "desktopActivityInProgress": "Sedang berlangsung",
   "desktopActivityLoadFailed": "Tidak dapat memuat aktivitas",
+  "desktopActivityEmptyReceive": "Terima QTC ke akun ini dan transaksinya akan muncul di sini.",
   "desktopActivityRefreshFailed": "Tidak dapat memperbarui aktivitas",
   "desktopMarksAddress": "Alamat",
   "desktopMarksInProgress": "{count} sedang berlangsung",
