@@ -13,7 +13,6 @@ import 'package:quantus_desktop_wallet/services/own_activity_notifications.dart'
 import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
-import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
@@ -202,7 +201,8 @@ class _SendSheetState extends ConsumerState<SendSheet> {
   /// QTC typed, filled in or switched from, and the field shows its worth.
   bool _typedFiat = false;
 
-  /// What the costs were worth when Send was pressed, for the receipt.
+  /// What the amount and costs were worth when Send was pressed, for the
+  /// progress and the receipt.
   FiatWorth? _worthAtSend;
 
   /// The fee the review opened with.
@@ -1368,11 +1368,18 @@ class _SendSheetState extends ConsumerState<SendSheet> {
               Text(AppConstants.tokenSymbol, style: text.dataAddressLarge.copyWith(color: colors.textMuted)),
             ],
           ),
-          const SizedBox(height: 22),
+          if (_worthAtSend case final worth?) ...[
+            const SizedBox(height: 6),
+            Text(worth(amount), style: context.sendBody(color: colors.textMuted2)),
+            const SizedBox(height: 18),
+          ] else
+            const SizedBox(height: 22),
           CapsText(l10n.sendTxSubmittedToLabel, style: context.sendCaps()),
           const SizedBox(height: 10),
-          DesktopAddressCheckphrase(address: _recipient),
-          const SizedBox(height: 26),
+          SendRecipient(address: _recipient, checkphraseLabel: l10n.desktopSendCheckphrase),
+          // Tight enough that the lines and the button under them fit the
+          // smallest window with the worth shown: this page does not scroll.
+          const SizedBox(height: 20),
           for (final (step, name) in encryptedSendSteps(l10n)) _stepLine(l10n, send, steps, step, name),
           // What ended the send early. However long, it leaves the button under
           // it in the sheet.
@@ -1519,6 +1526,17 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     );
   }
 
+  /// What the amount sent was worth when Send was pressed; null without a
+  /// price then.
+  String? _sentWorth() {
+    final worth = _worthAtSend;
+    if (worth == null) return null;
+    final amount = _submittedRows.whereType<SendReviewText>().where((row) => row.kind == SendReviewRowKind.amount);
+    final raw = amount.singleOrNull?.raw;
+    if (raw == null) throw StateError('The submitted send has no amount to say the worth of.');
+    return worth(raw);
+  }
+
   SheetScaffold _receipt(AppLocalizations l10n, Widget header) {
     final colors = context.colorsV3;
     final submitted = _submitted;
@@ -1563,7 +1581,10 @@ class _SendSheetState extends ConsumerState<SendSheet> {
           // to being one: the wait is said in place of what follows a proposal,
           // and so is the wallet having stopped waiting.
           switch (confirmation) {
-            SendConfirmation.confirmed => Text(submitted.subline, style: context.sendBody()),
+            SendConfirmation.confirmed => Text(switch (_sentWorth()) {
+              final worth? => l10n.desktopSendWorthThen(worth, submitted.subline),
+              null => submitted.subline,
+            }, style: context.sendBody()),
             SendConfirmation.pending => Text(l10n.desktopProposeWaiting, style: context.sendBody()),
             SendConfirmation.unconfirmed => Text(
               l10n.multisigProposeTimeoutToast,

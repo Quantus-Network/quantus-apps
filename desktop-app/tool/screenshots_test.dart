@@ -576,20 +576,40 @@ void main() {
     await _tapAndSettle(tester, find.byKey(SendSheet.reviewKey));
   });
 
-  for (final (name, phase, error, hashes) in [
-    ('send_private_progress', EncryptedSendPhase.running, null, const <String>[]),
-    ('send_private_cancelled', EncryptedSendPhase.cancelled, null, const <String>[]),
+  const smallestWindow = Size(960, 640);
+  for (final (name, phase, error, hashes, window) in [
+    ('send_private_progress', EncryptedSendPhase.running, null, const <String>[], null),
+    ('send_private_progress_smallest_window', EncryptedSendPhase.running, null, const <String>[], smallestWindow),
+    ('send_private_cancelled', EncryptedSendPhase.cancelled, null, const <String>[], null),
     (
       'send_private_failed',
       EncryptedSendPhase.failed,
       'The network refused the transaction: Transaction is outdated',
       const <String>[],
+      null,
     ),
-    ('send_private_receipt', EncryptedSendPhase.succeeded, null, const ['0xproof']),
-    ('send_private_receipt_several', EncryptedSendPhase.succeeded, null, const ['0xfirst', '0xsecond', '0xthird']),
+    (
+      'send_private_failed_smallest_window',
+      EncryptedSendPhase.failed,
+      'The network refused the transaction: Transaction is outdated',
+      const <String>[],
+      smallestWindow,
+    ),
+    ('send_private_receipt', EncryptedSendPhase.succeeded, null, const ['0xproof'], null),
+    (
+      'send_private_receipt_several',
+      EncryptedSendPhase.succeeded,
+      null,
+      const ['0xfirst', '0xsecond', '0xthird'],
+      null,
+    ),
   ]) {
     _scene(name, (tester) async {
       final proving = await _openPrivateSend(tester);
+      if (window != null) {
+        tester.view.physicalSize = window * _pixelRatio;
+        await tester.pumpAndSettle();
+      }
       await _fillSend(tester);
       await _tapAndSettle(tester, find.byKey(SendSheet.reviewKey));
       await _tapAndSettle(tester, find.byKey(SendSheet.sendKey));

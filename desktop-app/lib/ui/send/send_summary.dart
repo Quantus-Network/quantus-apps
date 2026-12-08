@@ -71,7 +71,7 @@ class SendSummary extends StatelessWidget {
   /// The figure of [row], with what it is [worth] under it where both are
   /// known.
   static Widget _figureWithWorth(BuildContext context, SendReviewRow row, FiatWorth? worth, {bool isStrong = false}) {
-    final raw = row is SendReviewText ? row.raw : null;
+    final raw = _raw(row);
     final figure = FigureText(_figure(row), isStrong: isStrong);
     if (raw == null || worth == null) return figure;
     return Column(
@@ -84,6 +84,9 @@ class SendSummary extends StatelessWidget {
       ],
     );
   }
+
+  /// The amount of [row] in planck, where it has one to be worth something.
+  static BigInt? _raw(SendReviewRow row) => row is SendReviewText ? row.raw : null;
 
   /// The figure of a line that is one.
   static String _figure(SendReviewRow row) => switch (row) {
@@ -152,16 +155,19 @@ class SendSummary extends StatelessWidget {
         return _costRow(context, feeLabel, row);
       case SendReviewRowKind.deposit:
         if (_isProposalReceipt) return null;
-        return SummaryRow(
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l10n.desktopProposeDeposit, style: context.sendBody()),
-              const SizedBox(width: 10),
-              QuantusBadge(label: l10n.multisigProposeDepositRefundableNote, tone: BadgeTone.sage),
-            ],
+        return _costLine(
+          row,
+          SummaryRow(
+            label: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l10n.desktopProposeDeposit, style: context.sendBody()),
+                const SizedBox(width: 10),
+                QuantusBadge(label: l10n.multisigProposeDepositRefundableNote, tone: BadgeTone.sage),
+              ],
+            ),
+            value: _figureWithWorth(context, row, worth),
           ),
-          value: _figureWithWorth(context, row, worth),
         );
       case SendReviewRowKind.charge:
         if (_isProposalReceipt) return null;
@@ -172,10 +178,18 @@ class SendSummary extends StatelessWidget {
   }
 
   /// A cost's line: its [label], and its figure with what it is worth.
-  Widget _costRow(BuildContext context, String label, SendReviewRow row) => SummaryRow(
-    label: Text(label, style: context.themeTextV3.body.copyWith(color: context.colorsV3.textMuted)),
-    value: _figureWithWorth(context, row, worth),
+  Widget _costRow(BuildContext context, String label, SendReviewRow row) => _costLine(
+    row,
+    SummaryRow(
+      label: Text(label, style: context.themeTextV3.body.copyWith(color: context.colorsV3.textMuted)),
+      value: _figureWithWorth(context, row, worth),
+    ),
   );
+
+  /// A cost's [line], with room above its figure and below its worth where it
+  /// has one, so the worth does not touch the figure of the next cost.
+  Widget _costLine(SendReviewRow row, Widget line) =>
+      worth != null && _raw(row) != null ? Padding(padding: SummaryRow.padding, child: line) : line;
 
   @override
   Widget build(BuildContext context) {

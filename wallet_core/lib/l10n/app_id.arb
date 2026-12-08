@@ -753,6 +753,7 @@
   "desktopSendShare": "{percent}%",
   "desktopSendWorth": "≈ {worth}",
   "desktopSendWorthBelow": "< {smallest}",
+  "desktopSendWorthThen": "{worth} · {line}",
   "desktopSendWithWorth": "{text} ({worth})",
   "desktopSendCheckphrase": "Checkphrase",
   "desktopSendTransactionFee": "Biaya transaksi",

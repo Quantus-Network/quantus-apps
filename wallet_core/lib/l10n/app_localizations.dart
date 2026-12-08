@@ -4826,6 +4826,12 @@ abstract class AppLocalizations {
   /// **'< {smallest}'**
   String desktopSendWorthBelow(String smallest);
 
+  /// Desktop Send receipt: the line under the headline, led by what the amount sent was worth, e.g. ≈ $104.70 · On its way
+  ///
+  /// In en, this message translates to:
+  /// **'{worth} · {line}'**
+  String desktopSendWorthThen(String worth, String line);
+
   /// Desktop Send: an amount problem said while the amount is typed in fiat, with the fiat worth of its QTC figure after it, e.g. Minimum is 0.01 QTC (< $0.01)
   ///
   /// In en, this message translates to:

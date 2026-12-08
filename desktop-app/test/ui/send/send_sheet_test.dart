@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart';
@@ -1270,6 +1271,31 @@ void main() {
       expect(totalWorth.right, total.right);
     });
 
+    for (final (page, open) in <(String, Future<void> Function(WidgetTester))>[
+      ('review', (tester) async {}),
+      ('receipt', (tester) => _tap(tester, SendSheet.sendKey)),
+    ]) {
+      testOnMac(
+        'on the $page, the network fee\'s line with its worth leaves room above its figure and below its worth',
+        (tester) async {
+          await _openSend(tester);
+          await _toReview(tester);
+          await open(tester);
+
+          final fee = tester.getRect(_inSheet(find.text('0.0012 QTC')));
+          final worth = tester.getRect(_inSheet(find.text(r'< $0.01')));
+          final rules = [
+            for (final rule in _inSheet(find.byType(MenuDivider)).evaluate())
+              if (rule.renderObject case final RenderBox box) box.localToGlobal(Offset.zero) & box.size,
+          ];
+          final above = rules.where((rule) => rule.bottom <= fee.top).map((rule) => rule.bottom).reduce(math.max);
+          final below = rules.where((rule) => rule.top >= worth.bottom).map((rule) => rule.top).reduce(math.min);
+          expect(fee.top - above, greaterThanOrEqualTo(SummaryRow.padding.top));
+          expect(below - worth.bottom, greaterThanOrEqualTo(SummaryRow.padding.bottom));
+        },
+      );
+    }
+
     testOnMac('names who is paid by the whole address, then its checkphrase under a label, and rules off From', (
       tester,
     ) async {
@@ -1572,7 +1598,7 @@ void main() {
 
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
       expect(_inSheet(find.text('250 QTC sent')), findsOneWidget);
-      expect(_inSheet(find.text('On its way')), findsOneWidget);
+      expect(_inSheet(find.text(r'≈ $500.00 · On its way')), findsOneWidget);
       _expectAddressThenCheckphrase(tester, 'qzPayee');
       expect(_inSheet(find.text('From')), findsOneWidget);
       expect(_inSheet(find.text('Network fee')), findsOneWidget);
@@ -1604,6 +1630,7 @@ void main() {
       final worth = tester.getRect(_inSheet(find.text(r'≈ $500.00')));
       expect(worth.top, greaterThan(paid.bottom));
       expect(_inSheet(find.text(r'< $0.01')), findsOneWidget);
+      expect(_inSheet(find.text(r'≈ $500.00 · On its way')), findsOneWidget);
       expect(_inSheet(find.textContaining(r'$1,000')), findsNothing);
     });
 
@@ -1618,6 +1645,7 @@ void main() {
 
       expect(_inSheet(find.textContaining('≈')), findsNothing);
       expect(_inSheet(find.textContaining('<')), findsNothing);
+      expect(_inSheet(find.text('On its way')), findsOneWidget);
     });
 
     testOnMac('View in Explorer opens the transaction in the browser', (tester) async {

@@ -11,6 +11,7 @@ import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/keystone/keystone_signing_view.dart';
@@ -586,6 +587,20 @@ void main() {
       }
     });
 
+    testOnMac('each cost\'s worth stands clear of the next cost\'s figure, by the padding of both lines', (
+      tester,
+    ) async {
+      await _openPropose(tester);
+
+      await _toReview(tester);
+
+      for (final (worth, next) in [(r'< $0.01', '0.5 QTC'), (r'≈ $0.21', '0.1 QTC')]) {
+        final worthRect = tester.getRect(_inSheet(find.text(worth)));
+        final nextRect = tester.getRect(_inSheet(find.text(next)));
+        expect(nextRect.top - worthRect.bottom, greaterThanOrEqualTo(SummaryRow.padding.vertical), reason: worth);
+      }
+    });
+
     testOnMac('shows the way back, the amount and who is paid in full', (tester) async {
       await _openPropose(tester);
 
@@ -957,7 +972,10 @@ void main() {
 
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
       expect(_inSheet(find.text('250 QTC proposed')), findsOneWidget);
-      expect(_inSheet(find.text('Co-signers must approve before the transfer can execute.')), findsOneWidget);
+      expect(
+        _inSheet(find.text(r'≈ $104.70 · Co-signers must approve before the transfer can execute.')),
+        findsOneWidget,
+      );
       expect(_inSheet(find.text('CONFIRMING')), findsNothing);
       expect(_inSheet(find.text('qzPayee')), findsOneWidget);
       expect(_inSheet(find.text('Phrase-qzPayee')), findsOneWidget);
