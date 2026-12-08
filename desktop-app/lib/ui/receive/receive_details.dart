@@ -127,13 +127,14 @@ class _ReceiveDetailsState extends ConsumerState<ReceiveDetails> {
   Widget build(BuildContext context) {
     if (_isEncrypted) {
       // A deposit to the address shown moves the account on to its next
-      // one: look it up then, and not on every reading of the account.
+      // one: look it up then, and not on every reading of the account. The
+      // first reading counts too: the address shown before it is the one
+      // saved last, which the account's load may since have found paid.
       ref.listen(encryptedStateProvider(_walletIndex), (_, next) {
         final index = next.value?.nextIndex;
         if (index == null || index == _depositIndex) return;
-        final known = _depositIndex != null;
         _depositIndex = index;
-        if (known) unawaited(_lookUp());
+        unawaited(_lookUp());
       });
     }
 

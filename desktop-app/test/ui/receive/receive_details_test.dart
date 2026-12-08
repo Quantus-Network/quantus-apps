@@ -47,11 +47,13 @@ EncryptedAccountState _stateAt(int nextIndex) {
 }
 
 /// Home with [active] the active account. The encrypted account's next
-/// deposit address comes from [depositAddress].
+/// deposit address comes from [depositAddress]; its state, while
+/// [holdState] is not complete, is still being loaded.
 Future<void> _openHome(
   WidgetTester tester,
   DisplayAccount active, {
   Future<String> Function()? depositAddress,
+  Completer<void>? holdState,
   bool settle = true,
 }) async {
   _shared.clear();
@@ -74,6 +76,7 @@ Future<void> _openHome(
           if (depositAddress == null) throw StateError('no deposit address expected');
           return depositAddress();
         },
+        holdEncryptedState: holdState == null ? null : () => holdState,
       ),
       shareTextProvider.overrideWithValue((text, {origin}) async => _shared.add((text, origin))),
     ],
@@ -239,6 +242,38 @@ void main() {
     expect(_inDetails(find.text('Phrase-qzDeposit8')), findsOneWidget);
     expect(tester.widget<QuantusQr>(_inDetails(find.byType(QuantusQr))).accountId, 'qzDeposit8');
     expect(_inDetails(find.text('qzDeposit7')), findsNothing);
+  });
+
+  testOnMac('a deposit address shown before the account first loads is worked out again once it has: it may be paid', (
+    tester,
+  ) async {
+    final firstLoad = Completer<void>();
+    var next = 'qzAlreadyPaid';
+    var reads = 0;
+    await _openHome(
+      tester,
+      const RegularAccount(encryptedAccount),
+      depositAddress: () async {
+        reads++;
+        return next;
+      },
+      holdState: firstLoad,
+      settle: false,
+    );
+    // The address saved last, before the account's load has looked for deposits.
+    expect(_inDetails(find.text('qzAlreadyPaid')), findsOneWidget);
+    final readsAtFirst = reads;
+
+    // The load finds that address paid and moves the account on.
+    next = 'qzFreshDeposit';
+    _encryptedStates[0] = _stateAt(1);
+    firstLoad.complete();
+    await tester.pumpAndSettle();
+
+    expect(_inDetails(find.text('qzFreshDeposit')), findsOneWidget);
+    expect(tester.widget<QuantusQr>(_inDetails(find.byType(QuantusQr))).accountId, 'qzFreshDeposit');
+    expect(_inDetails(find.text('qzAlreadyPaid')), findsNothing, reason: 'the paid address is not to be paid again');
+    expect(reads, readsAtFirst + 1);
   });
 
   testOnMac('while the next deposit address is worked out, the one shown stays, with no spinner', (tester) async {
