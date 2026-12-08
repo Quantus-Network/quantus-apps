@@ -25,7 +25,6 @@ void main() {
 
   group('the defaults', () {
     test('on the Mac use ⌘, and walk the sidebar with ⌥⌘↓ and ⌥⌘↑', () {
-      expect(mac[AppCommand.receive], _combo(LogicalKeyboardKey.keyR, _cmd));
       expect(mac[AppCommand.send], _combo(LogicalKeyboardKey.keyS, _cmd));
       expect(mac[AppCommand.propose], _combo(LogicalKeyboardKey.keyP, _cmd));
       expect(mac[AppCommand.swap], _combo(LogicalKeyboardKey.keyS, _shiftCmd));
@@ -42,7 +41,6 @@ void main() {
     });
 
     test('on Windows and Linux use Ctrl, and walk the sidebar with Ctrl+Alt+Down and Up', () {
-      expect(pc[AppCommand.receive], _combo(LogicalKeyboardKey.keyR, _ctrl));
       expect(pc[AppCommand.send], _combo(LogicalKeyboardKey.keyS, _ctrl));
       expect(pc[AppCommand.propose], _combo(LogicalKeyboardKey.keyP, _ctrl));
       expect(pc[AppCommand.swap], _combo(LogicalKeyboardKey.keyS, _ctrlShift));
@@ -54,6 +52,12 @@ void main() {
       expect(pc[AppCommand.refresh], _combo(LogicalKeyboardKey.keyR, _ctrlShift));
       expect(pc.accountModifiers, _ctrl);
       expect(pc.account(2), _combo(LogicalKeyboardKey.digit3, _ctrl));
+    });
+
+    test('leave ⌘R and Ctrl+R free: Receive is on Home, not a command', () {
+      expect(AppCommand.values.map((command) => command.name), isNot(contains('receive')));
+      expect(mac.refusal(AppCommand.send, _combo(LogicalKeyboardKey.keyR, _cmd)), isNull);
+      expect(pc.refusal(AppCommand.send, _combo(LogicalKeyboardKey.keyR, _ctrl)), isNull);
     });
 
     test('the fixed shortcuts are the system\'s: Settings and Close Window', () {
@@ -73,15 +77,15 @@ void main() {
     });
 
     test('is taken when it is the command\'s own', () {
-      expect(mac.refusal(AppCommand.receive, _combo(LogicalKeyboardKey.keyR, _cmd)), isNull);
+      expect(mac.refusal(AppCommand.send, _combo(LogicalKeyboardKey.keyS, _cmd)), isNull);
     });
 
     test('is refused when another command has it, naming that command', () {
-      final refusal = mac.refusal(AppCommand.nextSidebarItem, _combo(LogicalKeyboardKey.keyR, _cmd));
+      final refusal = mac.refusal(AppCommand.nextSidebarItem, _combo(LogicalKeyboardKey.keyS, _cmd));
 
-      expect(refusal, const UsedByCommand(AppCommand.receive));
+      expect(refusal, const UsedByCommand(AppCommand.send));
       expect(
-        () => mac.withShortcut(AppCommand.nextSidebarItem, _combo(LogicalKeyboardKey.keyR, _cmd)),
+        () => mac.withShortcut(AppCommand.nextSidebarItem, _combo(LogicalKeyboardKey.keyS, _cmd)),
         throwsArgumentError,
       );
     });
@@ -210,7 +214,7 @@ void main() {
 
       expect(removed[AppCommand.send], isNull);
       // Its old keys are free for another command.
-      expect(removed.refusal(AppCommand.receive, _combo(LogicalKeyboardKey.keyS, _cmd)), isNull);
+      expect(removed.refusal(AppCommand.propose, _combo(LogicalKeyboardKey.keyS, _cmd)), isNull);
     });
   });
 
@@ -274,21 +278,21 @@ void main() {
     });
 
     test('that give a command the keys another ships with keep them, and leave that other without a shortcut', () {
-      // Receive ships with ⌘R; nothing was saved for it.
+      // Get Info ships with ⌘I; nothing was saved for it.
       final json = {
-        'commands': {'send': const KeyCombo(LogicalKeyboardKey.keyR, _cmd).toJson()},
+        'commands': {'send': const KeyCombo(LogicalKeyboardKey.keyI, _cmd).toJson()},
       };
 
       final read = ShortcutBindings.fromJson(json, isMac: true);
 
-      expect(read[AppCommand.send], _combo(LogicalKeyboardKey.keyR, _cmd));
-      expect(read[AppCommand.receive], isNull);
+      expect(read[AppCommand.send], _combo(LogicalKeyboardKey.keyI, _cmd));
+      expect(read[AppCommand.getInfo], isNull);
       for (final command in AppCommand.values) {
-        if (command == AppCommand.send || command == AppCommand.receive) continue;
+        if (command == AppCommand.send || command == AppCommand.getInfo) continue;
         expect(read[command], mac[command], reason: '$command');
       }
-      // As if Receive's had been removed, then Send given its keys.
-      expect(read, mac.withShortcut(AppCommand.receive, null).withShortcut(AppCommand.send, read[AppCommand.send]));
+      // As if Get Info's had been removed, then Send given its keys.
+      expect(read, mac.withShortcut(AppCommand.getInfo, null).withShortcut(AppCommand.send, read[AppCommand.send]));
       expect(ShortcutBindings.fromJson(_stored(read), isMac: true), read);
     });
 
@@ -305,7 +309,6 @@ void main() {
         expect(read[AppCommand.send], _combo(LogicalKeyboardKey.keyP, command));
         expect(read[AppCommand.propose], isNull);
         expect(read[AppCommand.toggleSidebar], isNull);
-        expect(read[AppCommand.receive], bindings[AppCommand.receive]);
         expect(read[AppCommand.addAccount], bindings[AppCommand.addAccount]);
         // Propose can be given other keys, and gets its own back once they
         // are free.
@@ -326,7 +329,7 @@ void main() {
 
         expect(read[AppCommand.send], _combo(LogicalKeyboardKey.keyR, keys));
         expect(read[AppCommand.refresh], isNull);
-        expect(read[AppCommand.receive], bindings[AppCommand.receive]);
+        expect(read[AppCommand.addAccount], bindings[AppCommand.addAccount]);
         expect(ShortcutBindings.fromJson(_stored(read), isMac: bindings.isMac), read);
       }
     });
@@ -342,7 +345,7 @@ void main() {
 
         expect(read[AppCommand.send], _combo(LogicalKeyboardKey.keyS, keys));
         expect(read[AppCommand.swap], isNull);
-        expect(read[AppCommand.receive], bindings[AppCommand.receive]);
+        expect(read[AppCommand.addAccount], bindings[AppCommand.addAccount]);
         expect(ShortcutBindings.fromJson(_stored(read), isMac: bindings.isMac), read);
         // Swap can be given other keys, and gets its own back once they are
         // free.
@@ -378,28 +381,59 @@ void main() {
     });
 
     test('a command saved without a shortcut does not hold the keys it ships with', () {
-      // Receive was given none; Send has ⌘R, and no one else lost theirs.
+      // Propose was given none; Send has ⌘P, and no one else lost theirs.
       final json = {
-        'commands': {'receive': null, 'send': _combo(LogicalKeyboardKey.keyR, _cmd).toJson()},
+        'commands': {'propose': null, 'send': _combo(LogicalKeyboardKey.keyP, _cmd).toJson()},
       };
 
       final read = ShortcutBindings.fromJson(json, isMac: true);
 
-      expect(read, mac.withShortcut(AppCommand.receive, null).withShortcut(AppCommand.send, read[AppCommand.send]));
+      expect(read, mac.withShortcut(AppCommand.propose, null).withShortcut(AppCommand.send, read[AppCommand.send]));
+    });
+
+    test('saved while Receive was a command, read without it: the others keep what was saved', () {
+      for (final (bindings, command) in [(mac, _cmd), (pc, _ctrl)]) {
+        final json = {
+          'commands': {
+            'receive': _combo(LogicalKeyboardKey.keyJ, command).toJson(),
+            'send': _combo(LogicalKeyboardKey.keyK, command).toJson(),
+          },
+        };
+
+        final read = ShortcutBindings.fromJson(json, isMac: bindings.isMac);
+
+        expect(read, bindings.withShortcut(AppCommand.send, _combo(LogicalKeyboardKey.keyK, command)));
+        expect(read.toJson()['commands'], isNot(contains('receive')));
+      }
+    });
+
+    test('Receive\'s saved keys, those another command ships with, leave that command its own', () {
+      // Receive was moved to ⌘P, which Propose ships with; nothing was saved for Propose.
+      final json = {
+        'commands': {'receive': _combo(LogicalKeyboardKey.keyP, _cmd).toJson()},
+      };
+
+      expect(ShortcutBindings.fromJson(json, isMac: true), mac);
+      expect(
+        ShortcutBindings.fromJson({
+          'commands': {'receive': null},
+        }, isMac: true),
+        mac,
+      );
     });
 
     test('two commands that took each other\'s keys read back the same', () {
       for (final (bindings, command) in [(mac, _cmd), (pc, _ctrl)]) {
         final swapped = bindings
-            .withShortcut(AppCommand.receive, _combo(LogicalKeyboardKey.keyJ, command))
-            .withShortcut(AppCommand.send, _combo(LogicalKeyboardKey.keyR, command))
-            .withShortcut(AppCommand.receive, _combo(LogicalKeyboardKey.keyS, command));
+            .withShortcut(AppCommand.propose, _combo(LogicalKeyboardKey.keyJ, command))
+            .withShortcut(AppCommand.send, _combo(LogicalKeyboardKey.keyP, command))
+            .withShortcut(AppCommand.propose, _combo(LogicalKeyboardKey.keyS, command));
 
         final read = ShortcutBindings.fromJson(_stored(swapped), isMac: bindings.isMac);
 
         expect(read, swapped);
-        expect(read[AppCommand.receive], _combo(LogicalKeyboardKey.keyS, command));
-        expect(read[AppCommand.send], _combo(LogicalKeyboardKey.keyR, command));
+        expect(read[AppCommand.propose], _combo(LogicalKeyboardKey.keyS, command));
+        expect(read[AppCommand.send], _combo(LogicalKeyboardKey.keyP, command));
       }
     });
 
@@ -455,7 +489,7 @@ void main() {
       for (final (why, json) in [
         (
           'two commands with the same keys',
-          saved({'receive': _combo(LogicalKeyboardKey.keyJ, _cmd), 'send': _combo(LogicalKeyboardKey.keyJ, _cmd)}),
+          saved({'propose': _combo(LogicalKeyboardKey.keyJ, _cmd), 'send': _combo(LogicalKeyboardKey.keyJ, _cmd)}),
         ),
         ('a command with keys the system keeps', saved({'send': _combo(LogicalKeyboardKey.keyQ, _cmd)})),
         ('a command with the account keys and a digit', saved({'send': _combo(LogicalKeyboardKey.digit1, _cmd)})),
@@ -484,7 +518,7 @@ void main() {
         expect(read, changed);
         expect(read[AppCommand.send], _combo(oUmlaut, command));
         // The others are untouched by it.
-        expect(read[AppCommand.receive], bindings[AppCommand.receive]);
+        expect(read[AppCommand.propose], bindings[AppCommand.propose]);
       }
     });
 

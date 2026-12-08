@@ -27,7 +27,7 @@ class _RecordingTelemetry implements Telemetry {
 
 const _cmdJ = KeyCombo(LogicalKeyboardKey.keyJ, KeyModifiers(meta: true));
 const _cmdK = KeyCombo(LogicalKeyboardKey.keyK, KeyModifiers(meta: true));
-const _cmdR = KeyCombo(LogicalKeyboardKey.keyR, KeyModifiers(meta: true));
+const _cmdP = KeyCombo(LogicalKeyboardKey.keyP, KeyModifiers(meta: true));
 
 /// A wipe of the wallet that clears [settings], as the real one does, and
 /// notes what it found there to clear.
@@ -118,23 +118,21 @@ void main() {
   test('a shortcut on a key Flutter has no name for is there again at the next start, with the others', () async {
     const cmdOUmlaut = KeyCombo(LogicalKeyboardKey(0x00f6), KeyModifiers(meta: true));
     final notifier = start().read(shortcutBindingsProvider.notifier);
-    await notifier.setShortcut(AppCommand.receive, _cmdJ);
+    await notifier.setShortcut(AppCommand.propose, _cmdJ);
     await notifier.setShortcut(AppCommand.send, cmdOUmlaut);
 
     final state = start().read(shortcutBindingsProvider);
 
     expect(state.savedWereUnreadable, isFalse);
     expect(state.bindings[AppCommand.send], cmdOUmlaut);
-    expect(state.bindings[AppCommand.receive], _cmdJ);
+    expect(state.bindings[AppCommand.propose], _cmdJ);
   });
 
   test('a change that is refused throws and leaves the shortcuts and the saved ones as they were', () async {
     final container = start();
 
     await expectLater(
-      container
-          .read(shortcutBindingsProvider.notifier)
-          .setShortcut(AppCommand.send, const KeyCombo(LogicalKeyboardKey.keyR, KeyModifiers(meta: true))),
+      container.read(shortcutBindingsProvider.notifier).setShortcut(AppCommand.send, _cmdP),
       throwsArgumentError,
     );
 
@@ -202,10 +200,21 @@ void main() {
 
   test('saved shortcuts that clash are unreadable too', () {
     settings.strings[ShortcutBindingsNotifier.settingsKey] = jsonEncode({
-      'commands': {'receive': _cmdJ.toJson(), 'send': _cmdJ.toJson()},
+      'commands': {'propose': _cmdJ.toJson(), 'send': _cmdJ.toJson()},
     });
 
     expect(start().read(shortcutBindingsProvider).savedWereUnreadable, isTrue);
+  });
+
+  test('shortcuts saved while Receive was a command are kept, Receive\'s left out', () {
+    settings.strings[ShortcutBindingsNotifier.settingsKey] = jsonEncode({
+      'commands': {'receive': _cmdJ.toJson(), 'send': _cmdK.toJson()},
+    });
+
+    final state = start().read(shortcutBindingsProvider);
+
+    expect(state.savedWereUnreadable, isFalse);
+    expect(state.bindings, const ShortcutBindings.defaults(isMac: true).withShortcut(AppCommand.send, _cmdK));
   });
 
   test('shortcuts saved before a command shipped with the same keys are kept, and that command has none', () {
@@ -238,7 +247,7 @@ void main() {
       final container = start();
       final notifier = container.read(shortcutBindingsProvider.notifier);
 
-      final first = notifier.setShortcut(AppCommand.receive, _cmdJ);
+      final first = notifier.setShortcut(AppCommand.propose, _cmdJ);
       final second = notifier.setShortcut(AppCommand.send, _cmdK);
       await held.finishWrites();
       await Future.wait([first, second]);
@@ -247,7 +256,7 @@ void main() {
         container.read(shortcutBindingsProvider).bindings,
         start().read(shortcutBindingsProvider).bindings,
       ]) {
-        expect(bindings[AppCommand.receive], _cmdJ);
+        expect(bindings[AppCommand.propose], _cmdJ);
         expect(bindings[AppCommand.send], _cmdK);
       }
     });
@@ -256,21 +265,21 @@ void main() {
       final container = start();
       final notifier = container.read(shortcutBindingsProvider.notifier);
 
-      final first = notifier.setShortcut(AppCommand.receive, _cmdJ);
-      final second = notifier.setShortcut(AppCommand.send, _cmdR);
+      final first = notifier.setShortcut(AppCommand.propose, _cmdJ);
+      final second = notifier.setShortcut(AppCommand.send, _cmdP);
       await held.finishWrites();
       await Future.wait([first, second]);
 
       final bindings = start().read(shortcutBindingsProvider).bindings;
-      expect(bindings[AppCommand.receive], _cmdJ);
-      expect(bindings[AppCommand.send], _cmdR);
+      expect(bindings[AppCommand.propose], _cmdJ);
+      expect(bindings[AppCommand.send], _cmdP);
     });
 
     test('the second is refused when the first took its keys, and the first is kept', () async {
       final container = start();
       final notifier = container.read(shortcutBindingsProvider.notifier);
 
-      final first = notifier.setShortcut(AppCommand.receive, _cmdJ);
+      final first = notifier.setShortcut(AppCommand.propose, _cmdJ);
       final second = notifier.setShortcut(AppCommand.send, _cmdJ);
       final refused = expectLater(second, throwsArgumentError);
       await held.finishWrites();
@@ -281,7 +290,7 @@ void main() {
         container.read(shortcutBindingsProvider).bindings,
         start().read(shortcutBindingsProvider).bindings,
       ]) {
-        expect(bindings[AppCommand.receive], _cmdJ);
+        expect(bindings[AppCommand.propose], _cmdJ);
         expect(bindings[AppCommand.send], const ShortcutBindings.defaults(isMac: true)[AppCommand.send]);
       }
     });
@@ -290,7 +299,7 @@ void main() {
       final container = start();
       final notifier = container.read(shortcutBindingsProvider.notifier);
 
-      final change = notifier.setShortcut(AppCommand.receive, _cmdJ);
+      final change = notifier.setShortcut(AppCommand.propose, _cmdJ);
       final restore = notifier.restoreDefaults();
       await held.finishWrites();
       await Future.wait([change, restore]);
@@ -318,7 +327,7 @@ void main() {
       final notifier = container.read(shortcutBindingsProvider.notifier);
       held.failNextStringWrite = StateError('disk full');
 
-      final first = notifier.setShortcut(AppCommand.receive, _cmdJ);
+      final first = notifier.setShortcut(AppCommand.propose, _cmdJ);
       final second = notifier.setShortcut(AppCommand.send, _cmdK);
       final failed = expectLater(first, throwsStateError);
       await held.finishWrites();
@@ -326,7 +335,7 @@ void main() {
       await second;
 
       final bindings = container.read(shortcutBindingsProvider).bindings;
-      expect(bindings[AppCommand.receive], const ShortcutBindings.defaults(isMac: true)[AppCommand.receive]);
+      expect(bindings[AppCommand.propose], const ShortcutBindings.defaults(isMac: true)[AppCommand.propose]);
       expect(bindings[AppCommand.send], _cmdK);
     });
   });
@@ -355,7 +364,7 @@ void main() {
     test('waits for the change being saved, drops the one behind it, and neither is there afterwards', () async {
       final container = startWithWipe();
       final notifier = container.read(shortcutBindingsProvider.notifier);
-      final saving = notifier.setShortcut(AppCommand.receive, _cmdJ);
+      final saving = notifier.setShortcut(AppCommand.propose, _cmdJ);
       final waiting = notifier.setShortcut(AppCommand.send, _cmdK);
       final dropped = expectLater(waiting, throwsStateError);
       // The first is handed to the settings; the second waits behind it.
@@ -378,7 +387,7 @@ void main() {
     test('a change asked for while it runs is refused, and nothing of it is saved', () async {
       final container = startWithWipe();
       final notifier = container.read(shortcutBindingsProvider.notifier);
-      final saving = notifier.setShortcut(AppCommand.receive, _cmdJ);
+      final saving = notifier.setShortcut(AppCommand.propose, _cmdJ);
       await pumpEventQueue();
 
       final wipe = container.read(walletPresenceProvider.notifier).wipeWallet();
@@ -405,7 +414,7 @@ void main() {
     test('when it fails, the shortcuts are as they were and can be changed again', () async {
       final container = startWithWipe();
       final notifier = container.read(shortcutBindingsProvider.notifier);
-      final first = notifier.setShortcut(AppCommand.receive, _cmdJ);
+      final first = notifier.setShortcut(AppCommand.propose, _cmdJ);
       await held.finishWrites();
       await first;
       logout.error = StateError('keychain locked');
@@ -416,7 +425,7 @@ void main() {
       await change;
 
       final bindings = container.read(shortcutBindingsProvider).bindings;
-      expect(bindings[AppCommand.receive], _cmdJ);
+      expect(bindings[AppCommand.propose], _cmdJ);
       expect(bindings[AppCommand.send], _cmdK);
     });
   });

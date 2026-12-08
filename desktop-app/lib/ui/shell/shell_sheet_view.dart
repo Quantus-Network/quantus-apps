@@ -15,7 +15,6 @@ import 'package:quantus_desktop_wallet/ui/accounts/import_wallet_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/manage_multisigs_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart' show ImportWallet;
-import 'package:quantus_desktop_wallet/ui/receive/receive_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
@@ -78,7 +77,6 @@ class ShellSheetView extends ConsumerWidget {
             ShellSheet.createMultisig => const CreateMultisigSheet(),
             ShellSheet.manageMultisigs => const ManageMultisigsSheet(),
             ShellSheet.proposalAction => const ProposalActionSheet(),
-            ShellSheet.receive => const ReceiveSheet(),
             ShellSheet.disconnectWallet => const DisconnectWalletSheet(),
             ShellSheet.helpSupport => const HelpSupportSheet(),
             ShellSheet.about => const AboutSheet(),

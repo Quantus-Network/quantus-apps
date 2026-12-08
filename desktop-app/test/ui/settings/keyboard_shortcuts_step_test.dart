@@ -104,7 +104,7 @@ void main() {
 
     expect(_inSheet(find.text('Keyboard Shortcuts')), findsOneWidget);
     expect(_inSheet(find.text('Settings')), findsOneWidget);
-    expect(_row(AppCommand.receive), findsOneWidget);
+    expect(_row(AppCommand.send), findsOneWidget);
 
     await tester.tap(find.byKey(ShellSheetHeader.backKey));
     await tester.pumpAndSettle();
@@ -117,7 +117,6 @@ void main() {
   ) async {
     await _openShortcuts(tester);
 
-    expect(_capsOf(tester, AppCommand.receive), ['command', 'R']);
     expect(_capsOf(tester, AppCommand.send), ['command', 'S']);
     expect(_capsOf(tester, AppCommand.propose), ['command', 'P']);
     expect(_inSheet(find.text('Propose')), findsOneWidget);
@@ -128,12 +127,16 @@ void main() {
     expect(_capsOf(tester, AppCommand.nextSidebarItem), ['option', 'command', '↓']);
     expect(_capsOf(tester, AppCommand.previousSidebarItem), ['option', 'command', '↑']);
     expect(_capsOf(tester, AppCommand.refresh), ['shift', 'command', 'R']);
-    expect(
-      find.descendant(of: _row(AppCommand.receive), matching: find.byIcon(CupertinoIcons.command)),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: _row(AppCommand.send), matching: find.byIcon(CupertinoIcons.command)), findsOneWidget);
     expect(find.byKey(KeyboardShortcutsStep.accountKeysKey), findsOneWidget);
     expect(_inSheet(find.text('Command')), findsOneWidget);
+  });
+
+  testOnMac('Receive has no shortcut: it is on Home, beside the balance', (tester) async {
+    await _openShortcuts(tester);
+
+    expect(_inSheet(find.text('Receive')), findsNothing);
+    expect(find.byType(ShortcutRecorder), findsNWidgets(AppCommand.values.length));
   });
 
   testOnMac('the keys end on the content\'s edge, as the account keys\' digits do', (tester) async {
@@ -151,7 +154,7 @@ void main() {
   ) async {
     await _openShortcuts(tester);
 
-    expect(_capsOf(tester, AppCommand.receive), ['Ctrl', 'R']);
+    expect(_capsOf(tester, AppCommand.send), ['Ctrl', 'S']);
     expect(_capsOf(tester, AppCommand.nextSidebarItem), ['Ctrl', 'Alt', '↓']);
     expect(_capsOf(tester, AppCommand.refresh), ['Ctrl', 'Shift', 'R']);
     expect(_inSheet(find.text('Ctrl')), findsWidgets);
@@ -261,18 +264,18 @@ void main() {
   for (final (test, key) in [(testOnMac, 'command'), (testOnWindowsAndLinux, 'Ctrl')]) {
     test('a click on another shortcut, while one waits for keys, makes that one wait instead', (tester) async {
       await _openShortcuts(tester);
-      await _record(tester, AppCommand.receive);
+      await _record(tester, AppCommand.propose);
 
       await _record(tester, AppCommand.send);
 
       expect(recording(tester, AppCommand.send), isTrue);
-      expect(recording(tester, AppCommand.receive), isFalse);
+      expect(recording(tester, AppCommand.propose), isFalse);
 
       // The keys go to the one clicked last, and the first keeps its own.
       await _press(tester, LogicalKeyboardKey.keyJ, meta: key == 'command', control: key == 'Ctrl');
 
       expect(_capsOf(tester, AppCommand.send), [key, 'J']);
-      expect(_capsOf(tester, AppCommand.receive), [key, 'R']);
+      expect(_capsOf(tester, AppCommand.propose), [key, 'P']);
       expect(recording(tester, AppCommand.send), isFalse);
     });
   }
@@ -303,9 +306,9 @@ void main() {
     await _openShortcuts(tester);
 
     await _record(tester, AppCommand.nextSidebarItem);
-    await _press(tester, LogicalKeyboardKey.keyR, meta: true);
+    await _press(tester, LogicalKeyboardKey.keyP, meta: true);
 
-    expect(_inSheet(find.text('That shortcut is already used by Receive. Press other keys.')), findsOneWidget);
+    expect(_inSheet(find.text('That shortcut is already used by Propose. Press other keys.')), findsOneWidget);
     // It still waits, so other keys can be pressed.
     await _press(tester, LogicalKeyboardKey.keyJ, meta: true);
     expect(_capsOf(tester, AppCommand.nextSidebarItem), ['command', 'J']);
@@ -348,22 +351,22 @@ void main() {
   testOnMac('a key the menu bar cannot give a menu item is refused, and the shortcut stays as it was', (tester) async {
     await _openShortcuts(tester);
 
-    await _record(tester, AppCommand.receive);
+    await _record(tester, AppCommand.propose);
     await _press(tester, LogicalKeyboardKey.numpadAdd, meta: true);
 
     expect(_inSheet(find.text('The menu bar cannot use that key. Press other keys.')), findsOneWidget);
     await _press(tester, LogicalKeyboardKey.escape);
-    expect(_capsOf(tester, AppCommand.receive), ['command', 'R']);
+    expect(_capsOf(tester, AppCommand.propose), ['command', 'P']);
   });
 
   testOnWindowsAndLinux('a key of the number pad is taken', (tester) async {
     await _openShortcuts(tester);
 
-    await _record(tester, AppCommand.receive);
+    await _record(tester, AppCommand.propose);
     await _press(tester, LogicalKeyboardKey.numpadAdd, control: true);
 
     expect(_inSheet(find.text('The menu bar cannot use that key. Press other keys.')), findsNothing);
-    expect(_capsOf(tester, AppCommand.receive), isNot(['Ctrl', 'R']));
+    expect(_capsOf(tester, AppCommand.propose), isNot(['Ctrl', 'P']));
   });
 
   testOnWindowsAndLinux('keys held with the Windows key are refused', (tester) async {

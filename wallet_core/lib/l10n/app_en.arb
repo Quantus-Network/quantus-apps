@@ -3619,15 +3619,31 @@
     },
     "desktopReceiveDepositAddressLabel": "Deposit address",
     "@desktopReceiveDepositAddressLabel": {
-      "description": "Desktop Receive sheet: label above the encrypted account's next unused deposit address, shown in capitals"
+      "description": "Desktop Home's receive details: label above the encrypted account's next unused deposit address, shown in capitals"
     },
     "desktopReceiveEncryptedNotice": "A new address once this one has been paid, so your deposits can’t be linked to each other.",
     "@desktopReceiveEncryptedNotice": {
-      "description": "Desktop Receive sheet: notice on the encrypted account, why its deposit address changes"
+      "description": "Desktop Home's receive details: notice on the encrypted account, why its deposit address changes"
     },
     "desktopCopied": "Copied",
     "@desktopCopied": {
       "description": "Desktop: what a Copy action says for a moment after it has copied"
+    },
+    "desktopCheckphraseInfoTitle": "What is a checkphrase?",
+    "@desktopCheckphraseInfoTitle": {
+      "description": "Desktop: title of the short explainer the info icon beside a checkphrase opens; also that icon's tooltip"
+    },
+    "desktopCheckphraseInfoBody": "Five words generated from your address. The same address always gives the same words.",
+    "@desktopCheckphraseInfoBody": {
+      "description": "Desktop checkphrase explainer: what a checkphrase is, above the phrase itself"
+    },
+    "desktopCheckphraseInfoAdvice": "Read them to whoever is paying you. If their screen shows different words, the address they have is not yours.",
+    "@desktopCheckphraseInfoAdvice": {
+      "description": "Desktop checkphrase explainer on Home's receive details: what to do with the words, under the phrase"
+    },
+    "desktopCheckphraseInfoDone": "Got it",
+    "@desktopCheckphraseInfoDone": {
+      "description": "Desktop checkphrase explainer: the button that closes it"
     },
     "desktopApprovalNeedsMacPassword": "Set up a login password for this Mac to use this.",
     "@desktopApprovalNeedsMacPassword": {

@@ -2544,6 +2544,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCopied => 'Copied';
 
   @override
+  String get desktopCheckphraseInfoTitle => 'What is a checkphrase?';
+
+  @override
+  String get desktopCheckphraseInfoBody =>
+      'Five words generated from your address. The same address always gives the same words.';
+
+  @override
+  String get desktopCheckphraseInfoAdvice =>
+      'Read them to whoever is paying you. If their screen shows different words, the address they have is not yours.';
+
+  @override
+  String get desktopCheckphraseInfoDone => 'Got it';
+
+  @override
   String get desktopApprovalNeedsMacPassword => 'Set up a login password for this Mac to use this.';
 
   @override

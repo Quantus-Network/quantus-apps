@@ -1941,10 +1941,18 @@ List<Override> shellOverrides({
     oneClickServiceProvider.overrideWithValue(oneClick ?? FakeOneClickService()),
     if (proving != null) encryptedSendControllerProvider.overrideWith(() => proving),
     if (encryptedStates.isNotEmpty)
+      // A read held by [holdEncryptedState] answers what the map holds once
+      // the hold is let go.
       encryptedStateProvider.overrideWith((ref, walletIndex) {
-        final state = encryptedStates[walletIndex];
-        if (state == null) throw StateError('no encrypted state set for wallet $walletIndex');
-        return state;
+        EncryptedAccountState read() {
+          final state = encryptedStates[walletIndex];
+          if (state == null) throw StateError('no encrypted state set for wallet $walletIndex');
+          return state;
+        }
+
+        final held = holdEncryptedState?.call();
+        if (held == null) return read();
+        return held.future.then((_) => read());
       })
     else
       // Read for the Encrypted account's activity: it has none. A read waits

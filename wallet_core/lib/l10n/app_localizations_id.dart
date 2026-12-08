@@ -2550,6 +2550,20 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopCopied => 'Disalin';
 
   @override
+  String get desktopCheckphraseInfoTitle => 'Apa itu checkphrase?';
+
+  @override
+  String get desktopCheckphraseInfoBody =>
+      'Lima kata yang dibuat dari alamat Anda. Alamat yang sama selalu menghasilkan kata-kata yang sama.';
+
+  @override
+  String get desktopCheckphraseInfoAdvice =>
+      'Bacakan kata-kata ini kepada siapa pun yang membayar Anda. Jika layar mereka menampilkan kata-kata yang berbeda, alamat yang mereka miliki bukan milik Anda.';
+
+  @override
+  String get desktopCheckphraseInfoDone => 'Mengerti';
+
+  @override
   String get desktopApprovalNeedsMacPassword => 'Atur kata sandi login untuk Mac ini agar dapat menggunakan fitur ini.';
 
   @override

@@ -204,7 +204,6 @@ class ShortcutBindings {
       isMac ? const KeyModifiers(meta: true, shift: true) : const KeyModifiers(control: true, shift: true);
 
   KeyCombo _defaultOf(AppCommand command) => switch (command) {
-    AppCommand.receive => KeyCombo(LogicalKeyboardKey.keyR, _command),
     AppCommand.send => KeyCombo(LogicalKeyboardKey.keyS, _command),
     AppCommand.propose => KeyCombo(LogicalKeyboardKey.keyP, _command),
     // ⌘S is Send's; Swap keeps beside it.
@@ -218,9 +217,14 @@ class ShortcutBindings {
     AppCommand.toggleBalances => KeyCombo(LogicalKeyboardKey.keyB, _commandShift),
     AppCommand.nextSidebarItem => KeyCombo(LogicalKeyboardKey.arrowDown, _commandAlt),
     AppCommand.previousSidebarItem => KeyCombo(LogicalKeyboardKey.arrowUp, _commandAlt),
-    // ⌘R, which reloads elsewhere on the Mac, is Receive's.
+    // Not ⌘R, which Receive had while it was a command: a saved Receive
+    // shortcut may still hold it in a version from before.
     AppCommand.refresh => KeyCombo(LogicalKeyboardKey.keyR, _commandShift),
   };
+
+  /// The names of commands earlier versions saved and this one no longer
+  /// has. Receive is on Home, beside the balance.
+  static const _retired = {'receive'};
 
   /// The keys the system keeps, and what for.
   Map<KeyCombo, SystemCommand> get _reserved => isMac
@@ -387,10 +391,12 @@ class ShortcutBindings {
   /// Reads what [toJson] stored. Throws a [FormatException] for anything it
   /// would not have written, changes that clash among them included.
   ///
-  /// One thing it reads that this version would not have written: a command
-  /// on the keys another ships with, that other having nothing stored. A
+  /// Two things it reads that this version would not have written. A command
+  /// on the keys another ships with, that other having nothing stored: a
   /// version from before the other command had those keys wrote it. What was
-  /// chosen is kept, and the other command is left without a shortcut.
+  /// chosen is kept, and the other command is left without a shortcut. And a
+  /// command this version no longer has ([_retired]): it is left out, its
+  /// keys free, and the others kept as they were saved.
   static ShortcutBindings fromJson(Map<String, Object?> json, {required bool isMac}) {
     final defaults = ShortcutBindings.defaults(isMac: isMac);
 
@@ -405,6 +411,7 @@ class ShortcutBindings {
     final names = {for (final command in AppCommand.values) command.name: command};
     final changed = <AppCommand, KeyCombo?>{};
     for (final MapEntry(:key, :value) in commands.entries) {
+      if (_retired.contains(key)) continue;
       final command = names[key];
       if (command == null) throw FormatException('No command is called "$key".');
       final combo = value == null ? null : KeyCombo.fromJson(value);

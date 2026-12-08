@@ -13,9 +13,10 @@ class AccountToolbar extends ConsumerWidget {
   const AccountToolbar({super.key});
 
   /// The icon of each action, the same as on the mobile app's action cards,
-  /// where proposing a multisig transfer shares Send's.
+  /// where proposing a multisig transfer shares Send's. Receive is never
+  /// one ([activeAccountActionsProvider]).
   static QuantusIcons _iconOf(AccountActionKind kind) => switch (kind) {
-    AccountActionKind.receive => QuantusIcons.actionReceive,
+    AccountActionKind.receive => throw ArgumentError.value(kind, 'kind', 'Receive is on Home, not an action'),
     AccountActionKind.send || AccountActionKind.propose => QuantusIcons.actionSend,
     AccountActionKind.swap => QuantusIcons.actionSwap,
   };

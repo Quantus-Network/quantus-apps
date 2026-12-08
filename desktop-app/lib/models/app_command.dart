@@ -1,7 +1,6 @@
 /// The app's commands whose keyboard shortcut can be changed, in the order
 /// Settings lists them.
 enum AppCommand {
-  receive,
   send,
   propose,
   swap,

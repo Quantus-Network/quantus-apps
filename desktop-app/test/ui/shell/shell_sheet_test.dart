@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
+import 'package:quantus_desktop_wallet/ui/accounts/account_info_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
@@ -51,7 +53,7 @@ Future<void> _openSend(WidgetTester tester) async {
 }
 
 void main() {
-  testOnMac('an open Receive sheet stays on the account it opened on, its header too', (tester) async {
+  testOnMac('an open Get Info sheet stays on the account it opened on, its header too', (tester) async {
     await pumpShell(
       tester,
       overrides: shellOverrides(
@@ -60,15 +62,19 @@ void main() {
         balances: oneTokenEach,
       ),
     );
-    await tester.tap(_toolbarButton('Receive'));
+    // Get Info, ⌘I.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
+    expect(find.byType(AccountInfoSheet), findsOneWidget);
 
     final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
     await container.read(activeAccountProvider.notifier).setActiveAccount(const RegularAccount(savingsAccount));
     await tester.pumpAndSettle();
 
     Finder inSheet(Finder finder) => find.descendant(of: find.byType(ShellSheetView), matching: finder);
-    expect(inSheet(find.text('Main')), findsOneWidget);
+    expect(find.descendant(of: find.byType(ShellSheetHeader), matching: find.text('Main')), findsOneWidget);
     expect(inSheet(find.text('Savings')), findsNothing);
     expect(inSheet(find.text('qzMain')), findsOneWidget);
   });
@@ -84,11 +90,10 @@ void main() {
           balances: oneTokenEach,
         ),
       );
-      await tester.tap(_toolbarButton('Receive'));
-      await tester.pumpAndSettle();
+      await _openSend(tester);
 
       Finder inHeader(Finder finder) => find.descendant(of: find.byType(ShellSheetHeader), matching: finder);
-      final title = tester.getRect(inHeader(find.text('Receive')));
+      final title = tester.getRect(inHeader(find.text('Send')));
       final badge = tester.getRect(inHeader(find.byType(AccountBadge)));
       final name = tester.getRect(inHeader(find.text('Main')));
       final close = tester.getRect(inHeader(find.byTooltip('Close')));

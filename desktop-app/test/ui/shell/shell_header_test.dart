@@ -65,7 +65,7 @@ void main() {
         _inTopBar(find.byTooltip('Show Sidebar')),
         _inTopBar(find.text('Encrypted Account')),
         _inTopBar(find.byType(EncryptedRingBadge)),
-        _inTopBar(find.widgetWithText(ToolbarAction, 'Receive')),
+        _inTopBar(find.widgetWithText(ToolbarAction, 'Send')),
       ]) {
         expect(tester.getCenter(finder).dy, moreOrLessEquals(26, epsilon: 0.5), reason: '$finder');
       }
@@ -172,7 +172,7 @@ void main() {
       final requests = recordWindowRequests(tester);
       await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
 
-      await tester.drag(_inTopBar(find.widgetWithText(ToolbarAction, 'Receive')), const Offset(60, 0));
+      await tester.drag(_inTopBar(find.widgetWithText(ToolbarAction, 'Swap')), const Offset(60, 0));
       await tester.pumpAndSettle();
       await tester.tap(_inTopBar(find.widgetWithText(ToolbarAction, 'Send')));
       await tester.pumpAndSettle();

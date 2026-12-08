@@ -17,6 +17,7 @@ import 'package:quantus_desktop_wallet/ui/accounts/connect_cold_wallet_sheet.dar
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/menu_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
+import 'package:quantus_desktop_wallet/ui/receive/receive_details.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
@@ -547,7 +548,8 @@ void main() {
       final actions = container.read(activeAccountActionsProvider);
       bool isEnabled(AccountActionKind kind) => actions.where((a) => a.kind == kind && a.isEnabled).isNotEmpty;
 
-      expect(isEnabled(AccountActionKind.receive), isTrue);
+      // Receive is not an action: Home shows the account's receive details.
+      expect(find.byType(ReceiveDetails, skipOffstage: false), findsOne);
       expect(isEnabled(AccountActionKind.send), isTrue);
       expect(isEnabled(AccountActionKind.swap), isFalse);
       expect(container.read(multisigCreatorProvider)?.accountId, _cold);

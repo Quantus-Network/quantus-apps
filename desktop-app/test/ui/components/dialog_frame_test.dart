@@ -21,10 +21,12 @@ Future<void> _pump(WidgetTester tester, DialogFrame frame) async {
   await tester.pump();
 }
 
-DialogFrame _frame({Widget? leading}) => DialogFrame(
+DialogFrame _frame({Widget? leading, VoidCallback? onClose}) => DialogFrame(
   title: 'Title',
   width: 400,
   leading: leading,
+  onClose: onClose,
+  closeLabel: onClose == null ? null : 'Close',
   buttons: [
     SheetButton(key: _cancelKey, label: 'Cancel', kind: SheetButtonKind.secondary, onTap: () {}),
     SheetButton(key: _okKey, label: 'OK', onTap: () {}),
@@ -110,5 +112,43 @@ void main() {
     expect(cancel.right, lessThan(ok.left));
     expect(ok.right, content.right);
     expect(ok.bottom, lessThan(frame.bottom));
+  });
+
+  testWidgets('with onClose, a close cross sits at the right, level with the title, its glyph on the content\'s edge', (
+    tester,
+  ) async {
+    var closed = 0;
+    await _pump(tester, _frame(onClose: () => closed++));
+
+    final frame = tester.getRect(find.byType(DialogFrame));
+    final title = tester.getRect(find.text('Title'));
+    final close = find.byKey(DialogFrame.closeKey);
+    final glyph = tester.getRect(find.descendant(of: close, matching: find.byType(Icon)));
+    expect(glyph.right, frame.right - DialogFrame.padding);
+    expect(tester.getRect(close).center.dy, moreOrLessEquals(title.center.dy, epsilon: 0.5));
+    // As the Figma draws a dialog with a cross: the title 26 from the top.
+    expect(title.top, moreOrLessEquals(frame.top + 26, epsilon: 0.5));
+    expect(title.left, frame.left + DialogFrame.padding);
+
+    await tester.tap(close);
+    expect(closed, 1);
+  });
+
+  testWidgets('without onClose there is no close cross, and the title is the frame\'s padding from the top', (
+    tester,
+  ) async {
+    await _pump(tester, _frame());
+
+    expect(find.byKey(DialogFrame.closeKey), findsNothing);
+    final frame = tester.getRect(find.byType(DialogFrame));
+    expect(tester.getRect(find.text('Title')).top, frame.top + DialogFrame.padding);
+  });
+
+  testWidgets('the close cross is named by closeLabel for a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, _frame(onClose: () {}));
+
+    expect(find.descendant(of: find.byKey(DialogFrame.closeKey), matching: find.bySemanticsLabel('Close')), findsOne);
+    semantics.dispose();
   });
 }

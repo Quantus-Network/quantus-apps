@@ -291,7 +291,6 @@ class ShellSheetNotifier extends Notifier<ShellSheet?> {
     if (sheet == ShellSheet.connectColdWallet) return ref.read(remoteConfigProvider).enableKeystoneHardwareWallet;
     if (sheet == ShellSheet.proposalAction) return ref.read(proposalActionTargetProvider) != null;
     final kind = switch (sheet) {
-      ShellSheet.receive => AccountActionKind.receive,
       ShellSheet.send => AccountActionKind.send,
       ShellSheet.propose => AccountActionKind.propose,
       ShellSheet.swap => AccountActionKind.swap,
@@ -328,7 +327,8 @@ class ShellSheetNotifier extends Notifier<ShellSheet?> {
 
 /// What the active account offers, for the toolbar and the Account menu alike.
 /// Send, and Propose on a multisig, are unavailable where this app cannot
-/// make the send ([sendStrategyFor]).
+/// make the send ([sendStrategyFor]). Receive is not among them: Home shows
+/// the account's receive details beside the balance.
 final activeAccountActionsProvider = Provider<List<AccountAction>>((ref) {
   final active = ref.watch(activeAccountProvider).value;
   if (active == null) return const [];
@@ -336,13 +336,14 @@ final activeAccountActionsProvider = Provider<List<AccountAction>>((ref) {
   bool sends(AccountActionKind kind) => kind == AccountActionKind.send || kind == AccountActionKind.propose;
   return [
     for (final action in accountActions(active, swapAvailable: ref.watch(remoteConfigProvider).swapAvailable))
-      if (sends(action.kind) && !canSend) AccountAction(action.kind, isEnabled: false) else action,
+      if (action.kind != AccountActionKind.receive)
+        if (sends(action.kind) && !canSend) AccountAction(action.kind, isEnabled: false) else action,
   ];
 });
 
 /// The account actions as the menus and their shortcuts offer them. While
 /// navigation asked for earlier is still to finish, the account it ends on
-/// is not known yet, so Receive, Send and Propose are offered whatever the
+/// is not known yet, so Send and Propose are offered whatever the
 /// active account allows, and Swap too where swaps are offered; each is
 /// checked against the account it opens on ([ShellSheetNotifier.open]). The
 /// toolbar shows what the active account offers
@@ -351,7 +352,6 @@ final menuAccountActionsProvider = Provider<List<AccountAction>>((ref) {
   final actions = ref.watch(activeAccountActionsProvider);
   if (!ref.watch(shellNavigationProvider)) return actions;
   final whatever = [
-    AccountActionKind.receive,
     AccountActionKind.send,
     AccountActionKind.propose,
     if (ref.watch(remoteConfigProvider).swapAvailable) AccountActionKind.swap,

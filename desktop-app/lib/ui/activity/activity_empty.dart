@@ -1,21 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
-import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/utils/ascii_field.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
-import 'package:wallet_core/utils/account_actions.dart';
 
 /// What Activity shows when the open account has none: that there are no
-/// transactions yet and how to get some, with Receive where the account
-/// offers it, over the website's Chladni figure, still, in orange that fades
+/// transactions yet and how to get some (the receive details beside the
+/// balance), over the website's Chladni figure, still, in orange that fades
 /// in toward the bottom.
 class ActivityEmpty extends ConsumerWidget {
-  const ActivityEmpty({super.key, required this.receiveKey, required this.fieldKey});
+  const ActivityEmpty({super.key, required this.fieldKey});
 
-  final Key receiveKey;
   final Key fieldKey;
 
   /// The space between the top of the panel's body and the first line.
@@ -26,11 +22,6 @@ class ActivityEmpty extends ConsumerWidget {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
     final text = context.themeTextV3;
-    final canReceive = ref.watch(
-      activeAccountActionsProvider.select(
-        (actions) => actions.any((action) => action.kind == AccountActionKind.receive && action.isEnabled),
-      ),
-    );
 
     return Stack(
       fit: StackFit.expand,
@@ -65,33 +56,6 @@ class ActivityEmpty extends ConsumerWidget {
                         textAlign: TextAlign.center,
                         style: text.body.copyWith(color: colors.textMuted),
                       ),
-                      if (canReceive) ...[
-                        const SizedBox(height: 14),
-                        // Unbounded across, the button takes its contents' width.
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              height: 42,
-                              child: QuantusButton.simple(
-                                key: receiveKey,
-                                label: l10n.homeReceive,
-                                icon: QuantusIcon(QuantusIcons.actionReceive, size: 15, color: colors.textVoid),
-                                iconPlacement: IconPlacement.leading,
-                                width: null,
-                                padding: const EdgeInsets.symmetric(horizontal: 20),
-                                borderRadius: context.radiusV3.smBorder,
-                                textStyle: text.body.copyWith(
-                                  height: 1,
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.textVoid,
-                                ),
-                                onTap: () => ref.read(shellSheetProvider.notifier).open(ShellSheet.receive),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
                       const SizedBox(height: 24),
                     ],
                   ),
