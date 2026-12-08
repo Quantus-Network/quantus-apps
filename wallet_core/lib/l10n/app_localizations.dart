@@ -6404,12 +6404,6 @@ abstract class AppLocalizations {
   /// **'{amount} on {network}'**
   String desktopSwapAmountOnNetwork(String amount, String network);
 
-  /// Desktop swap panel: what the amount in the headline is swapped for; amount includes the token symbol
-  ///
-  /// In en, this message translates to:
-  /// **'for {amount} on {network}'**
-  String desktopSwapForAmountOnNetwork(String amount, String network);
-
   /// Desktop swap panel: heading over the address a swap pays out at
   ///
   /// In en, this message translates to:
@@ -6505,12 +6499,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refund fee if the swap fails'**
   String get desktopSwapRefundFeeIfFails;
-
-  /// Desktop swap sheet: checkbox that puts in the most QTC the account can swap
-  ///
-  /// In en, this message translates to:
-  /// **'Swap the maximum amount'**
-  String get desktopSwapMaximum;
 
   /// Desktop swap sheet: who pays and the most they can put in; amount includes the token symbol
   ///

@@ -18,6 +18,7 @@ import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/swap_token_mark.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
+import 'package:quantus_desktop_wallet/ui/swap/swap_form_parts.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
@@ -194,9 +195,7 @@ class _SwapDetailState extends ConsumerState<SwapDetail> {
         after: formatSwapElapsed(swap.elapsedAt(page.now)),
       ),
       const SizedBox(height: 14),
-      inspectorHeadline(context, page.paid),
-      const SizedBox(height: 10),
-      Text(page.forWhat, style: text.body.copyWith(color: colors.textContent)),
+      page.figures(),
       const SizedBox(height: 24),
       ...page.receiver(),
       const SizedBox(height: 22),
@@ -295,9 +294,10 @@ class _SwapDetailState extends ConsumerState<SwapDetail> {
         color: colors.semanticSand,
       ),
       const SizedBox(height: 14),
-      inspectorHeadline(
-        context,
-        l10n.desktopSwapSendAmount(formatSwapAmount(l10n, page.fmt, quote.amountIn, from, exact: true)),
+      page.headline(
+        l10n.desktopSwapSendAmount,
+        page.fmt.formatExactAmount(quote.amountIn, decimals: from.decimals),
+        from.symbol,
       ),
       const SizedBox(height: 10),
       Text(l10n.swapDepositOnly(from.symbol, from.networkName), style: text.body.copyWith(color: colors.semanticSand)),
@@ -369,11 +369,10 @@ class _SwapDetailState extends ConsumerState<SwapDetail> {
         after: formatSwapElapsed(swap.elapsedAt(page.now)),
       ),
       const SizedBox(height: 14),
-      inspectorHeadline(
-        context,
-        l10n.desktopSwapReceived(
-          formatSwapAmount(l10n, page.fmt, swap.order.amountOut ?? quote.amountOut, quote.toToken),
-        ),
+      page.headline(
+        l10n.desktopSwapReceived,
+        page.fmt.formatAmount(swap.order.amountOut ?? quote.amountOut, decimals: quote.toToken.decimals),
+        quote.toToken.symbol,
       ),
       const SizedBox(height: 10),
       Text(l10n.desktopSwapCompleteBody(page.paid), style: context.themeTextV3.body.copyWith(color: colors.textMuted)),
@@ -420,9 +419,7 @@ class _SwapDetailState extends ConsumerState<SwapDetail> {
         color: tone,
       ),
       const SizedBox(height: 14),
-      inspectorHeadline(context, page.paid),
-      const SizedBox(height: 10),
-      Text(page.forWhat, style: text.body.copyWith(color: colors.textMuted)),
+      page.figures(),
       const SizedBox(height: 18),
       Text(failure.message, style: text.body.copyWith(color: colors.textContent)),
       ..._pollError(page),
@@ -493,11 +490,49 @@ class _Page {
   /// What is paid, with its symbol.
   String get paid => formatSwapAmount(l10n, fmt, _quote.amountIn, _quote.fromToken);
 
-  /// What it is paid for, and where that is.
-  String get forWhat => l10n.desktopSwapForAmountOnNetwork(
-    formatSwapAmount(l10n, fmt, _quote.amountOut, _quote.toToken),
-    _quote.toToken.networkName,
-  );
+  /// What is paid and what it is paid for, each a figure under its label.
+  Widget figures() {
+    final from = _quote.fromToken;
+    final to = _quote.toToken;
+    return SwapFigurePair(
+      gap: 16,
+      pay: SwapFigure(
+        label: l10n.swapYouPay,
+        figure: fmt.formatAmount(_quote.amountIn, decimals: from.decimals),
+        symbol: from.symbol,
+      ),
+      receive: SwapFigure(
+        label: l10n.swapYouReceive,
+        figure: fmt.formatAmount(_quote.amountOut, decimals: to.decimals),
+        symbol: to.symbol,
+      ),
+    );
+  }
+
+  /// A headline whose [number] alone is the large figure: the [sentence]
+  /// said of [number] in [symbol], its words and the symbol smaller.
+  Widget headline(String Function(String amount) sentence, String number, String symbol) {
+    // The sentence is built around a mark where the number goes, so the
+    // words fall where each language puts them.
+    const mark = '\u0000';
+    final parts = sentence(l10n.commonAmountBalance(mark, symbol)).split(mark);
+    if (parts.length != 2) throw StateError('A swap headline holds its number ${parts.length - 1} times, not once.');
+    final colors = context.colorsV3;
+    final text = context.themeTextV3;
+    final words = text.amountRow.copyWith(color: colors.textMuted);
+    return Text.rich(
+      TextSpan(
+        children: [
+          if (parts.first.isNotEmpty) TextSpan(text: parts.first, style: words),
+          TextSpan(
+            text: number,
+            style: text.amountHero.copyWith(color: colors.textContent),
+          ),
+          if (parts.last.isNotEmpty) TextSpan(text: parts.last, style: words),
+        ],
+      ),
+    );
+  }
 
   TextStyle get _caps => inspectorCapsStyle(context).copyWith(letterSpacing: 1.4);
 
@@ -557,11 +592,16 @@ class _Page {
           fmt.formatAmount(swapQuoteRate(_quote), decimals: foreign.decimals),
           foreign.symbol,
         ),
+        isQuiet: true,
       ),
-      FigureRow(label: l10n.swapReviewGuaranteedMinimum, value: formatSwapAmount(l10n, fmt, _quote.minAmountOut, to)),
+      FigureRow(
+        label: l10n.swapReviewGuaranteedMinimum,
+        value: formatSwapAmount(l10n, fmt, _quote.minAmountOut, to),
+        isQuiet: true,
+      ),
       if (swap.depositByHand) addressRow(l10n.swapRefundTo, _quote.refundAddress),
       if (fee != null) ...[
-        FigureRow(label: l10n.swapReviewNetworkFee, value: formatSwapAmount(l10n, fmt, fee, from)),
+        FigureRow(label: l10n.swapReviewNetworkFee, value: formatSwapAmount(l10n, fmt, fee, from), isQuiet: true),
         const MenuDivider(),
         const SizedBox(height: 4),
         FigureRow(

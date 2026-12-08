@@ -2223,12 +2223,14 @@ SwapQuote fakeSwapQuote({
   DateTime? deadline,
   String depositAddress = swapDepositAddress,
   String? depositMemo,
+  BigInt? amountIn,
+  BigInt? amountOut,
 }) => SwapQuote(
   fromToken: swapOut ? listedQtc : usdcOnArbitrum,
   toToken: swapOut ? usdcOnArbitrum : listedQtc,
-  amountIn: swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000),
-  minAmountIn: swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000),
-  amountOut: swapOut ? BigInt.from(104370000) : oneToken * BigInt.from(2369) ~/ BigInt.from(10),
+  amountIn: amountIn ?? (swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000)),
+  minAmountIn: amountIn ?? (swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000)),
+  amountOut: amountOut ?? (swapOut ? BigInt.from(104370000) : oneToken * BigInt.from(2369) ~/ BigInt.from(10)),
   minAmountOut: swapOut ? BigInt.from(103330000) : oneToken * BigInt.from(2345) ~/ BigInt.from(10),
   amountInUsd: 104.7,
   amountOutUsd: 104.37,
@@ -2246,7 +2248,8 @@ SwapQuote fakeSwapQuote({
 /// A swap as it is followed, started [age] ago from [account]: the app sent
 /// a swap out's deposit, a swap in waits for one made by hand, [depositSent]
 /// once that was marked sent. Swaps followed together each need a
-/// [depositAddress] of their own: it is what tells them apart.
+/// [depositAddress] of their own: it is what tells them apart. [amountIn]
+/// and [quotedOut] replace the quote's usual amounts, for a large swap.
 ActiveSwap fakeActiveSwap({
   bool swapOut = true,
   SwapStatus status = SwapStatus.knownDepositTx,
@@ -2257,6 +2260,8 @@ ActiveSwap fakeActiveSwap({
   String? depositMemo,
   bool depositSent = false,
   BigInt? amountOut,
+  BigInt? amountIn,
+  BigInt? quotedOut,
   String? refundReason,
   String? pollError,
 }) {
@@ -2269,6 +2274,8 @@ ActiveSwap fakeActiveSwap({
         deadline: deadline,
         depositAddress: depositAddress,
         depositMemo: depositMemo,
+        amountIn: amountIn,
+        amountOut: quotedOut,
       ),
       status: status,
       amountOut: amountOut,
