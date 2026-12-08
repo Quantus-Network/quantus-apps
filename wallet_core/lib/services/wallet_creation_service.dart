@@ -246,6 +246,40 @@ class InvalidRecoveryPhraseException implements Exception {
   String toString() => 'Exception: $message';
 }
 
+/// A recovery phrase as an import checks it, before anything is saved: its
+/// words without the spaces around them, and the key and derivation path of
+/// its wallet's root account.
+typedef CheckedRecoveryPhrase = ({String phrase, Keypair rootKey, String rootPath});
+
+/// Checks [mnemonic] as importing it checks it, before anything is saved: 12
+/// or 24 words (a dev seed in a debug build excepted), in no wallet on this
+/// device yet, and words that make keys, which a word outside the word list
+/// or a wrong checksum does not. The first two throw
+/// [InvalidRecoveryPhraseException]; the last throws what making the keys
+/// threw.
+Future<CheckedRecoveryPhrase> checkRecoveryPhraseToImport(WidgetRef ref, String mnemonic) async {
+  final phrase = mnemonic.trim();
+  final settings = ref.read(settingsServiceProvider);
+  final hdWallet = ref.read(hdWalletServiceProvider);
+  final l10n = ref.read(l10nProvider);
+
+  // Dev seeds (//Crystal Alice etc.) skip word-count validation, but only
+  // in debug builds; in release they fail normal mnemonic validation (M8).
+  if (!(kDebugMode && phrase.startsWith('//'))) {
+    final words = recoveryPhraseWords(phrase);
+    if (words.length != 12 && words.length != 24) {
+      throw InvalidRecoveryPhraseException(l10n.importWalletValidationError);
+    }
+  }
+  if (await _isPhraseInAWallet(settings, phrase)) {
+    throw InvalidRecoveryPhraseException(l10n.importWalletAlreadyAdded);
+  }
+
+  const scheme = DilithiumSchemeExtension.current;
+  final path = HdWalletService.pathForIndex(0, scheme);
+  return (phrase: phrase, rootKey: hdWallet.keyPairAtPath(phrase, path, scheme), rootPath: path);
+}
+
 /// Imports the software wallet of [mnemonic] as wallet [walletIndex]: checks
 /// the phrase, saves it with its root account, adds the accounts found on
 /// chain and records the wallet as imported. Returns the root account. Where
@@ -266,31 +300,15 @@ Future<Account> importSoftwareWallet(
   required Future<bool> Function(Object error) onScanFailed,
   Future<bool> Function(Future<bool> Function() store)? inWalletQueue,
 }) async {
-  final phrase = mnemonic.trim();
   final accounts = ref.read(accountsProvider).value ?? <Account>[];
   final settings = ref.read(settingsServiceProvider);
   final hdWallet = ref.read(hdWalletServiceProvider);
   final creation = ref.read(walletCreationServiceProvider);
-  final l10n = ref.read(l10nProvider);
   // Read before the first await: the encrypted account is restored after the
   // widget behind [ref] may be gone.
   final telemetry = ref.read(telemetryProvider);
 
-  // Dev seeds (//Crystal Alice etc.) skip word-count validation, but only
-  // in debug builds; in release they fail normal mnemonic validation (M8).
-  if (!(kDebugMode && phrase.startsWith('//'))) {
-    final words = recoveryPhraseWords(phrase);
-    if (words.length != 12 && words.length != 24) {
-      throw InvalidRecoveryPhraseException(l10n.importWalletValidationError);
-    }
-  }
-  if (await _isPhraseInAWallet(settings, phrase)) {
-    throw InvalidRecoveryPhraseException(l10n.importWalletAlreadyAdded);
-  }
-
-  const scheme = DilithiumSchemeExtension.current;
-  final path = HdWalletService.pathForIndex(0, scheme);
-  final key = hdWallet.keyPairAtPath(phrase, path, scheme);
+  final (:phrase, rootKey: key, rootPath: path) = await checkRecoveryPhraseToImport(ref, mnemonic);
   final root = Account(
     walletIndex: walletIndex,
     index: 0,

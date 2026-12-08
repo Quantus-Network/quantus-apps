@@ -1,3 +1,5 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
@@ -12,17 +14,18 @@ import 'package:quantus_desktop_wallet/ui/settings/network_step.dart';
 import 'package:quantus_desktop_wallet/ui/settings/notifications_row.dart';
 import 'package:quantus_desktop_wallet/ui/settings/recovery_phrase_steps.dart';
 import 'package:quantus_desktop_wallet/ui/settings/reset_wallet_step.dart';
+import 'package:quantus_desktop_wallet/ui/settings/wallet_password_step.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 /// The steps of the Settings sheet. Each but the list has a way back.
-enum _Step { list, phraseWallets, phraseCaution, phraseWords, reset, shortcuts, network }
+enum _Step { list, phraseWallets, phraseCaution, phraseWords, walletPassword, reset, shortcuts, network }
 
 /// The Settings sheet: the list of settings, and the steps its rows open in
-/// the same sheet (the recovery phrase, resetting the wallet, the keyboard
-/// shortcuts, and the network).
+/// the same sheet (the recovery phrase, the wallet password on Linux,
+/// resetting the wallet, the keyboard shortcuts, and the network).
 ///
 /// Both wallet rows hand the wallet over, so they need the system's approval
 /// ([UserApproval]); where it cannot be asked for, they are unavailable and
@@ -32,6 +35,7 @@ class SettingsSheet extends ConsumerStatefulWidget {
 
   static const recoveryPhraseRowKey = Key('settings-recovery-phrase');
   static const resetRowKey = Key('settings-reset-wallet');
+  static const walletPasswordRowKey = Key('settings-wallet-password');
   static const languageKey = Key('settings-language');
   static const keyboardShortcutsRowKey = Key('settings-keyboard-shortcuts');
   static const networkRowKey = Key('settings-network');
@@ -64,6 +68,12 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
   /// caution also offers to say it is already backed up.
   int? _reminderWallet;
 
+  /// Whether the step on show is at work and must not be left.
+  bool _isStepBusy = false;
+
+  /// Whether the wallet password was just changed: the list says so.
+  bool _isPasswordChanged = false;
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +91,7 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
   void _go(_Step step) => setState(() {
     _step = step;
     if (step != _Step.phraseWords) _words = null;
+    if (step != _Step.list) _isPasswordChanged = false;
   });
 
   void _openPhraseOf(int walletIndex) => setState(() {
@@ -104,7 +115,10 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
     final words = _words;
 
     final (title, body) = switch (_step) {
-      _Step.list => (l10n.settingsTitle, _SettingsList(onOpen: _go, onOpenPhrase: _openPhraseOf)),
+      _Step.list => (
+        l10n.settingsTitle,
+        _SettingsList(onOpen: _go, onOpenPhrase: _openPhraseOf, isPasswordChanged: _isPasswordChanged),
+      ),
       _Step.phraseWallets => (l10n.settingsRecoveryPhraseTitle, _PhraseWallets(onOpen: _openPhraseOf)),
       _Step.phraseCaution => (
         l10n.settingsRecoveryPhraseTitle,
@@ -123,15 +137,30 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
         RecoveryPhraseWords(walletIndex: _phraseWallet!, words: words, onDone: () => Navigator.of(context).pop()),
       ),
       _Step.phraseWords => throw StateError('The recovery phrase step has no words.'),
+      _Step.walletPassword => (
+        l10n.desktopWalletPasswordChangeTitle,
+        WalletPasswordStep(
+          onCancel: () => _go(_Step.list),
+          onChanged: () {
+            _go(_Step.list);
+            setState(() => _isPasswordChanged = true);
+          },
+          onBusyChanged: (isBusy) {
+            if (mounted) setState(() => _isStepBusy = isBusy);
+          },
+        ),
+      ),
       _Step.reset => (l10n.settingsResetTitle, ResetWalletStep(onCancel: () => _go(_Step.list))),
       _Step.shortcuts => (l10n.settingsKeyboardShortcuts, const KeyboardShortcutsStep()),
       _Step.network => (l10n.desktopNetworkTitle, NetworkStep(onCancel: () => _go(_Step.list))),
     };
 
     final isList = _step == _Step.list;
+    // A busy step is not left by any way back.
+    final canGoBack = !isList && !_isStepBusy;
 
     return SheetBackShortcut(
-      onBack: isList ? null : _back,
+      onBack: canGoBack ? _back : null,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -139,7 +168,14 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
           // The path names Settings, and goes back to its list.
           ShellSheetHeader(
             title: title,
-            parent: isList ? null : (title: l10n.settingsTitle, onBack: () => _go(_Step.list)),
+            parent: isList
+                ? null
+                : (
+                    title: l10n.settingsTitle,
+                    onBack: () {
+                      if (canGoBack) _go(_Step.list);
+                    },
+                  ),
           ),
           const SizedBox(height: 18),
           // A step longer than the window scrolls within the sheet.
@@ -152,9 +188,13 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
 
 /// The list: the wallet's rows, then the preferences.
 class _SettingsList extends ConsumerStatefulWidget {
-  const _SettingsList({required this.onOpen, required this.onOpenPhrase});
+  const _SettingsList({required this.onOpen, required this.onOpenPhrase, required this.isPasswordChanged});
 
   final ValueChanged<_Step> onOpen;
+
+  /// Whether the wallet password was just changed: said under the Wallet
+  /// group.
+  final bool isPasswordChanged;
 
   /// Opens the recovery phrase of the wallet at the given index.
   final ValueChanged<int> onOpenPhrase;
@@ -203,6 +243,14 @@ class _SettingsListState extends ConsumerState<_SettingsList> {
                   ? () => widget.onOpen(_Step.phraseWallets)
                   : () => widget.onOpenPhrase(wallets.single.walletIndex),
             ),
+            // Only Linux seals the recovery phrase with a wallet password.
+            if (defaultTargetPlatform == TargetPlatform.linux)
+              SettingsRow.action(
+                key: SettingsSheet.walletPasswordRowKey,
+                title: l10n.desktopWalletPasswordChangeTitle,
+                subtitle: l10n.desktopWalletPasswordChangeSubtitle,
+                onPressed: () => widget.onOpen(_Step.walletPassword),
+              ),
             SettingsRow.action(
               key: SettingsSheet.resetRowKey,
               title: l10n.settingsWalletReset,
@@ -212,6 +260,19 @@ class _SettingsListState extends ConsumerState<_SettingsList> {
             ),
           ],
         ),
+        if (widget.isPasswordChanged) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Icon(CupertinoIcons.checkmark_alt, size: 14, color: context.colorsV3.semanticSage),
+              const SizedBox(width: 8),
+              Text(
+                l10n.desktopWalletPasswordChanged,
+                style: context.themeTextV3.body.copyWith(color: context.colorsV3.semanticSage),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 22),
         SettingsGroup(
           label: l10n.settingsPreferencesTitle,

@@ -3457,11 +3457,11 @@
     },
     "desktopWalletLockedEyebrow": "Wallet locked",
     "@desktopWalletLockedEyebrow": {
-      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: small line above the headline, drawn in capitals"
+      "description": "Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): small line above the headline, drawn in capitals"
     },
     "desktopWalletLockedTitle": "Unlock your wallet.",
     "@desktopWalletLockedTitle": {
-      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: headline"
+      "description": "Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): headline"
     },
     "desktopWalletLockedBody": "Windows Hello keeps your recovery phrase sealed on this PC.",
     "@desktopWalletLockedBody": {
@@ -3469,7 +3469,116 @@
     },
     "desktopWalletLockedUnlock": "Unlock",
     "@desktopWalletLockedUnlock": {
-      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: button that asks Windows Hello again"
+      "description": "Desktop at start, while the recovery phrase is sealed: button that asks Windows Hello again (Windows), or opens the phrase with the wallet password typed (Linux)"
+    },
+    "desktopWalletPasswordEyebrow": "Wallet password",
+    "@desktopWalletPasswordEyebrow": {
+      "description": "Desktop on Linux, choosing the wallet password: small line above the headline, drawn in capitals"
+    },
+    "desktopWalletPasswordChooseHeadline": "Seal your recovery phrase.",
+    "@desktopWalletPasswordChooseHeadline": {
+      "description": "Desktop on Linux, choosing the wallet password after Create New Wallet or the phrase on Import Wallet: headline"
+    },
+    "desktopWalletPasswordChooseLede": "On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.",
+    "@desktopWalletPasswordChooseLede": {
+      "description": "Desktop on Linux, choosing the wallet password: sentence under the headline, why the password is asked for"
+    },
+    "desktopWalletPasswordTipAsked": "Asked once each time the wallet opens, and for every send",
+    "@desktopWalletPasswordTipAsked": {
+      "description": "Desktop on Linux, choosing the wallet password: first tip, drawn in capitals"
+    },
+    "desktopWalletPasswordTipNoRecovery": "It cannot be recovered",
+    "@desktopWalletPasswordTipNoRecovery": {
+      "description": "Desktop on Linux, choosing the wallet password: second tip, drawn in capitals"
+    },
+    "desktopWalletPasswordTipForgot": "Forgot it? Remove the wallet, then import its recovery phrase",
+    "@desktopWalletPasswordTipForgot": {
+      "description": "Desktop on Linux, choosing the wallet password: third tip, what to do if the password is forgotten, drawn in capitals"
+    },
+    "desktopWalletPasswordLabel": "Password",
+    "@desktopWalletPasswordLabel": {
+      "description": "Desktop on Linux, choosing the wallet password: label over the first field, drawn in capitals"
+    },
+    "desktopWalletPasswordRepeatLabel": "Type it again",
+    "@desktopWalletPasswordRepeatLabel": {
+      "description": "Desktop on Linux, choosing the wallet password: label over the second field, where the password is typed again, drawn in capitals"
+    },
+    "desktopWalletPasswordSuggestion": "Use at least 8 characters.",
+    "@desktopWalletPasswordSuggestion": {
+      "description": "Desktop on Linux, choosing the wallet password: suggestion under the first field (a suggestion only: shorter passwords are accepted)"
+    },
+    "desktopWalletPasswordMismatch": "The two passwords are not the same.",
+    "@desktopWalletPasswordMismatch": {
+      "description": "Desktop on Linux, choosing the wallet password: shown under the second field while it differs from the first"
+    },
+    "desktopWalletPasswordCreateWallet": "Create Wallet",
+    "@desktopWalletPasswordCreateWallet": {
+      "description": "Desktop on Linux, choosing the wallet password after Create New Wallet: button that creates the wallet"
+    },
+    "desktopWalletPasswordUnlockBody": "Type the wallet password to open your recovery phrase.",
+    "@desktopWalletPasswordUnlockBody": {
+      "description": "Desktop on Linux, at start: sentence under the headline of the locked page, which asks for the wallet password"
+    },
+    "desktopWalletPasswordHint": "Wallet password",
+    "@desktopWalletPasswordHint": {
+      "description": "Desktop on Linux: hint inside the field where the wallet password is typed, at start and in the approval prompt"
+    },
+    "desktopWalletPasswordWrong": "That is not the wallet password.",
+    "@desktopWalletPasswordWrong": {
+      "description": "Desktop on Linux: shown under the field after a wrong wallet password, at start and in the approval prompt"
+    },
+    "desktopWalletPasswordForgot": "Forgot the password?",
+    "@desktopWalletPasswordForgot": {
+      "description": "Desktop on Linux, at start: link under Unlock that offers to remove the wallet, whose password cannot be recovered"
+    },
+    "desktopWalletPasswordRemoveTitle": "Remove This Wallet?",
+    "@desktopWalletPasswordRemoveTitle": {
+      "description": "Desktop on Linux, after Forgot the password?: title of the dialog that confirms removing the wallet"
+    },
+    "desktopWalletPasswordRemoveBody": "The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.",
+    "@desktopWalletPasswordRemoveBody": {
+      "description": "Desktop on Linux, after Forgot the password?: text of the dialog that confirms removing the wallet"
+    },
+    "desktopWalletPasswordPromptTitle": "Wallet Password",
+    "@desktopWalletPasswordPromptTitle": {
+      "description": "Desktop on Linux: title of the prompt that asks for the wallet password to approve an action"
+    },
+    "desktopWalletPasswordX11Notice": "This desktop session uses X11, where any app can see what you type. Log in with a Wayland session to keep your typing to this app.",
+    "@desktopWalletPasswordX11Notice": {
+      "description": "Desktop on Linux in an X11 session: boxed notice above the wallet password fields"
+    },
+    "desktopWalletPasswordChangeTitle": "Wallet Password",
+    "@desktopWalletPasswordChangeTitle": {
+      "description": "Desktop on Linux, Settings: title of the row, and of the step it opens, that changes the wallet password"
+    },
+    "desktopWalletPasswordChangeSubtitle": "Change the password that seals the recovery phrase",
+    "@desktopWalletPasswordChangeSubtitle": {
+      "description": "Desktop on Linux, Settings: line under the Wallet Password row"
+    },
+    "desktopWalletPasswordCurrentLabel": "Current password",
+    "@desktopWalletPasswordCurrentLabel": {
+      "description": "Desktop on Linux, Settings › Wallet Password: label above the field for the password in use, shown in capitals"
+    },
+    "desktopWalletPasswordNewLabel": "New password",
+    "@desktopWalletPasswordNewLabel": {
+      "description": "Desktop on Linux, Settings › Wallet Password: label above the field for the new password, shown in capitals"
+    },
+    "desktopWalletPasswordChangeButton": "Change Password",
+    "@desktopWalletPasswordChangeButton": {
+      "description": "Desktop on Linux, Settings › Wallet Password: button that changes the wallet password"
+    },
+    "desktopWalletPasswordChanged": "Wallet password changed.",
+    "@desktopWalletPasswordChanged": {
+      "description": "Desktop on Linux, Settings: line under the Wallet group after the wallet password was changed"
+    },
+    "desktopWalletPasswordChangeFailed": "The password was not changed: {error}. The current one still works.",
+    "@desktopWalletPasswordChangeFailed": {
+      "description": "Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed",
+      "placeholders": {
+        "error": {
+          "type": "String"
+        }
+      }
     },
     "desktopBalanceLabel": "Balance",
     "@desktopBalanceLabel": {
@@ -3536,21 +3645,9 @@
     "@desktopApprovalLoginAsksMore": {
       "description": "Desktop, Linux: the system's login asked for something besides the password, such as a one-time code, so approval could not be given"
     },
-    "desktopPasswordPromptTitle": "Enter your login password",
-    "@desktopPasswordPromptTitle": {
-      "description": "Desktop, Linux: title of the dialog that asks for the computer's login password to approve an action"
-    },
-    "desktopPasswordPromptHint": "Password",
-    "@desktopPasswordPromptHint": {
-      "description": "Desktop, Linux: placeholder and screen reader name of the login password field"
-    },
     "desktopPasswordPromptConfirm": "Confirm",
     "@desktopPasswordPromptConfirm": {
       "description": "Desktop, Linux: the button that submits the login password"
-    },
-    "desktopPasswordPromptWrong": "That password is not right. Try again.",
-    "@desktopPasswordPromptWrong": {
-      "description": "Desktop, Linux: under the login password field after the system refused the password"
     },
     "desktopApprovalFailed": "Couldn’t ask for approval: {error}",
     "@desktopApprovalFailed": {

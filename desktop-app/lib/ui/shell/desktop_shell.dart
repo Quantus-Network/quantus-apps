@@ -14,6 +14,7 @@ import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_slots_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shortcut_bindings_provider.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_presence_provider.dart';
 import 'package:quantus_desktop_wallet/services/app_updates.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
@@ -36,6 +37,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/wallet_locked_page.dart';
+import 'package:quantus_desktop_wallet/ui/shell/wallet_password_locked_page.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
@@ -237,6 +239,30 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     }
   }
 
+  /// Whether [password] is the wallet password; if so the wallet opens, as a
+  /// start with its phrase in reach does.
+  Future<bool> _unlockWithPassword(String password) async {
+    if (!await ref.read(walletPasswordSealProvider).unlock(password)) return false;
+    await ref.read(walletPresenceProvider.notifier).checkAgain();
+    return true;
+  }
+
+  /// Forgot the password?: the wallet is wiped only once its removal is
+  /// confirmed, then Welcome offers to import it again.
+  Future<void> _offerToRemoveLockedWallet() async {
+    final l10n = ref.read(l10nProvider);
+    final confirmed = await showQuantusDialog(
+      context,
+      title: l10n.desktopWalletPasswordRemoveTitle,
+      body: l10n.desktopWalletPasswordRemoveBody,
+      actionLabel: l10n.walletInitErrorRemoveWallet,
+      cancelLabel: l10n.commonCancel,
+      isDestructive: true,
+      barrierDismissible: false,
+    );
+    if (confirmed && mounted) await ref.read(walletPresenceProvider.notifier).wipeWallet();
+  }
+
   /// Says an account could not be made the active account, and why.
   Future<void> _reportSwitchFailure(AccountSwitchFailure failure) async {
     final l10n = ref.read(l10nProvider);
@@ -321,6 +347,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           AsyncValue(value: WalletPresence.present) => LiveDataScope(
             child: NetworkReveal(child: _wallet(isSidebarVisible)),
           ),
+          AsyncValue(value: WalletPresence.locked) when defaultTargetPlatform == TargetPlatform.linux =>
+            WalletPasswordLockedPage(
+              onUnlock: _unlockWithPassword,
+              onQuit: () => ref.read(backgroundModeProvider).quitNow(),
+              onForgot: _offerToRemoveLockedWallet,
+            ),
           AsyncValue(value: WalletPresence.locked) => WalletLockedPage(
             onUnlock: () => ref.read(walletPresenceProvider.notifier).checkAgain(),
             onQuit: () => ref.read(backgroundModeProvider).quitNow(),
@@ -343,6 +375,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                       onScanFailed: onScanFailed,
                       inWalletQueue: ref.read(walletSlotsProvider).run,
                     ),
+                    checkPhrase: (mnemonic) async => (await checkRecoveryPhraseToImport(ref, mnemonic)).phrase,
                     onFinished: () => ref.read(walletPresenceProvider.notifier).walletAdded(),
                   ),
           ),

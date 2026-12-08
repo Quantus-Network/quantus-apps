@@ -2,19 +2,10 @@ import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
+import 'package:quantus_desktop_wallet/services/sealed_phrase_unreadable.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
-
-/// A stored value that is not a recovery phrase sealed by this app, or one
-/// that was changed after it was sealed.
-class SealedPhraseUnreadable implements Exception {
-  const SealedPhraseUnreadable(this.reason);
-
-  final String reason;
-
-  @override
-  String toString() => 'The stored recovery phrase cannot be read: $reason';
-}
 
 /// Seals the recovery phrase with a Windows Hello key, over Windows' own
 /// protection of the app's secure storage, which any program the same user
@@ -125,7 +116,11 @@ class WindowsHelloPhraseSeal implements RecoveryPhraseSeal {
 }
 
 /// The seal [platform] keeps recovery phrases under: Windows Hello on
-/// Windows, none elsewhere, where the system's own storage asks the person
-/// (macOS) or has no stronger lock to offer yet (Linux, finding 67).
-RecoveryPhraseSeal? phraseSealFor(TargetPlatform platform, WindowsHelloKeys hello) =>
-    platform == TargetPlatform.windows ? WindowsHelloPhraseSeal(hello) : null;
+/// Windows, [walletPassword] on Linux (finding 67), none on macOS, where the
+/// system's own storage asks the person.
+RecoveryPhraseSeal? phraseSealFor(TargetPlatform platform, WindowsHelloKeys hello, WalletPasswordSeal walletPassword) =>
+    switch (platform) {
+      TargetPlatform.windows => WindowsHelloPhraseSeal(hello),
+      TargetPlatform.linux => walletPassword,
+      _ => null,
+    };

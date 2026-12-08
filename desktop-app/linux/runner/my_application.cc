@@ -7,6 +7,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "sensitive_clipboard.h"
+#include "single_instance.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -88,6 +89,9 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  // Launched again: the window there comes to the front.
+  if (PresentExistingWindow(GTK_APPLICATION(application))) return;
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -237,5 +241,5 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     SingleInstanceFlags(), nullptr));
 }
