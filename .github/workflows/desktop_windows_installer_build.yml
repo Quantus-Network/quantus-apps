@@ -15,6 +15,7 @@ on:
     paths:
       - 'desktop-app/build_windows_installer.sh'
       - 'desktop-app/windows/**'
+      - 'desktop-app/test/native/windows_install_check.ps1'
       - '.github/workflows/desktop_windows_installer_build.yml'
 
 permissions:
@@ -60,6 +61,15 @@ jobs:
       - name: Build the installer
         shell: bash
         run: bash desktop-app/build_windows_installer.sh
+
+      # Installs for all users, then for only the current user, checks where
+      # each went and who may change the app's files, and uninstalls.
+      - name: Check installing for all users and for only me
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem desktop-app/build/windows/installer/*-Setup.exe)
+          if ($setup.Count -ne 1) { throw "Expected one installer, found $($setup.Count)." }
+          ./desktop-app/test/native/windows_install_check.ps1 -Setup $setup[0].FullName
 
       - name: Upload the installer
         uses: actions/upload-artifact@v4

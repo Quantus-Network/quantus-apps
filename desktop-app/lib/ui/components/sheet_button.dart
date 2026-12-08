@@ -34,23 +34,27 @@ class SheetButton extends StatelessWidget {
             SheetButtonKind.secondary || SheetButtonKind.destructive => colors.textContent,
           };
 
+    // QuantusButton centres its label, which takes all the width it may: held
+    // to the label's own width unless a width is set for it exactly.
     return SizedBox(
       height: height,
-      child: QuantusButton.simple(
-        label: label,
-        onTap: onTap,
-        isDisabled: isDisabled,
-        isLoading: isLoading,
-        variant: switch (kind) {
-          SheetButtonKind.primary => ButtonVariant.primary,
-          SheetButtonKind.secondary => ButtonVariant.staged,
-          SheetButtonKind.destructive => ButtonVariant.danger,
-        },
-        // As wide as the label.
-        width: null,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        borderRadius: context.radiusV3.smBorder,
-        textStyle: context.themeTextV3.bodyEmphasis.copyWith(height: 1, color: labelColor),
+      child: IntrinsicWidth(
+        child: QuantusButton.simple(
+          label: label,
+          onTap: onTap,
+          isDisabled: isDisabled,
+          isLoading: isLoading,
+          variant: switch (kind) {
+            SheetButtonKind.primary => ButtonVariant.primary,
+            SheetButtonKind.secondary => ButtonVariant.staged,
+            SheetButtonKind.destructive => ButtonVariant.danger,
+          },
+          // As wide as the label.
+          width: null,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          borderRadius: context.radiusV3.smBorder,
+          textStyle: context.themeTextV3.bodyEmphasis.copyWith(height: 1, color: labelColor),
+        ),
       ),
     );
   }

@@ -173,6 +173,38 @@ jobs:
         run: flutter build linux --debug
         working-directory: ./desktop-app
 
+  # The Windows runner keeps the user's other programs out of the app's
+  # memory. Only the real Windows can say whether it does, so this runs
+  # apart from the app's build and needs no Flutter.
+  check-windows-process-protection:
+    name: Check the Windows process protection
+    runs-on: windows-latest
+    # A probe that hangs would otherwise hold the runner for hours.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and run the check
+        working-directory: ./desktop-app
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          if not defined VS_PATH exit /b 1
+          call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /W4 /WX /LD test\native\windows_hook_probe_dll.cpp user32.lib ^
+            /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_hook_probe.dll" || exit /b 1
+          cl /nologo /W4 /WX /LD test\native\windows_hook_probe_dll.cpp user32.lib ^
+            /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_unsigned_copy.dll" || exit /b 1
+          cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
+            test\native\windows_hook_target.cpp windows\runner\process_protection.cpp ^
+            advapi32.lib user32.lib shell32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_hook_target.exe" ^
+            /link /SUBSYSTEM:WINDOWS || exit /b 1
+          cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
+            test\native\windows_process_protection_test.cpp windows\runner\process_protection.cpp ^
+            windows\runner\open_url_helper.cpp advapi32.lib shell32.lib ole32.lib user32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
+          "%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
+
   build-windows:
     name: Build Windows
     runs-on: windows-latest
@@ -198,3 +230,18 @@ jobs:
       - name: Build Windows debug
         run: flutter build windows --debug
         working-directory: ./desktop-app
+
+      # Once protected, the app loads only code Microsoft signed, so a DLL of
+      # its own it did not load first would stop it: start it and see it draw.
+      - name: Check the app starts and draws its first screen
+        shell: pwsh
+        working-directory: ./desktop-app
+        run: ./test/native/windows_app_start_check.ps1 -Exe "$PWD\build\windows\x64\runner\Debug\quantus_desktop_wallet.exe"
+
+      - name: Keep the app's first screen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-app-start
+          path: ${{ runner.temp }}/app-start
+          if-no-files-found: ignore

@@ -82,12 +82,38 @@ String get _activatorClsid => '{${DesktopLocalNotifications.windowsActivatorGuid
 const _guid = r'[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}';
 
 void main() {
-  // No administrator prompt: installs, updates and uninstalls stay with the
-  // person who runs them.
-  test('installs for the current user only, under their own Programs folder', () {
-    expect(_setup('PrivilegesRequired'), 'lowest');
-    expect(_setup('PrivilegesRequiredOverridesAllowed'), isNull);
-    expect(_setup('DefaultDirName'), startsWith(r'{localappdata}\Programs\'));
+  // Installed for all users, the app's files can be changed only by an
+  // administrator, so another program of the person cannot tamper with them.
+  // "Only me" stays possible without an administrator.
+  test('asks whether to install for all users or only for me, all users first', () {
+    expect(_setup('PrivilegesRequired'), 'admin');
+    expect(_setup('PrivilegesRequiredOverridesAllowed'), 'dialog');
+  });
+
+  test('says in the install mode dialog why all users is recommended', () {
+    expect(_section('Messages'), [
+      'PrivilegesRequiredOverrideText1=%1 can be installed for all users (requires administrative privileges), '
+          'or for you only. For all users, only an administrator can change the app\'s files, which keeps other '
+          'programs from tampering with your wallet.',
+    ]);
+  });
+
+  test('installs under Program Files for all users and under the person\'s own Programs folder for only me', () {
+    expect(_setup('DefaultDirName'), r'{autopf}\Quantus Wallet');
+    final script = _iss()
+        .split(RegExp(r'\r?\n'))
+        .where((line) => !line.trim().startsWith(';'))
+        .join('\n')
+        .toLowerCase();
+    for (final perUser in ['{localappdata}', '{userpf}', '{userprograms}', '{userdesktop}', 'HKCU']) {
+      expect(script, isNot(contains(perUser.toLowerCase())), reason: perUser);
+    }
+  });
+
+  // An update installs for the same people as the version before it, without
+  // asking again.
+  test('installs an update the way the version before it was installed', () {
+    expect(_setup('UsePreviousPrivileges'), anyOf(isNull, 'yes'));
   });
 
   // Windows matches a new installer to the installed app by its AppId, so a
@@ -117,7 +143,8 @@ void main() {
   // shortcut's activator.
   test('gives its shortcuts the app\'s notification identity', () {
     final shortcuts = _section('Icons').map(_parameters).toList();
-    expect(shortcuts.where((shortcut) => shortcut['Name'] == r'{userprograms}\Quantus Wallet'), hasLength(1));
+    expect(shortcuts.where((shortcut) => shortcut['Name'] == r'{autoprograms}\Quantus Wallet'), hasLength(1));
+    expect(shortcuts.where((shortcut) => shortcut['Name'] == r'{autodesktop}\Quantus Wallet'), hasLength(1));
     for (final shortcut in shortcuts) {
       expect(shortcut['AppUserModelID'], DesktopLocalNotifications.windowsAppUserModelId, reason: shortcut['Name']);
       expect(
@@ -128,10 +155,12 @@ void main() {
     }
   });
 
+  // HKA: the machine's keys when installed for all users, the person's own
+  // when installed only for them.
   test('registers the .exe to start for a notification click, and removes what it and the app registered', () {
     final entries = _section('Registry').map(_parameters).toList();
     for (final entry in entries) {
-      expect(entry['Root'], 'HKCU', reason: entry['Subkey']);
+      expect(entry['Root'], 'HKA', reason: entry['Subkey']);
     }
     final server = entries.singleWhere(
       (entry) => entry['Subkey'] == 'Software\\Classes\\CLSID\\{$_activatorClsid\\LocalServer32',
