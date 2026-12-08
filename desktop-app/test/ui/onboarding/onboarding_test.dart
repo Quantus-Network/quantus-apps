@@ -8,6 +8,8 @@ import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/window_chrome.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
+import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/window_drag_area.dart';
@@ -202,6 +204,23 @@ void main() {
         expect(_button('OK'), findsNothing);
         expect(find.byType(Sidebar), findsNothing);
         expect(device.logouts, 0);
+      });
+
+      testOnMac('is built on the shared dialog frame', (tester) async {
+        await pumpWithoutPhrase(tester);
+
+        expect(find.ancestor(of: find.text('Wallet Error'), matching: find.byType(DialogFrame)), findsOneWidget);
+      });
+
+      testOnMac('Remove Wallet… is the frame\'s leading button; Quit, then Try Again, its buttons at the right', (
+        tester,
+      ) async {
+        await pumpWithoutPhrase(tester);
+
+        final frame = tester.widget<DialogFrame>(find.byType(DialogFrame));
+        String labelOf(Widget? button) => (button! as SheetButton).label;
+        expect(labelOf(frame.leading), 'Remove Wallet…');
+        expect(frame.buttons.map(labelOf), ['Quit', 'Try Again']);
       });
 
       testOnMac('is reported as user_lost_mnemonic, as on the phone, once however often Try Again finds it missing', (

@@ -12,6 +12,7 @@ import 'package:quantus_desktop_wallet/providers/wallet_slots_provider.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
 import 'package:quantus_desktop_wallet/ui/components/recovery_phrase_grid.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
@@ -705,6 +706,24 @@ void main() {
       expect(walletPassword.checked, isEmpty);
       // The sheet is still there underneath, on its caution.
       expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+    });
+
+    _testOnLinux('the dialog is on the shared dialog frame, Cancel then Confirm on one line at its bottom right', (
+      tester,
+    ) async {
+      await _toPasswordPrompt(tester, FakeWalletPasswordCheck());
+
+      expect(
+        find.descendant(of: find.byType(WalletPasswordDialog), matching: find.byType(DialogFrame)),
+        findsOneWidget,
+      );
+      final field = tester.getRect(find.byKey(WalletPasswordDialog.fieldKey));
+      final cancel = tester.getRect(find.byKey(WalletPasswordDialog.cancelKey));
+      final confirm = tester.getRect(find.byKey(WalletPasswordDialog.confirmKey));
+      expect(confirm.right, field.right);
+      expect(cancel.top, confirm.top);
+      expect(cancel.right, lessThan(confirm.left));
+      expect(cancel.top, greaterThan(field.bottom));
     });
 
     _testOnLinux('in an X11 session the dialog says other apps can see what is typed, in a box above the field', (

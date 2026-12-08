@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/password_prompt_provider.dart';
+import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
 import 'package:quantus_desktop_wallet/ui/components/password_field.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/x11_notice.dart';
@@ -48,7 +49,7 @@ class WalletPasswordDialog extends ConsumerStatefulWidget {
   static const confirmKey = Key('wallet-password-confirm');
   static const cancelKey = Key('wallet-password-cancel');
 
-  static const double width = 380;
+  static const double width = 400;
 
   @override
   ConsumerState<WalletPasswordDialog> createState() => _WalletPasswordDialogState();
@@ -132,69 +133,48 @@ class _WalletPasswordDialogState extends ConsumerState<WalletPasswordDialog> {
   Widget build(BuildContext context) {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
-    final text = context.themeTextV3;
-    final body = text.body.copyWith(height: 1.5, color: colors.textMuted);
+    final body = context.themeTextV3.body.copyWith(height: 1.5, color: colors.textMuted);
 
     // A scope of its own, so Escape is heard wherever the focus is in the
     // dialog, and when nothing in it has the focus.
     return FocusScope(
       onKeyEvent: _onKey,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Container(
-          width: WalletPasswordDialog.width,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: colors.bgSurface,
-            borderRadius: context.radiusV3.lgBorder,
-            border: Border.all(color: colors.borderEmphasis),
-            boxShadow: [BoxShadow(color: colors.bgVoid.useOpacity(0.7), blurRadius: 48, offset: const Offset(0, 18))],
+      child: DialogFrame(
+        title: l10n.desktopWalletPasswordPromptTitle,
+        width: WalletPasswordDialog.width,
+        buttons: [
+          SheetButton(
+            key: WalletPasswordDialog.cancelKey,
+            label: l10n.commonCancel,
+            kind: SheetButtonKind.secondary,
+            isDisabled: _isChecking,
+            onTap: _cancel,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.desktopWalletPasswordPromptTitle, style: text.titleScreen.copyWith(color: colors.textContent)),
-              const SizedBox(height: 6),
-              Text(widget.request.reason, style: body),
-              const SizedBox(height: 18),
-              const X11Notice(gap: 14),
-              PasswordField(
-                key: WalletPasswordDialog.fieldKey,
-                controller: _password,
-                focusNode: _field,
-                enabled: !_isChecking,
-                hint: l10n.desktopWalletPasswordHint,
-                onSubmitted: (_) => _submit(),
-              ),
-              if (_wasRefused) ...[
-                const SizedBox(height: 8),
-                Text(l10n.desktopWalletPasswordWrong, style: body.copyWith(color: colors.semanticEmber)),
-              ],
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  SheetButton(
-                    key: WalletPasswordDialog.cancelKey,
-                    label: l10n.commonCancel,
-                    kind: SheetButtonKind.secondary,
-                    isDisabled: _isChecking,
-                    onTap: _cancel,
-                  ),
-                  const SizedBox(width: 10),
-                  SheetButton(
-                    key: WalletPasswordDialog.confirmKey,
-                    label: l10n.desktopPasswordPromptConfirm,
-                    isDisabled: _password.text.isEmpty,
-                    isLoading: _isChecking,
-                    onTap: _submit,
-                  ),
-                ],
-              ),
-            ],
+          SheetButton(
+            key: WalletPasswordDialog.confirmKey,
+            label: l10n.desktopPasswordPromptConfirm,
+            isDisabled: _password.text.isEmpty,
+            isLoading: _isChecking,
+            onTap: _submit,
           ),
-        ),
+        ],
+        children: [
+          Text(widget.request.reason, style: body),
+          const SizedBox(height: 18),
+          const X11Notice(gap: 14),
+          PasswordField(
+            key: WalletPasswordDialog.fieldKey,
+            controller: _password,
+            focusNode: _field,
+            enabled: !_isChecking,
+            hint: l10n.desktopWalletPasswordHint,
+            onSubmitted: (_) => _submit(),
+          ),
+          if (_wasRefused) ...[
+            const SizedBox(height: 8),
+            Text(l10n.desktopWalletPasswordWrong, style: body.copyWith(color: colors.semanticEmber)),
+          ],
+        ],
       ),
     );
   }
