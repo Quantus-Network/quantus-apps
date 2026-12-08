@@ -67,6 +67,16 @@ class _Run {
   }
 }
 
+/// Each file of the .rpm, with its flags (`c` marks a configuration file). The
+/// flags come first: an ordinary file has none, and an empty field at the end
+/// of the output would be lost to [_Run.run]'s trim.
+Map<String, String> _rpmFileFlags(_Run run) {
+  final output = run.run('rpm', ['-qp', '--queryformat', '[%{FILEFLAGS:fflags}|%{FILENAMES}\n]', _rpm]);
+  return {
+    for (final line in output.split('\n')) line.substring(line.indexOf('|') + 1): line.substring(0, line.indexOf('|')),
+  };
+}
+
 /// Copies what the script reads into a throwaway desktop-app and runs it with
 /// [flutter] as the stand-in Flutter tool.
 /// Without [missingIcon], the size of an icon it leaves out.
@@ -218,8 +228,14 @@ void main() {
           'quantus-wallet 0.1.0 2 x86_64',
         );
         expect(run.run('rpm', ['-qp', '--queryformat', '%{PACKAGER}', _rpm]), 'Quantus Labs <security@quantus.com>');
-        final flags = run.run('rpm', ['-qp', '--queryformat', '[%{FILENAMES} %{FILEFLAGS:fflags}\n]', _rpm]);
-        expect(flags.split('\n').where((line) => line.split(' ').last.contains('c')), isEmpty);
+        final flags = _rpmFileFlags(run);
+
+        expect(flags, hasLength(run.run('rpm', ['-qpl', _rpm]).split('\n').length), reason: 'every file is read');
+        expect(flags.values.last, isEmpty, reason: 'the last file is an ordinary one, with no flags');
+        expect([
+          for (final MapEntry(key: file, value: fileFlags) in flags.entries)
+            if (fileFlags.contains('c')) file,
+        ], isEmpty);
       });
 
       test('requires the system libraries the app uses, and neither needs nor offers those it carries', () {
