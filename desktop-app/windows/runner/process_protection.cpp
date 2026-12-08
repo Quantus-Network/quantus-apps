@@ -220,6 +220,17 @@ bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure) {
     return Fail(failure, L"SetProcessMitigationPolicy", ::GetLastError());
   }
 
+  // A message hook on one of the app's threads (SetWindowsHookEx) names only
+  // the thread, so neither the rules below nor the step above stop it, and
+  // Windows would load the hook's DLL into the app. From here on Windows loads
+  // only code Microsoft signed, so it refuses that DLL and any other; the app
+  // has loaded its own before (LoadAppLibraries).
+  PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY signatures = {};
+  signatures.MicrosoftSignedOnly = 1;
+  if (!::SetProcessMitigationPolicy(ProcessSignaturePolicy, &signatures, sizeof(signatures))) {
+    return Fail(failure, L"SetProcessMitigationPolicy (Microsoft-signed code only)", ::GetLastError());
+  }
+
   if (!KeepUsualRulesToken(failure)) {
     return false;
   }
@@ -304,14 +315,58 @@ bool StartProgramWithUsualRules(const std::wstring& path, std::wstring command_l
   return true;
 }
 
-bool LoadAppLibraries(const std::wstring& /*folder*/, ProcessProtectionFailure* failure) {
-  return Fail(failure, L"LoadAppLibraries", ERROR_CALL_NOT_IMPLEMENTED);
+bool LoadAppLibraries(const std::wstring& folder, ProcessProtectionFailure* failure) {
+  WIN32_FIND_DATAW found = {};
+  HANDLE search = ::FindFirstFileW((folder + L"*.dll").c_str(), &found);
+  if (search == INVALID_HANDLE_VALUE) {
+    return Fail(failure, L"FindFirstFileW", ::GetLastError());
+  }
+  for (;;) {
+    const bool skipped = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ||
+                         ::CompareStringOrdinal(found.cFileName, -1, L"dartjni.dll", -1, TRUE) == CSTR_EQUAL;
+    if (!skipped) {
+      const std::wstring path = folder + found.cFileName;
+      // Kept loaded for as long as the app runs.
+      if (::LoadLibraryW(path.c_str()) == nullptr) {
+        DWORD error = ::GetLastError();
+        ::FindClose(search);
+        failure->subject = path;
+        return Fail(failure, L"LoadLibrary", error);
+      }
+    }
+    if (!::FindNextFileW(search, &found)) {
+      DWORD error = ::GetLastError();
+      ::FindClose(search);
+      if (error != ERROR_NO_MORE_FILES) {
+        return Fail(failure, L"FindNextFileW", error);
+      }
+      return true;
+    }
+  }
+}
+
+bool LoadLibrariesBesideTheApp(ProcessProtectionFailure* failure) {
+  std::vector<wchar_t> path(32768);
+  const DWORD size = static_cast<DWORD>(path.size());
+  DWORD length = ::GetModuleFileNameW(nullptr, path.data(), size);
+  if (length == 0 || length >= size) {
+    return Fail(failure, L"GetModuleFileNameW", length == 0 ? ::GetLastError() : ERROR_INSUFFICIENT_BUFFER);
+  }
+  std::wstring exe(path.data(), length);
+  size_t separator = exe.find_last_of(L'\\');
+  if (separator == std::wstring::npos) {
+    return Fail(failure, L"GetModuleFileNameW", ERROR_BAD_PATHNAME);
+  }
+  return LoadAppLibraries(exe.substr(0, separator + 1), failure);
 }
 
 std::wstring DescribeProcessProtectionFailure(const ProcessProtectionFailure& failure) {
   std::wstring text =
       L"Quantus Wallet could not stop other programs from reading its memory, so it will not start.\n\n";
   text += failure.step;
+  if (!failure.subject.empty()) {
+    text += L" (" + failure.subject + L")";
+  }
   text += L" failed";
   wchar_t* message = nullptr;
   DWORD length = ::FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |

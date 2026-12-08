@@ -20,9 +20,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   // Before anything secret is in memory: other programs of the user can no
-  // longer read it. The wallet does not run unprotected.
+  // longer read it. The wallet does not run unprotected. Its own DLLs are
+  // loaded first: once protected, it loads only code Microsoft signed.
   ProcessProtectionFailure protection_failure;
-  if (!ProtectProcessFromSameUser(&protection_failure)) {
+  if (!LoadLibrariesBesideTheApp(&protection_failure) || !ProtectProcessFromSameUser(&protection_failure)) {
     ::MessageBoxW(nullptr, DescribeProcessProtectionFailure(protection_failure).c_str(), L"Quantus Wallet",
                   MB_OK | MB_ICONERROR);
     return EXIT_FAILURE;

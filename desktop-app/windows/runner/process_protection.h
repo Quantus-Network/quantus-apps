@@ -59,15 +59,21 @@ struct ProcessProtectionFailure {
 // file, when one does not load; the app must not start then.
 bool LoadAppLibraries(const std::wstring& folder, ProcessProtectionFailure* failure);
 
+// LoadAppLibraries for the folder of the app's own .exe.
+bool LoadLibrariesBesideTheApp(ProcessProtectionFailure* failure);
+
 // Disables the extension points through which Windows loads other programs'
 // code into the app (in-context event hooks on its window, AppInit DLLs,
-// legacy input methods), so call it before the app opens a window. Then
-// replaces the access rules of the app's own process, of its threads, of the
-// threads it will start and of its token: the user gets kSameUserProcessRights,
-// kSameUserDefaultRights and kSameUserTokenRights, the owner kOwnerRights,
-// SYSTEM everything. Administrators with the debug privilege are not stopped,
-// nor is a message hook (SetWindowsHookEx) on one of the app's threads,
-// which still loads its DLL into the app. Before the rules it keeps a copy of the token as it is, for
+// legacy input methods), and from then on lets Windows load only code
+// Microsoft signed (which also keeps out the DLL of a message hook on one of
+// the app's threads), so call it after LoadAppLibraries and before the app
+// opens a window. Then replaces the access rules of the app's own process, of
+// its threads, of the threads it will start and of its token: the user gets
+// kSameUserProcessRights, kSameUserDefaultRights and kSameUserTokenRights, the
+// owner kOwnerRights, SYSTEM everything. Administrators with the debug
+// privilege are not stopped. Input methods, screen-reader helpers and other
+// add-ins that load into the app and are not signed by Microsoft no longer
+// load. Before the rules it keeps a copy of the token as it is, for
 // StartProgramWithUsualRules.
 // Returns false and fills |failure| when the rules could not be set; the app
 // must not start then.
