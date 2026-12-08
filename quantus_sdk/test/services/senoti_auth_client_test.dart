@@ -98,4 +98,74 @@ void main() {
       );
     });
   });
+
+  group('SenotiAuthClient.registerSwapOutcome', () {
+    late List<http.Request> requests;
+    var answer = 202;
+    var answerBody = '';
+
+    SenotiAuthClient client() => SenotiAuthClient(
+      'https://senoti.test/api',
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(answerBody, answer);
+      }),
+    );
+
+    const swap = {
+      'from': 'QTC',
+      'from_network': 'QTC',
+      'to': 'USDC',
+      'to_network': 'ETH',
+      'size_usd': '<100',
+      'rate': '0.099639',
+    };
+
+    Future<void> register({String? depositMemo}) => client().registerSwapOutcome(
+      depositAddress: '0xdeposit',
+      depositMemo: depositMemo,
+      app: 'mobile',
+      clientUser: 'a' * 64,
+      testMode: false,
+      swap: swap,
+    );
+
+    setUp(() {
+      requests = [];
+      answer = 202;
+      answerBody = '';
+    });
+
+    test('asks the service to report how a swap ends, with what swap_started said of it, and nothing else', () async {
+      await register();
+
+      expect(requests.single.method, 'POST');
+      expect(requests.single.url, Uri.parse('https://senoti.test/api/swap-outcomes'));
+      expect(requests.single.headers['content-type'], startsWith('application/json'));
+      expect(jsonDecode(requests.single.body), {
+        'deposit_address': '0xdeposit',
+        'deposit_memo': null,
+        'app': 'mobile',
+        'client_user': 'a' * 64,
+        'test_mode': false,
+        ...swap,
+      });
+    });
+
+    test('a swap whose deposit carries a memo names it', () async {
+      await register(depositMemo: '12345');
+
+      expect((jsonDecode(requests.single.body) as Map<String, dynamic>)['deposit_memo'], '12345');
+    });
+
+    test('a registration the service does not take fails, with its answer', () async {
+      answer = 400;
+      answerBody = 'size_usd invalid';
+
+      await expectLater(
+        register(),
+        throwsA(isA<Exception>().having((e) => '$e', 'message', allOf(contains('400'), contains('size_usd invalid')))),
+      );
+    });
+  });
 }
