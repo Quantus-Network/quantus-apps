@@ -208,6 +208,18 @@ bool KeepUsualRulesToken(ProcessProtectionFailure* failure) {
 }  // namespace
 
 bool ProtectProcessFromSameUser(ProcessProtectionFailure* failure) {
+  // Another program hooking the app's window with an in-context event hook
+  // names only the process, so the rules below do not stop it, and Windows
+  // would load the hook's code into the app. With extension points disabled,
+  // Windows sends such a hook to the hooking program instead, and loads no
+  // AppInit DLL or legacy input method either.
+  PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY extension_points = {};
+  extension_points.DisableExtensionPoints = 1;
+  if (!::SetProcessMitigationPolicy(ProcessExtensionPointDisablePolicy, &extension_points,
+                                    sizeof(extension_points))) {
+    return Fail(failure, L"SetProcessMitigationPolicy", ::GetLastError());
+  }
+
   if (!KeepUsualRulesToken(failure)) {
     return false;
   }
