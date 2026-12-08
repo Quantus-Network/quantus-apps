@@ -1,14 +1,17 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// The frame of a dialog centred over the window, as the Figma draws one: a
 /// raised panel with the small radius, its [title] at the top, then
 /// [children], then [buttons] at the bottom right, the default one last.
 /// [leading], if given, sits apart at the bottom left, as a button that
-/// removes something does.
+/// removes something does. With [onClose], a close cross named [closeLabel]
+/// sits at the right of the title.
 class DialogFrame extends StatelessWidget {
   const DialogFrame({
     super.key,
@@ -17,28 +20,49 @@ class DialogFrame extends StatelessWidget {
     required this.children,
     required this.buttons,
     this.leading,
-  });
+    this.onClose,
+    this.closeLabel,
+  }) : assert((onClose == null) == (closeLabel == null), 'a close cross needs both onClose and closeLabel');
 
   final String title;
   final double width;
   final List<Widget> children;
   final List<Widget> buttons;
   final Widget? leading;
+  final VoidCallback? onClose;
+  final String? closeLabel;
 
   /// The room around the content, inside the border.
   static const double padding = 28;
+
+  static const closeKey = Key('dialog-frame-close');
+
+  /// How far the close cross's glyph sits in from its action's edge.
+  static const double _closeInset = 6;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colorsV3;
     final leading = this.leading;
+    final onClose = this.onClose;
+    final title = Text(
+      this.title,
+      style: context.themeTextV3.titleScreen.copyWith(height: 1.4, color: colors.textContent),
+    );
 
     return Material(
       type: MaterialType.transparency,
       child: Container(
         width: width,
-        // Less the border, which the container keeps inside it.
-        padding: const EdgeInsets.all(padding - 1),
+        // Less the border, which the container keeps inside it. With the
+        // close cross, the title's line is as tall as the cross's action,
+        // which puts the title where the Figma has it.
+        padding: EdgeInsets.fromLTRB(
+          padding - 1,
+          onClose == null ? padding - 1 : padding - 5,
+          padding - 1,
+          padding - 1,
+        ),
         decoration: BoxDecoration(
           color: colors.bgSurface,
           borderRadius: context.radiusV3.smBorder,
@@ -49,7 +73,25 @@ class DialogFrame extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: context.themeTextV3.titleScreen.copyWith(height: 1.4, color: colors.textContent)),
+            if (onClose == null)
+              title
+            else
+              Row(
+                children: [
+                  Expanded(child: title),
+                  // The glyph, not its action, lines up with the content's edge.
+                  Transform.translate(
+                    offset: const Offset(_closeInset, 0),
+                    child: ToolbarAction.symbol(
+                      key: closeKey,
+                      symbol: CupertinoIcons.xmark,
+                      label: closeLabel!,
+                      iconOnly: true,
+                      onPressed: onClose,
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 16),
             ...children,
             const SizedBox(height: 20),

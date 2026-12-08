@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/ui/components/checkphrase_info.dart';
+import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -78,7 +79,7 @@ void main() {
 
     testOnMac('on its close cross', (tester) async {
       await _open(tester);
-      await tester.tap(_inDialog(find.byKey(CheckphraseInfoDialog.closeKey)));
+      await tester.tap(_inDialog(find.byKey(DialogFrame.closeKey)));
       await tester.pumpAndSettle();
       expect(_dialog, findsNothing);
     });
@@ -106,18 +107,22 @@ void main() {
     final box = tester.getRect(_dialog);
     expect(box.width, CheckphraseInfoDialog.width);
 
-    final frame = tester.widget<Container>(_inDialog(find.byKey(CheckphraseInfoDialog.frameKey)));
+    // On the shared frame of a centred dialog.
+    expect(_inDialog(find.byType(DialogFrame)), findsOne);
+    final frame = tester.widget<Container>(
+      find.descendant(of: find.byType(DialogFrame), matching: find.byType(Container)).first,
+    );
     final decoration = frame.decoration! as BoxDecoration;
     expect(decoration.color, context.colorsV3.bgSurface);
     expect(decoration.border, Border.all(color: context.colorsV3.borderEmphasis));
     expect(decoration.borderRadius, context.radiusV3.smBorder);
 
-    const inset = CheckphraseInfoDialog.padding;
+    const inset = DialogFrame.padding;
     final title = tester.getRect(_inDialog(find.text(_l10n.desktopCheckphraseInfoTitle)));
-    final close = tester.getRect(_inDialog(find.byKey(CheckphraseInfoDialog.closeKey)));
+    final close = tester.getRect(_inDialog(find.byKey(DialogFrame.closeKey)));
     final done = tester.getRect(_inDialog(find.byType(SheetButton)));
     final cross = tester.getRect(
-      find.descendant(of: _inDialog(find.byKey(CheckphraseInfoDialog.closeKey)), matching: find.byType(Icon)),
+      find.descendant(of: _inDialog(find.byKey(DialogFrame.closeKey)), matching: find.byType(Icon)),
     );
     expect(title.left, box.left + inset);
     // As in the Figma: the title 26 from the top, the cross level with it.
