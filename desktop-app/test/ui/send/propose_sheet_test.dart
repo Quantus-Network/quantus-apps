@@ -30,6 +30,7 @@ import 'package:wallet_core/services/user_approval.dart';
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
 import '../components/expect_sheet_frame.dart';
+import 'expect_send_checkphrase_info.dart';
 
 /// A multisig of three signers that needs two of them, of which Main, an
 /// account of this wallet, is one.
@@ -616,6 +617,14 @@ void main() {
       expect(label.top, greaterThan(address.bottom));
       expect(phrase.top, greaterThan(label.bottom));
       expect(phrase.left, address.left);
+    });
+
+    testOnMac('the info button beside CHECKPHRASE explains the phrase in Send\'s wording', (tester) async {
+      await _openPropose(tester);
+
+      await _toReview(tester);
+
+      await expectSendCheckphraseInfo(tester, 'Phrase-qzPayee');
     });
 
     testOnMac('names the multisig the transfer leaves and the member who proposes, each by badge and name', (

@@ -188,6 +188,7 @@ void main() {
 
     final dialog = find.byType(CheckphraseInfoDialog);
     expect(find.descendant(of: dialog, matching: find.text('Phrase-qzSavings')), findsOne);
+    expect(find.descendant(of: dialog, matching: find.text(_l10n.desktopCheckphraseInfoBody)), findsOne);
     expect(find.descendant(of: dialog, matching: find.text(_l10n.desktopCheckphraseInfoAdvice)), findsOne);
   });
 

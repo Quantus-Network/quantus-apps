@@ -1,11 +1,13 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
+import 'package:quantus_desktop_wallet/ui/components/checkphrase_info.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/providers/l10n_provider.dart';
 
 /// A field's label in capitals, with the field's [actions] at the end of the
 /// label's line.
@@ -278,26 +280,87 @@ class SendFigure extends StatelessWidget {
 }
 
 /// The label over the checkphrase of an address being paid, in capitals,
-/// with a mark that says there is more to know of checkphrases.
-class SendCheckphraseLabel extends StatelessWidget {
-  const SendCheckphraseLabel({super.key, required this.label});
+/// with the checkphrase explainer's info button after it once [phrase] is
+/// known. The line is as tall as that button whether it shows or not, the
+/// label in its middle, so the button's coming moves nothing; the gaps
+/// around it are 8 less than around the bare label's line.
+class SendCheckphraseLabel extends ConsumerWidget {
+  const SendCheckphraseLabel({super.key, required this.label, required this.phrase});
 
   final String label;
 
+  /// The phrase the explainer shows; null while it is not known.
+  final String? phrase;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(l10nProvider);
+    return SizedBox(
+      height: ToolbarAction.height,
+      child: Row(
+        children: [
+          CapsText(label, style: context.sendCaps()),
+          if (phrase case final phrase?)
+            CheckphraseInfoButton(
+              phrase: phrase,
+              body: l10n.desktopSendCheckphraseInfoBody,
+              advice: l10n.desktopSendCheckphraseInfoAdvice,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The checkphrase of an address being paid, under its
+/// [SendCheckphraseLabel], whose info button comes once the phrase is found.
+class SendCheckphrase extends StatefulWidget {
+  const SendCheckphrase({super.key, required this.address, required this.label, this.maxLines, this.overflow});
+
+  final String address;
+  final String label;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  State<SendCheckphrase> createState() => _SendCheckphraseState();
+}
+
+class _SendCheckphraseState extends State<SendCheckphrase> {
+  /// The phrase found for the address shown; null until it is.
+  String? _phrase;
+
+  @override
+  void didUpdateWidget(SendCheckphrase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.address != widget.address) _phrase = null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final address = widget.address;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CapsText(label, style: context.sendCaps()),
-        const SizedBox(width: 6),
-        Icon(CupertinoIcons.info_circle, size: 12, color: context.colorsV3.textMuted2),
+        SendCheckphraseLabel(label: widget.label, phrase: _phrase),
+        CheckphraseText(
+          address,
+          key: ValueKey(address),
+          style: context.sendMono(context.colorsV3.semanticLilac),
+          maxLines: widget.maxLines,
+          overflow: widget.overflow,
+          onResolved: (phrase) {
+            // Not a phrase for an address no longer shown.
+            if (mounted && address == widget.address) setState(() => _phrase = phrase);
+          },
+        ),
       ],
     );
   }
 }
 
-/// An address being paid, whole, then its checkphrase under a
-/// [SendCheckphraseLabel].
+/// An address being paid, whole, then its [SendCheckphrase].
 class SendRecipient extends StatelessWidget {
   const SendRecipient({super.key, required this.address, required this.checkphraseLabel});
 
@@ -311,10 +374,8 @@ class SendRecipient extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(address, style: context.sendMono(colors.textWhite)),
-        const SizedBox(height: 16),
-        SendCheckphraseLabel(label: checkphraseLabel),
         const SizedBox(height: 8),
-        CheckphraseText(address, style: context.sendMono(colors.semanticLilac)),
+        SendCheckphrase(address: address, label: checkphraseLabel),
       ],
     );
   }

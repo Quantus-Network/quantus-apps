@@ -3774,6 +3774,14 @@
     "@desktopSendCheckphrase": {
       "description": "Desktop Send: the label over the checkphrase of the address being paid, drawn in capitals"
     },
+    "desktopSendCheckphraseInfoBody": "Five words generated from this address. The same address always gives the same words.",
+    "@desktopSendCheckphraseInfoBody": {
+      "description": "Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what a checkphrase is, above the phrase of the address being paid"
+    },
+    "desktopSendCheckphraseInfoAdvice": "Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.",
+    "@desktopSendCheckphraseInfoAdvice": {
+      "description": "Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what to do with the words, under the phrase"
+    },
     "desktopSendTransactionFee": "Transaction fee",
     "@desktopSendTransactionFee": {
       "description": "Desktop Send: label of what a private send from the Encrypted account costs, on the form, the review and the receipt"
