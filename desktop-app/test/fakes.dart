@@ -16,7 +16,6 @@ import 'package:quantus_desktop_wallet/providers/keystone_signing_providers.dart
 import 'package:quantus_desktop_wallet/services/background_window.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
 import 'package:quantus_desktop_wallet/services/mac_push.dart';
 import 'package:quantus_desktop_wallet/services/notification_plugin.dart';
 import 'package:quantus_desktop_wallet/services/qr_scan_source.dart';
@@ -1796,21 +1795,14 @@ class RecordingTelemetry implements Telemetry {
   void sendError(String errorName, {required Object error}) => errors.add(errorName);
 }
 
-/// The system's check of the login password, answering as a test says.
-class FakeLoginPassword implements LoginPassword {
-  bool isSetUpAnswer = true;
-
-  /// When set, asking whether the check is set up fails with this.
-  Object? isSetUpError;
-
-  /// The login password.
+/// The check of the wallet password, answering as a test says. Pass [check]
+/// where a [WalletPasswordCheck] is wanted.
+class FakeWalletPasswordCheck {
+  /// The wallet password.
   String password = 'correct horse';
 
   /// Every password that was checked.
   final checked = <String>[];
-
-  /// What the system says during a check.
-  List<String> messages = [];
 
   /// When set, a check fails with this.
   Object? error;
@@ -1818,19 +1810,11 @@ class FakeLoginPassword implements LoginPassword {
   /// When set, a check answers (or fails) only once this completes.
   Completer<void>? held;
 
-  @override
-  Future<bool> isSetUp() async {
-    if (isSetUpError case final error?) throw error;
-    return isSetUpAnswer;
-  }
-
-  @override
-  Future<LoginPasswordResult> check(String password, {required void Function(String message) onMessage}) async {
+  Future<bool> check(String password) async {
     checked.add(password);
-    messages.forEach(onMessage);
     if (held case final held?) await held.future;
     if (error case final error?) throw error;
-    return password == this.password ? LoginPasswordResult.accepted : LoginPasswordResult.refused;
+    return password == this.password;
   }
 }
 
@@ -2410,7 +2394,7 @@ class FakeEncryptedSendController extends EncryptedSendController {
 Future<void> pumpShell(
   WidgetTester tester, {
   required List<Override> overrides,
-  LoginPassword? loginPassword,
+  WalletPasswordCheck? walletPasswordCheck,
   FakeHistoryPollingManager? polling,
   bool realPolling = false,
   FakeNetwork? network,
@@ -2434,9 +2418,9 @@ Future<void> pumpShell(
     buildApp(
       overrides: [
         ...overrides,
-        // Never the computer's own PAM, which a test run as Linux would
-        // otherwise reach.
-        loginPasswordProvider.overrideWithValue(loginPassword ?? FakeLoginPassword()),
+        // Never the app's own wallet password seal, which a test run as Linux
+        // would otherwise reach.
+        walletPasswordCheckProvider.overrideWithValue(walletPasswordCheck ?? FakeWalletPasswordCheck().check),
         ...liveDataOverrides(polling: polling, network: network, realPolling: realPolling),
         notificationPluginProvider.overrideWithValue(notifications ?? FakeNotificationPlugin()),
         // Never the Mac's own push service: a build not signed to receive

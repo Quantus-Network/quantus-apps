@@ -27,10 +27,10 @@ import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/providers/sync_status_provider.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/services/app_relaunch.dart';
 import 'package:quantus_desktop_wallet/services/background_mode.dart';
 import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
 import 'package:quantus_desktop_wallet/services/network_probe.dart';
 import 'package:quantus_desktop_wallet/services/network_settings_store.dart';
 import 'package:quantus_desktop_wallet/services/notification_plugin.dart';
@@ -41,7 +41,7 @@ import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/account_info_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/create_multisig_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/disconnect_wallet_sheet.dart';
-import 'package:quantus_desktop_wallet/ui/approval/login_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
@@ -953,37 +953,35 @@ void main() {
     );
   }, platform: TargetPlatform.linux);
 
-  _scene('settings_linux_not_set_up', (tester) async {
-    await _openSettings(tester, loginPassword: FakeLoginPassword()..isSetUpAnswer = false);
-  }, platform: TargetPlatform.linux);
-
   _scene('password_prompt', (tester) async {
-    await _openPasswordPrompt(tester, FakeLoginPassword());
+    await _openPasswordPrompt(tester, FakeWalletPasswordCheck());
     await _typePassword(tester, 'a guess at');
   }, platform: TargetPlatform.linux);
 
   _scene('password_prompt_empty', (tester) async {
-    await _openPasswordPrompt(tester, FakeLoginPassword());
+    await _openPasswordPrompt(tester, FakeWalletPasswordCheck());
   }, platform: TargetPlatform.linux);
 
   _scene('password_prompt_x11', (tester) async {
-    await _openPasswordPrompt(tester, FakeLoginPassword(), overrides: [isX11SessionProvider.overrideWithValue(true)]);
+    await _openPasswordPrompt(
+      tester,
+      FakeWalletPasswordCheck(),
+      overrides: [isX11SessionProvider.overrideWithValue(true)],
+    );
     await _typePassword(tester, 'a guess at');
   }, platform: TargetPlatform.linux);
 
   _scene('password_prompt_wrong', (tester) async {
-    await _openPasswordPrompt(tester, FakeLoginPassword());
+    await _openPasswordPrompt(tester, FakeWalletPasswordCheck());
     await _typePassword(tester, 'a guess at');
-    await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+    await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
   }, platform: TargetPlatform.linux);
 
   _scene('password_prompt_checking', (tester) async {
-    final loginPassword = FakeLoginPassword()
-      ..held = Completer<void>()
-      ..messages = ['Place your finger on the fingerprint reader'];
-    await _openPasswordPrompt(tester, loginPassword);
+    final walletPassword = FakeWalletPasswordCheck()..held = Completer<void>();
+    await _openPasswordPrompt(tester, walletPassword);
     await _typePassword(tester, 'a guess at');
-    await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+    await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
   }, platform: TargetPlatform.linux);
 
   _scene('settings_language_open', (tester) async {
@@ -1213,13 +1211,13 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens Settings as Linux does and presses Continue on the Recovery Phrase
-/// caution, which asks for the login password.
+/// caution, which asks for the wallet password.
 Future<void> _openPasswordPrompt(
   WidgetTester tester,
-  FakeLoginPassword loginPassword, {
+  FakeWalletPasswordCheck walletPassword, {
   List<Override> overrides = const [],
 }) async {
-  await _openSettings(tester, loginPassword: loginPassword, overrides: overrides);
+  await _openSettings(tester, walletPassword: walletPassword, overrides: overrides);
   await _tapAndSettle(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
   await _press(tester, find.byKey(SettingsSheet.continueKey));
 }
@@ -1231,14 +1229,14 @@ Future<void> _typeInto(WidgetTester tester, Key field, String text) async {
 
 Future<void> _typePassword(WidgetTester tester, String password) async {
   await tester.enterText(
-    find.descendant(of: find.byKey(LoginPasswordDialog.fieldKey), matching: find.byType(EditableText)),
+    find.descendant(of: find.byKey(WalletPasswordDialog.fieldKey), matching: find.byType(EditableText)),
     password,
   );
   await tester.pump();
 }
 
 /// Opens the wallet, then Settings, which the app menu opens. With a
-/// [loginPassword] the app's own approval asks for that password, as on
+/// [walletPassword] the app's own approval asks for that password, as on
 /// Linux.
 /// The accounts the Info sheet scenes are drawn on: the first wallet's, a
 /// Keystone account, a second wallet's only account, and a multisig.
@@ -1478,7 +1476,7 @@ Future<void> _openPhraseWallets(WidgetTester tester) async {
 
 Future<void> _openSettings(
   WidgetTester tester, {
-  FakeLoginPassword? loginPassword,
+  FakeWalletPasswordCheck? walletPassword,
   FakeNotificationPlugin? notifications,
   List<Override> overrides = const [],
 }) async {
@@ -1488,8 +1486,8 @@ Future<void> _openSettings(
     reduceMotion: true,
     notifications: notifications,
     overrides: [
-      if (loginPassword != null)
-        loginPasswordProvider.overrideWithValue(loginPassword)
+      if (walletPassword != null)
+        walletPasswordCheckProvider.overrideWithValue(walletPassword.check)
       else
         systemApprovalProvider.overrideWithValue(FakeUserApproval()),
       sensitiveClipboardProvider.overrideWithValue(FakeSensitiveClipboard()),

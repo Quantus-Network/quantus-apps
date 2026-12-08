@@ -732,8 +732,6 @@
   "desktopCopied": "Disalin",
   "desktopApprovalNeedsMacPassword": "Atur kata sandi login untuk Mac ini agar dapat menggunakan fitur ini.",
   "desktopApprovalNeedsWindowsHello": "Atur Windows Hello agar dapat menggunakan fitur ini.",
-  "desktopApprovalNeedsLinuxService": "Pasang layanan PAM Quantus Wallet (/etc/pam.d/quantus-wallet) agar dapat menggunakan fitur ini.",
-  "desktopApprovalLoginAsksMore": "Login komputer ini meminta lebih dari kata sandi, yang belum dapat dijawab oleh Quantus Wallet.",
   "desktopPasswordPromptConfirm": "Konfirmasi",
   "desktopApprovalFailed": "Tidak dapat meminta persetujuan: {error}",
   "desktopRecoveryPhraseEyebrow": "Sebelum Anda melihat",

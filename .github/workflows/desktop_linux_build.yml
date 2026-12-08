@@ -126,7 +126,7 @@ jobs:
           done
           exit "$missing"
 
-      - name: Check the launcher entry, its icon, the command and the PAM service
+      - name: Check the launcher entry, its icon and the command
         run: |
           set -eu
           desktop-file-validate /usr/share/applications/com.quantus.desktop-wallet.desktop
@@ -134,4 +134,3 @@ jobs:
             test -f "/usr/share/icons/hicolor/${size}x$size/apps/com.quantus.desktop-wallet.png"
           done
           test "$(readlink -f /usr/bin/quantus-wallet)" = /opt/quantus-wallet/quantus_desktop_wallet
-          test -f /etc/pam.d/quantus-wallet
