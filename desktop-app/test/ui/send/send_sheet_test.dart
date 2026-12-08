@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +11,9 @@ import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
+import 'package:quantus_desktop_wallet/ui/components/segmented_control.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_sheet.dart';
@@ -19,6 +22,9 @@ import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/models/fiat_currency.dart';
+import 'package:wallet_core/providers/app_lifecycle_state_provider.dart';
+import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/send/send_fee_notifier.dart';
 import 'package:wallet_core/services/user_approval.dart';
@@ -69,6 +75,45 @@ void _expectAddressOverCheckphrase(WidgetTester tester, String address, {Finder?
   expect(phraseRect.left, addressRect.left);
 }
 
+/// That [address] stands in the sheet whole, then a CHECKPHRASE label, then
+/// its checkphrase, all from the same edge.
+void _expectAddressThenCheckphrase(WidgetTester tester, String address) {
+  final addressRect = tester.getRect(_inSheet(find.text(address)));
+  final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+  final phrase = tester.getRect(_inSheet(find.text('Phrase-$address')));
+  expect(label.top, greaterThan(addressRect.bottom));
+  expect(phrase.top, greaterThan(label.bottom));
+  expect(label.left, addressRect.left);
+  expect(phrase.left, addressRect.left);
+}
+
+/// 1Click listing QTC at [usdPrice] dollars, or not listing it when null.
+FakeSwapService _listing(double? usdPrice) =>
+    FakeSwapService()..listedQuantus = usdPrice == null ? null : _qtcAt(usdPrice);
+
+SwapToken _qtcAt(double usdPrice) => SwapToken(
+  assetId: listedQtc.assetId,
+  symbol: listedQtc.symbol,
+  network: listedQtc.network,
+  decimals: listedQtc.decimals,
+  usdPrice: usdPrice,
+  isQuantus: true,
+);
+
+ProviderContainer _container(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(SendSheet)));
+
+/// 1Click lists QTC at [usdPrice] from now on, and the app reads it as it
+/// comes back to the foreground.
+Future<void> _reprice(WidgetTester tester, FakeSwapService swaps, double usdPrice) async {
+  swaps.listedQuantus = _qtcAt(usdPrice);
+  final lifecycle = _container(tester).read(appLifecycleStateProvider.notifier);
+  lifecycle.state = AppLifecycleState.hidden;
+  await tester.pump();
+  lifecycle.state = AppLifecycleState.resumed;
+  await tester.pump();
+  await tester.pump();
+}
+
 /// The URLs handed to the browser.
 final _opened = <Uri>[];
 
@@ -76,7 +121,8 @@ final _opened = <Uri>[];
 final _shared = <(String, Rect?)>[];
 
 /// Opens the wallet on [active], holding [balance] tokens, and presses Send
-/// in the toolbar. Checkphrases come from [checkphraseOf] when it is given.
+/// in the toolbar. Checkphrases come from [checkphraseOf] when it is given;
+/// 1Click is [swaps], which lists QTC at two dollars unless given.
 Future<FakeSendChain> _openSend(
   WidgetTester tester, {
   FakeSendChain? chain,
@@ -85,6 +131,7 @@ Future<FakeSendChain> _openSend(
   Future<BigInt> Function(String accountId)? balanceOf,
   Size? window,
   Future<String?> Function(String address)? checkphraseOf,
+  FakeSwapService? swaps,
 }) async {
   _opened.clear();
   _shared.clear();
@@ -100,6 +147,8 @@ Future<FakeSendChain> _openSend(
         encryptedBalances: {0: oneToken},
         approval: approval,
         chain: chain,
+        // Two dollars a QTC, unless the test lists it otherwise.
+        swaps: swaps ?? _listing(2),
       ),
       openExternalUrlProvider.overrideWithValue((url) async => _opened.add(url)),
       shareTextProvider.overrideWithValue((text, {origin}) async => _shared.add((text, origin))),
@@ -125,7 +174,7 @@ const _smallestWindow = Size(960, 640);
 
 /// A window tall enough for four rows of addresses paid before, each over
 /// two lines, under the sheet's header and over its buttons.
-const _roomyWindow = Size(1200, 1000);
+const _roomyWindow = Size(1200, 1100);
 
 ScrollableState _recentsScroll(WidgetTester tester) => tester.state<ScrollableState>(
   find.descendant(of: find.byKey(SendSheet.recentsKey), matching: find.byType(Scrollable)),
@@ -161,27 +210,33 @@ Future<void> _toReview(WidgetTester tester, {String recipient = 'qzPayee', Strin
   await _tap(tester, SendSheet.reviewKey);
 }
 
-/// The box of the checkbox that sends the maximum.
-Finder _maxBox() => find.descendant(of: find.byKey(SendSheet.maxKey), matching: find.byType(Checkbox));
+/// The QTC | fiat switch of the amount.
+SegmentedControl<bool> _unit(WidgetTester tester) =>
+    tester.widget<SegmentedControl<bool>>(find.byKey(SendSheet.unitKey));
 
-bool _maxTicked(WidgetTester tester) => tester.widget<DesktopCheckbox>(find.byKey(SendSheet.maxKey)).value;
-
-/// Whether the amount field can be typed in: locked, it is drawn at half
-/// strength, takes no typing and is out of the keyboard's reach.
-bool _amountLocked(WidgetTester tester) {
-  final field = tester.widget<TextField>(
-    find.descendant(of: find.byKey(SendSheet.amountFieldKey), matching: find.byType(TextField)),
-  );
-  final editable = tester.widget<EditableText>(_editable(SendSheet.amountFieldKey));
-  final strength = tester
-      .widget<Opacity>(find.descendant(of: find.byKey(SendSheet.amountFieldKey), matching: find.byType(Opacity)).first)
-      .opacity;
-  final locked = field.enabled == false;
-  expect(editable.readOnly, locked);
-  expect(editable.focusNode.canRequestFocus, !locked);
-  expect(strength, locked ? 0.5 : 1);
-  return locked;
+/// Chooses [unit] on the amount's switch.
+Future<void> _chooseUnit(WidgetTester tester, String unit) async {
+  await tester.tap(find.descendant(of: find.byKey(SendSheet.unitKey), matching: find.text(unit)));
+  await tester.pumpAndSettle();
 }
+
+/// The line under the amount field: what the amount is worth in the other unit.
+String _worth(WidgetTester tester) => tester.widget<Text>(find.byKey(SendSheet.worthKey)).data!;
+
+Finder _amountBox() => find.byKey(SendSheet.amountFieldKey);
+
+/// The amount field takes typing and the keyboard.
+bool _amountEditable(WidgetTester tester) {
+  final editable = tester.widget<EditableText>(_editable(SendSheet.amountFieldKey));
+  return !editable.readOnly && editable.focusNode.canRequestFocus;
+}
+
+/// The strip's buttons: the three shares, then MAX.
+final _stripKeys = [SendSheet.percentKey(25), SendSheet.percentKey(50), SendSheet.percentKey(75), SendSheet.maxKey];
+
+ScrollableState _formScroll(WidgetTester tester) => tester.state<ScrollableState>(
+  find.descendant(of: find.byKey(SendSheet.formScrollKey), matching: find.byType(Scrollable)).first,
+);
 
 /// Answers the app's reads of the clipboard with [text].
 void _putOnClipboard(WidgetTester tester, String text) {
@@ -269,7 +324,7 @@ void main() {
       // What only a private send has.
       expect(find.byKey(SendSheet.privateNoticeKey), findsNothing);
       expect(_inSheet(find.text('Pending')), findsNothing);
-      expect(_inSheet(find.text('Network fee')), findsOneWidget);
+      expect(_inSheet(find.text('NETWORK FEE')), findsOneWidget);
     });
 
     testOnMac('lists every address paid before, newest first, never its own, each whole over its checkphrase', (
@@ -278,7 +333,7 @@ void main() {
       const long = 'qzpK3wXs9DfL2mVb7NcQ8rTy4HgJ6aZe1UoBi5WnRk7tYe';
       final chain = FakeSendChain()..recents = [long, 'qzMain', 'qzBo', 'qzCy', 'qzDee', 'qzEve'];
 
-      await _openSend(tester, chain: chain);
+      await _openSend(tester, chain: chain, window: _roomyWindow);
 
       expect(_inSheet(find.text('RECENTS (5)')), findsOneWidget);
       for (final address in [long, 'qzBo', 'qzCy', 'qzDee']) {
@@ -408,15 +463,82 @@ void main() {
       expect(find.byKey(SendSheet.recentKey(hundred.first)).hitTestable(), findsOneWidget);
     });
 
-    testOnMac('in the smallest window, four addresses paid before leave the form whole and its buttons in reach', (
+    testOnMac('the addresses paid before stand in a frame, their heading at its top', (tester) async {
+      await _openSend(tester, chain: FakeSendChain()..recents = ['qzAda', 'qzBo']);
+
+      final frame = tester.getRect(find.byKey(SendSheet.recentsFrameKey));
+      final heading = tester.getRect(_inSheet(find.text('RECENTS')));
+      expect(frame.contains(heading.center), isTrue);
+      for (final address in ['qzAda', 'qzBo']) {
+        final row = tester.getRect(find.byKey(SendSheet.recentKey(address)));
+        expect(row.top, greaterThan(heading.bottom));
+        expect(frame.contains(row.center), isTrue);
+      }
+      final border = tester.widget<DecoratedBox>(find.byKey(SendSheet.recentsFrameKey)).decoration as BoxDecoration;
+      expect(border.border, isNotNull);
+    });
+
+    testOnMac('each address paid before has its checkphrase\'s first letter in a ringed circle before it', (
       tester,
     ) async {
+      await _openSend(
+        tester,
+        chain: FakeSendChain()..recents = ['qzAda', 'qzBo'],
+        checkphraseOf: (address) async => address == 'qzAda' ? 'amber-lake' : 'Birch-Cove',
+      );
+
+      for (final (address, initial) in [('qzAda', 'A'), ('qzBo', 'B')]) {
+        final row = find.byKey(SendSheet.recentKey(address));
+        final mark = find.descendant(of: row, matching: find.byKey(SendRecentRow.initialKey));
+        expect(find.descendant(of: mark, matching: find.text(initial)), findsOneWidget);
+        final circle = tester.getRect(mark);
+        expect(circle.size, const Size.square(SendRecentRow.initialSize));
+        expect(circle.right, lessThan(tester.getRect(find.descendant(of: row, matching: find.text(address))).left));
+        final ring = tester.widget<DecoratedBox>(mark).decoration as BoxDecoration;
+        expect(ring.shape, BoxShape.circle);
+        expect(ring.border, isNotNull);
+      }
+    });
+
+    testOnMac('an address of the wallet\'s own accounts paid before shows the account\'s name at its row\'s end', (
+      tester,
+    ) async {
+      await _openSend(tester, chain: FakeSendChain()..recents = ['qzSavings', 'qzAda']);
+
+      final own = find.byKey(SendSheet.recentKey('qzSavings'));
+      final name = find.descendant(of: own, matching: find.text('Savings'));
+      expect(name, findsOneWidget);
+      expect(
+        tester.getRect(name).left,
+        greaterThan(tester.getRect(find.descendant(of: own, matching: find.text('qzSavings'))).right),
+      );
+      final stranger = find.byKey(SendSheet.recentKey('qzAda'));
+      expect(find.descendant(of: stranger, matching: find.text('Main')), findsNothing);
+      expect(find.descendant(of: stranger, matching: find.text('Savings')), findsNothing);
+    });
+
+    testOnMac('in the smallest window, four addresses paid before keep two rows in view, the form scrolls under them '
+        'and its buttons stay in reach', (tester) async {
       await _openSend(tester, chain: FakeSendChain()..recents = _fourRecents, window: _smallestWindow);
 
       final sheet = tester.getRect(find.byType(ShellSheetView));
       expect(sheet.bottom, lessThanOrEqualTo(_smallestWindow.height));
       expect(tester.getRect(find.byKey(SendSheet.reviewKey)).bottom, lessThan(sheet.bottom));
-      expect(tester.getRect(find.byKey(SendSheet.maxKey)).bottom, lessThan(sheet.bottom));
+      final list = tester.getRect(find.byKey(SendSheet.recentsKey));
+      for (final address in _fourRecents.take(2)) {
+        final row = tester.getRect(find.byKey(SendSheet.recentKey(address)));
+        expect(row.top, greaterThanOrEqualTo(list.top));
+        expect(row.bottom, lessThanOrEqualTo(list.bottom));
+      }
+      final form = _formScroll(tester);
+      expect(form.position.maxScrollExtent, greaterThan(0));
+      expect(find.byKey(SendSheet.maxKey).hitTestable(), findsNothing);
+
+      form.position.jumpTo(form.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(SendSheet.maxKey).hitTestable(), findsOneWidget);
+      expect(tester.getRect(find.byKey(SendSheet.reviewKey)).bottom, lessThan(sheet.bottom));
 
       await _tap(tester, SendSheet.cancelKey);
 
@@ -440,12 +562,13 @@ void main() {
       expect(_typed(tester, SendSheet.addressFieldKey), _fourRecents.last);
     });
 
-    testOnMac('in a window with room, all four addresses paid before show and the list does not scroll', (
+    testOnMac('in a window with room, all four addresses paid before show, and neither the list nor the form scrolls', (
       tester,
     ) async {
       await _openSend(tester, chain: FakeSendChain()..recents = _fourRecents, window: _roomyWindow);
 
       expect(_recentsScroll(tester).position.maxScrollExtent, 0);
+      expect(_formScroll(tester).position.maxScrollExtent, 0);
       for (final address in _fourRecents) {
         expect(find.byKey(SendSheet.recentKey(address)).hitTestable(), findsOneWidget);
       }
@@ -491,26 +614,31 @@ void main() {
       expect(_canPress(tester, SendSheet.reviewKey), isFalse);
     });
 
-    testOnMac('a valid address shows its checkphrase alone under the field, with no label', (tester) async {
+    testOnMac('a valid address shows its checkphrase under a CHECKPHRASE label with an info mark', (tester) async {
       await _openSend(tester);
 
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
       await tester.pumpAndSettle();
 
-      expect(_inSheet(find.text('Phrase-qzPayee')), findsOneWidget);
-      expect(_inSheet(find.text('CHECKPHRASE')), findsNothing);
+      final field = tester.getRect(find.byKey(SendSheet.addressFieldKey));
+      final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+      final info = tester.getRect(_inSheet(find.byIcon(CupertinoIcons.info_circle)));
+      final phrase = tester.getRect(_inSheet(find.text('Phrase-qzPayee')));
+      expect(label.top, greaterThan(field.bottom));
+      expect(info.left, greaterThan(label.right));
+      expect(info.center.dy, moreOrLessEquals(label.center.dy, epsilon: 1));
+      expect(phrase.top, greaterThan(label.bottom));
     });
 
-    testOnMac('the checkphrase starts where the address starts inside the field', (tester) async {
+    testOnMac('the checkphrase and its label start at the field\'s edge', (tester) async {
       await _openSend(tester);
 
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
       await tester.pumpAndSettle();
 
-      expect(
-        tester.getTopLeft(_inSheet(find.text('Phrase-qzPayee'))).dx,
-        tester.getTopLeft(_editable(SendSheet.addressFieldKey)).dx,
-      );
+      final edge = tester.getRect(find.byKey(SendSheet.addressFieldKey)).left;
+      expect(tester.getTopLeft(_inSheet(find.text('CHECKPHRASE'))).dx, edge);
+      expect(tester.getTopLeft(_inSheet(find.text('Phrase-qzPayee'))).dx, edge);
     });
 
     testOnMac('what is not an address is said to be none, and cannot be reviewed', (tester) async {
@@ -588,33 +716,232 @@ void main() {
       expect(_canPress(tester, SendSheet.reviewKey), isFalse);
     });
 
-    testOnMac('the maximum is a checkbox under the amount, unticked, and the label\'s line holds no Max', (
+    testOnMac('the amount reads in QTC at first, with QTC | USD at the end of its label\'s line', (tester) async {
+      await _openSend(tester);
+
+      final unit = _unit(tester);
+      expect(unit.segments.map((segment) => segment.$2), ['QTC', 'USD']);
+      expect(unit.value, isFalse);
+      expect(unit.onChanged, isNotNull);
+      final label = tester.getRect(_inSheet(find.text('AMOUNT')));
+      final toggle = tester.getRect(find.byKey(SendSheet.unitKey));
+      final field = tester.getRect(_amountBox());
+      expect(toggle.center.dy, moreOrLessEquals(label.center.dy, epsilon: 1));
+      expect(toggle.right, field.right);
+      expect(toggle.bottom, lessThan(field.top));
+      expect(field.height, SendSheet.amountFieldHeight);
+      expect(find.descendant(of: find.byKey(SendSheet.amountFieldKey), matching: find.text('QTC')), findsOneWidget);
+    });
+
+    testOnMac('the toggle\'s other unit is the fiat currency chosen in Settings', (tester) async {
+      await _openSend(tester);
+
+      await _container(tester).read(selectedFiatCurrencyProvider.notifier).select(FiatCurrency.eur);
+      await tester.pumpAndSettle();
+      await _type(tester, SendSheet.amountFieldKey, '250');
+
+      expect(_unit(tester).segments.map((segment) => segment.$2), ['QTC', 'EUR']);
+      expect(_worth(tester), '≈ €425.00');
+    });
+
+    testOnMac('a typed amount shows what it is worth under the field, an empty one nothing worth', (tester) async {
+      await _openSend(tester);
+
+      expect(_worth(tester), r'≈ $0.00');
+
+      await _type(tester, SendSheet.amountFieldKey, '250');
+
+      expect(_worth(tester), r'≈ $500.00');
+      final field = tester.getRect(_amountBox());
+      final worth = tester.getRect(find.byKey(SendSheet.worthKey));
+      expect(worth.top, greaterThan(field.bottom));
+      expect(worth.left, field.left);
+    });
+
+    testOnMac('an amount worth less than a cent says so, not that it is worth nothing', (tester) async {
+      await _openSend(tester);
+
+      await _type(tester, SendSheet.amountFieldKey, '0.002');
+
+      expect(_worth(tester), r'< $0.01');
+    });
+
+    testOnMac('choosing USD shows the amount in dollars, and the exact QTC is still what is sent', (tester) async {
+      final chain = await _openSend(tester);
+      await _fill(tester, amount: '123.4567');
+
+      await _chooseUnit(tester, 'USD');
+
+      expect(_unit(tester).value, isTrue);
+      expect(_typed(tester, SendSheet.amountFieldKey), '246.91');
+      expect(find.descendant(of: find.byKey(SendSheet.amountFieldKey), matching: find.text('USD')), findsOneWidget);
+      expect(_worth(tester), '≈ 123.4567 QTC');
+
+      await _pastFeePause(tester);
+      await _tap(tester, SendSheet.reviewKey);
+      await _tap(tester, SendSheet.sendKey);
+
+      expect(chain.transfers.single.call, (recipient: 'qzPayee', amount: _qtc(123.4567)));
+    });
+
+    testOnMac('typed dollars become QTC at the current price, and follow the price while on the form', (tester) async {
+      final swaps = _listing(2);
+      final chain = await _openSend(tester, swaps: swaps);
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await _chooseUnit(tester, 'USD');
+
+      await _type(tester, SendSheet.amountFieldKey, '10');
+      await _pastFeePause(tester);
+
+      expect(_worth(tester), '≈ 5 QTC');
+      expect(chain.quotes.last, (recipient: 'qzPayee', amount: _qtc(5)));
+
+      await _reprice(tester, swaps, 4);
+      await _pastFeePause(tester);
+
+      expect(_typed(tester, SendSheet.amountFieldKey), '10');
+      expect(_worth(tester), '≈ 2.5 QTC');
+      expect(chain.quotes.last, (recipient: 'qzPayee', amount: _qtc(2.5)));
+    });
+
+    testOnMac('the QTC of typed dollars stops following the price once the review opens', (tester) async {
+      final swaps = _listing(2);
+      final chain = await _openSend(tester, swaps: swaps);
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await _chooseUnit(tester, 'USD');
+      await _type(tester, SendSheet.amountFieldKey, '10');
+      await _pastFeePause(tester);
+      await _tap(tester, SendSheet.reviewKey);
+
+      await _reprice(tester, swaps, 4);
+      await tester.pumpAndSettle();
+
+      expect(_inSheet(find.text('5')), findsOneWidget);
+
+      await _tap(tester, SendSheet.sendKey);
+
+      expect(chain.transfers.single.call, (recipient: 'qzPayee', amount: _qtc(5)));
+    });
+
+    testOnMac('back from the review, the form is still in dollars, as they were typed', (tester) async {
+      await _openSend(tester);
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await _chooseUnit(tester, 'USD');
+      await _type(tester, SendSheet.amountFieldKey, '10');
+      await _pastFeePause(tester);
+      await _tap(tester, SendSheet.reviewKey);
+
+      await _tap(tester, SendSheet.backKey);
+
+      expect(_unit(tester).value, isTrue);
+      expect(_typed(tester, SendSheet.amountFieldKey), '10');
+      expect(_worth(tester), '≈ 5 QTC');
+    });
+
+    testOnMac('choosing QTC again shows the exact amount, with nothing lost to the dollars\' rounding', (tester) async {
+      await _openSend(tester);
+      await _type(tester, SendSheet.amountFieldKey, '123.4567');
+      await _chooseUnit(tester, 'USD');
+
+      await _chooseUnit(tester, 'QTC');
+
+      expect(_typed(tester, SendSheet.amountFieldKey), '123.4567');
+
+      await _chooseUnit(tester, 'USD');
+      await _type(tester, SendSheet.amountFieldKey, '10');
+      await _chooseUnit(tester, 'QTC');
+
+      expect(_typed(tester, SendSheet.amountFieldKey), '5');
+    });
+
+    testOnMac('while QTC has no price the toggle is dimmed and nothing shows a worth, until a price comes', (
+      tester,
+    ) async {
+      final swaps = _listing(null);
+      await _openSend(tester, swaps: swaps);
+      await _fill(tester);
+
+      expect(_unit(tester).onChanged, isNull);
+      expect(_inSheet(find.textContaining('≈')), findsNothing);
+      expect(_inSheet(find.textContaining('<')), findsNothing);
+
+      await _reprice(tester, swaps, 2);
+
+      expect(_unit(tester).onChanged, isNotNull);
+      expect(_worth(tester), r'≈ $500.00');
+    });
+
+    testOnMac('the toggle is a stop of its own for the keyboard, and the arrows switch it', (tester) async {
+      await _openSend(tester);
+      await tester.tap(find.byKey(SendSheet.amountFieldKey));
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+
+      expect(_unit(tester).value, isTrue);
+    });
+
+    testOnMac('25%, 50%, 75% and MAX stand in one strip under the worth, as wide as the field; there is no checkbox', (
       tester,
     ) async {
       await _openSend(tester);
 
-      final checkbox = tester.widget<DesktopCheckbox>(find.byKey(SendSheet.maxKey));
-      expect(checkbox.label, 'Send the maximum amount');
-      expect(checkbox.value, isFalse);
-      final field = tester.getRect(find.byKey(SendSheet.amountFieldKey));
-      final box = Rect.fromCenter(center: tester.getCenter(_maxBox()), width: Checkbox.width, height: Checkbox.width);
-      expect(box.top, greaterThan(field.bottom));
-      expect(box.left, field.left);
-      expect(_inSheet(find.widgetWithText(ToolbarAction, 'Max')), findsNothing);
+      final field = tester.getRect(_amountBox());
+      final worth = tester.getRect(find.byKey(SendSheet.worthKey));
+      final cells = [for (final key in _stripKeys) tester.getRect(find.byKey(key))];
+      for (final (key, text) in [
+        (SendSheet.percentKey(25), '25%'),
+        (SendSheet.percentKey(50), '50%'),
+        (SendSheet.percentKey(75), '75%'),
+        (SendSheet.maxKey, 'MAX'),
+      ]) {
+        expect(find.descendant(of: find.byKey(key), matching: find.text(text)), findsOneWidget);
+      }
+      expect(cells.first.top, greaterThan(worth.bottom));
+      expect(cells.first.left, field.left);
+      expect(cells.last.right, field.right);
+      for (final cell in cells) {
+        expect(cell.top, cells.first.top);
+        expect(cell.width, moreOrLessEquals(cells.first.width, epsilon: 1));
+      }
+      expect(_inSheet(find.byType(DesktopCheckbox)), findsNothing);
+      expect(_inSheet(find.text('Send the maximum amount')), findsNothing);
     });
 
-    testOnMac('ticked, it fills in the balance less the fee of sending everything, and follows that fee', (
+    testOnMac('25%, 50% and 75% fill that share of what can be spent, the fee on top, and the field stays open', (
       tester,
     ) async {
+      final chain = await _openSend(tester);
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+
+      for (final (percent, typed, amount) in [(25, '312.5', 312.5), (50, '625', 625), (75, '937.5', 937.5)]) {
+        await _tap(tester, SendSheet.percentKey(percent));
+        await _pastFeePause(tester);
+
+        expect(_typed(tester, SendSheet.amountFieldKey), typed);
+        expect(chain.quotes.last, (recipient: 'qzPayee', amount: _qtc(amount)));
+      }
+      expect(_amountEditable(tester), isTrue);
+
+      await _tap(tester, SendSheet.reviewKey);
+
+      expect(_inSheet(find.text('937.5012 QTC')), findsOneWidget);
+    });
+
+    testOnMac('MAX fills in the balance less the fee of sending everything, and follows that fee', (tester) async {
       final chain = await _openSend(tester);
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
       final sendingAll = Completer<BigInt>();
       chain.fee = () => sendingAll.future;
 
-      await tester.tap(_maxBox());
+      await tester.tap(find.byKey(SendSheet.maxKey));
       await tester.pump();
 
-      expect(_maxTicked(tester), isTrue);
       expect(_typed(tester, SendSheet.amountFieldKey), '1249.9988');
       expect(chain.quotes.last, (recipient: 'qzPayee', amount: null));
 
@@ -622,81 +949,151 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(_amountLocked(tester), isTrue);
       expect(_typed(tester, SendSheet.amountFieldKey), '1249.998');
       expect(_inSheet(find.text('0.002 QTC')), findsOneWidget);
       expect(_canPress(tester, SendSheet.reviewKey), isTrue);
     });
 
-    testOnMac('ticked, the amount is locked: a click does not give it the keyboard, and the tick stays', (
-      tester,
-    ) async {
+    testOnMac('MAX leaves the field open: a click gives it the keyboard', (tester) async {
       await _openSend(tester);
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
-      expect(_amountLocked(tester), isFalse);
+      await _tap(tester, SendSheet.maxKey);
 
-      await tester.tap(_maxBox());
-      await tester.pumpAndSettle();
-      expect(_amountLocked(tester), isTrue);
-
-      await tester.tap(find.byKey(SendSheet.amountFieldKey), warnIfMissed: false);
+      await tester.tap(find.byKey(SendSheet.amountFieldKey));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<EditableText>(_editable(SendSheet.amountFieldKey)).focusNode.hasFocus, isFalse);
-      expect(_typed(tester, SendSheet.amountFieldKey), '1249.9988');
-      expect(_maxTicked(tester), isTrue);
+      expect(_amountEditable(tester), isTrue);
+      expect(tester.widget<EditableText>(_editable(SendSheet.amountFieldKey)).focusNode.hasFocus, isTrue);
     });
 
-    testOnMac('Escape still closes the sheet while the amount is locked', (tester) async {
-      await _openSend(tester);
-      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
-      await tester.tap(_maxBox());
-      await tester.pumpAndSettle();
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ShellSheetView), findsNothing);
-    });
-
-    testOnMac('unticked, the amount can be typed again, and what is typed is priced and sent', (tester) async {
+    testOnMac('typing after MAX sends what is typed, priced as itself, and no longer follows the fee', (tester) async {
       final chain = await _openSend(tester);
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
-      await tester.tap(_maxBox());
-      await tester.pumpAndSettle();
-      await tester.tap(_maxBox());
-      await tester.pumpAndSettle();
-
-      expect(_amountLocked(tester), isFalse);
-      expect(_typed(tester, SendSheet.amountFieldKey), '1249.9988');
+      await _tap(tester, SendSheet.maxKey);
 
       await _type(tester, SendSheet.amountFieldKey, '5');
       await _pastFeePause(tester);
+      chain.fee = () async => _qtc(0.002);
+      await _type(tester, SendSheet.amountFieldKey, '5.5');
+      await _pastFeePause(tester);
 
-      expect(_maxTicked(tester), isFalse);
-      expect(chain.quotes.last, (recipient: 'qzPayee', amount: _qtc(5)));
+      expect(_typed(tester, SendSheet.amountFieldKey), '5.5');
+      expect(chain.quotes.last, (recipient: 'qzPayee', amount: _qtc(5.5)));
 
       await _tap(tester, SendSheet.reviewKey);
       await _tap(tester, SendSheet.sendKey);
 
-      expect(chain.transfers.single.call, (recipient: 'qzPayee', amount: _qtc(5)));
+      expect(chain.transfers.single.call, (recipient: 'qzPayee', amount: _qtc(5.5)));
     });
 
-    testOnMac('unticked, the amount stays, is priced as itself and no longer follows the fee', (tester) async {
+    testOnMac('a share pressed after MAX ends sending everything', (tester) async {
       final chain = await _openSend(tester);
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
-      await tester.tap(_maxBox());
-      await tester.pumpAndSettle();
+      await _tap(tester, SendSheet.maxKey);
 
-      // Ticked, a fee this much dearer would lower the amount.
+      await _tap(tester, SendSheet.percentKey(50));
+      await _pastFeePause(tester);
       chain.fee = () async => _qtc(0.002);
-      await tester.tap(_maxBox());
+      await _tap(tester, SendSheet.percentKey(50));
+      await _pastFeePause(tester);
+
+      expect(_typed(tester, SendSheet.amountFieldKey), '625');
+
+      await _tap(tester, SendSheet.reviewKey);
+      await _tap(tester, SendSheet.sendKey);
+
+      expect(chain.transfers.single.call, (recipient: 'qzPayee', amount: _qtc(625)));
+    });
+
+    testOnMac('in dollars, a share or MAX shows its worth and sends the exact QTC', (tester) async {
+      final chain = await _openSend(tester);
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await _chooseUnit(tester, 'USD');
+
+      await _tap(tester, SendSheet.percentKey(25));
+      await _pastFeePause(tester);
+
+      expect(_typed(tester, SendSheet.amountFieldKey), '625.00');
+      expect(_worth(tester), '≈ 312.5 QTC');
+      expect(chain.quotes.last, (recipient: 'qzPayee', amount: _qtc(312.5)));
+
+      await _tap(tester, SendSheet.maxKey);
+      await _pastFeePause(tester);
+
+      expect(_typed(tester, SendSheet.amountFieldKey), '2500.00');
+      expect(_worth(tester), '≈ 1,249.9988 QTC');
+
+      await _tap(tester, SendSheet.reviewKey);
+      await _tap(tester, SendSheet.sendKey);
+
+      expect(chain.transfers.single.call, (recipient: 'qzPayee', amount: null));
+      expect(chain.transfers.single.amount, _qtc(1249.9988));
+    });
+
+    testOnMac('the shares and MAX are unavailable until the balance is known', (tester) async {
+      final balance = Completer<BigInt>();
+      await _openSend(tester, balanceOf: (_) => balance.future);
+
+      for (final key in _stripKeys) {
+        expect(tester.widget<SendStripButton>(find.byKey(key)).onPressed, isNull);
+      }
+
+      balance.complete(_qtc(1250));
       await tester.pumpAndSettle();
 
-      expect(_maxTicked(tester), isFalse);
-      expect(chain.quotes.last, (recipient: 'qzPayee', amount: _qtc(1249.9988)));
-      expect(_inSheet(find.text('0.002 QTC')), findsOneWidget);
-      expect(_typed(tester, SendSheet.amountFieldKey), '1249.9988');
+      for (final key in _stripKeys) {
+        expect(tester.widget<SendStripButton>(find.byKey(key)).onPressed, isNotNull);
+      }
+    });
+
+    testOnMac('Available and the network fee stand under the strip, each under its label, with their worths', (
+      tester,
+    ) async {
+      await _openSend(tester);
+      await _fill(tester);
+
+      final field = tester.getRect(_amountBox());
+      final strip = tester.getRect(find.byKey(SendSheet.maxKey));
+      final available = tester.getRect(_inSheet(find.text('AVAILABLE')));
+      final fee = tester.getRect(_inSheet(find.text('NETWORK FEE')));
+      expect(available.top, greaterThan(strip.bottom));
+      expect(available.left, field.left);
+      expect(fee.right, field.right);
+      expect(fee.top, available.top);
+      final balance = tester.getRect(_inSheet(find.text('1,250 QTC')));
+      expect(balance.top, greaterThan(available.bottom));
+      expect(balance.left, field.left);
+      final balanceWorth = tester.getRect(_inSheet(find.text(r'≈ $2,500.00')));
+      expect(balanceWorth.left, greaterThan(balance.right));
+      final feeFigure = tester.getRect(_inSheet(find.text('0.0012 QTC')));
+      final feeWorth = tester.getRect(_inSheet(find.text(r'< $0.01')));
+      expect(feeFigure.top, greaterThan(fee.bottom));
+      expect(feeWorth.left, greaterThan(feeFigure.right));
+      expect(feeWorth.right, field.right);
+    });
+
+    testOnMac('in dollars, more than can be sent is said with the dollars of the most that can', (tester) async {
+      await _openSend(tester);
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await _chooseUnit(tester, 'USD');
+
+      await _type(tester, SendSheet.amountFieldKey, '3000');
+      await _pastFeePause(tester);
+
+      expect(_inSheet(find.text(r'More than the 1,249.9988 QTC (≈ $2,500.00) you can send.')), findsOneWidget);
+      expect(_canPress(tester, SendSheet.reviewKey), isFalse);
+    });
+
+    testOnMac('in dollars, less than the smallest send is said with the dollars of the smallest', (tester) async {
+      await _openSend(tester);
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await _chooseUnit(tester, 'USD');
+
+      await _type(tester, SendSheet.amountFieldKey, '0.01');
+      await _pastFeePause(tester);
+
+      expect(_inSheet(find.text(r'Minimum is 0.01 QTC (≈ $0.02)')), findsOneWidget);
+      expect(_canPress(tester, SendSheet.reviewKey), isFalse);
     });
 
     testOnMac('a fee that cannot be had is said with Retry, which asks again', (tester) async {
@@ -722,7 +1119,9 @@ void main() {
 
       expect(_canPress(tester, SendSheet.reviewKey), isFalse);
       expect(_inSheet(find.textContaining('More than')), findsNothing);
-      expect(tester.widget<DesktopCheckbox>(find.byKey(SendSheet.maxKey)).onChanged, isNull);
+      for (final key in _stripKeys) {
+        expect(tester.widget<SendStripButton>(find.byKey(key)).onPressed, isNull);
+      }
     });
 
     testOnMac('where nothing can approve a send, the form says what to set up and Review is unavailable', (
@@ -771,13 +1170,15 @@ void main() {
     });
 
     testOnMac('the row with the account\'s badge is as tall as the rows without', (tester) async {
-      await _openSend(tester);
+      // No price, so the fee's row is a plain line, with no worth under it.
+      await _openSend(tester, swaps: _listing(null));
 
       await _toReview(tester);
 
-      final from = tester.getCenter(_inSheet(find.text('From'))).dy;
-      final fee = tester.getCenter(_inSheet(find.text('Network fee'))).dy;
-      expect(fee - from, moreOrLessEquals(34, epsilon: 0.5));
+      Rect row(String label) =>
+          tester.getRect(find.ancestor(of: _inSheet(find.text(label)), matching: find.byType(SummaryRow)).first);
+      expect(row('From').height, SummaryRow.height);
+      expect(row('Network fee').height, SummaryRow.height);
     });
 
     testOnMac('in the review, the account the send leaves shows its address on hover; the header names it plainly', (
@@ -813,7 +1214,7 @@ void main() {
       expect(_inSheet(find.text('Review')), findsOneWidget);
       expect(_inSheet(find.text('SENDING')), findsOneWidget);
       expect(_inSheet(find.text('250')), findsOneWidget);
-      _expectAddressOverCheckphrase(tester, 'qzPayee');
+      _expectAddressThenCheckphrase(tester, 'qzPayee');
       expect(_inSheet(find.text('From')), findsOneWidget);
       expect(_inSheet(find.text('Main')), findsNWidgets(2));
       expect(_inSheet(find.text('Network fee')), findsOneWidget);
@@ -821,6 +1222,48 @@ void main() {
       expect(_inSheet(find.text('You pay')), findsOneWidget);
       expect(_inSheet(find.text('250.0012 QTC')), findsOneWidget);
       expect(find.byKey(SendSheet.addressFieldKey), findsNothing);
+    });
+
+    testOnMac('shows what the amount, the fee and what is paid in all are worth, each under its figure', (
+      tester,
+    ) async {
+      await _openSend(tester);
+
+      await _toReview(tester);
+
+      final hero = tester.getRect(_inSheet(find.text('250')));
+      final worths = _inSheet(find.text(r'≈ $500.00'));
+      expect(worths, findsNWidgets(2));
+      final heroWorth = tester.getRect(worths.first);
+      expect(heroWorth.top, greaterThan(hero.bottom));
+      expect(heroWorth.left, hero.left);
+      final fee = tester.getRect(_inSheet(find.text('0.0012 QTC')));
+      final feeWorth = tester.getRect(_inSheet(find.text(r'< $0.01')));
+      expect(feeWorth.top, greaterThan(fee.bottom));
+      expect(feeWorth.right, fee.right);
+      final total = tester.getRect(_inSheet(find.text('250.0012 QTC')));
+      final totalWorth = tester.getRect(worths.last);
+      expect(totalWorth.top, greaterThan(total.bottom));
+      expect(totalWorth.right, total.right);
+    });
+
+    testOnMac('names who is paid by the whole address, then its checkphrase under a label, and rules off From', (
+      tester,
+    ) async {
+      await _openSend(tester);
+
+      await _toReview(tester);
+
+      _expectAddressThenCheckphrase(tester, 'qzPayee');
+      final from = tester.getRect(_inSheet(find.text('From')));
+      final fee = tester.getRect(_inSheet(find.text('Network fee')));
+      final between = [
+        for (final rule in _inSheet(find.byType(MenuDivider)).evaluate())
+          if (rule.renderObject case final RenderBox box
+              when box.localToGlobal(Offset.zero).dy > from.bottom && box.localToGlobal(Offset.zero).dy < fee.top)
+            box,
+      ];
+      expect(between, hasLength(1));
     });
 
     for (final (way, goBack) in <(String, Future<void> Function(WidgetTester))>[
@@ -849,9 +1292,7 @@ void main() {
       });
     }
 
-    testOnMac('back from the review, the keyboard is on the amount, or on the address when the amount is locked', (
-      tester,
-    ) async {
+    testOnMac('back from the review, the keyboard is on the amount, after MAX too', (tester) async {
       bool focused(Key field) => tester.widget<EditableText>(_editable(field)).focusNode.hasFocus;
       await _openSend(tester);
       await _toReview(tester);
@@ -859,13 +1300,11 @@ void main() {
       await _tap(tester, SendSheet.backKey);
       expect(focused(SendSheet.amountFieldKey), isTrue);
 
-      await tester.tap(_maxBox());
-      await tester.pumpAndSettle();
+      await _tap(tester, SendSheet.maxKey);
       await _tap(tester, SendSheet.reviewKey);
       await _tap(tester, SendSheet.backKey);
 
-      expect(focused(SendSheet.amountFieldKey), isFalse);
-      expect(focused(SendSheet.addressFieldKey), isTrue);
+      expect(focused(SendSheet.amountFieldKey), isTrue);
     });
 
     testOnMac('a paste answered after the review opened does not change who is paid', (tester) async {
@@ -1071,8 +1510,7 @@ void main() {
     testOnMac('a max send hands over a transfer of everything', (tester) async {
       final chain = await _openSend(tester);
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
-      await tester.tap(_maxBox());
-      await tester.pumpAndSettle();
+      await _tap(tester, SendSheet.maxKey);
       await _tap(tester, SendSheet.reviewKey);
 
       expect(_inSheet(find.text('1,249.9988')), findsOneWidget);
@@ -1112,7 +1550,7 @@ void main() {
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
       expect(_inSheet(find.text('250 QTC sent')), findsOneWidget);
       expect(_inSheet(find.text('On its way')), findsOneWidget);
-      _expectAddressOverCheckphrase(tester, 'qzPayee');
+      _expectAddressThenCheckphrase(tester, 'qzPayee');
       expect(_inSheet(find.text('From')), findsOneWidget);
       expect(_inSheet(find.text('Network fee')), findsOneWidget);
       expect(_inSheet(find.text('0.0012 QTC')), findsOneWidget);
@@ -1128,6 +1566,35 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
+    });
+
+    testOnMac('keeps the worths the review showed, whatever the price does after', (tester) async {
+      final swaps = _listing(2);
+      await _openSend(tester, swaps: swaps);
+      await _toReview(tester);
+      await _tap(tester, SendSheet.sendKey);
+
+      await _reprice(tester, swaps, 4);
+      await tester.pumpAndSettle();
+
+      final paid = tester.getRect(_inSheet(find.text('250.0012 QTC')));
+      final worth = tester.getRect(_inSheet(find.text(r'≈ $500.00')));
+      expect(worth.top, greaterThan(paid.bottom));
+      expect(_inSheet(find.text(r'< $0.01')), findsOneWidget);
+      expect(_inSheet(find.textContaining(r'$1,000')), findsNothing);
+    });
+
+    testOnMac('with no price for QTC, neither the review nor the receipt says what anything is worth', (tester) async {
+      await _openSend(tester, swaps: _listing(null));
+      await _toReview(tester);
+
+      expect(_inSheet(find.textContaining('≈')), findsNothing);
+      expect(_inSheet(find.textContaining('<')), findsNothing);
+
+      await _tap(tester, SendSheet.sendKey);
+
+      expect(_inSheet(find.textContaining('≈')), findsNothing);
+      expect(_inSheet(find.textContaining('<')), findsNothing);
     });
 
     testOnMac('View in Explorer opens the transaction in the browser', (tester) async {

@@ -211,11 +211,17 @@ class FakeSettingsService extends Fake implements SettingsService {
   @override
   Future<void> clearSelectedAppLocale() async => locale = null;
 
-  @override
-  String? getSelectedFiatCurrency() => null;
+  /// The code of the fiat currency chosen, if one is.
+  String? fiatCurrency;
 
   @override
-  Future<void> clearSelectedFiatCurrency() async {}
+  String? getSelectedFiatCurrency() => fiatCurrency;
+
+  @override
+  Future<void> setSelectedFiatCurrency(String code) async => fiatCurrency = code;
+
+  @override
+  Future<void> clearSelectedFiatCurrency() async => fiatCurrency = null;
 }
 
 class FakeAccountsService extends Fake implements AccountsService {
