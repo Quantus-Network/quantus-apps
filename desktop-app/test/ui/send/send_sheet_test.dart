@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -35,6 +34,7 @@ import 'package:wallet_core/utils/account_actions.dart';
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
 import '../components/expect_sheet_frame.dart';
+import 'expect_send_checkphrase_info.dart';
 
 /// The account a send's summary names after "From": its label, on the same
 /// line as that word and ending on the edge the figures end on.
@@ -638,7 +638,9 @@ void main() {
       expect(_canPress(tester, SendSheet.reviewKey), isFalse);
     });
 
-    testOnMac('a valid address shows its checkphrase under a CHECKPHRASE label with an info mark', (tester) async {
+    testOnMac('a valid address shows its checkphrase under a CHECKPHRASE label with the explainer\'s info button', (
+      tester,
+    ) async {
       await _openSend(tester);
 
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
@@ -646,12 +648,80 @@ void main() {
 
       final field = tester.getRect(find.byKey(SendSheet.addressFieldKey));
       final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
-      final info = tester.getRect(_inSheet(find.byIcon(CupertinoIcons.info_circle)));
+      final info = tester.getRect(sendCheckphraseInfo());
       final phrase = tester.getRect(_inSheet(find.text('Phrase-qzPayee')));
       expect(label.top, greaterThan(field.bottom));
-      expect(info.left, greaterThan(label.right));
+      expect(info.left, greaterThanOrEqualTo(label.right));
       expect(info.center.dy, moreOrLessEquals(label.center.dy, epsilon: 1));
       expect(phrase.top, greaterThan(label.bottom));
+    });
+
+    testOnMac('the info button waits for the address\'s phrase, and the label stays put when it comes', (tester) async {
+      final phrase = Completer<String?>();
+      await _openSend(
+        tester,
+        checkphraseOf: (address) => address == 'qzPayee' ? phrase.future : fakeCheckphrase(address),
+      );
+
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await tester.pump();
+      await tester.pump();
+      expect(_inSheet(find.text('CHECKPHRASE')), findsOne);
+      expect(sendCheckphraseInfo(), findsNothing);
+      final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+
+      phrase.complete('Phrase-qzPayee');
+      await tester.pumpAndSettle();
+      expect(sendCheckphraseInfo(), findsOne);
+      expect(tester.getRect(_inSheet(find.text('CHECKPHRASE'))), label);
+    });
+
+    testOnMac('the info button explains the checkphrase with the recipient\'s phrase, in Send\'s wording', (
+      tester,
+    ) async {
+      await _openSend(tester);
+
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await tester.pumpAndSettle();
+
+      await expectSendCheckphraseInfo(tester, 'Phrase-qzPayee');
+    });
+
+    testOnMac('another address: the info button waits for its phrase, and never explains the old one', (tester) async {
+      final second = Completer<String?>();
+      await _openSend(
+        tester,
+        checkphraseOf: (address) => address == 'qzPayee2' ? second.future : fakeCheckphrase(address),
+      );
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await tester.pumpAndSettle();
+      expect(sendCheckphraseInfo(), findsOne);
+
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee2');
+      await tester.pump();
+      await tester.pump();
+      expect(sendCheckphraseInfo(), findsNothing);
+
+      second.complete('Phrase-qzPayee2');
+      await tester.pumpAndSettle();
+      await expectSendCheckphraseInfo(tester, 'Phrase-qzPayee2');
+      expect(find.text('Phrase-qzPayee'), findsNothing);
+    });
+
+    testOnMac('the info button moves nothing: the label and phrase keep their gaps, the button its full height', (
+      tester,
+    ) async {
+      await _openSend(tester);
+
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+      await tester.pumpAndSettle();
+
+      final field = tester.getRect(find.byKey(SendSheet.addressFieldKey));
+      final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+      final phrase = tester.getRect(_inSheet(find.text('Phrase-qzPayee')));
+      expect(label.top - field.bottom, 18.5);
+      expect(phrase.top - label.bottom, 8.5);
+      expect(tester.getSize(sendCheckphraseInfo()).height, ToolbarAction.height);
     });
 
     testOnMac('the checkphrase and its label start at the field\'s edge', (tester) async {
@@ -1296,6 +1366,20 @@ void main() {
       );
     }
 
+    testOnMac('the info button keeps the review\'s gaps, and explains the phrase in Send\'s wording', (tester) async {
+      await _openSend(tester);
+
+      await _toReview(tester);
+
+      final address = tester.getRect(_inSheet(find.text('qzPayee')));
+      final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+      final phrase = tester.getRect(_inSheet(find.text('Phrase-qzPayee')));
+      expect(label.top - address.bottom, 16.5);
+      expect(phrase.top - label.bottom, 8.5);
+      expect(tester.getSize(sendCheckphraseInfo()).height, ToolbarAction.height);
+      await expectSendCheckphraseInfo(tester, 'Phrase-qzPayee');
+    });
+
     testOnMac('names who is paid by the whole address, then its checkphrase under a label, and rules off From', (
       tester,
     ) async {
@@ -1584,6 +1668,12 @@ void main() {
       await send(tester);
 
       expectSheetFrame(tester);
+    });
+
+    testOnMac('the info button beside CHECKPHRASE explains the phrase in Send\'s wording', (tester) async {
+      await send(tester);
+
+      await expectSendCheckphraseInfo(tester, 'Phrase-qzPayee');
     });
 
     testOnMac('names the account the send left by its badge and its name', (tester) async {

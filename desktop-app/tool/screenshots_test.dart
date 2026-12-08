@@ -440,6 +440,17 @@ void main() {
     await _tapAndSettle(tester, find.byKey(SendSheet.reviewKey));
   });
 
+  // The explainer opened from the checkphrase being paid, in Send's wording.
+  _scene('send_review_checkphrase_info', (tester) async {
+    await _openSend(tester);
+    await _fillSend(tester);
+    await _tapAndSettle(tester, find.byKey(SendSheet.reviewKey));
+    await _tapAndSettle(
+      tester,
+      find.descendant(of: find.byType(ShellSheetView), matching: find.byType(CheckphraseInfoButton)),
+    );
+  });
+
   _scene('send_sending', (tester) async {
     await _openSend(tester, approval: FakeUserApproval()..answer = () => Completer<ApprovalResult>().future);
     await _fillSend(tester);

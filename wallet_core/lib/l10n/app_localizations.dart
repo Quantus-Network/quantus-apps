@@ -4844,6 +4844,18 @@ abstract class AppLocalizations {
   /// **'Checkphrase'**
   String get desktopSendCheckphrase;
 
+  /// Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what a checkphrase is, above the phrase of the address being paid
+  ///
+  /// In en, this message translates to:
+  /// **'Five words generated from this address. The same address always gives the same words.'**
+  String get desktopSendCheckphraseInfoBody;
+
+  /// Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what to do with the words, under the phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.'**
+  String get desktopSendCheckphraseInfoAdvice;
+
   /// Desktop Send: label of what a private send from the Encrypted account costs, on the form, the review and the receipt
   ///
   /// In en, this message translates to:

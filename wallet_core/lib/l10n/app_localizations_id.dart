@@ -2644,6 +2644,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopSendCheckphrase => 'Checkphrase';
 
   @override
+  String get desktopSendCheckphraseInfoBody =>
+      'Lima kata yang dibuat dari alamat ini. Alamat yang sama selalu menghasilkan kata-kata yang sama.';
+
+  @override
+  String get desktopSendCheckphraseInfoAdvice =>
+      'Cocokkan kata-kata ini dengan siapa pun yang Anda bayar. Jika layar mereka menampilkan kata-kata yang berbeda, alamat yang Anda miliki bukan milik mereka.';
+
+  @override
   String get desktopSendTransactionFee => 'Biaya transaksi';
 
   @override

@@ -2638,6 +2638,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopSendCheckphrase => 'Checkphrase';
 
   @override
+  String get desktopSendCheckphraseInfoBody =>
+      'Five words generated from this address. The same address always gives the same words.';
+
+  @override
+  String get desktopSendCheckphraseInfoAdvice =>
+      'Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.';
+
+  @override
   String get desktopSendTransactionFee => 'Transaction fee';
 
   @override

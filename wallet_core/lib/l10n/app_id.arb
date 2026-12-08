@@ -756,6 +756,8 @@
   "desktopSendWorthThen": "{worth} · {line}",
   "desktopSendWithWorth": "{text} ({worth})",
   "desktopSendCheckphrase": "Checkphrase",
+  "desktopSendCheckphraseInfoBody": "Lima kata yang dibuat dari alamat ini. Alamat yang sama selalu menghasilkan kata-kata yang sama.",
+  "desktopSendCheckphraseInfoAdvice": "Cocokkan kata-kata ini dengan siapa pun yang Anda bayar. Jika layar mereka menampilkan kata-kata yang berbeda, alamat yang Anda miliki bukan milik mereka.",
   "desktopSendTransactionFee": "Biaya transaksi",
   "desktopSendStatusStopped": "[BERHENTI]",
   "desktopSendStatusFailed": "[GAGAL]",

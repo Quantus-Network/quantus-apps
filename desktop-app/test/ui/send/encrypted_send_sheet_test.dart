@@ -29,6 +29,7 @@ import '../../fakes.dart';
 import '../../services/fake_notification_plugin.dart';
 import '../components/expect_scrolling_fades.dart';
 import '../components/expect_sheet_frame.dart';
+import 'expect_send_checkphrase_info.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 const _colors = AppColorsV3.dark();
@@ -717,6 +718,16 @@ void main() {
       expect(sheet.bottom, lessThanOrEqualTo(smallestWindow.height));
       expect(tester.getRect(find.byKey(SendSheet.stopKey)).bottom, lessThan(sheet.bottom));
       expect(tester.getRect(find.byKey(SendSheet.stepKey(5))).right, lessThanOrEqualTo(sheet.right));
+    });
+
+    testOnMac('in the smallest window, the info button beside CHECKPHRASE explains the phrase in Send\'s wording', (
+      tester,
+    ) async {
+      final proving = await _startSend(tester, window: const Size(960, 640));
+
+      await _report(tester, proving, _partWay(EncryptedSendPhase.running));
+
+      await expectSendCheckphraseInfo(tester, 'Phrase-qzPayee');
     });
 
     testOnMac('the proving is kept alive while the sheet shows it', (tester) async {
