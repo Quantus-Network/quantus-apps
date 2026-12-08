@@ -16,6 +16,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 const _phrase = 'abandon ability able about above absent absorb abstract absurd abuse access accident';
 
@@ -293,6 +294,12 @@ void main() {
       tester.getRect(find.text(_x11Notice)).bottom,
       lessThan(tester.getRect(find.byKey(WalletPasswordStep.currentKey)).top),
     );
+  });
+
+  testOnLinux('fades the edges of what scrolls', (tester) async {
+    await _openStep(tester);
+
+    expectScrollingFades(tester, find.byType(WalletPasswordStep));
   });
 
   testOnLinux('Cancel goes back to the list and changes nothing', (tester) async {
