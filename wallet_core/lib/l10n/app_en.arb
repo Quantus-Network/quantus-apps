@@ -4946,10 +4946,6 @@
     "@desktopCreateMultisigAddress": {
       "description": "Desktop Create Multisig review: label of the address the new multisig will have"
     },
-    "desktopCreateMultisigPaidBy": "Paid by",
-    "@desktopCreateMultisigPaidBy": {
-      "description": "Desktop Create Multisig review: label of the account that signs and pays for the creation"
-    },
     "desktopCreateMultisigCreationFee": "Creation fee",
     "@desktopCreateMultisigCreationFee": {
       "description": "Desktop Create Multisig review: label of the chain's fixed fee for creating a multisig"

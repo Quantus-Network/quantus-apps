@@ -967,7 +967,6 @@
   "desktopCreateMultisigApprovals": "Persetujuan",
   "desktopCreateMultisigApprovalsValue": "{count} dari {total} penanda tangan",
   "desktopCreateMultisigAddress": "Alamat",
-  "desktopCreateMultisigPaidBy": "Dibayar oleh",
   "desktopCreateMultisigCreationFee": "Biaya pembuatan",
   "desktopCreateMultisigRemoveSigner": "Hapus penanda tangan",
   "desktopCreateMultisigPreviewFailed": "Tidak dapat menentukan alamat baru: {error}",

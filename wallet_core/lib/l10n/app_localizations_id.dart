@@ -3394,9 +3394,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopCreateMultisigAddress => 'Alamat';
 
   @override
-  String get desktopCreateMultisigPaidBy => 'Dibayar oleh';
-
-  @override
   String get desktopCreateMultisigCreationFee => 'Biaya pembuatan';
 
   @override

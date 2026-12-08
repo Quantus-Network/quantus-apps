@@ -3390,9 +3390,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCreateMultisigAddress => 'Address';
 
   @override
-  String get desktopCreateMultisigPaidBy => 'Paid by';
-
-  @override
   String get desktopCreateMultisigCreationFee => 'Creation fee';
 
   @override
