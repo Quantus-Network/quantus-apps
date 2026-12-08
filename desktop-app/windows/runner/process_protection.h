@@ -55,8 +55,9 @@ struct ProcessProtectionFailure {
 // replaces the access rules of the app's own process, of its threads, of the
 // threads it will start and of its token: the user gets kSameUserProcessRights,
 // kSameUserDefaultRights and kSameUserTokenRights, the owner kOwnerRights,
-// SYSTEM everything. Administrators with the debug privilege are not stopped.
-// Before the rules it keeps a copy of the token as it is, for
+// SYSTEM everything. Administrators with the debug privilege are not stopped,
+// nor is a message hook (SetWindowsHookEx) on one of the app's threads,
+// which still loads its DLL into the app. Before the rules it keeps a copy of the token as it is, for
 // StartProgramWithUsualRules.
 // Returns false and fills |failure| when the rules could not be set; the app
 // must not start then.
