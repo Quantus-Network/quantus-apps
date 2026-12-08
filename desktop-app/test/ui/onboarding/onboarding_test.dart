@@ -341,6 +341,13 @@ void main() {
 
         expect(find.text(confirmTitle), findsOneWidget);
         expect(find.text('This cannot be undone.'), findsOneWidget);
+        final frame = tester.widget<DialogFrame>(
+          find.ancestor(of: find.text(confirmTitle), matching: find.byType(DialogFrame)),
+        );
+        expect(frame.buttons.map((button) => ((button as SheetButton).label, button.kind)), [
+          ('Cancel', SheetButtonKind.secondary),
+          ('Remove', SheetButtonKind.destructive),
+        ]);
         await tester.tap(_button('Cancel'));
         await settle(tester);
 
@@ -1020,6 +1027,13 @@ void main() {
 
       expect(find.text('Account scan failed'), findsOneWidget);
       expect(find.byType(Sidebar), findsNothing);
+      final frame = tester.widget<DialogFrame>(
+        find.ancestor(of: find.text('Account scan failed'), matching: find.byType(DialogFrame)),
+      );
+      expect(frame.buttons.map((button) => ((button as SheetButton).label, button.kind)), [
+        ('Skip', SheetButtonKind.secondary),
+        ('Try again', SheetButtonKind.primary),
+      ]);
 
       await tester.tap(_button('Try again'));
       await tester.pumpAndSettle();

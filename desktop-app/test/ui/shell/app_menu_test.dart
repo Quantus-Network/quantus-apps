@@ -11,6 +11,8 @@ import 'package:quantus_desktop_wallet/providers/shortcut_bindings_provider.dart
 import 'package:quantus_desktop_wallet/services/app_exit.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
+import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_sheet.dart';
@@ -1269,6 +1271,12 @@ void main() {
           expect(_selected(tester), 'Main');
           expect(find.text('Could not switch account'), findsOneWidget);
           expect(find.text('Savings could not be made the active account: Bad state: disk full'), findsOneWidget);
+          final frame = tester.widget<DialogFrame>(
+            find.ancestor(of: find.text('Could not switch account'), matching: find.byType(DialogFrame)),
+          );
+          expect(frame.buttons.map((button) => ((button as SheetButton).label, button.kind)), [
+            ('Close', SheetButtonKind.secondary),
+          ]);
 
           await tester.tap(find.text('Close'));
           await tester.pumpAndSettle();

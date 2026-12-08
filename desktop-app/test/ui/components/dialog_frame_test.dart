@@ -151,4 +151,33 @@ void main() {
     expect(find.descendant(of: find.byKey(DialogFrame.closeKey), matching: find.bySemanticsLabel('Close')), findsOne);
     semantics.dispose();
   });
+
+  testWidgets(
+    'buttons too wide for one line stack at the right, in order, the action under Cancel, nothing overflowing',
+    (tester) async {
+      const cancel = Key('long-cancel');
+      const action = Key('long-action');
+      await _pump(
+        tester,
+        DialogFrame(
+          title: 'Title',
+          width: 400,
+          buttons: [
+            SheetButton(key: cancel, label: 'Cancel this and go back', kind: SheetButtonKind.secondary, onTap: () {}),
+            SheetButton(key: action, label: 'Finish everything, then quit', onTap: () {}),
+          ],
+          children: const [SizedBox(key: _contentKey, height: 40)],
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      final content = tester.getRect(find.byKey(_contentKey));
+      final cancelRect = tester.getRect(find.byKey(cancel));
+      final actionRect = tester.getRect(find.byKey(action));
+      expect(cancelRect.right, content.right);
+      expect(actionRect.right, content.right);
+      expect(actionRect.top, cancelRect.bottom + 10);
+      expect(tester.getRect(find.byType(DialogFrame)).bottom, greaterThan(actionRect.bottom));
+    },
+  );
 }

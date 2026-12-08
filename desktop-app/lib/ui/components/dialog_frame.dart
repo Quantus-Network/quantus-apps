@@ -8,7 +8,8 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// The frame of a dialog centred over the window, as the Figma draws one: a
 /// raised panel with the small radius, its [title] at the top, then
-/// [children], then [buttons] at the bottom right, the default one last.
+/// [children], then [buttons] at the bottom right, the default one last;
+/// buttons too wide for one line stack at the right, in the same order.
 /// [leading], if given, sits apart at the bottom left, as a button that
 /// removes something does. With [onClose], a close cross named [closeLabel]
 /// sits at the right of the title.
@@ -98,7 +99,13 @@ class DialogFrame extends StatelessWidget {
             _ButtonLine(
               children: [
                 ?leading,
-                Row(mainAxisSize: MainAxisSize.min, spacing: _gap, children: buttons),
+                // One line when they fit; else one under the other, at the right.
+                OverflowBar(
+                  spacing: _gap,
+                  overflowSpacing: _gap,
+                  overflowAlignment: OverflowBarAlignment.end,
+                  children: buttons,
+                ),
               ],
             ),
           ],
