@@ -22,6 +22,8 @@ import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/services/window_chrome.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/account_info_sheet.dart';
+import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
@@ -900,6 +902,11 @@ void main() {
       expect(find.text(title), findsOneWidget);
       expect(find.text(finishFirst), findsOneWidget);
       expect(find.text(quitNow), findsOneWidget);
+      final frame = tester.widget<DialogFrame>(find.ancestor(of: find.text(title), matching: find.byType(DialogFrame)));
+      expect(frame.buttons.map((button) => ((button as SheetButton).label, button.kind)), [
+        (quitNow, SheetButtonKind.secondary),
+        (finishFirst, SheetButtonKind.primary),
+      ]);
       expect(window.calls, isEmpty);
       expect(exits, isEmpty);
     });

@@ -21,6 +21,7 @@ import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/background_mode.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/account_menu_entries.dart';
 import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel_resize_handle.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/boot_intro.dart';
@@ -221,7 +222,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           return;
         case MissingPhraseChoice.removeWallet:
           if (!mounted) return;
-          final confirmed = await showQuantusDialog(
+          final confirmed = await showDesktopDialog(
             context,
             title: l10n.walletInitErrorRemoveTitle,
             body: l10n.walletInitErrorRemoveBody,
@@ -251,7 +252,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// confirmed, then Welcome offers to import it again.
   Future<void> _offerToRemoveLockedWallet() async {
     final l10n = ref.read(l10nProvider);
-    final confirmed = await showQuantusDialog(
+    final confirmed = await showDesktopDialog(
       context,
       title: l10n.desktopWalletPasswordRemoveTitle,
       body: l10n.desktopWalletPasswordRemoveBody,
@@ -266,12 +267,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// Says an account could not be made the active account, and why.
   Future<void> _reportSwitchFailure(AccountSwitchFailure failure) async {
     final l10n = ref.read(l10nProvider);
-    await showQuantusDialog(
+    await showDesktopDialog(
       context,
       title: l10n.desktopAccountSwitchFailedTitle,
       body: l10n.desktopAccountSwitchFailedMessage(failure.account.account.name, '${failure.error}'),
       actionLabel: l10n.commonClose,
-      showCancel: false,
+      barrierDismissible: true,
     );
     if (mounted) ref.read(accountSwitchFailureProvider.notifier).clear();
   }
@@ -280,7 +281,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// quit. Only the two answers close the question.
   Future<void> _askAboutQuitting() async {
     final l10n = ref.read(l10nProvider);
-    final finishFirst = await showQuantusDialog(
+    final finishFirst = await showDesktopDialog(
       context,
       title: l10n.desktopQuitPendingTitle,
       body: l10n.desktopQuitPendingBody,

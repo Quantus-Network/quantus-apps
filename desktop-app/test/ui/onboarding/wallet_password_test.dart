@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/services/app_exit.dart';
+import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/choose_password_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/welcome_page.dart';
@@ -534,6 +536,13 @@ void main() {
       await _tap(tester, find.text('Forgot the password?'));
 
       expect(find.text('Remove This Wallet?'), findsOneWidget);
+      final frame = tester.widget<DialogFrame>(
+        find.ancestor(of: find.text('Remove This Wallet?'), matching: find.byType(DialogFrame)),
+      );
+      expect(frame.buttons.map((button) => ((button as SheetButton).label, button.kind)), [
+        ('Cancel', SheetButtonKind.secondary),
+        ('Remove Wallet', SheetButtonKind.destructive),
+      ]);
       expect(
         find.text(
           'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again '
