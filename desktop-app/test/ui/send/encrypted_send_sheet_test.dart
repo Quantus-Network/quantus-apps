@@ -9,8 +9,8 @@ import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/own_activity_notifications.dart';
 import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
-import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_sheet.dart';
@@ -113,6 +113,7 @@ Future<FakeEncryptedSendController> _openSend(
   bool reduceMotion = true,
   FakeSendChain? chain,
   FakeNotificationPlugin? notifications,
+  FakeSwapService? swaps,
 }) async {
   final proving = FakeEncryptedSendController();
   _opened.clear();
@@ -132,6 +133,7 @@ Future<FakeEncryptedSendController> _openSend(
         approval: approval,
         proving: proving,
         chain: chain,
+        swaps: swaps,
       ),
       openExternalUrlProvider.overrideWithValue((url) async => _opened.add(url)),
       shareTextProvider.overrideWithValue((text, {origin}) async => _shared.add((text, origin))),
@@ -415,8 +417,8 @@ void main() {
       await _openSend(tester);
       await _fill(tester);
 
-      expect(_inSheet(find.text('Transaction fee')), findsOneWidget);
-      expect(_inSheet(find.text('Network fee')), findsNothing);
+      expect(_inSheet(find.text('TRANSACTION FEE')), findsOneWidget);
+      expect(_inSheet(find.text('NETWORK FEE')), findsNothing);
       expect(_inSheet(find.text('0.5 QTC')), findsOneWidget);
       expect(_canPress(tester, SendSheet.reviewKey), isTrue);
     });
@@ -466,10 +468,9 @@ void main() {
       await _openSend(tester);
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
 
-      await tester.tap(find.descendant(of: find.byKey(SendSheet.maxKey), matching: find.byType(Checkbox)));
+      await tester.tap(find.byKey(SendSheet.maxKey));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<DesktopCheckbox>(find.byKey(SendSheet.maxKey)).value, isTrue);
       expect(_typed(tester, SendSheet.amountFieldKey), '1249.5');
       expect(_canPress(tester, SendSheet.reviewKey), isTrue);
     });
@@ -477,13 +478,15 @@ void main() {
 
   group('the review', () {
     testOnMac('the row with the lock badge is as tall as the rows without', (tester) async {
-      await _openSend(tester);
+      // No price, so the fee's row is a plain line, with no worth under it.
+      await _openSend(tester, swaps: FakeSwapService()..listedQuantus = null);
       await _fill(tester);
       await _tap(tester, SendSheet.reviewKey);
 
-      final from = tester.getCenter(_inSheet(find.text('From'))).dy;
-      final fee = tester.getCenter(_inSheet(find.text('Transaction fee'))).dy;
-      expect(fee - from, moreOrLessEquals(34, epsilon: 0.5));
+      Rect row(String label) =>
+          tester.getRect(find.ancestor(of: _inSheet(find.text(label)), matching: find.byType(SummaryRow)).first);
+      expect(row('From').height, SummaryRow.height);
+      expect(row('Transaction fee').height, SummaryRow.height);
     });
 
     testOnMac('names the Encrypted account by its lock and its name', (tester) async {

@@ -3699,9 +3699,52 @@
         }
       }
     },
-    "desktopSendMaximum": "Send the maximum amount",
-    "@desktopSendMaximum": {
-      "description": "Desktop Send: checkbox under the amount field. While ticked the amount is everything the fee leaves of the balance"
+    "desktopSendAmountIn": "Amount in",
+    "@desktopSendAmountIn": {
+      "description": "Desktop Send: what a screen reader calls the switch at the end of the AMOUNT label that chooses whether the amount is typed in QTC or in the chosen fiat currency"
+    },
+    "desktopSendShare": "{percent}%",
+    "@desktopSendShare": {
+      "description": "Desktop Send: one of the buttons under the amount that fill in that share of the available balance, e.g. 25%",
+      "placeholders": {
+        "percent": {
+          "type": "int"
+        }
+      }
+    },
+    "desktopSendWorth": "≈ {worth}",
+    "@desktopSendWorth": {
+      "description": "Desktop Send: what an amount is worth in the other unit, under or beside it, e.g. ≈ $104.70 or ≈ 250 QTC",
+      "placeholders": {
+        "worth": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSendWorthBelow": "< {smallest}",
+    "@desktopSendWorthBelow": {
+      "description": "Desktop Send: the worth of an amount too small to reach the fiat currency's smallest unit, e.g. < $0.01",
+      "placeholders": {
+        "smallest": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSendWithWorth": "{text} ({worth})",
+    "@desktopSendWithWorth": {
+      "description": "Desktop Send: an amount problem said while the amount is typed in fiat, with the fiat worth of its QTC figure after it, e.g. Minimum is 0.01 QTC (< $0.01)",
+      "placeholders": {
+        "text": {
+          "type": "String"
+        },
+        "worth": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSendCheckphrase": "Checkphrase",
+    "@desktopSendCheckphrase": {
+      "description": "Desktop Send: the label over the checkphrase of the address being paid, drawn in capitals"
     },
     "desktopSendTransactionFee": "Transaction fee",
     "@desktopSendTransactionFee": {
@@ -3899,18 +3942,9 @@
     "@desktopProposeCost": {
       "description": "Desktop Propose: the label, under the amount, of what proposing costs the member in all (network fee, deposit and proposal fee)"
     },
-    "desktopProposeCostPaidBy": "{cost}, paid by",
-    "@desktopProposeCostPaidBy": {
-      "description": "Desktop Propose: what proposing costs, followed by the badge and name of the member's account that pays it",
-      "placeholders": {
-        "cost": {
-          "type": "String"
-        }
-      }
-    },
     "desktopProposePaidBy": "Paid by",
     "@desktopProposePaidBy": {
-      "description": "Desktop Propose: what a screen reader calls the pop-up choosing which of this wallet's signers of the multisig signs the proposal and pays its cost"
+      "description": "Desktop Propose: under the proposal cost, before the badge and name of the member's account that pays it (a pop-up to choose it when this wallet holds several signers of the multisig); also what a screen reader calls that pop-up"
     },
     "desktopProposeCostNotCovered": "{account} does not hold enough to pay the proposal cost.",
     "@desktopProposeCostNotCovered": {
@@ -3920,10 +3954,6 @@
           "type": "String"
         }
       }
-    },
-    "desktopProposeMaximum": "Propose the maximum amount",
-    "@desktopProposeMaximum": {
-      "description": "Desktop Propose: the checkbox under the amount that proposes the multisig's whole balance"
     },
     "desktopProposeProposing": "Proposing",
     "@desktopProposeProposing": {

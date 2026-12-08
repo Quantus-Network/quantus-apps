@@ -4778,11 +4778,41 @@ abstract class AppLocalizations {
   /// **'More than the {amount} you can send.'**
   String desktopSendAmountTooMuch(String amount);
 
-  /// Desktop Send: checkbox under the amount field. While ticked the amount is everything the fee leaves of the balance
+  /// Desktop Send: what a screen reader calls the switch at the end of the AMOUNT label that chooses whether the amount is typed in QTC or in the chosen fiat currency
   ///
   /// In en, this message translates to:
-  /// **'Send the maximum amount'**
-  String get desktopSendMaximum;
+  /// **'Amount in'**
+  String get desktopSendAmountIn;
+
+  /// Desktop Send: one of the buttons under the amount that fill in that share of the available balance, e.g. 25%
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String desktopSendShare(int percent);
+
+  /// Desktop Send: what an amount is worth in the other unit, under or beside it, e.g. ≈ $104.70 or ≈ 250 QTC
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {worth}'**
+  String desktopSendWorth(String worth);
+
+  /// Desktop Send: the worth of an amount too small to reach the fiat currency's smallest unit, e.g. < $0.01
+  ///
+  /// In en, this message translates to:
+  /// **'< {smallest}'**
+  String desktopSendWorthBelow(String smallest);
+
+  /// Desktop Send: an amount problem said while the amount is typed in fiat, with the fiat worth of its QTC figure after it, e.g. Minimum is 0.01 QTC (< $0.01)
+  ///
+  /// In en, this message translates to:
+  /// **'{text} ({worth})'**
+  String desktopSendWithWorth(String text, String worth);
+
+  /// Desktop Send: the label over the checkphrase of the address being paid, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Checkphrase'**
+  String get desktopSendCheckphrase;
 
   /// Desktop Send: label of what a private send from the Encrypted account costs, on the form, the review and the receipt
   ///
@@ -5024,13 +5054,7 @@ abstract class AppLocalizations {
   /// **'Proposal cost'**
   String get desktopProposeCost;
 
-  /// Desktop Propose: what proposing costs, followed by the badge and name of the member's account that pays it
-  ///
-  /// In en, this message translates to:
-  /// **'{cost}, paid by'**
-  String desktopProposeCostPaidBy(String cost);
-
-  /// Desktop Propose: what a screen reader calls the pop-up choosing which of this wallet's signers of the multisig signs the proposal and pays its cost
+  /// Desktop Propose: under the proposal cost, before the badge and name of the member's account that pays it (a pop-up to choose it when this wallet holds several signers of the multisig); also what a screen reader calls that pop-up
   ///
   /// In en, this message translates to:
   /// **'Paid by'**
@@ -5041,12 +5065,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{account} does not hold enough to pay the proposal cost.'**
   String desktopProposeCostNotCovered(String account);
-
-  /// Desktop Propose: the checkbox under the amount that proposes the multisig's whole balance
-  ///
-  /// In en, this message translates to:
-  /// **'Propose the maximum amount'**
-  String get desktopProposeMaximum;
 
   /// Desktop Propose review: the small label over the amount; drawn in capitals
   ///

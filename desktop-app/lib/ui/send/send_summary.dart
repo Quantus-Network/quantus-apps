@@ -2,17 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
-import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
+import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
+import 'package:quantus_desktop_wallet/utils/fiat_worth.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/send/send_review_row.dart';
 
 /// Who a send pays and what it costs, as the review shows it before the send
-/// and the receipt after: the recipient's whole address over its checkphrase,
-/// then the account it leaves and the send's own lines. What is paid in all
-/// stands under them, apart ([SendTotal]).
+/// and the receipt after: the recipient's whole address, then its
+/// checkphrase under a label, then the account it leaves and, ruled off from
+/// it, what the send costs. What is paid in all stands under them, apart
+/// ([SendTotal]). Each cost says under it what it is [worth], where QTC has a
+/// price.
 ///
 /// The lines are the send's [rows]. The recipient and the amount among them
 /// are left out, since they are shown above, and the total, which is
@@ -34,6 +37,7 @@ class SendSummary extends StatelessWidget {
     required this.feeLabel,
     this.signer,
     this.approvals,
+    this.worth,
   });
 
   final AppLocalizations l10n;
@@ -50,6 +54,9 @@ class SendSummary extends StatelessWidget {
   /// How many approvals a submitted proposal has.
   final int? approvals;
 
+  /// What the costs are worth; null where QTC has no price.
+  final FiatWorth? worth;
+
   /// A submitted proposal's receipt.
   bool get _isProposalReceipt => signer != null && approvals != null;
 
@@ -60,6 +67,23 @@ class SendSummary extends StatelessWidget {
       row.kind == SendReviewRowKind.fee ||
       row.kind == SendReviewRowKind.deposit ||
       row.kind == SendReviewRowKind.charge;
+
+  /// The figure of [row], with what it is [worth] under it where both are
+  /// known.
+  static Widget _figureWithWorth(BuildContext context, SendReviewRow row, FiatWorth? worth, {bool isStrong = false}) {
+    final raw = row is SendReviewText ? row.raw : null;
+    final figure = FigureText(_figure(row), isStrong: isStrong);
+    if (raw == null || worth == null) return figure;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        figure,
+        const SizedBox(height: 2),
+        Text(worth(raw), style: context.themeTextV3.caption.copyWith(color: context.colorsV3.textMuted2)),
+      ],
+    );
+  }
 
   /// The figure of a line that is one.
   static String _figure(SendReviewRow row) => switch (row) {
@@ -125,7 +149,7 @@ class SendSummary extends StatelessWidget {
         );
       case SendReviewRowKind.fee:
         if (_isProposalReceipt) return null;
-        return FigureRow(label: feeLabel, value: _figure(row));
+        return _costRow(context, feeLabel, row);
       case SendReviewRowKind.deposit:
         if (_isProposalReceipt) return null;
         return SummaryRow(
@@ -137,28 +161,33 @@ class SendSummary extends StatelessWidget {
               QuantusBadge(label: l10n.multisigProposeDepositRefundableNote, tone: BadgeTone.sage),
             ],
           ),
-          value: FigureText(_figure(row)),
+          value: _figureWithWorth(context, row, worth),
         );
       case SendReviewRowKind.charge:
         if (_isProposalReceipt) return null;
-        return FigureRow(label: l10n.desktopProposeFee, value: _figure(row));
+        return _costRow(context, l10n.desktopProposeFee, row);
       case SendReviewRowKind.detail:
         return FigureRow(label: row.label, value: _figure(row));
     }
   }
 
+  /// A cost's line: its [label], and its figure with what it is worth.
+  Widget _costRow(BuildContext context, String label, SendReviewRow row) => SummaryRow(
+    label: Text(label, style: context.themeTextV3.body.copyWith(color: context.colorsV3.textMuted)),
+    value: _figureWithWorth(context, row, worth),
+  );
+
   @override
   Widget build(BuildContext context) {
-    // A proposal's costs are another account's, so they stand apart from
-    // what the proposal is.
-    final firstCost = signer == null ? null : rows.where(_isCost).firstOrNull;
+    // What the send costs stands apart from who sends it.
+    final firstCost = rows.where(_isCost).firstOrNull;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         CapsText(l10n.sendTxSubmittedToLabel, style: context.sendCaps()),
         const SizedBox(height: 10),
-        DesktopAddressCheckphrase(address: recipient),
+        SendRecipient(address: recipient, checkphraseLabel: l10n.desktopSendCheckphrase),
         const SizedBox(height: 20),
         const MenuDivider(),
         const SizedBox(height: 4),
@@ -179,8 +208,9 @@ class SendSummary extends StatelessWidget {
 /// What a send's [rows] say is paid in all, under a line of its own: the
 /// figure after [label], or after the name of the [signer] and [label] where
 /// another account than the one the send leaves pays it, a proposal's member.
+/// What it is [worth] stands under the figure, where QTC has a price.
 class SendTotal extends StatelessWidget {
-  const SendTotal({super.key, required this.rows, required this.label, this.signer, this.updating = false})
+  const SendTotal({super.key, required this.rows, required this.label, this.signer, this.updating = false, this.worth})
     : _loading = false;
 
   /// What is paid, not known yet: its line, turning where the figure will
@@ -188,11 +218,15 @@ class SendTotal extends StatelessWidget {
   const SendTotal.loading({super.key, required this.label, this.signer})
     : rows = const [],
       _loading = true,
-      updating = false;
+      updating = false,
+      worth = null;
 
   final List<SendReviewRow> rows;
   final String label;
   final Account? signer;
+
+  /// What the total is worth; null where QTC has no price.
+  final FiatWorth? worth;
 
   /// What is paid is the figure before, standing while the new one is
   /// worked out: it turns beside it.
@@ -206,8 +240,8 @@ class SendTotal extends StatelessWidget {
     final signer = this.signer;
     // Null for the figure not known yet.
     final totals = _loading
-        ? const <String?>[null]
-        : [for (final row in rows.where((row) => row.kind == SendReviewRowKind.total)) SendSummary._figure(row)];
+        ? const <SendReviewRow?>[null]
+        : [for (final row in rows.where((row) => row.kind == SendReviewRowKind.total)) row];
     if (totals.isEmpty) return const SizedBox.shrink();
 
     return Column(
@@ -215,11 +249,21 @@ class SendTotal extends StatelessWidget {
       children: [
         const MenuDivider(),
         const SizedBox(height: 4),
-        for (final figure in totals)
+        for (final total in totals)
           if (signer == null)
-            figure == null
-                ? FigureRow.loading(label: label, isStrong: true)
-                : FigureRow(label: label, value: figure, isStrong: true, updating: updating)
+            switch (total) {
+              null => FigureRow.loading(label: label, isStrong: true),
+              _ when updating || worth == null => FigureRow(
+                label: label,
+                value: SendSummary._figure(total),
+                isStrong: true,
+                updating: updating,
+              ),
+              _ => SummaryRow(
+                label: Text(label, style: text.body.copyWith(color: colors.textContent)),
+                value: SendSummary._figureWithWorth(context, total, worth, isStrong: true),
+              ),
+            }
           else
             // The figure is whole whatever the account is called: the name
             // takes what is left of the line, and is cut short there.
@@ -246,12 +290,12 @@ class SendTotal extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: SummaryRow.gap),
-                  if (figure == null)
+                  if (total == null)
                     const FigureLoader()
                   else if (updating)
-                    Flexible(child: UpdatingFigure(figure, isStrong: true))
+                    Flexible(child: UpdatingFigure(SendSummary._figure(total), isStrong: true))
                   else
-                    FigureText(figure, isStrong: true),
+                    SendSummary._figureWithWorth(context, total, worth, isStrong: true),
                 ],
               ),
             ),

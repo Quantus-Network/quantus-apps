@@ -55,6 +55,18 @@ void _expectAddressOverCheckphrase(WidgetTester tester, String address) {
   expect(phraseRect.left, addressRect.left);
 }
 
+/// That [address] stands in the sheet whole, then a CHECKPHRASE label, then
+/// its checkphrase, all from the same edge, as the receipt draws it.
+void _expectAddressThenCheckphrase(WidgetTester tester, String address) {
+  final addressRect = tester.getRect(_inSheet(find.text(address)));
+  final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+  final phrase = tester.getRect(_inSheet(find.text('Phrase-$address')));
+  expect(label.top, greaterThan(addressRect.bottom));
+  expect(phrase.top, greaterThan(label.bottom));
+  expect(label.left, addressRect.left);
+  expect(phrase.left, addressRect.left);
+}
+
 class _Harness {
   _Harness(this.chain, this.approval, this.camera, this.opened, this.telemetry);
 
@@ -309,7 +321,7 @@ void main() {
       final harness = await _openSend(tester);
       await tester.enterText(_editable(SendSheet.addressFieldKey), 'qzPayee');
       await tester.pump();
-      await tester.tap(find.descendant(of: find.byKey(SendSheet.maxKey), matching: find.byType(Checkbox)));
+      await tester.tap(find.byKey(SendSheet.maxKey));
       await tester.pump();
       await tester.pump(SendFeeNotifier.debounce);
       await tester.pumpAndSettle();
@@ -631,7 +643,7 @@ void main() {
 
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
       expect(_inSheet(find.text('250 QTC sent')), findsOneWidget);
-      _expectAddressOverCheckphrase(tester, 'qzPayee');
+      _expectAddressThenCheckphrase(tester, 'qzPayee');
       expect(harness.camera.isDisposed, isTrue);
 
       await _tap(tester, SendSheet.explorerKey);

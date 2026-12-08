@@ -2593,7 +2593,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopSendMaximum => 'Send the maximum amount';
+  String get desktopSendAmountIn => 'Amount in';
+
+  @override
+  String desktopSendShare(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String desktopSendWorth(String worth) {
+    return '≈ $worth';
+  }
+
+  @override
+  String desktopSendWorthBelow(String smallest) {
+    return '< $smallest';
+  }
+
+  @override
+  String desktopSendWithWorth(String text, String worth) {
+    return '$text ($worth)';
+  }
+
+  @override
+  String get desktopSendCheckphrase => 'Checkphrase';
 
   @override
   String get desktopSendTransactionFee => 'Transaction fee';
@@ -2728,20 +2751,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopProposeCost => 'Proposal cost';
 
   @override
-  String desktopProposeCostPaidBy(String cost) {
-    return '$cost, paid by';
-  }
-
-  @override
   String get desktopProposePaidBy => 'Paid by';
 
   @override
   String desktopProposeCostNotCovered(String account) {
     return '$account does not hold enough to pay the proposal cost.';
   }
-
-  @override
-  String get desktopProposeMaximum => 'Propose the maximum amount';
 
   @override
   String get desktopProposeProposing => 'Proposing';

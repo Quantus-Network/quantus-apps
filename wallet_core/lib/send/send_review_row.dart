@@ -40,21 +40,25 @@ sealed class SendReviewRow {
   final SendReviewRowKind kind;
 }
 
-/// A figure or other short text.
+/// A figure or other short text. A row that is an amount of QTC also
+/// carries it as [raw], in the chain's smallest unit, for what it is worth.
 class SendReviewText extends SendReviewRow {
-  const SendReviewText(super.label, this.value, {super.kind});
+  const SendReviewText(super.label, this.value, {super.kind, this.raw});
 
   final String value;
 
+  /// The amount [value] shows, where it shows one.
+  final BigInt? raw;
+
   @override
   bool operator ==(Object other) =>
-      other is SendReviewText && other.label == label && other.value == value && other.kind == kind;
+      other is SendReviewText && other.label == label && other.value == value && other.kind == kind && other.raw == raw;
 
   @override
-  int get hashCode => Object.hash(label, value, kind);
+  int get hashCode => Object.hash(label, value, kind, raw);
 
   @override
-  String toString() => 'SendReviewText($label, $value, ${kind.name})';
+  String toString() => 'SendReviewText($label, $value, ${kind.name}, $raw)';
 }
 
 /// An account's [address], to be shown with its checkphrase.

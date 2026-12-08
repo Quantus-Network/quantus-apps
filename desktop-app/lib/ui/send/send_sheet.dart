@@ -14,23 +14,26 @@ import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
-import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
+import 'package:quantus_desktop_wallet/ui/components/segmented_control.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/keystone/keystone_signing_view.dart';
+import 'package:quantus_desktop_wallet/ui/send/send_form_layout.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_summary.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/utils/fiat_worth.dart';
 import 'package:quantus_desktop_wallet/utils/send_strategies.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
+import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
@@ -42,6 +45,7 @@ import 'package:wallet_core/send/send_strategy.dart';
 import 'package:wallet_core/send/wormhole_steps.dart';
 import 'package:wallet_core/services/user_approval.dart';
 import 'package:wallet_core/utils/account_utils.dart';
+import 'package:wallet_core/utils/amount_input_logic.dart';
 import 'package:wallet_core/utils/explorer_url.dart';
 
 /// The steps of the Send sheet. Only a private send has the proving, and only
@@ -66,7 +70,30 @@ class SendSheet extends ConsumerStatefulWidget {
   static const addressFieldKey = Key('send-address');
   static const amountFieldKey = Key('send-amount');
   static const pasteKey = Key('send-paste');
+
+  /// The switch between typing the amount in QTC and in the fiat currency.
+  static const unitKey = Key('send-unit');
+
+  /// The line under the amount: what it is worth in the other unit.
+  static const worthKey = Key('send-worth');
+
+  /// The button that fills in [percent] of what can be spent.
+  static Key percentKey(int percent) => ValueKey('send-percent-$percent');
+
+  /// The shares of what can be spent the strip under the amount offers.
+  static const shares = [25, 50, 75];
+
+  /// The button that fills in everything that can be sent.
   static const maxKey = Key('send-max');
+
+  /// The scroll view of the form's body.
+  static const formScrollKey = Key('send-form-scroll');
+
+  /// The frame around the addresses paid before.
+  static const recentsFrameKey = Key('send-recents-frame');
+
+  /// How high the amount field is.
+  static const double amountFieldHeight = 64;
   static const retryFeeKey = Key('send-retry-fee');
   static const costProblemKey = Key('send-cost-problem');
   static const proposerKey = Key('send-proposer');
@@ -95,9 +122,13 @@ class SendSheet extends ConsumerStatefulWidget {
   /// The row of [address] among the addresses paid before.
   static Key recentKey(String address) => ValueKey('send-recent-$address');
 
-  /// How many rows of the addresses paid before show at once; the rest
-  /// scroll in.
+  /// How many rows of the addresses paid before show at once where there is
+  /// room; the rest scroll in.
   static const recentsInView = 4;
+
+  /// How few rows of the addresses paid before show at once where the window
+  /// is short: the form scrolls under them before they give way further.
+  static const recentsAtLeast = 2;
 
   @override
   ConsumerState<SendSheet> createState() => _SendSheetState();
@@ -159,10 +190,20 @@ class _SendSheetState extends ConsumerState<SendSheet> {
   BigInt _amount = BigInt.zero;
   bool _amountUnreadable = false;
 
-  /// The box that sends the maximum is ticked: the amount is whatever the
-  /// fee leaves of the balance, and follows it. The field is locked until
-  /// the box is unticked.
+  /// MAX was pressed and nothing typed or pressed since: the amount is
+  /// whatever the fee leaves of the balance, and follows it.
   bool _isMax = false;
+
+  /// The amount is typed in the fiat currency chosen, not in QTC.
+  bool _inFiat = false;
+
+  /// The field holds fiat the user typed: what it comes to in QTC follows
+  /// QTC's price while the form is open. Otherwise the amount is the exact
+  /// QTC typed, filled in or switched from, and the field shows its worth.
+  bool _typedFiat = false;
+
+  /// What the costs were worth when Send was pressed, for the receipt.
+  FiatWorth? _worthAtSend;
 
   /// The fee the review opened with.
   SendFee? _openedWith;
@@ -260,49 +301,101 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     });
   }
 
-  /// The addresses paid before, in a list that scrolls. Each row is as tall
-  /// as its address and checkphrase need, as phrases wrap differently; hidden
-  /// copies of the first rows size the list to show just them. The copies
-  /// keep only their size: nothing focuses, presses or hears them.
-  Widget _recentsList() {
-    return Stack(
-      children: [
-        Visibility(
-          visible: false,
-          maintainState: true,
-          maintainAnimation: true,
-          maintainSize: true,
-          child: SingleChildScrollView(
-            physics: const NeverScrollableScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// The heading of the addresses paid before, at the top of their frame.
+  /// With more than show at once, how many there are, as nothing else shows
+  /// the list goes on.
+  Widget _recentsHeading(AppLocalizations l10n) => Padding(
+    padding: const EdgeInsets.fromLTRB(SendField.textInset, 10, SendField.textInset, 9),
+    child: CapsText(
+      _recents.length > SendSheet.recentsInView
+          ? l10n.desktopSendRecentsCount(_recents.length)
+          : l10n.sendSelectRecipientRecents,
+      style: context.sendCaps(),
+    ),
+  );
+
+  Widget _hairline() => ColoredBox(color: context.colorsV3.borderHairline, child: const SizedBox(height: 1));
+
+  /// The addresses paid before in a frame, their heading at its top, the
+  /// rows in a list that scrolls. Each row is as tall as its address and
+  /// checkphrase need, as phrases wrap differently; hidden copies of the
+  /// first rows size the list to show just them. The copies keep only their
+  /// size: nothing focuses, presses or hears them.
+  Widget _recentsFrame(AppLocalizations l10n, Map<String, String> ownNames) {
+    return DecoratedBox(
+      key: SendSheet.recentsFrameKey,
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: context.radiusV3.smBorder,
+        border: Border.all(color: context.colorsV3.borderHairline),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _recentsHeading(l10n),
+          _hairline(),
+          Flexible(
+            child: Stack(
               children: [
-                for (final address in _recents.take(SendSheet.recentsInView))
-                  SendRecentRow(address: address, onPressed: () {}),
+                _hiddenRecents(SendSheet.recentsInView, ownNames),
+                Positioned.fill(
+                  child: ScrollEdgeFade(
+                    child: ListView.builder(
+                      key: SendSheet.recentsKey,
+                      padding: EdgeInsets.zero,
+                      itemCount: _recents.length,
+                      itemBuilder: (context, index) {
+                        final address = _recents[index];
+                        return SendRecentRow(
+                          key: SendSheet.recentKey(address),
+                          address: address,
+                          name: ownNames[address],
+                          onPressed: () => _address.text = address,
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-        Positioned.fill(
-          child: ScrollEdgeFade(
-            child: ListView.builder(
-              key: SendSheet.recentsKey,
-              padding: EdgeInsets.zero,
-              itemCount: _recents.length,
-              itemBuilder: (context, index) {
-                final address = _recents[index];
-                return SendRecentRow(
-                  key: SendSheet.recentKey(address),
-                  address: address,
-                  onPressed: () => _address.text = address,
-                );
-              },
-            ),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+
+  /// The least the frame of the addresses paid before gives way to: its
+  /// heading and [SendSheet.recentsAtLeast] rows, for their size only.
+  Widget _recentsFloor(AppLocalizations l10n, Map<String, String> ownNames) => Visibility(
+    visible: false,
+    maintainState: true,
+    maintainAnimation: true,
+    maintainSize: true,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [_recentsHeading(l10n), _hairline(), _hiddenRecents(SendSheet.recentsAtLeast, ownNames)],
+    ),
+  );
+
+  /// Copies of the first [count] rows, for their size only.
+  Widget _hiddenRecents(int count, Map<String, String> ownNames) => Visibility(
+    visible: false,
+    maintainState: true,
+    maintainAnimation: true,
+    maintainSize: true,
+    child: SingleChildScrollView(
+      physics: const NeverScrollableScrollPhysics(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final address in _recents.take(count))
+            SendRecentRow(address: address, name: ownNames[address], onPressed: () {}),
+        ],
+      ),
+    ),
+  );
 
   /// The controller also tells of selection changes, so an unchanged address
   /// is only looked up again when its last check failed.
@@ -408,25 +501,93 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     networkFee: _strategy.feeChargedToBalance(fee),
   );
 
-  String _amountAsTyped(BigInt amount) => amount == BigInt.zero
+  AmountInputLogic _amountLogic() => AmountInputLogic(
+    exchangeRateService: ref.read(exchangeRateServiceProvider),
+    selectedFiat: ref.read(selectedFiatCurrencyProvider),
+    localeConfig: ref.read(localeNumberConfigProvider),
+    formattingService: ref.read(numberFormattingServiceProvider),
+  );
+
+  /// [amount] as the field shows it: in QTC, or what it is worth in fiat.
+  String _amountAsTyped(BigInt amount) => _inFiat
+      ? _amountLogic().tokenToFiatString(amount)
+      : amount == BigInt.zero
       ? ''
       : ref
             .read(numberFormattingServiceProvider)
             .formatBalance(amount, smartDecimals: AppConstants.decimals, addThousandsSeparators: false);
 
-  /// Puts [amount] in the field, as a tick of the maximum and a fee that
+  /// Puts [amount] in the field, exactly, as a share, MAX or a fee that
   /// moves a maximum send do.
-  void _setAmount(BigInt amount) {
-    if (amount == _amount) return;
+  void _fill(BigInt amount) {
     _amountText.text = _amountAsTyped(amount);
     setState(() {
       _amount = amount;
       _amountUnreadable = false;
+      _typedFiat = false;
     });
   }
 
+  /// What the text in the field comes to in QTC, or null where it cannot be
+  /// read.
+  BigInt? _parse(String text) {
+    if (!_inFiat) return ref.read(numberFormattingServiceProvider).parseAmount(text);
+    try {
+      return _amountLogic().fiatStringToToken(text);
+    } on InvalidNumberInputException {
+      return null;
+    }
+  }
+
+  /// What is typed is the amount from now on, priced as itself: a send of
+  /// everything ends with it.
   void _onAmountChanged(String text) {
-    final amount = ref.read(numberFormattingServiceProvider).parseAmount(text);
+    final amount = _parse(text);
+    setState(() {
+      _amount = amount ?? BigInt.zero;
+      _amountUnreadable = amount == null;
+      _typedFiat = _inFiat;
+      _isMax = false;
+    });
+    if (_amount > BigInt.zero) _requestFee(_amount);
+  }
+
+  /// Fills in [percent] of what can be spent, the fee on top, and prices it.
+  void _share(int percent) {
+    final spendable = ref.read(_strategy.spendableBalanceProvider).value;
+    if (spendable == null) throw StateError('A share was pressed before the balance was known.');
+    setState(() => _isMax = false);
+    _fill(spendable * BigInt.from(percent) ~/ BigInt.from(100));
+    if (_amount > BigInt.zero) _requestFee(_amount, immediate: true);
+  }
+
+  /// Fills in everything that can be sent. A send that can move the whole
+  /// balance in one call prices that call at once, and the amount follows its
+  /// fee as it lands, until something is typed or pressed.
+  void _max() {
+    setState(() => _isMax = true);
+    _fill(_maxSendable(ref.read(_feeProvider).fee));
+    if (_amount > BigInt.zero) _requestFee(_amount, immediate: true);
+  }
+
+  /// The amount is typed in fiat from now on, or in QTC. The amount stays
+  /// exactly what it was; the field shows it in the unit chosen.
+  void _chooseUnit(bool inFiat) {
+    if (inFiat == _inFiat) return;
+    setState(() => _inFiat = inFiat);
+    _fill(_amount);
+  }
+
+  /// QTC's price or the fiat currency moved while the amount is in fiat:
+  /// typed fiat comes to another amount of QTC, which is priced; an exact
+  /// amount shows its new worth.
+  void _onRateChanged() {
+    if (_step != _Step.form || !_inFiat) return;
+    if (!_typedFiat) {
+      _amountText.text = _amountAsTyped(_amount);
+      return;
+    }
+    final amount = _parse(_amountText.text);
     setState(() {
       _amount = amount ?? BigInt.zero;
       _amountUnreadable = amount == null;
@@ -434,31 +595,24 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     if (_amount > BigInt.zero) _requestFee(_amount);
   }
 
-  /// Ticked, the send is of everything that can be spent, and the amount
-  /// cannot be typed over. A send that can move the whole balance in one
-  /// call prices that call at once, and the amount follows its fee as it
-  /// lands. Unticked, the amount stays as it is, an amount like any other
-  /// from then on.
-  void _setMax(bool isMax) {
-    setState(() => _isMax = isMax);
-    if (isMax) _setAmount(_maxSendable(ref.read(_feeProvider).fee));
-    if (_amount > BigInt.zero) _requestFee(_amount, immediate: true);
-  }
-
   /// What is wrong with an amount of [status], if anything worth saying. An
-  /// amount still to be typed is not.
-  String? _amountProblem(AppLocalizations l10n, AmountStatus status, {required SendFee? fee}) {
+  /// amount still to be typed is not. With [worth], each figure in QTC has
+  /// what it is worth after it, for an amount typed in fiat.
+  String? _amountProblem(AppLocalizations l10n, AmountStatus status, {required SendFee? fee, FiatWorth? worth}) {
     final fmt = ref.read(numberFormattingServiceProvider);
     String amount(BigInt value) => l10n.commonAmountBalance(fmt.formatBalance(value), AppConstants.tokenSymbol);
+    String withWorth(String text, BigInt value) => worth == null ? text : l10n.desktopSendWithWorth(text, worth(value));
 
     return switch (status) {
       AmountStatus.valid || AmountStatus.zero => null,
       AmountStatus.negative => l10n.sendLogicInvalidAmount,
-      AmountStatus.belowMinimum => l10n.sendLogicBelowMinimum(
-        fmt.formatAmount(SendScreenLogic.minimumSendAmount),
-        AppConstants.tokenSymbol,
+      AmountStatus.belowMinimum => withWorth(
+        l10n.sendLogicBelowMinimum(fmt.formatAmount(SendScreenLogic.minimumSendAmount), AppConstants.tokenSymbol),
+        SendScreenLogic.minimumSendAmount,
       ),
-      AmountStatus.insufficientBalance => l10n.desktopSendAmountTooMuch(amount(_maxSendable(fee))),
+      AmountStatus.insufficientBalance => l10n.desktopSendAmountTooMuch(
+        withWorth(amount(_maxSendable(fee)), _maxSendable(fee)),
+      ),
     };
   }
 
@@ -485,14 +639,15 @@ class _SendSheetState extends ConsumerState<SendSheet> {
 
   void _backToForm() {
     if (_isSending) return;
-    // Back where the typing left off, once the field is there again; a
-    // locked amount cannot take the keyboard.
-    (_isMax ? _addressFocus : _amountFocus).requestFocus();
+    // Back where the typing left off, once the field is there again.
+    _amountFocus.requestFocus();
     setState(() {
       _reviewedRecipient = null;
       _error = null;
       _step = _Step.form;
     });
+    // Typed fiat comes to what QTC's price makes of it now.
+    _onRateChanged();
   }
 
   Future<void> _send(SendReview review, List<SendReviewRow> rows) async {
@@ -501,6 +656,7 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     setState(() {
       _isSending = true;
       _error = null;
+      _worthAtSend = fiatWorthWith(ref.read, ref.read(l10nProvider));
     });
 
     final failed = ref.read(l10nProvider).sendReviewSubmitFailed;
@@ -602,8 +758,12 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     final l10n = ref.watch(l10nProvider);
     // A maximum send follows its fee, on whichever step the sheet is.
     ref.listen(_feeProvider, (_, next) {
-      if (_isMax && _step != _Step.receipt && next.fee != null) _setAmount(_maxSendable(next.fee));
+      if (!_isMax || _step == _Step.receipt || next.fee == null) return;
+      final amount = _maxSendable(next.fee);
+      if (amount != _amount) _fill(amount);
     });
+    ref.listen(exchangeRateServiceProvider, (_, _) => _onRateChanged());
+    ref.listen(selectedFiatCurrencyProvider, (_, _) => _onRateChanged());
     final title = _strategy.strings(l10n).flowTitle;
     final isReview = _step == _Step.review;
     // A send being proved cannot be left, only stopped.
@@ -652,6 +812,8 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     final feeState = ref.watch(_feeProvider);
     final fee = feeState.fee;
     final availability = ref.watch(approvalAvailabilityProvider);
+    final worth = fiatWorthWith(ref.watch, l10n);
+    final fiat = ref.watch(selectedFiatCurrencyProvider);
     // What is still on its way back to the account, where a send can leave
     // some.
     final pendingProvider = _strategy.pendingBalanceProvider;
@@ -684,7 +846,8 @@ class _SendSheetState extends ConsumerState<SendSheet> {
         ? l10n.sendInputAmountInvalidAmount
         : amountStatus == AmountStatus.insufficientBalance && !balance.hasValue
         ? null
-        : _amountProblem(l10n, amountStatus, fee: fee) ?? (costProblem == null ? affordabilityError : null);
+        : _amountProblem(l10n, amountStatus, fee: fee, worth: _inFiat ? worth : null) ??
+              (costProblem == null ? affordabilityError : null);
     final canReview =
         _recipientAccepted &&
         fee != null &&
@@ -693,157 +856,224 @@ class _SendSheetState extends ConsumerState<SendSheet> {
         affordabilityError == null &&
         amountStatus == AmountStatus.valid &&
         (_signsOnColdWallet || availability.value == ApprovalAvailability.available);
+    // What the amount is worth in the other unit: dollars of QTC typed, QTC
+    // of dollars; nothing while QTC has no price.
+    final amountWorth = worth == null
+        ? null
+        : _inFiat
+        ? l10n.desktopSendWorth(l10n.commonAmountBalance(fmt.formatBalance(_amount), AppConstants.tokenSymbol))
+        : worth(_amount);
+    final showsRecents = _recipient.isEmpty && _recents.isNotEmpty;
+    final ownNames = {
+      for (final account in ref.watch(accountsProvider).value ?? const <Account>[]) account.accountId: account.name,
+    };
+    final shareOrMax = balance.hasValue;
+
+    final head = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SendFieldLabel(
+          label: l10n.sendTxSubmittedToLabel,
+          actions: [
+            ToolbarAction.symbol(
+              key: SendSheet.pasteKey,
+              symbol: CupertinoIcons.doc_on_clipboard,
+              label: l10n.desktopImportPaste,
+              onPressed: _paste,
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        SendField(
+          key: SendSheet.addressFieldKey,
+          controller: _address,
+          focusNode: _addressFocus,
+          hint: l10n.desktopSendAddressHint,
+          style: context.sendMono(colors.textWhite),
+          error: _addressProblem(l10n),
+          onSubmitted: (_) => _amountFocus.requestFocus(),
+        ),
+        if (showsRecents)
+          const SizedBox(height: 16)
+        else if (_isChecking || _recipientAccepted) ...[
+          const SizedBox(height: 18),
+          SendCheckphraseLabel(label: l10n.desktopSendCheckphrase),
+          const SizedBox(height: 8),
+          _isChecking
+              ? Text(l10n.sendRecipientChecking, style: context.sendBody())
+              : CheckphraseText(
+                  _recipient,
+                  style: context.sendMono(colors.semanticLilac),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+        ],
+      ],
+    );
+
+    final tail = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 22),
+        SizedBox(
+          height: SegmentedControl.height,
+          child: Row(
+            children: [
+              Expanded(child: CapsText(l10n.sendReviewAmount, style: context.sendCaps())),
+              SizedBox(
+                width: _unitWidth,
+                child: SegmentedControl<bool>(
+                  key: SendSheet.unitKey,
+                  label: l10n.desktopSendAmountIn,
+                  segments: [(false, AppConstants.tokenSymbol), (true, fiat.code)],
+                  value: _inFiat,
+                  // Typing in fiat needs QTC's price to turn it into QTC.
+                  onChanged: worth == null ? null : _chooseUnit,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        SendField(
+          key: SendSheet.amountFieldKey,
+          controller: _amountText,
+          focusNode: _amountFocus,
+          hint: '0',
+          fieldHeight: SendSheet.amountFieldHeight,
+          inset: 16,
+          style: context.themeTextV3.displayBalance.copyWith(fontSize: 30, color: colors.textContent),
+          error: amountProblem,
+          suffix: _inFiat ? fiat.code : AppConstants.tokenSymbol,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          inputFormatters: [DecimalInputFilter(localeConfig: ref.watch(localeNumberConfigProvider))],
+          onChanged: _onAmountChanged,
+          onSubmitted: (_) {
+            if (canReview) _openReview();
+          },
+        ),
+        if (amountWorth != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            amountWorth,
+            key: SendSheet.worthKey,
+            style: context.sendBody(color: colors.textMuted2),
+          ),
+        ],
+        const SizedBox(height: 14),
+        SendStrip(
+          buttons: [
+            for (final percent in SendSheet.shares)
+              SendStripButton(
+                key: SendSheet.percentKey(percent),
+                label: l10n.desktopSendShare(percent),
+                onPressed: shareOrMax ? () => _share(percent) : null,
+              ),
+            SendStripButton(key: SendSheet.maxKey, label: l10n.sendInputAmountMax, onPressed: shareOrMax ? _max : null),
+          ],
+        ),
+        const SizedBox(height: 20),
+        _hairline(),
+        const SizedBox(height: 14),
+        // What can be spent at the line's start and what the send costs at
+        // its end, each under its label.
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SendFigure(
+                    label: l10n.desktopSendAvailable,
+                    figure: switch (ref.watch(_strategy.displayBalanceProvider)) {
+                      AsyncValue(:final value?) => _figureWithWorth(
+                        l10n.commonAmountBalance(fmt.formatBalance(value), AppConstants.tokenSymbol),
+                        worth?.call(value),
+                      ),
+                      AsyncError() => [Text('—', style: context.sendBody())],
+                      _ => [Text('…', style: context.sendBody())],
+                    },
+                  ),
+                  if (pending != null && pending > BigInt.zero) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(l10n.activityTxPending, style: context.sendBody(color: colors.textMuted2)),
+                        const SizedBox(width: 8),
+                        Text(
+                          l10n.commonAmountBalance(fmt.formatBalance(pending), AppConstants.tokenSymbol),
+                          style: context.sendBody(color: colors.textMuted2),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 16),
+            Flexible(
+              child: SendFigure(
+                label: signer == null ? sendFeeLabel(_strategy, l10n) : l10n.desktopProposeCost,
+                end: true,
+                figure: _feeLine(l10n, fmt, feeState, worth),
+                under: signer == null ? null : _paidBy(l10n, signer),
+              ),
+            ),
+          ],
+        ),
+        if (costProblem != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            costProblem,
+            key: SendSheet.costProblemKey,
+            textAlign: TextAlign.end,
+            style: context.themeTextV3.caption.copyWith(color: colors.semanticEmber),
+          ),
+        ],
+        if (_strategy.showPrivateSendNotice) ...[
+          const SizedBox(height: 16),
+          NoticeBox(
+            key: SendSheet.privateNoticeKey,
+            tone: colors.accentFlare,
+            symbol: CupertinoIcons.lock_fill,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: l10n.privateSendTitle, style: context.themeTextV3.bodyEmphasis),
+                  const TextSpan(text: '   '),
+                  TextSpan(text: l10n.privateSendSubtitle),
+                ],
+              ),
+              style: context.themeTextV3.body.copyWith(color: colors.textContent),
+            ),
+          ),
+        ],
+      ],
+    );
 
     return SheetScaffold(
       header: header,
+      // The form scrolls itself: the addresses paid before give way first.
       bodyScrolls: false,
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SendFieldLabel(
-            label: l10n.sendTxSubmittedToLabel,
-            actions: [
-              ToolbarAction.symbol(
-                key: SendSheet.pasteKey,
-                symbol: CupertinoIcons.doc_on_clipboard,
-                label: l10n.desktopImportPaste,
-                onPressed: _paste,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SendField(
-            key: SendSheet.addressFieldKey,
-            controller: _address,
-            focusNode: _addressFocus,
-            hint: l10n.desktopSendAddressHint,
-            style: context.sendMono(colors.textWhite),
-            error: _addressProblem(l10n),
-            onSubmitted: (_) => _amountFocus.requestFocus(),
-          ),
-          if (_recipient.isEmpty && _recents.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              // With more than show at once, how many there are, as nothing
-              // else shows the list goes on.
-              child: CapsText(
-                _recents.length > SendSheet.recentsInView
-                    ? l10n.desktopSendRecentsCount(_recents.length)
-                    : l10n.sendSelectRecipientRecents,
-                style: context.sendCaps(),
-              ),
-            ),
-            // Up to [SendSheet.recentsInView] rows tall, no taller than the
-            // window leaves, so the fields and the buttons under it stay in the
-            // sheet; the rest scroll in, each row built as it comes into view.
-            Flexible(child: _recentsList()),
-          ] else if (_isChecking || _recipientAccepted) ...[
-            const SizedBox(height: 10),
-            // In line with the address typed above it, not with the field's edge.
-            Padding(
-              padding: const EdgeInsets.only(left: SendField.textInset),
-              child: _isChecking
-                  ? Text(l10n.sendRecipientChecking, style: context.sendBody())
-                  : CheckphraseText(
-                      _recipient,
-                      style: context.sendMono(colors.semanticLilac),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          SendFieldLabel(label: l10n.sendReviewAmount),
-          const SizedBox(height: 6),
-          SendField(
-            key: SendSheet.amountFieldKey,
-            controller: _amountText,
-            focusNode: _amountFocus,
-            hint: '0',
-            style: context.themeTextV3.amountRow,
-            enabled: !_isMax,
-            error: amountProblem,
-            suffix: AppConstants.tokenSymbol,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [DecimalInputFilter(localeConfig: ref.watch(localeNumberConfigProvider))],
-            onChanged: _onAmountChanged,
-            onSubmitted: (_) {
-              if (canReview) _openReview();
-            },
-          ),
-          const SizedBox(height: 8),
-          // What can be spent at the line's start and what the send costs at its
-          // end; where they do not fit side by side, the cost goes under.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            runSpacing: 4,
-            children: [
-              Wrap(
-                spacing: 16,
-                runSpacing: 4,
-                children: [
-                  _figure(l10n.desktopSendAvailable, switch (ref.watch(_strategy.displayBalanceProvider)) {
-                    AsyncValue(:final value?) => l10n.commonAmountBalance(
-                      fmt.formatBalance(value),
-                      AppConstants.tokenSymbol,
-                    ),
-                    AsyncError() => '—',
-                    _ => '…',
-                  }),
-                  if (pending != null && pending > BigInt.zero)
-                    _figure(
-                      l10n.activityTxPending,
-                      l10n.commonAmountBalance(fmt.formatBalance(pending), AppConstants.tokenSymbol),
-                      color: colors.textMuted2,
-                    ),
-                ],
-              ),
-              Row(mainAxisSize: MainAxisSize.min, children: _feeLine(l10n, fmt, feeState)),
-            ],
-          ),
-          if (costProblem != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              costProblem,
-              key: SendSheet.costProblemKey,
-              textAlign: TextAlign.end,
-              style: context.themeTextV3.caption.copyWith(color: colors.semanticEmber),
-            ),
-          ],
-          const SizedBox(height: 12 - DesktopCheckbox.boxInset),
-          // The box on the content's edge, under the start of the line above.
-          Transform.translate(
-            offset: const Offset(-DesktopCheckbox.boxInset, 0),
-            child: DesktopCheckbox(
-              key: SendSheet.maxKey,
-              value: _isMax,
-              label: signer == null ? l10n.desktopSendMaximum : l10n.desktopProposeMaximum,
-              onChanged: balance.hasValue ? _setMax : null,
+      body: LayoutBuilder(
+        builder: (context, constraints) => ScrollEdgeFade(
+          child: SingleChildScrollView(
+            key: SendSheet.formScrollKey,
+            child: SendFormColumn(
+              height: constraints.maxHeight,
+              head: head,
+              tail: tail,
+              list: showsRecents ? _recentsFrame(l10n, ownNames) : null,
+              floor: showsRecents ? _recentsFloor(l10n, ownNames) : null,
             ),
           ),
-          if (_strategy.showPrivateSendNotice) ...[
-            const SizedBox(height: 16 - DesktopCheckbox.boxInset),
-            NoticeBox(
-              key: SendSheet.privateNoticeKey,
-              tone: colors.accentFlare,
-              symbol: CupertinoIcons.lock_fill,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: l10n.privateSendTitle, style: context.themeTextV3.bodyEmphasis),
-                    const TextSpan(text: '   '),
-                    TextSpan(text: l10n.privateSendSubtitle),
-                  ],
-                ),
-                style: context.themeTextV3.body.copyWith(color: colors.textContent),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
       footer: SheetFooter(
         note: approvalNote == null ? null : Text(approvalNote, style: context.sendBody()),
@@ -865,22 +1095,52 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     );
   }
 
-  /// A figure of the line under the amount, after what it is.
-  Widget _figure(String label, String value, {Color? color}) => Row(
+  /// How wide the QTC | fiat switch is.
+  static const double _unitWidth = 104;
+
+  /// A figure of the form, then what it is [worth] where that is known.
+  List<Widget> _figureWithWorth(String figure, String? worth) => [
+    Flexible(
+      child: Text(
+        figure,
+        overflow: TextOverflow.ellipsis,
+        style: context.themeTextV3.body.copyWith(color: context.colorsV3.textContent),
+      ),
+    ),
+    if (worth != null) ...[
+      const SizedBox(width: 8),
+      Text(worth, style: context.sendBody(color: context.colorsV3.textMuted2)),
+    ],
+  ];
+
+  /// Under a proposal's cost: the member's account that pays it, to choose
+  /// among when this wallet holds more than one; its name is cut short where
+  /// the line runs out.
+  Widget _paidBy(AppLocalizations l10n, Account signer) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text(label, style: context.sendBody(color: color)),
+      Text(l10n.desktopProposePaidBy, style: context.sendBody(color: context.colorsV3.textMuted2)),
       const SizedBox(width: 8),
-      Text(value, style: context.sendBody(color: color)),
+      Flexible(
+        child: _proposers.length > 1
+            ? PopUpButton<String>(
+                key: SendSheet.proposerKey,
+                semanticLabel: l10n.desktopProposePaidBy,
+                items: [for (final proposer in _proposers) PopUpItem(proposer.accountId, proposer.name)],
+                value: signer.accountId,
+                onSelected: (accountId) =>
+                    _chooseProposer(_proposers.singleWhere((proposer) => proposer.accountId == accountId)),
+              )
+            : AccountLabel(account: signer, revealsAddress: true),
+      ),
     ],
   );
 
-  /// What the network takes, at the end of the line under the amount: an
-  /// estimate until the fee priced exactly this send, and a way to ask again
-  /// when it could not be had.
-  List<Widget> _feeLine(AppLocalizations l10n, NumberFormattingService fmt, SendFeeState feeState) {
+  /// What the network takes, under its label at the end of the line under
+  /// the amount: an estimate until the fee priced exactly this send, with
+  /// what it is [worth], and a way to ask again when it could not be had.
+  List<Widget> _feeLine(AppLocalizations l10n, NumberFormattingService fmt, SendFeeState feeState, FiatWorth? worth) {
     final fee = feeState.fee;
-    final signer = _signer;
     String cost(SendFee fee) => estimateLabel(
       l10n.commonAmountBalance(fmt.formatBalance(fee.displayFee, smartDecimals: 5), AppConstants.tokenSymbol),
       estimate: !_feeApplies(feeState),
@@ -894,35 +1154,15 @@ class _SendSheetState extends ConsumerState<SendSheet> {
 
     return [
       if (fee == null && feeState.failed)
-        Text(
-          _strategy.strings(l10n).feeFetchFailedMessage,
-          style: context.sendBody(color: context.colorsV3.semanticEmber),
+        Flexible(
+          child: Text(
+            _strategy.strings(l10n).feeFetchFailedMessage,
+            textAlign: TextAlign.end,
+            style: context.sendBody(color: context.colorsV3.semanticEmber),
+          ),
         )
       else ...[
-        Text(signer == null ? sendFeeLabel(_strategy, l10n) : l10n.desktopProposeCost, style: context.sendBody()),
-        const SizedBox(width: 8),
-        if (fee == null)
-          const Loader(size: 12)
-        else ...[
-          Text(signer == null ? cost(fee) : l10n.desktopProposeCostPaidBy(cost(fee)), style: context.sendBody()),
-          // The name takes what the cost leaves it, and is cut short there.
-          if (signer != null) ...[
-            const SizedBox(width: 8),
-            if (_proposers.length > 1)
-              Flexible(
-                child: PopUpButton<String>(
-                  key: SendSheet.proposerKey,
-                  semanticLabel: l10n.desktopProposePaidBy,
-                  items: [for (final proposer in _proposers) PopUpItem(proposer.accountId, proposer.name)],
-                  value: signer.accountId,
-                  onSelected: (accountId) =>
-                      _chooseProposer(_proposers.singleWhere((proposer) => proposer.accountId == accountId)),
-                ),
-              )
-            else
-              Flexible(child: AccountLabel(account: signer, revealsAddress: true)),
-          ],
-        ],
+        if (fee == null) const Loader(size: 12) else ...[..._figureWithWorth(cost(fee), worth?.call(fee.displayFee))],
       ],
       if (feeState.failed) ...[const SizedBox(width: 4), retry],
     ];
@@ -959,6 +1199,7 @@ class _SendSheetState extends ConsumerState<SendSheet> {
     final costProblem = _strategy.affordabilityError(ref, review.fee, l10n) == null || signer == null
         ? null
         : l10n.desktopProposeCostNotCovered(signer.name);
+    final worth = fiatWorthWith(ref.watch, l10n);
     // Beside the buttons: what stops the send, or why the last press sent
     // nothing. Nothing while it goes out: the wallet holds what it spends
     // back from the account before it is broadcast, so the account reads as
@@ -997,6 +1238,10 @@ class _SendSheetState extends ConsumerState<SendSheet> {
               Text(AppConstants.tokenSymbol, style: text.dataAddressLarge.copyWith(color: colors.textMuted)),
             ],
           ),
+          if (worth != null) ...[
+            const SizedBox(height: 6),
+            Text(worth(review.amount), style: context.sendBody(color: colors.textMuted2)),
+          ],
           const SizedBox(height: 24),
           // The lines scroll where the window is too low for them all; what is
           // paid in all and the buttons stay under them in the sheet.
@@ -1010,11 +1255,17 @@ class _SendSheetState extends ConsumerState<SendSheet> {
                   rows: rows,
                   feeLabel: sendFeeLabel(_strategy, l10n),
                   signer: _signer,
+                  worth: worth,
                 ),
               ),
             ),
           ),
-          SendTotal(rows: rows, label: _signer == null ? l10n.swapYouPay : l10n.desktopProposePays, signer: _signer),
+          SendTotal(
+            rows: rows,
+            label: _signer == null ? l10n.swapYouPay : l10n.desktopProposePays,
+            signer: _signer,
+            worth: worth,
+          ),
         ],
       ),
       footer: SheetFooter(
@@ -1337,6 +1588,8 @@ class _SendSheetState extends ConsumerState<SendSheet> {
                       : isConfirmed
                       ? 1
                       : 0,
+                  // At the price the send went out at.
+                  worth: _worthAtSend,
                 ),
               ),
             ),
@@ -1349,6 +1602,7 @@ class _SendSheetState extends ConsumerState<SendSheet> {
                 ? l10n.desktopProposePaid
                 : l10n.desktopProposePays,
             signer: _signer,
+            worth: _worthAtSend,
           ),
           // A send that took several transactions names each, with its own page.
           // However many, they leave the buttons under them in the sheet.

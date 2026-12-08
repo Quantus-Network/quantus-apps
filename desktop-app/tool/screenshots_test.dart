@@ -412,7 +412,7 @@ void main() {
   _scene('send_form_max', (tester) async {
     await _openSend(tester);
     await _fillSend(tester);
-    await _tapAndSettle(tester, find.descendant(of: find.byKey(SendSheet.maxKey), matching: find.byType(Checkbox)));
+    await _tapAndSettle(tester, find.byKey(SendSheet.maxKey));
   });
 
   _scene('send_form_wrong', (tester) async {
