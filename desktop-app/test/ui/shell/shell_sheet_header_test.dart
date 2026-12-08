@@ -87,7 +87,7 @@ void main() {
     await tester.tap(find.byKey(SettingsSheet.recoveryPhraseRowKey));
     await tester.pumpAndSettle();
 
-    final colors = AppColorsV3.dark();
+    const colors = AppColorsV3.dark();
     final parent = _inHeader(find.text('Settings'));
     final step = _inHeader(find.text('Recovery Phrase'));
     expect(styleOf(parent).fontSize, topTitle.fontSize);
@@ -109,7 +109,7 @@ void main() {
         .text
         .style!;
     expect(style.fontWeight, FontWeight.w600);
-    expect(style.color, AppColorsV3.dark().textContent);
+    expect(style.color, const AppColorsV3.dark().textContent);
   });
 
   testOnMac('clicking the parent goes back', (tester) async {

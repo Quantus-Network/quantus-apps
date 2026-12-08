@@ -9,7 +9,6 @@ import 'package:quantus_desktop_wallet/ui/onboarding/onboarding_button.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/onboarding_page.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/onboarding_text.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
-import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/services/wallet_creation_service.dart';
 
@@ -20,12 +19,28 @@ typedef ImportWallet =
 
 /// Restores a wallet from its recovery phrase: what to type on the left, the
 /// phrase on the right.
+///
+/// With [continueWith], as on Linux, where the wallet password is chosen
+/// before anything is saved, the button says Continue and hands the phrase
+/// to it in place of importing it; what it throws is shown as an import's
+/// failure is.
 class ImportWalletPage extends ConsumerStatefulWidget {
-  const ImportWalletPage({super.key, required this.importWallet, required this.onImported, required this.onBack});
+  const ImportWalletPage({
+    super.key,
+    required this.importWallet,
+    required this.onImported,
+    required this.onBack,
+    this.continueWith,
+    this.initialPhrase,
+  });
 
   final ImportWallet importWallet;
   final VoidCallback onImported;
   final VoidCallback onBack;
+  final Future<void> Function(String mnemonic)? continueWith;
+
+  /// What the field holds at first, as when the person comes back to it.
+  final String? initialPhrase;
 
   /// The count of the words typed so far.
   static const wordCountKey = RecoveryPhraseInput.wordCountKey;
@@ -39,7 +54,7 @@ class _ImportWalletPageState extends ConsumerState<ImportWalletPage> {
   static const double _fieldWidth = 400;
   static const double _gap = 56;
 
-  final _controller = ObscuringTextEditingController();
+  late final _controller = ObscuringTextEditingController(text: widget.initialPhrase);
   bool _isImporting = false;
   String? _error;
 
@@ -56,6 +71,10 @@ class _ImportWalletPageState extends ConsumerState<ImportWalletPage> {
     });
 
     try {
+      if (widget.continueWith case final continueWith?) {
+        await continueWith(_controller.text);
+        return;
+      }
       await widget.importWallet(_controller.text, onScanFailed: _askToScanAgain);
       if (mounted) widget.onImported();
     } on InvalidRecoveryPhraseException catch (e) {
@@ -104,7 +123,12 @@ class _ImportWalletPageState extends ConsumerState<ImportWalletPage> {
             children: [
               SizedBox(
                 width: _textWidth,
-                child: _Words(l10n: l10n),
+                child: OnboardingWords(
+                  eyebrow: l10n.importWalletAppBarTitle,
+                  headline: l10n.desktopImportHeadline,
+                  lede: l10n.importWalletDescription,
+                  tips: [l10n.desktopImportTipWordCount, l10n.desktopImportTipSpaces, l10n.desktopImportTipPaste],
+                ),
               ),
               const SizedBox(width: _gap),
               Container(width: 1, height: 300, color: colors.borderHairline),
@@ -131,7 +155,7 @@ class _ImportWalletPageState extends ConsumerState<ImportWalletPage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: OnboardingButton(
-                        label: l10n.welcomeImportWallet,
+                        label: widget.continueWith == null ? l10n.welcomeImportWallet : l10n.commonContinue,
                         onTap: _import,
                         isLoading: _isImporting,
                         isDisabled: _controller.text.trim().isEmpty,
@@ -150,45 +174,3 @@ class _ImportWalletPageState extends ConsumerState<ImportWalletPage> {
 
 /// The small monospace capitals of the labels and tips.
 TextStyle _label(BuildContext context, Color color) => RecoveryPhraseInput.labelStyle(context, color);
-
-/// The left side: what this page is for, and how to type the phrase.
-class _Words extends StatelessWidget {
-  const _Words({required this.l10n});
-
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colorsV3;
-
-    Widget tip(String tip) => Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        children: [
-          ExcludeSemantics(child: Text('→', style: _label(context, colors.accentFlare))),
-          const SizedBox(width: 10),
-          Expanded(child: CapsText(tip, style: _label(context, colors.textMuted))),
-        ],
-      ),
-    );
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CapsText(
-          l10n.importWalletAppBarTitle,
-          style: context.themeTextV3.dataAddress.copyWith(color: colors.accentFlare, letterSpacing: 2.4, height: 1),
-        ),
-        const SizedBox(height: 18),
-        OnboardingHeadline(l10n.desktopImportHeadline),
-        const SizedBox(height: 14),
-        OnboardingLede(l10n.importWalletDescription),
-        const SizedBox(height: 28),
-        tip(l10n.desktopImportTipWordCount),
-        tip(l10n.desktopImportTipSpaces),
-        tip(l10n.desktopImportTipPaste),
-      ],
-    );
-  }
-}

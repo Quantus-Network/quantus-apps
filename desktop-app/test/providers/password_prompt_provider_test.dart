@@ -1,10 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/providers/password_prompt_provider.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
 
-Future<LoginPasswordResult> _check(String password, {required void Function(String message) onMessage}) async =>
-    LoginPasswordResult.accepted;
+Future<bool> _check(String password) async => true;
 
 void main() {
   late ProviderContainer container;
@@ -42,7 +40,7 @@ void main() {
   test('a prompt that failed answers with its error, and makes room for the next', () async {
     final answer = prompt.ask(reason: 'why', check: _check);
 
-    prompt.fail(StateError('PAM is out of service'), StackTrace.current);
+    prompt.fail(StateError('The wallet password has not been typed in this run.'), StackTrace.current);
 
     await expectLater(answer, throwsStateError);
     expect(container.read(passwordPromptProvider), isNull);
