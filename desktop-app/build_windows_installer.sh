@@ -2,7 +2,8 @@
 
 ## Build the Windows installer of the desktop app, for mainnet, at the version
 ## in pubspec.yaml: build/windows/installer/Quantus-Wallet-<X.Y.Z>-Setup.exe.
-## It installs for the current user, without an administrator prompt.
+## It asks whether to install for all users (recommended, with an
+## administrator prompt) or only for the current user.
 ##
 ## Runs on Windows, in Git Bash, with Flutter and Inno Setup 6 installed;
 ## CI's desktop_windows_installer_build.yml calls it. The installer is not
