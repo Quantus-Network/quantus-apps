@@ -21,6 +21,7 @@ import 'package:wallet_core/providers/pending_multisig_creations_provider.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _otherSigner = 'qzOtherSigner';
 const _thirdSigner = 'qzThirdSigner';
@@ -165,6 +166,13 @@ void main() {
       await _openSheet(tester);
 
       expectScrollingFades(tester, _sheet);
+    });
+
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _pump(tester, found: [_foundA]);
+      await _openSheet(tester);
+
+      expectSheetFrame(tester);
     });
 
     testOnMac('opening it reads the chain again', (tester) async {

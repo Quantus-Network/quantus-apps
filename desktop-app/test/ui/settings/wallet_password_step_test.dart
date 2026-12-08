@@ -8,7 +8,7 @@ import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
-import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/settings/wallet_password_step.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _phrase = 'abandon ability able about above absent absorb abstract absurd abuse access accident';
 
@@ -275,7 +276,7 @@ void main() {
         'The password was not changed: Bad state: the keyring is locked. The current one still works.',
       );
       expect(error, findsOneWidget);
-      expect(find.descendant(of: find.byType(SettingsStepFooter), matching: error), findsOneWidget);
+      expect(find.descendant(of: find.byType(SheetFooter), matching: error), findsOneWidget);
       expect(tester.getRect(error).right, lessThan(tester.getRect(find.byKey(WalletPasswordStep.cancelKey)).left));
       expect(await device.walletPassword.verify('correct horse'), isTrue);
       expect(await _opensAtNextStart(device, 'correct horse'), isTrue);
@@ -300,6 +301,15 @@ void main() {
     await _openStep(tester);
 
     expectScrollingFades(tester, find.byType(WalletPasswordStep));
+  });
+
+  testOnLinux('is built on the shared sheet frame: Cancel and Change Password stay below what scrolls', (tester) async {
+    await _openStep(tester);
+
+    expectSheetFrame(tester);
+    for (final key in [WalletPasswordStep.cancelKey, WalletPasswordStep.changeKey]) {
+      expect(find.ancestor(of: find.byKey(key), matching: find.byType(Scrollable)), findsNothing);
+    }
   });
 
   testOnLinux('Cancel goes back to the list and changes nothing', (tester) async {

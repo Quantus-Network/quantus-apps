@@ -26,6 +26,7 @@ import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
 import '../../../tool/support.dart';
+import '../components/expect_sheet_frame.dart';
 
 /// [tokens] in the chain's smallest unit.
 BigInt _qtc(num tokens) => BigInt.from((tokens * 10000).round()) * oneToken ~/ BigInt.from(10000);
@@ -174,6 +175,19 @@ void main() {
   });
 
   group('show', () {
+    testOnMac('the signing steps are built on the shared sheet frame', (tester) async {
+      await _openSend(tester);
+      await _toShow(tester);
+
+      expectSheetFrame(tester);
+    });
+
+    testOnMac('the scanning step is built on the shared sheet frame', (tester) async {
+      await _openSend(tester);
+      await _toScan(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('the request QR code appears once it is built, the strip on its first step', (tester) async {
       final harness = await _openSend(tester);
       final held = Completer<UnsignedTransactionData>();

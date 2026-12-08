@@ -13,6 +13,7 @@ import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart'
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 import '../../fakes.dart';
+import '../components/expect_sheet_frame.dart';
 
 Finder _inSheet(Finder matching) => find.descendant(of: find.byType(ShellSheetView), matching: matching);
 
@@ -73,6 +74,11 @@ void _recordClipboard(WidgetTester tester) {
 String _label(WidgetTester tester, Key key) => tester.widget<ToolbarAction>(_action(key)).label;
 
 void main() {
+  testOnMac('is built on the shared sheet frame', (tester) async {
+    await _openReceive(tester, const RegularAccount(mainAccount));
+
+    expectSheetFrame(tester);
+  });
   testOnMac('shows the account, its QR code, the address unbroken, the checkphrase and the footnote', (tester) async {
     await _openReceive(tester, const RegularAccount(mainAccount));
 

@@ -57,35 +57,3 @@ class SettingsCaution extends StatelessWidget {
     );
   }
 }
-
-/// The foot of a Settings step: what went wrong, if anything, then the
-/// step's [buttons] at the bottom right, the default one last.
-class SettingsStepFooter extends StatelessWidget {
-  const SettingsStepFooter({super.key, required this.error, required this.buttons, this.leading = const []});
-
-  final String? error;
-  final List<Widget> buttons;
-
-  /// Controls at the start of the row, such as a step's own actions.
-  final List<Widget> leading;
-
-  @override
-  Widget build(BuildContext context) {
-    final error = this.error;
-
-    return Row(
-      children: [
-        ...leading,
-        Expanded(
-          child: error == null
-              ? const SizedBox.shrink()
-              : Padding(
-                  padding: EdgeInsets.only(left: leading.isEmpty ? 0 : 12, right: 16),
-                  child: Text(error, style: context.themeTextV3.body.copyWith(color: context.colorsV3.semanticEmber)),
-                ),
-        ),
-        for (final (index, button) in buttons.indexed) ...[if (index > 0) const SizedBox(width: 10), button],
-      ],
-    );
-  }
-}

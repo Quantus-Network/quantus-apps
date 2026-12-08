@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/delete_wallet_step.dart';
+import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_titles.dart';
+import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
@@ -65,6 +68,7 @@ class _DisconnectWalletSheetState extends ConsumerState<DisconnectWalletSheet> {
     if (wallet == null) return const SizedBox.shrink();
 
     return DeleteWalletStep(
+      header: ShellSheetHeader(title: sheetTitle(l10n, ShellSheet.disconnectWallet)),
       wallet: wallet,
       firstLine: l10n.desktopDisconnectWalletAccounts(wallet, _accountCount),
       delete: () => ref.read(accountManagerProvider).disconnectWallet(_walletIndex),

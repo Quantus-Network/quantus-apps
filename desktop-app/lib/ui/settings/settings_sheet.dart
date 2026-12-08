@@ -6,8 +6,8 @@ import 'package:quantus_desktop_wallet/providers/account_management_providers.da
 import 'package:quantus_desktop_wallet/providers/approval_providers.dart';
 import 'package:quantus_desktop_wallet/providers/background_mode_provider.dart';
 import 'package:quantus_desktop_wallet/providers/network_providers.dart';
-import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/settings_group.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/settings/keyboard_shortcuts_step.dart';
 import 'package:quantus_desktop_wallet/ui/settings/language_pop_up.dart';
 import 'package:quantus_desktop_wallet/ui/settings/network_step.dart';
@@ -161,26 +161,23 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
 
     return SheetBackShortcut(
       onBack: canGoBack ? _back : null,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // The path names Settings, and goes back to its list.
-          ShellSheetHeader(
-            title: title,
-            parent: isList
-                ? null
-                : (
-                    title: l10n.settingsTitle,
-                    onBack: () {
-                      if (canGoBack) _go(_Step.list);
-                    },
-                  ),
-          ),
-          const SizedBox(height: 18),
-          // A step longer than the window scrolls within the sheet.
-          Flexible(child: body),
-        ],
+      child: SheetScaffold(
+        // The path names Settings, and goes back to its list.
+        header: ShellSheetHeader(
+          title: title,
+          parent: isList
+              ? null
+              : (
+                  title: l10n.settingsTitle,
+                  onBack: () {
+                    if (canGoBack) _go(_Step.list);
+                  },
+                ),
+        ),
+        body: body,
+        // The lists scroll here; a step with buttons scrolls its own body
+        // above them.
+        bodyScrolls: isList || _step == _Step.phraseWallets,
       ),
     );
   }
@@ -323,7 +320,7 @@ class _SettingsListState extends ConsumerState<_SettingsList> {
 }
 
 /// The software wallets, one row each, named with their accounts: the
-/// recovery phrase of each can be shown. Many wallets scroll inside the sheet.
+/// recovery phrase of each can be shown. Many wallets scroll in the sheet.
 class _PhraseWallets extends ConsumerWidget {
   const _PhraseWallets({required this.onOpen});
 
@@ -332,21 +329,17 @@ class _PhraseWallets extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = ref.watch(l10nProvider);
-    return ScrollEdgeFade(
-      child: SingleChildScrollView(
-        child: SettingsGroup(
-          label: l10n.desktopRecoveryPhraseChooseWallet,
-          rows: [
-            for (final wallet in ref.watch(softwareWalletsProvider))
-              SettingsRow.action(
-                key: SettingsSheet.phraseWalletKey(wallet.walletIndex),
-                title: wallet.name,
-                subtitle: wallet.accounts.join(', '),
-                onPressed: () => onOpen(wallet.walletIndex),
-              ),
-          ],
-        ),
-      ),
+    return SettingsGroup(
+      label: l10n.desktopRecoveryPhraseChooseWallet,
+      rows: [
+        for (final wallet in ref.watch(softwareWalletsProvider))
+          SettingsRow.action(
+            key: SettingsSheet.phraseWalletKey(wallet.walletIndex),
+            title: wallet.name,
+            subtitle: wallet.accounts.join(', '),
+            onPressed: () => onOpen(wallet.walletIndex),
+          ),
+      ],
     );
   }
 }

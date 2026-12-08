@@ -16,6 +16,7 @@ import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
@@ -589,7 +590,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final quantus = _quantus;
     final atLimit = ref.watch(swapsAtLimitProvider);
     final isReview = _step == _Step.review;
-    final List<Widget> content;
+    final SheetScaffold content;
     if (isReview) {
       content = _review(l10n, available: available);
     } else if (!available) {
@@ -606,23 +607,18 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
       canPop: !_confirming,
       child: SheetBackShortcut(
         onBack: isReview && !_confirming ? _backToForm : null,
-        child: Focus(
-          focusNode: _stepFocus,
-          skipTraversal: true,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ShellSheetHeader(
-                title: isReview ? l10n.desktopSendReview : l10n.swapTitle,
-                account: _account,
-                parent: isReview ? (title: l10n.swapTitle, onBack: _backToForm) : null,
-              ),
-              ...content,
-            ],
-          ),
-        ),
+        child: Focus(focusNode: _stepFocus, skipTraversal: true, child: content),
       ),
+    );
+  }
+
+  /// The sheet's title row: the form's, or the review's under it.
+  ShellSheetHeader _header(AppLocalizations l10n) {
+    final isReview = _step == _Step.review;
+    return ShellSheetHeader(
+      title: isReview ? l10n.desktopSendReview : l10n.swapTitle,
+      account: _account,
+      parent: isReview ? (title: l10n.swapTitle, onBack: _backToForm) : null,
     );
   }
 
@@ -644,48 +640,53 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
 
   /// What stands in place of the form: [title] as a status, what [body] adds
   /// to it, and Close, with [action] across from it when there is one.
-  List<Widget> _inPlaceOfForm(AppLocalizations l10n, {required String title, String? body, Widget? action}) {
+  SheetScaffold _inPlaceOfForm(AppLocalizations l10n, {required String title, String? body, Widget? action}) {
     final colors = context.colorsV3;
-    return [
-      const SizedBox(height: 26),
-      inspectorStatusLine(
-        context,
-        mark: Icon(CupertinoIcons.exclamationmark_circle, size: 13, color: colors.semanticEmber),
-        label: title,
-        color: colors.semanticEmber,
+    return SheetScaffold(
+      header: _header(l10n),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          inspectorStatusLine(
+            context,
+            mark: Icon(CupertinoIcons.exclamationmark_circle, size: 13, color: colors.semanticEmber),
+            label: title,
+            color: colors.semanticEmber,
+          ),
+          if (body != null) ...[
+            const SizedBox(height: 14),
+            Text(body, style: context.themeTextV3.body.copyWith(color: colors.textContent)),
+          ],
+        ],
       ),
-      if (body != null) ...[
-        const SizedBox(height: 14),
-        Text(body, style: context.themeTextV3.body.copyWith(color: colors.textContent)),
-      ],
-      const SizedBox(height: 22),
-      Row(children: [?action, const Spacer(), _close(l10n)]),
-    ];
+      footer: SheetFooter(leading: [?action], buttons: [_close(l10n)]),
+    );
   }
 
   /// In place of the form: that the tokens are loading; that swaps are
   /// disabled, where they are for this location or while 1Click does not
   /// list QTC with a price, saying nothing about why or when; or that 1Click
   /// cannot be reached, with a way to ask again.
-  List<Widget> _unavailable(AppLocalizations l10n, {required bool disabled}) {
+  SheetScaffold _unavailable(AppLocalizations l10n, {required bool disabled}) {
     if (_loadingTokens && !disabled) {
-      return [
-        const SizedBox(height: 26),
-        Row(
+      return SheetScaffold(
+        header: _header(l10n),
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Loader(size: 12),
-            const SizedBox(width: 10),
-            Text(l10n.desktopSwapLoadingTokens, style: context.sendBody()),
+            Row(
+              children: [
+                const Loader(size: 12),
+                const SizedBox(width: 10),
+                Text(l10n.desktopSwapLoadingTokens, style: context.sendBody()),
+              ],
+            ),
           ],
         ),
-        const SizedBox(height: 26),
-        Row(
-          children: [
-            Expanded(child: _attribution(l10n)),
-            _close(l10n),
-          ],
-        ),
-      ];
+        footer: SheetFooter(note: _attribution(l10n), buttons: [_close(l10n)]),
+      );
     }
     if (disabled || !_loadFailed) return _inPlaceOfForm(l10n, title: l10n.swapDisabledTitle);
     return _inPlaceOfForm(
@@ -704,7 +705,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
   /// In place of the form while as many swaps run as can be followed: that
   /// no other can start until one of them finishes. The form takes its place
   /// again as soon as one has, or is put away.
-  List<Widget> _limitReached(AppLocalizations l10n) => _inPlaceOfForm(
+  SheetScaffold _limitReached(AppLocalizations l10n) => _inPlaceOfForm(
     l10n,
     title: l10n.swapUnavailableTitle,
     body: l10n.swapTooManyFollowed(ActiveSwapsNotifier.maxFollowed),
@@ -715,7 +716,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
   TextStyle _amountStyle(Color color) =>
       context.themeTextV3.titleScreen.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]);
 
-  List<Widget> _form(AppLocalizations l10n, SwapToken quantus, SwapToken foreign) {
+  SheetScaffold _form(AppLocalizations l10n, SwapToken quantus, SwapToken foreign) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final fmt = ref.watch(numberFormattingServiceProvider);
@@ -786,163 +787,167 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
             onPressed: _isMax ? null : typeOtherSide,
           );
 
-    return [
-      const SizedBox(height: 16),
-      Flexible(
-        child: AbsorbPointer(
-          absorbing: _quoting,
-          child: ScrollEdgeFade(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (preflight != null) ...[
-                    NoticeBox(
-                      tone: colors.semanticSand,
-                      symbol: CupertinoIcons.exclamationmark_triangle,
-                      child: Text(
-                        l10n.swapPreflightBanner(quantus.symbol, quantus.networkName),
-                        style: text.body.copyWith(color: colors.textContent),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Stack(
-                    alignment: Alignment.center,
+    return SheetScaffold(
+      header: _header(l10n),
+      bodyScrolls: false,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: AbsorbPointer(
+              absorbing: _quoting,
+              child: ScrollEdgeFade(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SwapSideBox(
-                            key: SwapSheet.payBoxKey,
-                            label: l10n.swapYouPay,
-                            owner: _swapOut ? owner : l10n.swapExternalWallet,
-                            amount: amountOf(isTyped: !_exactOutput, token: from, amount: amountIn),
-                            usd: _usd(amountIn, from),
-                            token: KeyedSubtree(key: from.isQuantus ? null : _tokenButton, child: tokenOf(from)),
-                            isActive: !_exactOutput && _amountFocus.hasFocus,
-                          ),
-                          const SizedBox(height: 6),
-                          SwapSideBox(
-                            key: SwapSheet.receiveBoxKey,
-                            label: l10n.swapYouReceive,
-                            owner: _swapOut ? l10n.swapExternalWallet : _account.name,
-                            amount: amountOf(isTyped: _exactOutput, token: to, amount: amountOut),
-                            usd: _usd(amountOut, to),
-                            token: KeyedSubtree(key: to.isQuantus ? null : _tokenButton, child: tokenOf(to)),
-                            isActive: _exactOutput && _amountFocus.hasFocus,
-                          ),
-                        ],
-                      ),
-                      _FlipButton(key: SwapSheet.flipKey, label: '${l10n.swapFrom} ⇄ ${l10n.swapTo}', onPressed: _flip),
-                    ],
-                  ),
-                  if (problem != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Flexible(
+                      if (preflight != null) ...[
+                        NoticeBox(
+                          tone: colors.semanticSand,
+                          symbol: CupertinoIcons.exclamationmark_triangle,
                           child: Text(
-                            problem,
-                            key: SwapSheet.problemKey,
-                            style: text.caption.copyWith(color: colors.semanticEmber),
+                            l10n.swapPreflightBanner(quantus.symbol, quantus.networkName),
+                            style: text.body.copyWith(color: colors.textContent),
                           ),
                         ),
-                        if (feeFailed && feeKey != null) ...[
-                          const SizedBox(width: 8),
-                          ToolbarAction.symbol(
-                            key: SwapSheet.retryFeeKey,
-                            symbol: CupertinoIcons.arrow_clockwise,
-                            label: l10n.homeActivityRetry,
-                            onPressed: () => ref.invalidate(swapDepositFeeProvider(feeKey)),
+                        const SizedBox(height: 12),
+                      ],
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SwapSideBox(
+                                key: SwapSheet.payBoxKey,
+                                label: l10n.swapYouPay,
+                                owner: _swapOut ? owner : l10n.swapExternalWallet,
+                                amount: amountOf(isTyped: !_exactOutput, token: from, amount: amountIn),
+                                usd: _usd(amountIn, from),
+                                token: KeyedSubtree(key: from.isQuantus ? null : _tokenButton, child: tokenOf(from)),
+                                isActive: !_exactOutput && _amountFocus.hasFocus,
+                              ),
+                              const SizedBox(height: 6),
+                              SwapSideBox(
+                                key: SwapSheet.receiveBoxKey,
+                                label: l10n.swapYouReceive,
+                                owner: _swapOut ? l10n.swapExternalWallet : _account.name,
+                                amount: amountOf(isTyped: _exactOutput, token: to, amount: amountOut),
+                                usd: _usd(amountOut, to),
+                                token: KeyedSubtree(key: to.isQuantus ? null : _tokenButton, child: tokenOf(to)),
+                                isActive: _exactOutput && _amountFocus.hasFocus,
+                              ),
+                            ],
+                          ),
+                          _FlipButton(
+                            key: SwapSheet.flipKey,
+                            label: '${l10n.swapFrom} ⇄ ${l10n.swapTo}',
+                            onPressed: _flip,
                           ),
                         ],
-                      ],
-                    ),
-                  ],
-                  if (funds != null) ...[
-                    const SizedBox(height: 8 - DesktopCheckbox.boxInset),
-                    // The box on the content's edge, under the start of the
-                    // boxes above.
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Transform.translate(
-                        offset: const Offset(-DesktopCheckbox.boxInset, 0),
-                        child: DesktopCheckbox(
-                          key: SwapSheet.maxKey,
-                          value: _isMax,
-                          label: l10n.desktopSwapMaximum,
-                          onChanged: max == null ? null : _setMax,
+                      ),
+                      if (problem != null) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                problem,
+                                key: SwapSheet.problemKey,
+                                style: text.caption.copyWith(color: colors.semanticEmber),
+                              ),
+                            ),
+                            if (feeFailed && feeKey != null) ...[
+                              const SizedBox(width: 8),
+                              ToolbarAction.symbol(
+                                key: SwapSheet.retryFeeKey,
+                                symbol: CupertinoIcons.arrow_clockwise,
+                                label: l10n.homeActivityRetry,
+                                onPressed: () => ref.invalidate(swapDepositFeeProvider(feeKey)),
+                              ),
+                            ],
+                          ],
                         ),
+                      ],
+                      if (funds != null) ...[
+                        const SizedBox(height: 8 - DesktopCheckbox.boxInset),
+                        // The box on the content's edge, under the start of the
+                        // boxes above.
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Transform.translate(
+                            offset: const Offset(-DesktopCheckbox.boxInset, 0),
+                            child: DesktopCheckbox(
+                              key: SwapSheet.maxKey,
+                              value: _isMax,
+                              label: l10n.desktopSwapMaximum,
+                              onChanged: max == null ? null : _setMax,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10 - DesktopCheckbox.boxInset),
+                      ] else
+                        const SizedBox(height: 14),
+                      SendFieldLabel(
+                        label: _swapOut
+                            ? l10n.desktopSwapRecipientAddressOn(foreign.networkName)
+                            : l10n.desktopSwapRefundAddressOn(foreign.networkName),
+                        actions: [
+                          ToolbarAction.symbol(
+                            key: SwapSheet.pasteKey,
+                            symbol: CupertinoIcons.doc_on_clipboard,
+                            label: l10n.desktopImportPaste,
+                            onPressed: () => unawaited(_paste()),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 10 - DesktopCheckbox.boxInset),
-                  ] else
-                    const SizedBox(height: 14),
-                  SendFieldLabel(
-                    label: _swapOut
-                        ? l10n.desktopSwapRecipientAddressOn(foreign.networkName)
-                        : l10n.desktopSwapRefundAddressOn(foreign.networkName),
-                    actions: [
-                      ToolbarAction.symbol(
-                        key: SwapSheet.pasteKey,
-                        symbol: CupertinoIcons.doc_on_clipboard,
-                        label: l10n.desktopImportPaste,
-                        onPressed: () => unawaited(_paste()),
+                      const SizedBox(height: 6),
+                      SendField(
+                        key: SwapSheet.addressFieldKey,
+                        controller: _address,
+                        focusNode: _addressFocus,
+                        hint: l10n.swapAddressHint(foreign.networkName),
+                        style: context.sendMono(colors.textWhite),
+                        onSubmitted: (_) => _pressReview(action, request, foreign),
                       ),
+                      ..._savedAddresses(l10n, foreign),
+                      const SizedBox(height: 8),
+                      Text(
+                        _swapOut
+                            ? l10n.swapRecipientAddressNotice(foreign.symbol)
+                            : l10n.swapRefundAddressNotice(foreign.symbol, foreign.networkName),
+                        style: text.caption.copyWith(color: colors.textMuted2),
+                      ),
+                      const SizedBox(height: 14),
+                      _terms(l10n, fmt, quantus, foreign, quote: quote, priced: priced),
+                      const SizedBox(height: 6),
+                      if (quote != null)
+                        for (final row in swapQuoteFeeRowsOf(l10n, fmt, quote)) _termLine(row.label, row.value)
+                      else if (quoteError != null)
+                        Text(
+                          l10n.swapQuoteError(describeSwapError(l10n, quoteError)),
+                          style: text.caption.copyWith(color: colors.semanticEmber),
+                        )
+                      else if (priced)
+                        Text(l10n.swapEstimateNotice, style: text.caption.copyWith(color: colors.textMuted2)),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  SendField(
-                    key: SwapSheet.addressFieldKey,
-                    controller: _address,
-                    focusNode: _addressFocus,
-                    hint: l10n.swapAddressHint(foreign.networkName),
-                    style: context.sendMono(colors.textWhite),
-                    onSubmitted: (_) => _pressReview(action, request, foreign),
-                  ),
-                  ..._savedAddresses(l10n, foreign),
-                  const SizedBox(height: 8),
-                  Text(
-                    _swapOut
-                        ? l10n.swapRecipientAddressNotice(foreign.symbol)
-                        : l10n.swapRefundAddressNotice(foreign.symbol, foreign.networkName),
-                    style: text.caption.copyWith(color: colors.textMuted2),
-                  ),
-                  const SizedBox(height: 14),
-                  _terms(l10n, fmt, quantus, foreign, quote: quote, priced: priced),
-                  const SizedBox(height: 6),
-                  if (quote != null)
-                    for (final row in swapQuoteFeeRowsOf(l10n, fmt, quote)) _termLine(row.label, row.value)
-                  else if (quoteError != null)
-                    Text(
-                      l10n.swapQuoteError(describeSwapError(l10n, quoteError)),
-                      style: text.caption.copyWith(color: colors.semanticEmber),
-                    )
-                  else if (priced)
-                    Text(l10n.swapEstimateNotice, style: text.caption.copyWith(color: colors.textMuted2)),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
-      const SizedBox(height: 18),
-      Row(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: approvalNote == null ? _attribution(l10n) : Text(approvalNote, style: context.sendBody()),
-            ),
-          ),
+      footer: SheetFooter(
+        note: approvalNote == null ? _attribution(l10n) : Text(approvalNote, style: context.sendBody()),
+        buttons: [
           SheetButton(
             key: SwapSheet.cancelKey,
             label: l10n.commonCancel,
             kind: SheetButtonKind.secondary,
             onTap: () => unawaited(Navigator.of(context).maybePop()),
           ),
-          const SizedBox(width: 10),
           SheetButton(
             key: SwapSheet.reviewKey,
             label: l10n.desktopSendReview,
@@ -952,7 +957,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
         ],
       ),
-    ];
+    );
   }
 
   /// What Review does: asks for the address while there is none, else opens
@@ -1207,7 +1212,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
 
   // ------------------------------------------------------------- the review
 
-  List<Widget> _review(AppLocalizations l10n, {required bool available}) {
+  SheetScaffold _review(AppLocalizations l10n, {required bool available}) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final fmt = ref.watch(numberFormattingServiceProvider);
@@ -1236,85 +1241,89 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         ? (l10n.swapReviewFeeFailed, false)
         : (_notice, _noticeIsCaution);
 
-    return [
-      const SizedBox(height: 26),
-      CapsText(l10n.swapStepSwapping, style: context.sendCaps()),
-      const SizedBox(height: 12),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+    return SheetScaffold(
+      header: _header(l10n),
+      bodyScrolls: false,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          CapsText(l10n.swapStepSwapping, style: context.sendCaps()),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: Text(
+                  fmt.formatAmount(quote.amountIn, decimals: from.decimals),
+                  overflow: TextOverflow.ellipsis,
+                  style: text.displayBalance.copyWith(color: colors.textContent),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(from.symbol, style: text.dataAddressLarge.copyWith(color: colors.textMuted)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.desktopSwapForAmountOnNetwork(formatSwapAmount(l10n, fmt, quote.amountOut, to), to.networkName),
+            style: text.body.copyWith(color: colors.textContent),
+          ),
+          const SizedBox(height: 18),
+          CapsText(
+            swapOut
+                ? l10n.desktopSwapRecipientOn(foreign.networkName)
+                : l10n.desktopSwapRefundAddressOn(foreign.networkName),
+            style: context.sendCaps(),
+          ),
+          const SizedBox(height: 8),
+          // Whole, as every address on another chain is.
+          Text(address.address, style: context.sendMono(colors.textWhite)),
+          const SizedBox(height: 14),
+          const MenuDivider(),
+          const SizedBox(height: 4),
+          // The lines scroll where the window is too low for them all; what is
+          // paid in all and the buttons stay under them in the sheet.
           Flexible(
-            child: Text(
-              fmt.formatAmount(quote.amountIn, decimals: from.decimals),
-              overflow: TextOverflow.ellipsis,
-              style: text.displayBalance.copyWith(color: colors.textContent),
+            child: ScrollEdgeFade(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SummaryRow(
+                      label: inspectorLabel(context, swapOut ? l10n.swapFrom : l10n.swapTo),
+                      value: AccountLabel(account: _account),
+                    ),
+                    for (final row in review.rows)
+                      if (row case SwapRowText(:final label, :final value)) FigureRow(label: label, value: value),
+                    if (review.unusedRefunded)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, bottom: 6),
+                        child: Text(
+                          l10n.swapReviewUnusedRefunded,
+                          style: text.caption.copyWith(color: colors.textMuted2),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          Text(from.symbol, style: text.dataAddressLarge.copyWith(color: colors.textMuted)),
+          const MenuDivider(),
+          const SizedBox(height: 4),
+          FigureRow(label: l10n.swapYouPay, value: total, isStrong: true),
         ],
       ),
-      const SizedBox(height: 6),
-      Text(
-        l10n.desktopSwapForAmountOnNetwork(formatSwapAmount(l10n, fmt, quote.amountOut, to), to.networkName),
-        style: text.body.copyWith(color: colors.textContent),
-      ),
-      const SizedBox(height: 18),
-      CapsText(
-        swapOut
-            ? l10n.desktopSwapRecipientOn(foreign.networkName)
-            : l10n.desktopSwapRefundAddressOn(foreign.networkName),
-        style: context.sendCaps(),
-      ),
-      const SizedBox(height: 8),
-      // Whole, as every address on another chain is.
-      Text(address.address, style: context.sendMono(colors.textWhite)),
-      const SizedBox(height: 14),
-      const MenuDivider(),
-      const SizedBox(height: 4),
-      // The lines scroll where the window is too low for them all; what is
-      // paid in all and the buttons stay under them in the sheet.
-      Flexible(
-        child: ScrollEdgeFade(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SummaryRow(
-                  label: inspectorLabel(context, swapOut ? l10n.swapFrom : l10n.swapTo),
-                  value: AccountLabel(account: _account),
-                ),
-                for (final row in review.rows)
-                  if (row case SwapRowText(:final label, :final value)) FigureRow(label: label, value: value),
-                if (review.unusedRefunded)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4, bottom: 6),
-                    child: Text(l10n.swapReviewUnusedRefunded, style: text.caption.copyWith(color: colors.textMuted2)),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-      const MenuDivider(),
-      const SizedBox(height: 4),
-      FigureRow(label: l10n.swapYouPay, value: total, isStrong: true),
-      const SizedBox(height: 16),
-      Row(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: notice == null
-                  ? _attribution(l10n)
-                  : Text(
-                      notice,
-                      key: SwapSheet.noticeKey,
-                      style: context.sendBody(color: isCaution ? colors.semanticSand : colors.semanticEmber),
-                    ),
-            ),
-          ),
+      footer: SheetFooter(
+        note: notice == null
+            ? _attribution(l10n)
+            : Text(
+                notice,
+                key: SwapSheet.noticeKey,
+                style: context.sendBody(color: isCaution ? colors.semanticSand : colors.semanticEmber),
+              ),
+        buttons: [
           if (review.feeFailed) ...[
             ToolbarAction.symbol(
               key: SwapSheet.retryFeeKey,
@@ -1322,7 +1331,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
               label: l10n.homeActivityRetry,
               onPressed: () => ref.invalidate(swapDepositFeeProvider(feeKey)),
             ),
-            const SizedBox(width: 10),
           ],
           SheetButton(
             key: SwapSheet.backKey,
@@ -1331,7 +1339,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
             isDisabled: _confirming,
             onTap: _backToForm,
           ),
-          const SizedBox(width: 10),
           SheetButton(
             key: SwapSheet.confirmKey,
             label: swapOut ? l10n.swapTitle : l10n.swapContinue,
@@ -1341,7 +1348,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
         ],
       ),
-    ];
+    );
   }
 }
 

@@ -9,6 +9,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 import '../../fakes.dart';
+import '../components/expect_sheet_frame.dart';
 
 Finder _inSheet(Finder matching) => find.descendant(of: find.byType(ShellSheetView), matching: matching);
 
@@ -35,6 +36,11 @@ Future<void> _click(WidgetTester tester, String text) async {
 
 void main() {
   group('Help & Support', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _open(tester, ShellSheet.helpSupport, []);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('offers Discord, with the warning that support never writes first, and Telegram', (tester) async {
       await _open(tester, ShellSheet.helpSupport, []);
 
@@ -57,6 +63,11 @@ void main() {
   });
 
   group('About', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _open(tester, ShellSheet.about, []);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('says what Quantus is, lists the terms, the privacy policy and the website, and the version', (
       tester,
     ) async {
