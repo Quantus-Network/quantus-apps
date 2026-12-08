@@ -5,6 +5,7 @@ import 'package:quantus_desktop_wallet/ui/components/desktop_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/l10n/app_localizations.dart';
 
 const _openKey = Key('open');
 
@@ -13,6 +14,9 @@ typedef _Answers = List<bool>;
 
 Future<_Answers> _open(
   WidgetTester tester, {
+  String title = 'Title',
+  String body = 'What it is about.',
+  String actionLabel = 'Do It',
   String? cancelLabel = 'Cancel',
   bool isDestructive = false,
   bool barrierDismissible = false,
@@ -29,9 +33,9 @@ Future<_Answers> _open(
               onPressed: () async => answers.add(
                 await showDesktopDialog(
                   context,
-                  title: 'Title',
-                  body: 'What it is about.',
-                  actionLabel: 'Do It',
+                  title: title,
+                  body: body,
+                  actionLabel: actionLabel,
                   cancelLabel: cancelLabel,
                   isDestructive: isDestructive,
                   barrierDismissible: barrierDismissible,
@@ -147,5 +151,36 @@ void main() {
 
     expect(find.byType(DialogFrame), findsNothing);
     expect(answers, [false]);
+  });
+
+  testWidgets('taller than the smallest window with large text, it scrolls: its text and both buttons stay reachable', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(960, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.25;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    final answers = await _open(
+      tester,
+      title: l10n.desktopWalletPasswordRemoveTitle,
+      body: l10n.desktopWalletPasswordRemoveBody,
+      actionLabel: l10n.walletInitErrorRemoveWallet,
+      cancelLabel: l10n.commonCancel,
+      isDestructive: true,
+    );
+
+    // The case is real: the dialog is taller than the window.
+    expect(tester.getSize(find.byType(DialogFrame)).height, greaterThan(640));
+    final action = find.widgetWithText(SheetButton, l10n.walletInitErrorRemoveWallet);
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(action).bottom, lessThanOrEqualTo(640));
+    await _tap(tester, action);
+
+    expect(answers, [true]);
   });
 }

@@ -25,13 +25,18 @@ Future<bool> showDesktopDialog(
     barrierLabel: barrierDismissible ? MaterialLocalizations.of(context).modalBarrierDismissLabel : null,
     barrierColor: context.colorsV3.bgVoid.useOpacity(0.55),
     transitionDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+    // Scrolls rather than overflows when taller than the window (large text
+    // in a small window). Unclipped, so the frame keeps its shadow.
     pageBuilder: (_, _, _) => Center(
-      child: DesktopDialog(
-        title: title,
-        body: body,
-        actionLabel: actionLabel,
-        cancelLabel: cancelLabel,
-        isDestructive: isDestructive,
+      child: SingleChildScrollView(
+        clipBehavior: Clip.none,
+        child: DesktopDialog(
+          title: title,
+          body: body,
+          actionLabel: actionLabel,
+          cancelLabel: cancelLabel,
+          isDestructive: isDestructive,
+        ),
       ),
     ),
   );
