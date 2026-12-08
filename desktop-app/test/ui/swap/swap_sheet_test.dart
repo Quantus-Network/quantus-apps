@@ -11,6 +11,7 @@ import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
@@ -24,6 +25,7 @@ import 'package:wallet_core/models/swap_preflight.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
@@ -50,6 +52,9 @@ Finder _in(Key box, Finder finder) => find.descendant(of: find.byKey(box), match
 SheetButton _button(WidgetTester tester, Key key) => tester.widget<SheetButton>(find.byKey(key));
 
 String _text(WidgetTester tester, Key key) => tester.widget<Text>(find.byKey(key)).data!;
+
+/// [finder]'s matches inside the swap sheet, not the window behind it.
+Finder _inSheet(Finder finder) => find.descendant(of: find.byType(SwapSheet), matching: finder);
 
 /// Opens Main's wallet and presses Swap in its toolbar.
 Future<FakeSwapService> _openSheet(
@@ -639,9 +644,8 @@ void main() {
       expectScrollingFades(tester, find.byType(SwapSheet));
     });
 
-    testOnMac('lists the swap as quoted: what is paid and what for, the address whole, the terms and the total', (
-      tester,
-    ) async {
+    testOnMac('shows the swap as quoted: what is paid and what is received as two figures, each with its maths, '
+        'the address whole, and the terms as quieter lines under them', (tester) async {
       final swaps = FakeSwapService();
       swaps.quote = (request) async => _requoted(
         fakeQuoteFor(request, withdrawFee: BigInt.from(20000), feeBps: 30),
@@ -653,23 +657,95 @@ void main() {
       await _openReview(tester);
 
       expect(_key(SwapSheet.amountFieldKey), findsNothing);
-      expect(find.text('250'), findsOneWidget);
-      expect(find.text(_l10n.desktopSwapForAmountOnNetwork('104.37 USDC', 'Arbitrum')), findsOneWidget);
+      expect(_caps(_l10n.swapYouPay), findsOneWidget);
+      expect(_inSheet(find.text('250.0012')), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapSwappedPlusFee('250', '0.0012')), findsOneWidget);
+      expect(_caps(_l10n.swapYouReceive), findsOneWidget);
+      expect(_inSheet(find.text('104.37')), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapAtLeastAfterSlippage('103.33', '1')), findsOneWidget);
       expect(find.text(swapRecipient), findsOneWidget);
       for (final label in [
         _l10n.swapRate,
         _l10n.swapReviewSwapFee,
         _l10n.swapReviewWithdrawalFee,
-        _l10n.swapReviewNetworkFee,
         _l10n.swapReviewSlippage,
-        _l10n.swapReviewGuaranteedMinimum,
-        _l10n.swapYouPay,
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('103.33 USDC'), findsOneWidget);
-      expect(find.text('250.0012 QTC'), findsOneWidget);
+      // Folded into the figures' lines, or said elsewhere: the network fee and
+      // the guaranteed minimum under the figures, the account in the header.
+      for (final label in [
+        _l10n.swapReviewNetworkFee,
+        _l10n.swapReviewGuaranteedMinimum,
+        _l10n.swapFrom,
+        _l10n.swapYouPay,
+      ]) {
+        expect(find.text(label), findsNothing, reason: label);
+      }
+      expect(find.text('250.0012 QTC'), findsNothing);
       expect(_button(tester, SwapSheet.confirmKey).isDisabled, isFalse);
+    });
+
+    testOnMac('the terms sit quieter than the figures', (tester) async {
+      await _openSheet(tester);
+      await _openReview(tester);
+
+      final row = tester.widget<FigureRow>(find.widgetWithText(FigureRow, _l10n.swapRate));
+      expect(row.isQuiet, isTrue);
+    });
+
+    testOnMac('the two figures stand side by side, the address under them and the terms under that', (tester) async {
+      await _openSheet(tester);
+      await _openReview(tester);
+      Rect rectOf(Finder finder) => tester.getRect(finder);
+      final pay = rectOf(_caps(_l10n.swapYouPay));
+      final receive = rectOf(_caps(_l10n.swapYouReceive));
+      final payLine = rectOf(find.text(_l10n.desktopSwapSwappedPlusFee('250', '0.0012')));
+      final receiveLine = rectOf(find.textContaining('after 1% slippage'));
+      final address = rectOf(find.text(swapRecipient));
+
+      expect(receive.left, greaterThan(pay.right));
+      expect(receive.top, pay.top);
+      expect(address.top, greaterThan(payLine.bottom));
+      expect(address.top, greaterThan(receiveLine.bottom));
+      expect(rectOf(find.text(_l10n.swapRate)).top, greaterThan(address.bottom));
+    });
+
+    testOnMac('the figures are drawn large and light, their symbols smaller beside them', (tester) async {
+      await _openSheet(tester);
+      await _openReview(tester);
+
+      final figure = tester.widget<Text>(_inSheet(find.text('250.0012'))).style!;
+      expect(figure.fontSize, 34);
+      expect(figure.fontWeight, FontWeight.w300);
+      final symbol = tester.widget<Text>(_inSheet(find.text('QTC'))).style!;
+      expect(symbol.fontSize, lessThan(figure.fontSize!));
+    });
+
+    testOnMac('a fee that is still on its way leaves the figure without it, says so under it, and blocks the swap', (
+      tester,
+    ) async {
+      final chain = FakeSendChain();
+      await _openSheet(tester, chain: chain);
+      chain.fee = () => Completer<BigInt>().future;
+
+      await _openReview(tester);
+
+      expect(_inSheet(find.text('250')), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapSwappedPlusTheFee('250')), findsOneWidget);
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
+    });
+
+    testOnMac('a refund fee is named for when it is taken, in words of its own on desktop', (tester) async {
+      final swaps = FakeSwapService();
+      swaps.quote = (request) async => fakeQuoteFor(request, refundFee: _qtc(0.05));
+      await _openSheet(tester, swaps: swaps);
+
+      await _openReview(tester);
+
+      expect(find.widgetWithText(FigureRow, _l10n.desktopSwapRefundFeeIfFails), findsOneWidget);
+      expect(find.text('0.05 QTC'), findsOneWidget);
+      expect(find.text(_l10n.swapReviewRefundFee), findsNothing);
     });
 
     testOnMac('Back, and the Back keys, return to the form as it was', (tester) async {
@@ -705,11 +781,18 @@ void main() {
       expect(_caps(_l10n.desktopSwapRefundAddressOn('Arbitrum')), findsOneWidget);
       expect(find.text(swapRecipient), findsOneWidget);
       expect(_button(tester, SwapSheet.confirmKey).label, _l10n.swapContinue);
-      expect(find.text('100 USDC'), findsOneWidget);
+      // What the user sends on the other chain, with no fee of this app's.
+      expect(_inSheet(find.text('100')), findsOneWidget);
+      expect(_inSheet(find.text('USDC')), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapSentByYouOn('Arbitrum')), findsOneWidget);
     });
 
-    testOnMac('an exact output says that what its payment does not use is refunded', (tester) async {
-      await _openSheet(tester);
+    testOnMac('an exact output says the amount received is exact, the payment holds the slippage, and what it does '
+        'not use is refunded', (tester) async {
+      final swaps = FakeSwapService();
+      late SwapQuote quoted;
+      swaps.quote = (request) async => quoted = fakeQuoteFor(request);
+      await _openSheet(tester, swaps: swaps);
       await _typeAddress(tester, swapRecipient);
       await _typeAmount(tester, '250');
       await _press(tester, SwapSheet.otherAmountKey);
@@ -718,6 +801,11 @@ void main() {
 
       await _press(tester, SwapSheet.reviewKey);
 
+      final fmt = _container(tester).read(numberFormattingServiceProvider);
+      final swapped = fmt.formatAmount(quoted.amountIn, decimals: quoted.fromToken.decimals);
+      expect(find.text(_l10n.desktopSwapSwappedPlusFee(swapped, '0.0012')), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapExactAmount), findsOneWidget);
+      expect(find.textContaining('after 1% slippage'), findsNothing);
       expect(find.text(_l10n.swapReviewUnusedRefunded), findsOneWidget);
     });
 
@@ -730,12 +818,14 @@ void main() {
       await _openReview(tester);
 
       expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewFeeFailed);
+      expect(find.text(_l10n.desktopSwapSwappedPlusTheFee('250')), findsOneWidget);
       expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
 
       chain.fee = () async => FakeSendChain.usualFee;
       await _press(tester, SwapSheet.retryFeeKey);
 
       expect(_key(SwapSheet.noticeKey), findsNothing);
+      expect(find.text(_l10n.desktopSwapSwappedPlusFee('250', '0.0012')), findsOneWidget);
       expect(_button(tester, SwapSheet.confirmKey).isDisabled, isFalse);
     });
 
@@ -874,7 +964,7 @@ void main() {
       await _press(tester, SwapSheet.confirmKey);
 
       expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewPriceMoved);
-      expect(find.text('98 USDC'), findsOneWidget);
+      expect(find.text(_l10n.desktopSwapAtLeastAfterSlippage('98', '1')), findsOneWidget);
       expect(chain.transfers, isEmpty);
       expect(find.byType(SwapSheet), findsOneWidget);
 
@@ -1372,11 +1462,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testOnMac('in the smallest window the review\'s header and buttons stay in place, and only its body scrolls', (
-      tester,
-    ) async {
-      await _openSheet(tester, window: const Size(960, 640));
-      await _openReview(tester);
+    testOnMac('in the smallest window the longest review\'s header and buttons stay in place, and only its terms '
+        'scroll', (tester) async {
+      final swaps = FakeSwapService();
+      swaps.quote = (request) async =>
+          fakeQuoteFor(request, withdrawFee: BigInt.from(20000), feeBps: 30, refundFee: _qtc(0.05));
+      await _openSheet(tester, swaps: swaps, window: const Size(960, 640));
+      await _typeAddress(tester, swapRecipient);
+      await _typeAmount(tester, '250');
+      await _press(tester, SwapSheet.otherAmountKey);
+      await _typeAmount(tester, '100');
+      await _rest(tester);
+      await _press(tester, SwapSheet.reviewKey);
+      expect(tester.takeException(), isNull);
       Rect rectOf(Finder finder) => tester.getRect(finder);
       final header = rectOf(find.byType(ShellSheetHeader));
       final confirm = rectOf(_key(SwapSheet.confirmKey));

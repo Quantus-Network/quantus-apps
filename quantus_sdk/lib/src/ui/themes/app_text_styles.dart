@@ -180,8 +180,8 @@ class AppTextThemeV3 extends ThemeExtension<AppTextThemeV3> {
         titleHero: const TextStyle(fontFamily: fontFamily, fontSize: 22, fontWeight: FontWeight.w500, height: 1.0),
         amountHero: const TextStyle(
           fontFamily: fontFamily,
-          fontSize: 22,
-          fontWeight: FontWeight.w400,
+          fontSize: 34,
+          fontWeight: FontWeight.w300,
           height: 1.0,
           fontFeatures: [_tabularFigures],
         ),

@@ -2692,6 +2692,14 @@ void _swapSheetScenes() {
     await _pressSwap(tester, SwapSheet.reviewKey);
   });
 
+  _scene('swap_sheet_review_exact_output', (tester) async {
+    await _openSwapSheet(tester);
+    await _fillSwap(tester);
+    await _pressSwap(tester, SwapSheet.otherAmountKey);
+    await _fillSwap(tester, amount: '100');
+    await _pressSwap(tester, SwapSheet.reviewKey);
+  });
+
   _scene('swap_sheet_review_in', (tester) async {
     await _openSwapSheet(tester);
     await _pressSwap(tester, SwapSheet.flipKey);

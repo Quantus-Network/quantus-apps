@@ -3618,6 +3618,32 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String desktopSwapSwappedPlusFee(String swapped, String fee) {
+    return '$swapped ditukar ditambah biaya jaringan $fee';
+  }
+
+  @override
+  String desktopSwapSwappedPlusTheFee(String swapped) {
+    return '$swapped ditukar ditambah biaya jaringan';
+  }
+
+  @override
+  String desktopSwapSentByYouOn(String network) {
+    return 'Dikirim oleh Anda di $network, biayanya dibayar di sana';
+  }
+
+  @override
+  String desktopSwapAtLeastAfterSlippage(String amount, String percent) {
+    return 'Minimal $amount setelah slippage $percent%';
+  }
+
+  @override
+  String get desktopSwapExactAmount => 'Jumlah pasti, slippage ada pada yang Anda bayar';
+
+  @override
+  String get desktopSwapRefundFeeIfFails => 'Biaya refund jika swap gagal';
+
+  @override
   String get desktopSwapMaximum => 'Swap jumlah maksimum';
 
   @override

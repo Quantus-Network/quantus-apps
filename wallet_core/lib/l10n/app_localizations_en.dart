@@ -3613,6 +3613,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String desktopSwapSwappedPlusFee(String swapped, String fee) {
+    return '$swapped swapped plus $fee network fee';
+  }
+
+  @override
+  String desktopSwapSwappedPlusTheFee(String swapped) {
+    return '$swapped swapped plus the network fee';
+  }
+
+  @override
+  String desktopSwapSentByYouOn(String network) {
+    return 'Sent by you on $network, its fee paid there';
+  }
+
+  @override
+  String desktopSwapAtLeastAfterSlippage(String amount, String percent) {
+    return 'At least $amount after $percent% slippage';
+  }
+
+  @override
+  String get desktopSwapExactAmount => 'Exact amount, slippage is on what you pay';
+
+  @override
+  String get desktopSwapRefundFeeIfFails => 'Refund fee if the swap fails';
+
+  @override
   String get desktopSwapMaximum => 'Swap the maximum amount';
 
   @override
