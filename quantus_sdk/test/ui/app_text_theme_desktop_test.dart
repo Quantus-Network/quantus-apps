@@ -53,6 +53,8 @@ void main() {
     expect(desktop.labelChip.fontSize, 10);
     expect(desktop.displayBalance.fontSize, 44);
     expect(desktop.displayBalance.fontWeight, FontWeight.w300);
+    expect(desktop.amountHero.fontSize, 34);
+    expect(desktop.amountHero.fontWeight, FontWeight.w300);
   });
 
   test('no desktop style is smaller than 10pt', () {
@@ -62,8 +64,8 @@ void main() {
   });
 
   test('every desktop style keeps the family, weight and number features of its standard counterpart', () {
-    // The desktop Figma draws the balance in Geist Light.
-    const lighterOnDesktop = {'displayBalance'};
+    // The desktop Figma draws the balance and the swap review's figures in Geist Light.
+    const lighterOnDesktop = {'displayBalance', 'amountHero'};
     final standardStyles = _stylesOf(standard);
     for (final entry in _stylesOf(desktop).entries) {
       final reference = standardStyles[entry.key]!;
