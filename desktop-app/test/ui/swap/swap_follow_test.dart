@@ -517,7 +517,7 @@ void main() {
     testOnMac('the deposit asked for and what arrived are headlines whose number alone is the large figure', (
       tester,
     ) async {
-      final hero = (WidgetTester tester) => tester.element(find.byType(SwapDetail)).themeTextV3.amountHero;
+      TextStyle hero(WidgetTester tester) => tester.element(find.byType(SwapDetail)).themeTextV3.amountHero;
       await _open(tester, swap: fakeActiveSwap(swapOut: false, status: SwapStatus.pendingDeposit));
       await _openSwap(tester);
 
