@@ -12,9 +12,9 @@ import 'package:quantus_desktop_wallet/ui/components/inline_name_field.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/copy_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
-import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/settings_group.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/settings/recovery_phrase_steps.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
@@ -193,21 +193,16 @@ class _AccountInfoSheetState extends ConsumerState<AccountInfoSheet> {
 
     return SheetBackShortcut(
       onBack: onBack,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShellSheetHeader(
-            title: title,
-            account: account,
-            parent: onBack == null ? null : (title: infoTitle, onBack: onBack),
-          ),
-          const SizedBox(height: 18),
-          // Longer than the window, it scrolls within the sheet.
-          Flexible(
-            child: ScrollEdgeFade(child: SingleChildScrollView(child: body)),
-          ),
-        ],
+      child: SheetScaffold(
+        header: ShellSheetHeader(
+          title: title,
+          account: account,
+          parent: onBack == null ? null : (title: infoTitle, onBack: onBack),
+        ),
+        body: body,
+        // The info scrolls here; a step with buttons scrolls its own body
+        // above them.
+        bodyScrolls: _step == _Step.info,
       ),
     );
   }
@@ -343,31 +338,26 @@ class _DisconnectStepState extends ConsumerState<_DisconnectStep> {
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        caution,
-        const SizedBox(height: 22),
-        SettingsStepFooter(
-          error: _error,
-          buttons: [
-            SheetButton(
-              key: AccountInfoSheet.disconnectCancelKey,
-              label: l10n.commonCancel,
-              kind: SheetButtonKind.secondary,
-              onTap: widget.onCancel,
-            ),
-            SheetButton(
-              key: AccountInfoSheet.disconnectButtonKey,
-              label: l10n.accountMenuDisconnect,
-              kind: SheetButtonKind.destructive,
-              isLoading: _isBusy,
-              onTap: _disconnect,
-            ),
-          ],
-        ),
-      ],
+    return SheetScaffold(
+      body: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [caution]),
+      footer: SheetFooter(
+        error: _error,
+        buttons: [
+          SheetButton(
+            key: AccountInfoSheet.disconnectCancelKey,
+            label: l10n.commonCancel,
+            kind: SheetButtonKind.secondary,
+            onTap: widget.onCancel,
+          ),
+          SheetButton(
+            key: AccountInfoSheet.disconnectButtonKey,
+            label: l10n.accountMenuDisconnect,
+            kind: SheetButtonKind.destructive,
+            isLoading: _isBusy,
+            onTap: _disconnect,
+          ),
+        ],
+      ),
     );
   }
 }

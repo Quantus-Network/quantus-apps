@@ -23,6 +23,7 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _cold = Account(walletIndex: 1, index: 0, name: 'Cold', accountId: 'qzCold', accountType: AccountType.keystone);
 const _trading = Account(walletIndex: 2, index: 0, name: 'Trading', accountId: 'qzTrading');
@@ -101,6 +102,8 @@ Future<void> _typeName(WidgetTester tester, String name) async {
 /// Opens the Info sheet on [account], then its Disconnect step.
 Future<void> _toDisconnect(WidgetTester tester, BaseAccount account) async {
   await _openInfo(tester, account);
+  await tester.ensureVisible(_inSheet(find.byKey(AccountInfoSheet.disconnectRowKey)));
+  await tester.pumpAndSettle();
   await tester.tap(_inSheet(find.byKey(AccountInfoSheet.disconnectRowKey)));
   await tester.pumpAndSettle();
 }
@@ -125,6 +128,13 @@ void main() {
       await _openInfo(tester, savingsAccount);
 
       expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
+
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _openInfo(tester, savingsAccount);
+
+      expectSheetFrame(tester);
     });
 
     testOnMac('a local account: its name, its address over its checkphrase, then its wallet\'s rows', (tester) async {
@@ -430,6 +440,12 @@ void main() {
   });
 
   group('disconnect', () {
+    testOnMac('the step is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _toDisconnect(tester, savingsAccount);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('an account with a sibling: a caution step, then only it goes and the sheet closes', (tester) async {
       final device = await _pump(tester);
       await _toDisconnect(tester, savingsAccount);
@@ -552,6 +568,19 @@ void main() {
   });
 
   group('recovery phrase', () {
+    testOnMac('its steps are built on the shared sheet frame', (tester) async {
+      final device = await _pump(tester);
+      device.storage.mnemonics[2] = [for (var i = 1; i <= 24; i++) 't${i.toString().padLeft(2, '0')}'].join(' ');
+      await _openInfo(tester, _trading);
+      await tester.tap(_inSheet(find.byKey(AccountInfoSheet.recoveryPhraseRowKey)));
+      await tester.pumpAndSettle();
+      expectSheetFrame(tester);
+
+      await tester.tap(find.byKey(SettingsSheet.continueKey));
+      await tester.pumpAndSettle();
+
+      expectSheetFrame(tester);
+    });
     testOnMac('Get Info\'s Recovery Phrase opens the account\'s wallet\'s phrase in the sheet', (tester) async {
       final device = await _pump(tester);
       device.storage.mnemonics[2] = [for (var i = 1; i <= 24; i++) 't${i.toString().padLeft(2, '0')}'].join(' ');

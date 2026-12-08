@@ -18,17 +18,15 @@ import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart' sh
 import 'package:quantus_desktop_wallet/ui/receive/receive_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
-import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_titles.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
-import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
 /// A sheet over the window, hanging from under the header as a macOS sheet
-/// hangs from the title bar: a title row with a way out, then the sheet's
-/// own content. A sheet that acts on the active account names it in the
-/// title row. Each feature fills in its own sheet as it arrives; one with
-/// steps of its own (Send, Swap, Settings) draws its own title row.
+/// hangs from the title bar. Inside its margins each sheet draws itself on
+/// the shared sheet scaffold: its title row with a way out, its content, and
+/// its buttons. A sheet that acts on the active account names it in the
+/// title row.
 class ShellSheetView extends ConsumerWidget {
   const ShellSheetView({super.key, required this.sheet, this.importWallet, this.onColdWalletConnected});
 
@@ -45,43 +43,16 @@ class ShellSheetView extends ConsumerWidget {
   /// How wide a sheet grows, when the pane leaves room.
   static const double maxWidth = 700;
 
-  /// The margin between the sheet's border and its content.
-  static const double padding = 24;
+  /// The margin between the sheet's sides and its content.
+  static const double padding = 34;
 
-  bool get _actsOnAccount => switch (sheet) {
-    ShellSheet.receive || ShellSheet.send || ShellSheet.propose || ShellSheet.swap || ShellSheet.proposalAction => true,
-    ShellSheet.settings ||
-    ShellSheet.accountInfo ||
-    ShellSheet.importWallet ||
-    ShellSheet.connectColdWallet ||
-    ShellSheet.createMultisig ||
-    ShellSheet.manageMultisigs ||
-    ShellSheet.disconnectWallet ||
-    ShellSheet.helpSupport ||
-    ShellSheet.about => false,
-  };
-
-  Widget? get _content => switch (sheet) {
-    ShellSheet.receive => const ReceiveSheet(),
-    ShellSheet.send ||
-    ShellSheet.propose ||
-    ShellSheet.swap ||
-    ShellSheet.settings ||
-    ShellSheet.accountInfo ||
-    ShellSheet.importWallet ||
-    ShellSheet.connectColdWallet ||
-    ShellSheet.createMultisig ||
-    ShellSheet.manageMultisigs ||
-    ShellSheet.proposalAction => null,
-    ShellSheet.disconnectWallet => const DisconnectWalletSheet(),
-    ShellSheet.helpSupport => const HelpSupportSheet(),
-    ShellSheet.about => const AboutSheet(),
-  };
+  /// The margin between the sheet's top and foot and its content.
+  static const double verticalPadding = 28;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colorsV3;
-    final radius = Radius.circular(context.radiusV3.lg);
+    final radius = Radius.circular(context.radiusV3.sm);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -92,11 +63,11 @@ class ShellSheetView extends ConsumerWidget {
         color: colors.bgSurface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(bottom: radius),
-          side: BorderSide(color: colors.borderHairline),
+          side: BorderSide(color: colors.borderEmphasis),
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.all(padding),
+          padding: const EdgeInsets.symmetric(horizontal: padding, vertical: verticalPadding),
           child: switch (sheet) {
             ShellSheet.settings => const SettingsSheet(),
             ShellSheet.accountInfo => const AccountInfoSheet(),
@@ -107,11 +78,10 @@ class ShellSheetView extends ConsumerWidget {
             ShellSheet.createMultisig => const CreateMultisigSheet(),
             ShellSheet.manageMultisigs => const ManageMultisigsSheet(),
             ShellSheet.proposalAction => const ProposalActionSheet(),
-            _ => _TitledSheet(
-              title: sheetTitle(ref.watch(l10nProvider), sheet),
-              actsOnAccount: _actsOnAccount,
-              content: _content,
-            ),
+            ShellSheet.receive => const ReceiveSheet(),
+            ShellSheet.disconnectWallet => const DisconnectWalletSheet(),
+            ShellSheet.helpSupport => const HelpSupportSheet(),
+            ShellSheet.about => const AboutSheet(),
           },
         ),
       ),
@@ -119,45 +89,13 @@ class ShellSheetView extends ConsumerWidget {
   }
 }
 
-/// A sheet with the shared title row over its [content]. One that
-/// [actsOnAccount] names the account it opened on, as its content acts on.
-class _TitledSheet extends ConsumerStatefulWidget {
-  const _TitledSheet({required this.title, required this.actsOnAccount, required this.content});
-
-  final String title;
-  final bool actsOnAccount;
-  final Widget? content;
-
-  @override
-  ConsumerState<_TitledSheet> createState() => _TitledSheetState();
-}
-
-class _TitledSheetState extends ConsumerState<_TitledSheet> {
-  /// Read once: the sheet stays on the account it opened on.
-  late final BaseAccount? _account = widget.actsOnAccount ? ref.read(activeAccountProvider).value?.account : null;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = widget.content;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ShellSheetHeader(title: widget.title, account: _account),
-        if (content != null) ...[const SizedBox(height: 18), content],
-      ],
-    );
-  }
-}
-
 /// A sheet's title row, on the content's edges: the title, from the
 /// content's left edge, and the close cross, ending on its right edge. A
-/// sheet that acts on an account names it after the title.
+/// sheet that acts on an account names it at the right, before the cross.
 ///
 /// A step opened from another level of the sheet shows the way it came as a
-/// small, dim path, "Settings › Recovery Phrase", in place of a title; the
-/// [parent] level's name is the way back.
+/// path, "Settings › Recovery Phrase", in place of a title: the [parent]
+/// level's name dim, the step's bright. The parent's name is the way back.
 class ShellSheetHeader extends ConsumerWidget {
   const ShellSheetHeader({super.key, required this.title, this.account, this.parent});
 
@@ -170,6 +108,9 @@ class ShellSheetHeader extends ConsumerWidget {
   static const backKey = Key('shell-sheet-back');
   static const closeGlyphKey = Key('shell-sheet-close-glyph');
 
+  /// The space between the account and the close cross.
+  static const double accountGap = 22;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = ref.watch(l10nProvider);
@@ -177,64 +118,56 @@ class ShellSheetHeader extends ConsumerWidget {
     final text = context.themeTextV3;
     final account = this.account;
     final parent = this.parent;
-    // A top-level title stands out; on a step the whole path is quiet, the
-    // step's name the same as its parent's, and the step's content leads.
-    final titleStyle = parent == null
-        ? text.titleScreen.copyWith(color: colors.textContent)
-        : text.body.copyWith(color: colors.textMuted2);
+    final titleStyle = text.titleScreen.copyWith(fontWeight: FontWeight.w600, color: colors.textContent);
 
-    return Row(
+    final path = Row(
+      // The path's parts share a baseline.
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
       children: [
-        // The path, the title and the account take the row; the close cross
-        // keeps to the end.
-        Expanded(
-          child: Row(
-            children: [
-              // The path's parts share a baseline.
-              Flexible(
-                child: Row(
-                  // As wide as the path and title, so what follows stays
-                  // beside them.
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    if (parent != null) ...[
-                      _ParentLink(
-                        key: backKey,
-                        title: parent.title,
-                        hint: MaterialLocalizations.of(context).backButtonTooltip,
-                        style: text.body,
-                        onBack: parent.onBack,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        child: Icon(CupertinoIcons.chevron_forward, size: 11, color: colors.textMuted2),
-                      ),
-                    ],
-                    Flexible(
-                      child: Text(title, overflow: TextOverflow.ellipsis, style: titleStyle),
-                    ),
-                  ],
-                ),
-              ),
-              if (account != null) ...[
-                const SizedBox(width: 14),
-                Flexible(
-                  child: AccountLabel(
-                    account: account,
-                    style: text.body.copyWith(color: colors.textMuted),
-                  ),
-                ),
-              ],
-            ],
+        if (parent != null) ...[
+          _ParentLink(
+            key: backKey,
+            title: parent.title,
+            hint: MaterialLocalizations.of(context).backButtonTooltip,
+            style: titleStyle.copyWith(fontWeight: FontWeight.w400),
+            onBack: parent.onBack,
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Icon(CupertinoIcons.chevron_forward, size: 13, color: colors.textMuted2.useOpacity(0.5)),
+          ),
+        ],
+        Flexible(
+          child: Text(title, overflow: TextOverflow.ellipsis, style: titleStyle),
         ),
-        const SizedBox(width: 12),
-        // Asked, not told: a sheet in the middle of something that cannot be
-        // interrupted stays open.
-        _CloseButton(tooltip: l10n.commonClose, onPressed: () => Navigator.of(context).maybePop()),
       ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          // The path takes what the account and the cross leave.
+          Expanded(child: path),
+          if (account != null) ...[
+            const SizedBox(width: 14),
+            // At most half the row: a long name is cut short, not the title.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+              child: AccountLabel(
+                account: account,
+                style: text.body.copyWith(color: colors.textMuted),
+              ),
+            ),
+            // To the cross's glyph, not its click area.
+            const SizedBox(width: accountGap - (_CloseButton._size - _CloseButton._glyph)),
+          ] else
+            const SizedBox(width: 12),
+          // Asked, not told: a sheet in the middle of something that cannot be
+          // interrupted stays open.
+          _CloseButton(tooltip: l10n.commonClose, onPressed: () => Navigator.of(context).maybePop()),
+        ],
+      ),
     );
   }
 }

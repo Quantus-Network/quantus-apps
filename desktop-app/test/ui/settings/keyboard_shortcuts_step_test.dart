@@ -17,6 +17,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 Finder _inSheet(Finder matching) => find.descendant(of: find.byType(ShellSheetView), matching: matching);
 
@@ -75,6 +76,8 @@ Future<void> _press(
 }
 
 Future<void> _record(WidgetTester tester, AppCommand command) async {
+  await tester.ensureVisible(_row(command));
+  await tester.pumpAndSettle();
   await tester.tap(_row(command));
   await tester.pumpAndSettle();
 }
@@ -88,6 +91,12 @@ void main() {
     await _openShortcuts(tester);
 
     expectScrollingFades(tester, find.byType(KeyboardShortcutsStep));
+  });
+
+  testOnMac('is built on the shared sheet frame', (tester) async {
+    await _openShortcuts(tester);
+
+    expectSheetFrame(tester);
   });
 
   testOnMac('the Keyboard Shortcuts row opens the step, and Back returns to the list', (tester) async {

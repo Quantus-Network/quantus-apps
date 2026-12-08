@@ -5,6 +5,7 @@ import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
@@ -72,29 +73,59 @@ void main() {
     expect(inSheet(find.text('qzMain')), findsOneWidget);
   });
 
-  testOnMac('a sheet\'s header names its account after the title: the badge 14 on, the name 8 after it', (
-    tester,
-  ) async {
-    await pumpShell(
-      tester,
-      overrides: shellOverrides(
-        accounts: const [mainAccount, savingsAccount],
-        settings: FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
-        balances: oneTokenEach,
-      ),
-    );
-    await tester.tap(_toolbarButton('Receive'));
-    await tester.pumpAndSettle();
+  testOnMac(
+    'a sheet\'s header names its account at the right, before the close cross: the badge, the name 8 after it',
+    (tester) async {
+      await pumpShell(
+        tester,
+        overrides: shellOverrides(
+          accounts: const [mainAccount, savingsAccount],
+          settings: FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
+          balances: oneTokenEach,
+        ),
+      );
+      await tester.tap(_toolbarButton('Receive'));
+      await tester.pumpAndSettle();
 
-    Finder inHeader(Finder finder) => find.descendant(of: find.byType(ShellSheetHeader), matching: finder);
-    final title = tester.getRect(inHeader(find.text('Receive')));
-    final badge = tester.getRect(inHeader(find.byType(AccountBadge)));
-    final name = tester.getRect(inHeader(find.text('Main')));
-    expect(badge.size, const Size.square(24));
-    expect(badge.left, title.right + 14);
-    expect(name.left, badge.right + 8);
-    expect(name.center.dy, moreOrLessEquals(badge.center.dy, epsilon: 1));
-    expect(inHeader(find.byType(AccountLabel)), findsOneWidget);
+      Finder inHeader(Finder finder) => find.descendant(of: find.byType(ShellSheetHeader), matching: finder);
+      final title = tester.getRect(inHeader(find.text('Receive')));
+      final badge = tester.getRect(inHeader(find.byType(AccountBadge)));
+      final name = tester.getRect(inHeader(find.text('Main')));
+      final close = tester.getRect(inHeader(find.byTooltip('Close')));
+      expect(badge.size, const Size.square(24));
+      expect(badge.left, greaterThan(title.right + 14));
+      expect(name.left, badge.right + 8);
+      expect(close.left, greaterThan(name.right));
+      expect(name.center.dy, moreOrLessEquals(badge.center.dy, epsilon: 1));
+      expect(inHeader(find.byType(AccountLabel)), findsOneWidget);
+    },
+  );
+
+  testOnMac('a sheet keeps 34 at its sides and 28 at its top and foot', (tester) async {
+    await _pumpWallet(tester);
+    await _openSend(tester);
+
+    final sheet = _sheet(tester);
+    final header = tester.getRect(find.byType(ShellSheetHeader));
+    final footer = tester.getRect(find.byType(SheetFooter));
+    expect(header.left - sheet.left, 34);
+    expect(sheet.right - header.right, 34);
+    expect(header.top - sheet.top, 28);
+    expect(sheet.bottom - footer.bottom, 28);
+  });
+
+  testOnMac('a sheet has small corners and the stronger border', (tester) async {
+    await _pumpWallet(tester);
+    await _openSend(tester);
+
+    final material = tester.widget<Material>(
+      find.descendant(of: find.byType(ShellSheetView), matching: find.byType(Material)).first,
+    );
+    final shape = material.shape! as RoundedRectangleBorder;
+    const colors = AppColorsV3.dark();
+    const radius = AppRadiusV3.standard();
+    expect(shape.borderRadius, BorderRadius.vertical(bottom: Radius.circular(radius.sm)));
+    expect(shape.side.color, colors.borderEmphasis);
   });
 
   testOnMac('a sheet hangs from the bottom of the top bar, centred on the panels beside the sidebar', (tester) async {

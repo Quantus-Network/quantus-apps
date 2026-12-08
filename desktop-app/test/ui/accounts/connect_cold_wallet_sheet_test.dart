@@ -26,6 +26,7 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/utils/account_actions.dart';
 
 import '../../fakes.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _cold = 'qzColdAddress';
 const _other = 'qzOtherAddress';
@@ -482,6 +483,20 @@ void main() {
   });
 
   group('connecting', () {
+    testWidgets('the camera step is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _open(tester);
+
+      expectSheetFrame(tester);
+    });
+
+    testWidgets('the confirm step is built on the shared sheet frame', (tester) async {
+      final harness = await _pump(tester);
+      await _open(tester);
+      await _readThreeTimes(tester, harness.source);
+
+      expectSheetFrame(tester);
+    });
     testWidgets('Connect adds a new cold wallet, makes it active and closes', (tester) async {
       final harness = await _pump(tester);
       await _open(tester);

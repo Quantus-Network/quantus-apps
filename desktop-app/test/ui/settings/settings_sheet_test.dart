@@ -28,6 +28,7 @@ import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 /// A stored phrase whose words say where they are: `w01` … `w24`.
 final _words = [for (var i = 1; i <= 24; i++) 'w${i.toString().padLeft(2, '0')}'];
@@ -147,6 +148,11 @@ void _testOnLinux(String description, WidgetTesterCallback body) =>
 
 void main() {
   group('the list', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openSettings(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('has the wallet group and the preferences group, with the current language', (tester) async {
       await _openSettings(tester);
 
@@ -370,6 +376,19 @@ void main() {
   });
 
   group('Recovery Phrase', () {
+    testOnMac('the caution is built on the shared sheet frame', (tester) async {
+      await _openSettings(tester);
+      await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
+
+      expectSheetFrame(tester);
+    });
+
+    testOnMac('the words are built on the shared sheet frame', (tester) async {
+      await _openSettings(tester);
+      await _toPhraseWords(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('opens on the caution; the Settings path and Cancel both return to the list', (tester) async {
       await _openSettings(tester);
 
@@ -936,6 +955,12 @@ void main() {
   });
 
   group('Reset Wallet', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openSettings(tester);
+      await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
+
+      expectSheetFrame(tester);
+    });
     testOnMac('shows the caution, and Reset Wallet is unavailable until the backup box is ticked', (tester) async {
       await _openSettings(tester);
 
@@ -1048,6 +1073,13 @@ void main() {
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
 
       expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
+
+    testOnMac('the list of wallets is built on the shared sheet frame', (tester) async {
+      await openWithWallets(tester);
+      await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
+
+      expectSheetFrame(tester);
     });
 
     testOnMac('the row says how many wallets there are, and opens a list of them, Keystone wallets left out', (

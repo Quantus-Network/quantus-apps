@@ -10,6 +10,7 @@ import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
@@ -27,6 +28,7 @@ import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 
@@ -190,6 +192,11 @@ final _limitSentence = _l10n.swapTooManyFollowed(ActiveSwapsNotifier.maxFollowed
 
 void main() {
   group('opening', () {
+    testOnMac('the form is built on the shared sheet frame', (tester) async {
+      await _openSheet(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('the form fades its edges', (tester) async {
       await _openSheet(tester);
 
@@ -619,6 +626,12 @@ void main() {
   });
 
   group('the review', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openSheet(tester);
+      await _openReview(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('its lines fade their edges', (tester) async {
       await _openSheet(tester);
       await _openReview(tester);
@@ -1357,6 +1370,27 @@ void main() {
       await _press(tester, SwapSheet.reviewKey);
       expect(_key(SwapSheet.confirmKey), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testOnMac('in the smallest window the review\'s header and buttons stay in place, and only its body scrolls', (
+      tester,
+    ) async {
+      await _openSheet(tester, window: const Size(960, 640));
+      await _openReview(tester);
+      Rect rectOf(Finder finder) => tester.getRect(finder);
+      final header = rectOf(find.byType(ShellSheetHeader));
+      final confirm = rectOf(_key(SwapSheet.confirmKey));
+      final rule = rectOf(find.byKey(SheetScaffold.footerRuleKey));
+      final firstLine = find.text(_l10n.swapRate);
+      final before = rectOf(firstLine);
+
+      await tester.drag(firstLine, const Offset(0, -200));
+      await tester.pumpAndSettle();
+
+      expect(rectOf(firstLine).top, lessThan(before.top));
+      expect(rectOf(find.byType(ShellSheetHeader)), header);
+      expect(rectOf(_key(SwapSheet.confirmKey)), confirm);
+      expect(rectOf(find.byKey(SheetScaffold.footerRuleKey)), rule);
     });
   });
 }

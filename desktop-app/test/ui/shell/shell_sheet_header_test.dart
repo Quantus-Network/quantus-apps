@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show SemanticsAction, SemanticsActionEvent;
+import 'package:flutter/rendering.dart' show RenderParagraph, SemanticsAction, SemanticsActionEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +12,7 @@ import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart'
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_sdk/quantus_sdk.dart';
 
 import '../../fakes.dart';
 
@@ -70,7 +71,7 @@ void main() {
     expect(tester.getRect(find.byKey(ShellSheetHeader.closeGlyphKey)).right, moreOrLessEquals(edges.right, epsilon: 1));
   });
 
-  testOnMac('on a step the whole path is small and dim, one size, one colour, one baseline, below a top title', (
+  testOnMac('on a step the parent is dim at the title\'s size, the step bright and bolder, on one baseline', (
     tester,
   ) async {
     TextStyle styleOf(Finder text) =>
@@ -86,13 +87,29 @@ void main() {
     await tester.tap(find.byKey(SettingsSheet.recoveryPhraseRowKey));
     await tester.pumpAndSettle();
 
+    final colors = AppColorsV3.dark();
     final parent = _inHeader(find.text('Settings'));
     final step = _inHeader(find.text('Recovery Phrase'));
-    expect(styleOf(step).fontSize, styleOf(parent).fontSize);
-    expect(styleOf(step).color, styleOf(parent).color);
-    expect(styleOf(step).fontSize, lessThan(topTitle.fontSize!));
-    expect(styleOf(step).color, isNot(topTitle.color));
+    expect(styleOf(parent).fontSize, topTitle.fontSize);
+    expect(styleOf(step).fontSize, topTitle.fontSize);
+    expect(styleOf(parent).color, colors.textMuted2);
+    expect(styleOf(step).color, colors.textContent);
+    expect(styleOf(step).fontWeight, topTitle.fontWeight);
+    expect(styleOf(parent).fontWeight!.value, lessThan(styleOf(step).fontWeight!.value));
+    final separator = tester.widget<Icon>(_inHeader(find.byIcon(CupertinoIcons.chevron_forward)));
+    expect(separator.color, colors.textMuted2.useOpacity(0.5));
     expect(baseline(parent), moreOrLessEquals(baseline(step), epsilon: 0.5));
+  });
+
+  testOnMac('a top-level title is semibold, in the content colour', (tester) async {
+    await _openSheet(tester, ShellSheet.settings);
+
+    final style = tester
+        .widget<RichText>(find.descendant(of: _inHeader(find.text('Settings')), matching: find.byType(RichText)))
+        .text
+        .style!;
+    expect(style.fontWeight, FontWeight.w600);
+    expect(style.color, AppColorsV3.dark().textContent);
   });
 
   testOnMac('clicking the parent goes back', (tester) async {
@@ -149,7 +166,7 @@ void main() {
     semantics.dispose();
   });
 
-  testOnMac('with an account, the title starts on the content\'s edge, the account follows, and the cross ends it', (
+  testOnMac('with an account, the title starts on the content\'s edge, and the account ends 22 before the cross', (
     tester,
   ) async {
     await _openSheet(tester, ShellSheet.receive);
@@ -158,11 +175,48 @@ void main() {
     final title = tester.getRect(_inHeader(find.text('Receive')));
     final badge = tester.getRect(_inHeader(find.byType(DesktopAccountBadge)));
     final name = tester.getRect(_inHeader(find.text('Main')));
+    final close = tester.getRect(find.byKey(ShellSheetHeader.closeGlyphKey));
     expect(badge.size, const Size.square(24));
     expect(title.left, moreOrLessEquals(edges.left, epsilon: 1));
-    // Right after the title, not pushed along the row.
-    expect(badge.left - title.right, moreOrLessEquals(14, epsilon: 0.5));
     expect(name.left - badge.right, moreOrLessEquals(8, epsilon: 0.5));
-    expect(tester.getRect(find.byKey(ShellSheetHeader.closeGlyphKey)).right, moreOrLessEquals(edges.right, epsilon: 1));
+    expect(close.left - name.right, moreOrLessEquals(22, epsilon: 1));
+    expect(close.right, moreOrLessEquals(edges.right, epsilon: 1));
+  });
+
+  testOnMac('a long account name is cut short, and the title, the badge and the cross stay whole', (tester) async {
+    const long = Account(
+      walletIndex: 0,
+      index: 0,
+      name: 'A name for an account that goes on and on, far longer than any header has room for',
+      accountId: 'qzMain',
+    );
+    final device = FakeWalletDevice()..store([long]);
+    await pumpShell(
+      tester,
+      overrides: [
+        ...device.overrides,
+        systemApprovalProvider.overrideWithValue(FakeUserApproval()),
+        sensitiveClipboardProvider.overrideWithValue(FakeSensitiveClipboard()),
+      ],
+    );
+    ProviderScope.containerOf(
+      tester.element(find.byType(DesktopShell)),
+    ).read(shellSheetProvider.notifier).open(ShellSheet.receive);
+    await tester.pumpAndSettle();
+    final edges = _contentEdges(tester);
+
+    final title = _inHeader(find.text('Receive'));
+    final nameText = tester.widget<Text>(_inHeader(find.textContaining('A name for an account')));
+    final close = tester.getRect(find.byKey(ShellSheetHeader.closeGlyphKey));
+    expect(nameText.overflow, TextOverflow.ellipsis);
+    expect(
+      tester
+          .renderObject<RenderParagraph>(find.descendant(of: title, matching: find.byType(RichText)))
+          .didExceedMaxLines,
+      isFalse,
+    );
+    expect(tester.getRect(_inHeader(find.byType(DesktopAccountBadge))).size, const Size.square(24));
+    expect(close.right, moreOrLessEquals(edges.right, epsilon: 1));
+    expect(tester.takeException(), isNull);
   });
 }

@@ -8,9 +8,9 @@ import 'package:quantus_desktop_wallet/models/shortcut_bindings.dart';
 import 'package:quantus_desktop_wallet/providers/shortcut_bindings_provider.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
-import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/settings_group.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/shortcut_recorder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_titles.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -164,96 +164,79 @@ class _KeyboardShortcutsStepState extends ConsumerState<KeyboardShortcutsStep> {
       );
     }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (settings.savedWereUnreadable) ...[
-          NoticeBox(
-            tone: colors.semanticSand,
-            child: Text(l10n.desktopShortcutsUnreadable, style: text.body.copyWith(color: colors.textContent)),
-          ),
-          const SizedBox(height: 18),
-        ],
-        Flexible(
-          child: ScrollEdgeFade(
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SettingsGroup(
-                    label: l10n.desktopMenuAccount,
-                    rows: [
-                      row(AppCommand.receive),
-                      row(AppCommand.send),
-                      row(AppCommand.propose),
-                      row(AppCommand.swap),
-                      row(AppCommand.addAccount),
-                      row(AppCommand.getInfo),
-                      row(AppCommand.copyAddress),
-                      _Row(
-                        title: l10n.desktopShortcutsAccounts,
-                        note: _accountRefusal,
-                        isWarning: true,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            PopUpButton<KeyModifiers>(
-                              key: KeyboardShortcutsStep.accountKeysKey,
-                              semanticLabel: l10n.desktopShortcutsAccounts,
-                              items: [
-                                for (final choice in bindings.accountModifierChoices)
-                                  PopUpItem(choice, modifiersName(choice, isMac: bindings.isMac)),
-                              ],
-                              value: bindings.accountModifiers,
-                              onSelected: _chooseAccountKeys,
-                            ),
-                            const SizedBox(width: 8),
-                            Text('+  1 … 9', style: text.body.copyWith(color: colors.textMuted)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 22),
-                  SettingsGroup(
-                    label: l10n.desktopMenuView,
-                    rows: [
-                      row(AppCommand.toggleSidebar),
-                      row(AppCommand.toggleBalances),
-                      row(AppCommand.nextSidebarItem),
-                      row(AppCommand.previousSidebarItem),
-                      row(AppCommand.refresh),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  if (saveError != null) ...[
-                    Text(saveError, style: text.body.copyWith(color: colors.semanticEmber)),
-                    const SizedBox(height: 12),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.desktopShortcutsFixedNote,
-                          style: text.caption.copyWith(color: colors.textMuted2),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      SheetButton(
-                        key: KeyboardShortcutsStep.restoreKey,
-                        label: l10n.desktopShortcutsRestoreDefaults,
-                        kind: SheetButtonKind.secondary,
-                        onTap: _restoreDefaults,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+    return SheetScaffold(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (settings.savedWereUnreadable) ...[
+            NoticeBox(
+              tone: colors.semanticSand,
+              child: Text(l10n.desktopShortcutsUnreadable, style: text.body.copyWith(color: colors.textContent)),
             ),
+            const SizedBox(height: 18),
+          ],
+          SettingsGroup(
+            label: l10n.desktopMenuAccount,
+            rows: [
+              row(AppCommand.receive),
+              row(AppCommand.send),
+              row(AppCommand.propose),
+              row(AppCommand.swap),
+              row(AppCommand.addAccount),
+              row(AppCommand.getInfo),
+              row(AppCommand.copyAddress),
+              _Row(
+                title: l10n.desktopShortcutsAccounts,
+                note: _accountRefusal,
+                isWarning: true,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    PopUpButton<KeyModifiers>(
+                      key: KeyboardShortcutsStep.accountKeysKey,
+                      semanticLabel: l10n.desktopShortcutsAccounts,
+                      items: [
+                        for (final choice in bindings.accountModifierChoices)
+                          PopUpItem(choice, modifiersName(choice, isMac: bindings.isMac)),
+                      ],
+                      value: bindings.accountModifiers,
+                      onSelected: _chooseAccountKeys,
+                    ),
+                    const SizedBox(width: 8),
+                    Text('+  1 … 9', style: text.body.copyWith(color: colors.textMuted)),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 22),
+          SettingsGroup(
+            label: l10n.desktopMenuView,
+            rows: [
+              row(AppCommand.toggleSidebar),
+              row(AppCommand.toggleBalances),
+              row(AppCommand.nextSidebarItem),
+              row(AppCommand.previousSidebarItem),
+              row(AppCommand.refresh),
+            ],
+          ),
+          if (saveError != null) ...[
+            const SizedBox(height: 18),
+            Text(saveError, style: text.body.copyWith(color: colors.semanticEmber)),
+          ],
+        ],
+      ),
+      footer: SheetFooter(
+        note: Text(l10n.desktopShortcutsFixedNote, style: text.caption.copyWith(color: colors.textMuted2)),
+        buttons: [
+          SheetButton(
+            key: KeyboardShortcutsStep.restoreKey,
+            label: l10n.desktopShortcutsRestoreDefaults,
+            kind: SheetButtonKind.secondary,
+            onTap: _restoreDefaults,
+          ),
+        ],
+      ),
     );
   }
 }

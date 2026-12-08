@@ -32,6 +32,7 @@ import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _other = 'qzOtherSigner';
 const _third = 'qzThirdSigner';
@@ -180,6 +181,19 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   group('scrolling', () {
+    testOnMac('the form is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _openSheet(tester);
+
+      expectSheetFrame(tester);
+    });
+
+    testOnMac('the review is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _toReview(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('the form fades its edges', (tester) async {
       await _pump(tester);
       await _openSheet(tester);

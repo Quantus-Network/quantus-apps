@@ -23,6 +23,7 @@ import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
 import '../../fakes.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _phrase = 'zebra abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
@@ -183,6 +184,12 @@ void main() {
   });
 
   group('the sheet', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _openSheet(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('has a masked field, a word count and Paste, with Import disabled until something is typed', (
       tester,
     ) async {

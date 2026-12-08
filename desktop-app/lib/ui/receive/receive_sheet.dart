@@ -2,11 +2,15 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/copy_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
+import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_titles.dart';
+import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
@@ -45,19 +49,22 @@ class _ReceiveSheetState extends ConsumerState<ReceiveSheet> {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
 
-    return FutureBuilder<String>(
-      future: _address,
-      builder: (context, snapshot) => switch (snapshot) {
-        AsyncSnapshot(:final data?) => _Details(account: _account, address: data, l10n: l10n),
-        AsyncSnapshot(:final error?) => Text(
-          l10n.receiveErrorLoadingAccount('$error'),
-          style: context.themeTextV3.body.copyWith(color: colors.semanticEmber),
-        ),
-        _ => const SizedBox(
-          height: _qrSize,
-          child: Center(child: Loader()),
-        ),
-      },
+    return SheetScaffold(
+      header: ShellSheetHeader(title: sheetTitle(l10n, ShellSheet.receive), account: _account),
+      body: FutureBuilder<String>(
+        future: _address,
+        builder: (context, snapshot) => switch (snapshot) {
+          AsyncSnapshot(:final data?) => _Details(account: _account, address: data, l10n: l10n),
+          AsyncSnapshot(:final error?) => Text(
+            l10n.receiveErrorLoadingAccount('$error'),
+            style: context.themeTextV3.body.copyWith(color: colors.semanticEmber),
+          ),
+          _ => const SizedBox(
+            height: _qrSize,
+            child: Center(child: Loader()),
+          ),
+        },
+      ),
     );
   }
 }

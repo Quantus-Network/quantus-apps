@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/ui/components/recovery_phrase_input.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/import_wallet_page.dart' show ImportWallet;
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
@@ -76,48 +77,46 @@ class _ImportWalletSheetState extends ConsumerState<ImportWalletSheet> {
 
     return PopScope(
       canPop: !_isImporting,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShellSheetHeader(title: l10n.importWalletAppBarTitle),
-          const SizedBox(height: 20),
-          Text(l10n.importWalletDescription, style: text.body.copyWith(color: colors.textMuted)),
-          const SizedBox(height: 16),
-          RecoveryPhraseInput(
-            controller: _controller,
-            height: _fieldHeight,
-            autofocus: true,
-            canPaste: !_isImporting,
-            onChanged: () => setState(() {}),
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Text(error, style: text.caption.copyWith(color: colors.semanticEmber)),
+      child: SheetScaffold(
+        header: ShellSheetHeader(title: l10n.importWalletAppBarTitle),
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.importWalletDescription, style: text.body.copyWith(color: colors.textMuted)),
+            const SizedBox(height: 16),
+            RecoveryPhraseInput(
+              controller: _controller,
+              height: _fieldHeight,
+              autofocus: true,
+              canPaste: !_isImporting,
+              onChanged: () => setState(() {}),
             ),
-          ],
-          if (_isImporting) ...[const SizedBox(height: 14), TerminalBusyLine(label: l10n.desktopImportFinding)],
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            spacing: 10,
-            children: [
-              if (!_isImporting)
-                SheetButton(
-                  label: l10n.commonCancel,
-                  kind: SheetButtonKind.secondary,
-                  onTap: () => Navigator.of(context).maybePop(),
-                ),
-              SheetButton(
-                label: l10n.welcomeImportWallet,
-                onTap: _import,
-                isDisabled: _isImporting || _controller.text.trim().isEmpty,
+            if (error != null) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(error, style: text.caption.copyWith(color: colors.semanticEmber)),
               ),
             ],
-          ),
-        ],
+            if (_isImporting) ...[const SizedBox(height: 14), TerminalBusyLine(label: l10n.desktopImportFinding)],
+          ],
+        ),
+        footer: SheetFooter(
+          buttons: [
+            if (!_isImporting)
+              SheetButton(
+                label: l10n.commonCancel,
+                kind: SheetButtonKind.secondary,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            SheetButton(
+              label: l10n.welcomeImportWallet,
+              onTap: _import,
+              isDisabled: _isImporting || _controller.text.trim().isEmpty,
+            ),
+          ],
+        ),
       ),
     );
   }

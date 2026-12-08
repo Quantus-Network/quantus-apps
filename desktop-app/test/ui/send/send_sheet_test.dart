@@ -26,6 +26,7 @@ import 'package:wallet_core/utils/account_actions.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 /// The account a send's summary names after "From": its label, on the same
 /// line as that word and ending on the edge the figures end on.
@@ -121,6 +122,10 @@ final _fourRecents = [
 
 /// The smallest window the app's runners allow.
 const _smallestWindow = Size(960, 640);
+
+/// A window tall enough for four rows of addresses paid before, each over
+/// two lines, under the sheet's header and over its buttons.
+const _roomyWindow = Size(1200, 1000);
 
 ScrollableState _recentsScroll(WidgetTester tester) => tester.state<ScrollableState>(
   find.descendant(of: find.byKey(SendSheet.recentsKey), matching: find.byType(Scrollable)),
@@ -240,6 +245,11 @@ void main() {
   });
 
   group('the form', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openSend(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('the recents fade their edges', (tester) async {
       await _openSend(tester, chain: FakeSendChain()..recents = _fourRecents);
 
@@ -290,7 +300,7 @@ void main() {
       tester,
     ) async {
       final six = [..._fourRecents, 'qz${'E' * 44}', 'qz${'F' * 44}'];
-      await _openSend(tester, chain: FakeSendChain()..recents = six);
+      await _openSend(tester, chain: FakeSendChain()..recents = six, window: _roomyWindow);
 
       final row = tester.getRect(find.byKey(SendSheet.recentKey(six.first))).height;
       expect(tester.getRect(find.byKey(SendSheet.recentsKey)).height, moreOrLessEquals(4 * row, epsilon: 0.5));
@@ -355,7 +365,7 @@ void main() {
     testOnMac('a screen reader hears each address paid before once, as the button that picks it', (tester) async {
       final semantics = tester.ensureSemantics();
       final five = [..._fourRecents, 'qz${'E' * 44}'];
-      await _openSend(tester, chain: FakeSendChain()..recents = five);
+      await _openSend(tester, chain: FakeSendChain()..recents = five, window: _roomyWindow);
 
       for (final address in _fourRecents) {
         expect(find.bySemanticsLabel(address), findsOneWidget, reason: address);
@@ -433,7 +443,7 @@ void main() {
     testOnMac('in a window with room, all four addresses paid before show and the list does not scroll', (
       tester,
     ) async {
-      await _openSend(tester, chain: FakeSendChain()..recents = _fourRecents);
+      await _openSend(tester, chain: FakeSendChain()..recents = _fourRecents, window: _roomyWindow);
 
       expect(_recentsScroll(tester).position.maxScrollExtent, 0);
       for (final address in _fourRecents) {
@@ -747,6 +757,12 @@ void main() {
   });
 
   group('the review', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openSend(tester);
+      await _toReview(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('its lines fade their edges', (tester) async {
       await _openSend(tester);
       await _toReview(tester);
@@ -1076,6 +1092,12 @@ void main() {
       await _tap(tester, SendSheet.sendKey);
       return chain;
     }
+
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await send(tester);
+
+      expectSheetFrame(tester);
+    });
 
     testOnMac('names the account the send left by its badge and its name', (tester) async {
       await send(tester);

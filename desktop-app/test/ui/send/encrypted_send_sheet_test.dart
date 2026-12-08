@@ -28,6 +28,7 @@ import 'package:wallet_core/services/user_approval.dart';
 import '../../fakes.dart';
 import '../../services/fake_notification_plugin.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 const _colors = AppColorsV3.dark();
@@ -189,6 +190,27 @@ Future<void> _report(WidgetTester tester, FakeEncryptedSendController proving, E
 }
 
 void main() {
+  testOnMac('proving is built on the shared sheet frame', (tester) async {
+    await _startSend(tester);
+
+    expectSheetFrame(tester);
+  });
+
+  testOnMac('what ended it is built on the shared sheet frame', (tester) async {
+    final proving = await _startSend(tester);
+
+    await _report(tester, proving, _partWay(EncryptedSendPhase.failed, errorMessage: 'The network refused it'));
+
+    expectSheetFrame(tester);
+  });
+
+  testOnMac('a send of several transactions is built on the shared sheet frame', (tester) async {
+    final proving = await _startSend(tester);
+
+    await _report(tester, proving, _partWay(EncryptedSendPhase.succeeded, txHashes: const ['0xa', '0xb', '0xc']));
+
+    expectSheetFrame(tester);
+  });
   group('its notification', () {
     testOnMac('still comes once the chain has the send, after the sheet was closed', (tester) async {
       final chain = FakeSendChain();

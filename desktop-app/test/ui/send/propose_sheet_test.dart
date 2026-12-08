@@ -29,6 +29,7 @@ import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 /// A multisig of three signers that needs two of them, of which Main, an
 /// account of this wallet, is one.
@@ -384,6 +385,11 @@ void main() {
   });
 
   group('the form', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openPropose(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('opens titled Propose on the multisig, with what the multisig holds to give', (tester) async {
       await _openPropose(tester);
 
@@ -788,6 +794,12 @@ void main() {
   });
 
   group('the receipt', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openPropose(tester);
+      await _toReceipt(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('its lines fade their edges', (tester) async {
       await _openPropose(tester);
       await _toReceipt(tester);
