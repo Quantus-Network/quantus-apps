@@ -79,6 +79,17 @@ Future<void> _fill(WidgetTester tester, {String recipient = 'qzPayee', String am
   await tester.pumpAndSettle();
 }
 
+/// The whole [address] who is paid, then its checkphrase under a label.
+void _expectAddressThenCheckphrase(WidgetTester tester, String address) {
+  final addressRect = tester.getRect(_inSheet(find.text(address)));
+  final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+  final phrase = tester.getRect(_inSheet(find.text('Phrase-$address')));
+  expect(label.top, greaterThan(addressRect.bottom));
+  expect(phrase.top, greaterThan(label.bottom));
+  expect(label.left, addressRect.left);
+  expect(phrase.left, addressRect.left);
+}
+
 TerminalLine _line(WidgetTester tester, int step) => tester.widget<TerminalLine>(find.byKey(SendSheet.stepKey(step)));
 
 ClaimProgressItem _progress(int step, int completed, int total) =>
@@ -158,6 +169,7 @@ Future<FakeEncryptedSendController> _startSend(
   bool reduceMotion = true,
   FakeSendChain? chain,
   FakeNotificationPlugin? notifications,
+  FakeSwapService? swaps,
 }) async {
   final proving = await _openSend(
     tester,
@@ -165,6 +177,7 @@ Future<FakeEncryptedSendController> _startSend(
     reduceMotion: reduceMotion,
     chain: chain,
     notifications: notifications,
+    swaps: swaps,
   );
   await _fill(tester);
   await _tap(tester, SendSheet.reviewKey);
@@ -553,15 +566,43 @@ void main() {
   });
 
   group('the progress', () {
-    testOnMac('names the send: the amount, and the whole address over its checkphrase', (tester) async {
+    testOnMac('names the send: the amount, and the whole address over its checkphrase under a label', (tester) async {
       await _startSend(tester);
 
       expect(_inSheet(find.text('SENDING PRIVATELY')), findsOneWidget);
       expect(_inSheet(find.text('250')), findsOneWidget);
-      final address = tester.getRect(_inSheet(find.text('qzPayee')));
-      final phrase = tester.getRect(_inSheet(find.text('Phrase-qzPayee')));
-      expect(phrase.top, greaterThanOrEqualTo(address.bottom));
-      expect(phrase.left, address.left);
+      _expectAddressThenCheckphrase(tester, 'qzPayee');
+    });
+
+    testOnMac('says what the amount is worth under it', (tester) async {
+      await _startSend(tester);
+
+      final hero = tester.getRect(_inSheet(find.text('250')));
+      final worth = tester.getRect(_inSheet(find.text(r'≈ $104.70')));
+      expect(worth.top, greaterThan(hero.bottom));
+      expect(worth.left, hero.left);
+    });
+
+    for (final (ending, state) in [
+      ('cancelled', _partWay(EncryptedSendPhase.cancelled)),
+      ('failed', _partWay(EncryptedSendPhase.failed, errorMessage: 'The network refused it')),
+    ]) {
+      testOnMac('a send that $ending still says what the amount is worth and labels the checkphrase', (tester) async {
+        final proving = await _startSend(tester);
+
+        await _report(tester, proving, state);
+
+        final hero = tester.getRect(_inSheet(find.text('250')));
+        expect(tester.getRect(_inSheet(find.text(r'≈ $104.70'))).top, greaterThan(hero.bottom));
+        _expectAddressThenCheckphrase(tester, 'qzPayee');
+      });
+    }
+
+    testOnMac('with no price for QTC, the progress says nothing of worth', (tester) async {
+      await _startSend(tester, swaps: FakeSwapService()..listedQuantus = null);
+
+      expect(_inSheet(find.text('250')), findsOneWidget);
+      expect(_inSheet(find.textContaining('≈')), findsNothing);
     });
 
     testOnMac('each step is a line: done ones say OK, the running one its count, later ones wait dimmed', (
@@ -820,6 +861,7 @@ void main() {
 
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
       expect(_inSheet(find.text('250 QTC sent')), findsOneWidget);
+      expect(_inSheet(find.text(r'≈ $104.70 · On its way')), findsOneWidget);
       expect(_inSheet(find.text('qzPayee')), findsOneWidget);
       expect(_inSheet(find.text('Transaction fee')), findsOneWidget);
       expect(_inSheet(find.text('0.5 QTC')), findsOneWidget);

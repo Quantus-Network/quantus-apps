@@ -2631,6 +2631,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String desktopSendWorthThen(String worth, String line) {
+    return '$worth · $line';
+  }
+
+  @override
   String desktopSendWithWorth(String text, String worth) {
     return '$text ($worth)';
   }

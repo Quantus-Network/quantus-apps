@@ -3746,6 +3746,18 @@
         }
       }
     },
+    "desktopSendWorthThen": "{worth} · {line}",
+    "@desktopSendWorthThen": {
+      "description": "Desktop Send receipt: the line under the headline, led by what the amount sent was worth, e.g. ≈ $104.70 · On its way",
+      "placeholders": {
+        "worth": {
+          "type": "String"
+        },
+        "line": {
+          "type": "String"
+        }
+      }
+    },
     "desktopSendWithWorth": "{text} ({worth})",
     "@desktopSendWithWorth": {
       "description": "Desktop Send: an amount problem said while the amount is typed in fiat, with the fiat worth of its QTC figure after it, e.g. Minimum is 0.01 QTC (< $0.01)",
