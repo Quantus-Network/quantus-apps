@@ -5208,18 +5208,6 @@
         }
       }
     },
-    "desktopSwapForAmountOnNetwork": "for {amount} on {network}",
-    "@desktopSwapForAmountOnNetwork": {
-      "description": "Desktop swap panel: what the amount in the headline is swapped for; amount includes the token symbol",
-      "placeholders": {
-        "amount": {
-          "type": "String"
-        },
-        "network": {
-          "type": "String"
-        }
-      }
-    },
     "desktopSwapRecipientOn": "Recipient on {network}",
     "@desktopSwapRecipientOn": {
       "description": "Desktop swap panel: heading over the address a swap pays out at",
@@ -5339,10 +5327,6 @@
     "desktopSwapRefundFeeIfFails": "Refund fee if the swap fails",
     "@desktopSwapRefundFeeIfFails": {
       "description": "Desktop swap review: label of the fee taken from a refund if the swap fails"
-    },
-    "desktopSwapMaximum": "Swap the maximum amount",
-    "@desktopSwapMaximum": {
-      "description": "Desktop swap sheet: checkbox that puts in the most QTC the account can swap"
     },
     "desktopSwapAccountAvailable": "{account} · {amount} available",
     "@desktopSwapAccountAvailable": {

@@ -14,6 +14,7 @@ import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
+import 'package:quantus_desktop_wallet/ui/components/send_strip.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
@@ -62,6 +63,10 @@ class SwapSheet extends ConsumerStatefulWidget {
   static const tokenButtonKey = Key('swap-token');
   static const tokenSearchKey = Key('swap-token-search');
   static const tokenListKey = Key('swap-token-list');
+
+  /// The shares of what is available the strip under the boxes fills in.
+  static const shares = [25, 50, 75];
+  static Key percentKey(int percent) => ValueKey('swap-percent-$percent');
   static const maxKey = Key('swap-max');
   static const addressFieldKey = Key('swap-address');
   static const pasteKey = Key('swap-paste');
@@ -76,6 +81,7 @@ class SwapSheet extends ConsumerStatefulWidget {
   static const backKey = Key('swap-back');
   static const confirmKey = Key('swap-confirm');
   static const closeKey = Key('swap-close');
+  static const savedFrameKey = Key('swap-saved-frame');
   static const savedListKey = Key('swap-saved');
   static const saveAddressKey = Key('swap-save-address');
   static const savedProblemKey = Key('swap-saved-problem');
@@ -128,7 +134,8 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
   /// side then paying what it costs, rather than what the upper side pays.
   bool _exactOutput = false;
 
-  /// Whether the amount is the most the account can put in, and follows it.
+  /// MAX was pressed and nothing typed or pressed since: the amount is the
+  /// most the account can put in, and follows it.
   bool _isMax = false;
 
   /// Whether a tolerance of the person's own is being typed, and what is
@@ -351,7 +358,10 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final token = _exactOutput ? from : to;
     final shown = _exactOutput ? amountIn : amountOut;
     final text = shown == BigInt.zero ? '' : _amountText(shown, token);
-    setState(() => _exactOutput = !_exactOutput);
+    setState(() {
+      _exactOutput = !_exactOutput;
+      _isMax = false;
+    });
     _amount.value = TextEditingValue(
       text: text,
       selection: TextSelection(baseOffset: 0, extentOffset: text.length),
@@ -359,10 +369,22 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     _amountFocus.requestFocus();
   }
 
-  void _setMax(bool isMax) {
+  /// Fills in [percent] of the most the account can put in, [max] of
+  /// [quantus], as what is paid.
+  void _share(int percent, BigInt max, SwapToken quantus) {
     setState(() {
-      _isMax = isMax;
-      if (isMax) _exactOutput = false;
+      _isMax = false;
+      _exactOutput = false;
+    });
+    _amount.text = _amountText(max * BigInt.from(percent) ~/ BigInt.from(100), quantus);
+  }
+
+  /// Fills in the most the account can put in, as what is paid, and follows
+  /// it until something is typed or pressed.
+  void _max() {
+    setState(() {
+      _isMax = true;
+      _exactOutput = false;
     });
     _followMax();
   }
@@ -712,8 +734,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
 
   // --------------------------------------------------------------- the form
 
-  TextStyle _amountStyle(Color color) =>
-      context.themeTextV3.titleScreen.copyWith(color: color, fontFeatures: const [FontFeature.tabularFigures()]);
+  TextStyle _amountStyle(Color color) => context.themeTextV3.amountHero.copyWith(color: color);
 
   SheetScaffold _form(AppLocalizations l10n, SwapToken quantus, SwapToken foreign) {
     final colors = context.colorsV3;
@@ -783,7 +804,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
             fmt.formatAmount(amount, decimals: token.decimals),
             isEstimate: quote == null && amount > BigInt.zero,
             isEmpty: amount == BigInt.zero,
-            onPressed: _isMax ? null : typeOtherSide,
+            onPressed: typeOtherSide,
           );
 
     return SheetScaffold(
@@ -870,22 +891,23 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                         ),
                       ],
                       if (funds != null) ...[
-                        const SizedBox(height: 8 - DesktopCheckbox.boxInset),
-                        // The box on the content's edge, under the start of the
-                        // boxes above.
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Transform.translate(
-                            offset: const Offset(-DesktopCheckbox.boxInset, 0),
-                            child: DesktopCheckbox(
+                        const SizedBox(height: 12),
+                        SendStrip(
+                          buttons: [
+                            for (final percent in SwapSheet.shares)
+                              SendStripButton(
+                                key: SwapSheet.percentKey(percent),
+                                label: l10n.desktopSendShare(percent),
+                                onPressed: max == null ? null : () => _share(percent, max, quantus),
+                              ),
+                            SendStripButton(
                               key: SwapSheet.maxKey,
-                              value: _isMax,
-                              label: l10n.desktopSwapMaximum,
-                              onChanged: max == null ? null : _setMax,
+                              label: l10n.sendInputAmountMax,
+                              onPressed: max == null ? null : _max,
                             ),
-                          ),
+                          ],
                         ),
-                        const SizedBox(height: 10 - DesktopCheckbox.boxInset),
+                        const SizedBox(height: 20),
                       ] else
                         const SizedBox(height: 14),
                       SendFieldLabel(
@@ -919,17 +941,19 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                         style: text.caption.copyWith(color: colors.textMuted2),
                       ),
                       const SizedBox(height: 14),
+                      ColoredBox(color: colors.borderHairline, child: const SizedBox(height: 1)),
+                      const SizedBox(height: 14),
                       _terms(l10n, fmt, quantus, foreign, quote: quote, priced: priced),
-                      const SizedBox(height: 6),
-                      if (quote != null)
-                        for (final row in swapQuoteFeeRowsOf(l10n, fmt, quote)) _termLine(row.label, row.value)
-                      else if (quoteError != null)
+                      if (quote == null && quoteError != null) ...[
+                        const SizedBox(height: 8),
                         Text(
                           l10n.swapQuoteError(describeSwapError(l10n, quoteError)),
                           style: text.caption.copyWith(color: colors.semanticEmber),
-                        )
-                      else if (priced)
+                        ),
+                      ] else if (quote == null && priced) ...[
+                        const SizedBox(height: 8),
                         Text(l10n.swapEstimateNotice, style: text.caption.copyWith(color: colors.textMuted2)),
+                      ],
                     ],
                   ),
                 ),
@@ -993,39 +1017,56 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
       ],
       if (external == null && _saved.isNotEmpty) ...[
         const SizedBox(height: 12),
-        CapsText(l10n.swapSavedAddressesTitle, style: context.sendCaps()),
-        const SizedBox(height: 6),
-        // A few are in sight; the rest scroll within the list.
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 116),
-          child: ScrollEdgeFade(
-            child: ListView(
-              key: SwapSheet.savedListKey,
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              children: [
-                for (final address in _saved)
-                  ContextMenuRegion(
-                    items: () => [
-                      ContextMenuItem(
-                        l10n.desktopSwapRemoveSavedAddress,
-                        isDestructive: true,
-                        onSelected: () => unawaited(_removeSaved(foreign.network, address)),
-                      ),
+        // In a frame as Send's recents: the heading at its top over a
+        // hairline, then a few in sight and the rest scrolling.
+        DecoratedBox(
+          key: SwapSheet.savedFrameKey,
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: context.radiusV3.smBorder,
+            border: Border.all(color: colors.borderHairline),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(SendField.textInset, 10, SendField.textInset, 9),
+                child: CapsText(l10n.swapSavedAddressesTitle, style: context.sendCaps()),
+              ),
+              ColoredBox(color: colors.borderHairline, child: const SizedBox(height: 1)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 116),
+                child: ScrollEdgeFade(
+                  child: ListView(
+                    key: SwapSheet.savedListKey,
+                    shrinkWrap: true,
+                    padding: EdgeInsets.zero,
+                    children: [
+                      for (final address in _saved)
+                        ContextMenuRegion(
+                          items: () => [
+                            ContextMenuItem(
+                              l10n.desktopSwapRemoveSavedAddress,
+                              isDestructive: true,
+                              onSelected: () => unawaited(_removeSaved(foreign.network, address)),
+                            ),
+                          ],
+                          child: SendRecentRow(
+                            key: SwapSheet.savedRowKey(address),
+                            address: address,
+                            showsCheckphrase: false,
+                            onPressed: () {
+                              // A Control-click opened the menu; it picks nothing.
+                              if (ContextMenuRegion.isControlClick) return;
+                              _address.text = address;
+                            },
+                          ),
+                        ),
                     ],
-                    child: SendRecentRow(
-                      key: SwapSheet.savedRowKey(address),
-                      address: address,
-                      showsCheckphrase: false,
-                      onPressed: () {
-                        // A Control-click opened the menu; it picks nothing.
-                        if (ContextMenuRegion.isControlClick) return;
-                        _address.text = address;
-                      },
-                    ),
                   ),
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
         ),
       ] else if (external != null && !_saved.contains(external)) ...[
@@ -1052,22 +1093,22 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
   Widget _amountField(SwapToken token) {
     final colors = context.colorsV3;
 
-    return Opacity(
-      opacity: _isMax ? 0.5 : 1,
-      child: TextField(
-        key: SwapSheet.amountFieldKey,
-        controller: _amount,
-        focusNode: _amountFocus,
-        enabled: !_isMax,
-        maxLines: 1,
-        style: _amountStyle(colors.textWhite),
-        cursorColor: colors.accentFlare,
-        decoration: InputDecoration.collapsed(hintText: '0', hintStyle: _amountStyle(colors.textMuted2)),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [
-          DecimalInputFilter(localeConfig: ref.watch(localeNumberConfigProvider), maxDecimalPlaces: token.decimals),
-        ],
-      ),
+    return TextField(
+      key: SwapSheet.amountFieldKey,
+      controller: _amount,
+      focusNode: _amountFocus,
+      maxLines: 1,
+      // What is typed is the amount from now on.
+      onChanged: (_) {
+        if (_isMax) setState(() => _isMax = false);
+      },
+      style: _amountStyle(colors.textWhite),
+      cursorColor: colors.accentFlare,
+      decoration: InputDecoration.collapsed(hintText: '0', hintStyle: _amountStyle(colors.textMuted2)),
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      inputFormatters: [
+        DecimalInputFilter(localeConfig: ref.watch(localeNumberConfigProvider), maxDecimalPlaces: token.decimals),
+      ],
     );
   }
 
@@ -1107,8 +1148,9 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     );
   }
 
-  /// The rate at the line's start, an estimate until the quote is in, and
-  /// the slippage tolerance at its end.
+  /// The terms in pairs, each under its label: the rate, an estimate until
+  /// the quote is in, with the slippage tolerance at the line's end; then the
+  /// fees the quote's amounts already hold.
   Widget _terms(
     AppLocalizations l10n,
     NumberFormattingService fmt,
@@ -1117,65 +1159,77 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     required SwapQuote? quote,
     required bool priced,
   }) {
+    final colors = context.colorsV3;
     final bps = ref.watch(swapSlippageBpsProvider);
     final oneQuantus = BigInt.from(10).pow(quantus.decimals);
     final problem = _slippageProblem;
+    final rate = quote == null && !priced
+        ? '—'
+        : (quote != null ? l10n.swapRateLabel : l10n.swapRateEstimateLabel)(
+            quantus.symbol,
+            fmt.formatAmount(
+              quote != null ? swapQuoteRate(quote) : swapEstimateOut(oneQuantus, quantus, foreign),
+              decimals: foreign.decimals,
+            ),
+            foreign.symbol,
+          );
+    final fees = quote == null ? const <SwapRowText>[] : swapQuoteFeeRowsOf(l10n, fmt, quote);
+    Text text(String value) => Text(
+      value,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: context.sendBody(color: colors.textContent),
+    );
+    // A figure at the line's start takes what room is left, and is cut
+    // there; one at its end is as wide as it needs.
+    Widget figure(String value) => Flexible(child: text(value));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: quote == null && !priced
-                  ? const SizedBox.shrink()
-                  : Text(
-                      (quote != null ? l10n.swapRateLabel : l10n.swapRateEstimateLabel)(
-                        quantus.symbol,
-                        fmt.formatAmount(
-                          quote != null ? swapQuoteRate(quote) : swapEstimateOut(oneQuantus, quantus, foreign),
-                          decimals: foreign.decimals,
-                        ),
-                        foreign.symbol,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.sendBody(),
-                    ),
+              child: SendFigure(label: l10n.swapRate, figure: [figure(rate)]),
             ),
             const SizedBox(width: 12),
-            Text(l10n.swapSlippageTitle, style: context.sendBody()),
-            const SizedBox(width: 8),
-            PopUpButton<int>(
-              key: SwapSheet.slippageKey,
-              semanticLabel: l10n.swapSlippageTitle,
-              items: [
-                for (final option in swapSlippageOptionsBps)
-                  PopUpItem(option, l10n.commonPercent(slippagePercentLabel(option))),
-                PopUpItem(_customSlippage, l10n.swapSlippageCustom),
-              ],
-              value: _typesSlippage || !swapSlippageOptionsBps.contains(bps) ? _customSlippage : bps,
-              onSelected: _pickSlippage,
-            ),
-            if (_typesSlippage) ...[
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 84,
-                child: SendField(
-                  key: SwapSheet.customSlippageKey,
-                  controller: _slippage,
-                  focusNode: _slippageFocus,
-                  hint: '',
-                  style: context.themeTextV3.body.copyWith(color: context.colorsV3.textContent),
-                  suffix: l10n.commonPercent(''),
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    DecimalInputFilter(localeConfig: ref.watch(localeNumberConfigProvider), maxDecimalPlaces: 2),
+            SendFigure(
+              label: l10n.swapSlippageTitle,
+              end: true,
+              figure: [
+                if (_typesSlippage) ...[
+                  SizedBox(
+                    width: 84,
+                    child: SendField(
+                      key: SwapSheet.customSlippageKey,
+                      controller: _slippage,
+                      focusNode: _slippageFocus,
+                      hint: '',
+                      style: context.themeTextV3.body.copyWith(color: colors.textContent),
+                      suffix: l10n.commonPercent(''),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      inputFormatters: [
+                        DecimalInputFilter(localeConfig: ref.watch(localeNumberConfigProvider), maxDecimalPlaces: 2),
+                      ],
+                      onChanged: (text) => _onSlippageTyped(l10n, text),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                PopUpButton<int>(
+                  key: SwapSheet.slippageKey,
+                  semanticLabel: l10n.swapSlippageTitle,
+                  items: [
+                    for (final option in swapSlippageOptionsBps)
+                      PopUpItem(option, l10n.commonPercent(slippagePercentLabel(option))),
+                    PopUpItem(_customSlippage, l10n.swapSlippageCustom),
                   ],
-                  onChanged: (text) => _onSlippageTyped(l10n, text),
+                  value: _typesSlippage || !swapSlippageOptionsBps.contains(bps) ? _customSlippage : bps,
+                  onSelected: _pickSlippage,
                 ),
-              ),
-            ],
+              ],
+            ),
           ],
         ),
         if (problem != null) ...[
@@ -1183,31 +1237,27 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           Text(
             problem,
             textAlign: TextAlign.end,
-            style: context.themeTextV3.caption.copyWith(color: context.colorsV3.semanticEmber),
+            style: context.themeTextV3.caption.copyWith(color: colors.semanticEmber),
+          ),
+        ],
+        if (fees.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: SendFigure(label: fees.first.label, figure: [figure(fees.first.value)]),
+              ),
+              if (fees.length > 1) ...[
+                const SizedBox(width: 12),
+                SendFigure(label: fees.last.label, end: true, figure: [text(fees.last.value)]),
+              ],
+            ],
           ),
         ],
       ],
     );
   }
-
-  /// A fee the quote's amounts already hold, under the rate.
-  Widget _termLine(String label, String value) => Padding(
-    padding: const EdgeInsets.only(top: 2),
-    child: Row(
-      children: [
-        Text(label, style: context.themeTextV3.caption.copyWith(color: context.colorsV3.textMuted2)),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: context.themeTextV3.caption.copyWith(color: context.colorsV3.textMuted),
-          ),
-        ),
-      ],
-    ),
-  );
 
   // ------------------------------------------------------------- the review
 
@@ -1268,22 +1318,15 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _ReviewFigure(label: l10n.swapYouPay, figure: paid, symbol: from.symbol, line: paidLine),
-              ),
-              const SizedBox(width: 24),
-              Expanded(
-                child: _ReviewFigure(
-                  label: l10n.swapYouReceive,
-                  figure: figure(quote.amountOut, to),
-                  symbol: to.symbol,
-                  line: receivedLine,
-                ),
-              ),
-            ],
+          SwapFigurePair(
+            gap: 24,
+            pay: SwapFigure(label: l10n.swapYouPay, figure: paid, symbol: from.symbol, line: paidLine),
+            receive: SwapFigure(
+              label: l10n.swapYouReceive,
+              figure: figure(quote.amountOut, to),
+              symbol: to.symbol,
+              line: receivedLine,
+            ),
           ),
           const SizedBox(height: 28),
           CapsText(
@@ -1355,48 +1398,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// One side of the swap on its review: what is paid or received, large, with
-/// the line that says how it was arrived at.
-class _ReviewFigure extends StatelessWidget {
-  const _ReviewFigure({required this.label, required this.figure, required this.symbol, required this.line});
-
-  final String label;
-  final String figure;
-  final String symbol;
-  final String line;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colorsV3;
-    final text = context.themeTextV3;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CapsText(label, style: context.sendCaps()),
-        const SizedBox(height: 14),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Flexible(
-              child: Text(
-                figure,
-                overflow: TextOverflow.ellipsis,
-                style: text.amountHero.copyWith(color: colors.textContent),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(symbol, style: text.amountRow.copyWith(color: colors.textMuted)),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(line, style: text.body.copyWith(color: colors.textMuted2)),
-      ],
     );
   }
 }

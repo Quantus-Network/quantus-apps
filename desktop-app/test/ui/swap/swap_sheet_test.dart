@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/send_strip.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
@@ -28,6 +30,7 @@ import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
+import '../../../tool/support.dart';
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
 import '../components/expect_sheet_frame.dart';
@@ -51,6 +54,12 @@ Finder _in(Key box, Finder finder) => find.descendant(of: find.byKey(box), match
 
 SheetButton _button(WidgetTester tester, Key key) => tester.widget<SheetButton>(find.byKey(key));
 
+/// The keys of the strip under the boxes, in their order.
+final _stripKeys = [for (final percent in SwapSheet.shares) SwapSheet.percentKey(percent), SwapSheet.maxKey];
+
+/// What the amount field holds.
+String _amountTyped(WidgetTester tester) => tester.widget<TextField>(_key(SwapSheet.amountFieldKey)).controller!.text;
+
 String _text(WidgetTester tester, Key key) => tester.widget<Text>(find.byKey(key)).data!;
 
 /// [finder]'s matches inside the swap sheet, not the window behind it.
@@ -66,6 +75,7 @@ Future<FakeSwapService> _openSheet(
   FakeRemoteConfigService? remoteConfig,
   FakeSettingsService? settings,
   BigInt? held,
+  Future<BigInt> Function(String accountId)? balanceOf,
   Size? window,
   bool settle = true,
   SwapPreflight? preflight,
@@ -79,6 +89,7 @@ Future<FakeSwapService> _openSheet(
         accounts: const [mainAccount, savingsAccount, encryptedAccount],
         settings: settings ?? FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
         balances: {...oneTokenEach, mainAccount.accountId: held ?? _held},
+        balanceOf: balanceOf,
         encryptedBalances: {0: oneToken},
         chain: chain,
         approval: approval,
@@ -196,6 +207,11 @@ List<ActiveSwap> _running(int count) => [
 final _limitSentence = _l10n.swapTooManyFollowed(ActiveSwapsNotifier.maxFollowed);
 
 void main() {
+  // Whether the two figures fit side by side is measured in the fonts the
+  // app ships with: the test font draws every letter a full square, far
+  // wider than Geist. Fonts once loaded stay for the whole file.
+  setUpAll(loadRealFonts);
+
   group('opening', () {
     testOnMac('the form is built on the shared sheet frame', (tester) async {
       await _openSheet(tester);
@@ -336,8 +352,8 @@ void main() {
 
       expect(_text(tester, SwapSheet.otherAmountKey), '104.37');
       expect(find.text(_l10n.swapEstimateNotice), findsNothing);
-      expect(find.text(_l10n.swapReviewSwapFee), findsOneWidget);
-      expect(find.text(_l10n.swapReviewWithdrawalFee), findsOneWidget);
+      expect(_caps(_l10n.swapReviewSwapFee), findsOneWidget);
+      expect(_caps(_l10n.swapReviewWithdrawalFee), findsOneWidget);
       final request = swaps.quoteRequests.single;
       expect(request.amount, _qtc(250));
       expect(request.swapType, SwapType.exactInput);
@@ -424,27 +440,141 @@ void main() {
       );
     });
 
-    testOnMac('the maximum types the most the account can put in and locks the amount', (tester) async {
+    testOnMac('25%, 50%, 75% and MAX stand in one strip under the boxes; there is no checkbox for the maximum', (
+      tester,
+    ) async {
       await _openSheet(tester);
 
-      await _press(tester, SwapSheet.maxKey);
-
-      final field = tester.widget<TextField>(_key(SwapSheet.amountFieldKey));
-      expect(field.controller!.text, '1249.9978');
-      expect(field.enabled, isFalse);
-
-      await _press(tester, SwapSheet.maxKey);
-
-      expect(tester.widget<TextField>(_key(SwapSheet.amountFieldKey)).enabled, isTrue);
+      final receive = tester.getRect(_key(SwapSheet.receiveBoxKey));
+      final cells = [for (final key in _stripKeys) tester.getRect(_key(key))];
+      for (final (key, text) in [
+        (SwapSheet.percentKey(25), '25%'),
+        (SwapSheet.percentKey(50), '50%'),
+        (SwapSheet.percentKey(75), '75%'),
+        (SwapSheet.maxKey, 'MAX'),
+      ]) {
+        expect(_in(key, find.text(text)), findsOneWidget);
+      }
+      expect(cells.first.top, greaterThan(receive.bottom));
+      expect(cells.first.left, receive.left);
+      expect(cells.last.right, receive.right);
+      for (final cell in cells) {
+        expect(cell.top, cells.first.top);
+      }
+      // The only checkbox left is the one that saves an address.
+      expect(_inSheet(find.byType(DesktopCheckbox)), findsNothing);
+      expect(_inSheet(find.text('Swap the maximum amount')), findsNothing);
     });
 
-    testOnMac('the maximum is not offered when the other side pays', (tester) async {
+    testOnMac('the strip is not offered when the other side pays', (tester) async {
       await _openSheet(tester);
       expect(_key(SwapSheet.maxKey), findsOneWidget);
 
       await _press(tester, SwapSheet.flipKey);
 
-      expect(_key(SwapSheet.maxKey), findsNothing);
+      for (final key in _stripKeys) {
+        expect(_key(key), findsNothing);
+      }
+    });
+
+    testOnMac('25%, 50% and 75% fill that share of what is available, and the field stays open', (tester) async {
+      await _openSheet(tester);
+
+      // Of the 1,249.9978 QTC available, cut to the four decimals the field shows.
+      for (final (percent, typed) in [(25, '312.4994'), (50, '624.9989'), (75, '937.4983')]) {
+        await _press(tester, SwapSheet.percentKey(percent));
+
+        expect(_amountTyped(tester), typed);
+      }
+      expect(tester.widget<TextField>(_key(SwapSheet.amountFieldKey)).enabled, isNot(isFalse));
+    });
+
+    testOnMac('MAX fills what is available and leaves the field open: a click gives it the keyboard', (tester) async {
+      await _openSheet(tester);
+
+      await _press(tester, SwapSheet.maxKey);
+
+      expect(_amountTyped(tester), '1249.9978');
+      expect(tester.widget<TextField>(_key(SwapSheet.amountFieldKey)).enabled, isNot(isFalse));
+      await tester.tap(_key(SwapSheet.amountFieldKey));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(_in(SwapSheet.amountFieldKey, find.byType(EditableText))).focusNode.hasFocus,
+        isTrue,
+      );
+    });
+
+    testOnMac('MAX follows what is available as the balance moves, until something is typed', (tester) async {
+      var held = _qtc(1250);
+      await _openSheet(tester, balanceOf: (accountId) async => accountId == mainAccount.accountId ? held : oneToken);
+      await _press(tester, SwapSheet.maxKey);
+
+      held = _qtc(1000);
+      _container(tester).invalidate(balanceProviderFamily(mainAccount.accountId));
+      await tester.pumpAndSettle();
+
+      expect(_amountTyped(tester), '999.9978');
+
+      await _typeAmount(tester, '5');
+      held = _qtc(900);
+      _container(tester).invalidate(balanceProviderFamily(mainAccount.accountId));
+      await tester.pumpAndSettle();
+
+      expect(_amountTyped(tester), '5');
+    });
+
+    testOnMac('a share pressed after MAX no longer follows the balance', (tester) async {
+      var held = _qtc(1250);
+      await _openSheet(tester, balanceOf: (accountId) async => accountId == mainAccount.accountId ? held : oneToken);
+      await _press(tester, SwapSheet.maxKey);
+
+      await _press(tester, SwapSheet.percentKey(50));
+      held = _qtc(1000);
+      _container(tester).invalidate(balanceProviderFamily(mainAccount.accountId));
+      await tester.pumpAndSettle();
+
+      expect(_amountTyped(tester), '624.9989');
+    });
+
+    testOnMac('MAX while what is received is typed moves typing back to what is paid', (tester) async {
+      await _openSheet(tester);
+      await _typeAmount(tester, '250');
+      await _press(tester, SwapSheet.otherAmountKey);
+      expect(_in(SwapSheet.receiveBoxKey, _key(SwapSheet.amountFieldKey)), findsOneWidget);
+
+      await _press(tester, SwapSheet.maxKey);
+
+      expect(_in(SwapSheet.payBoxKey, _key(SwapSheet.amountFieldKey)), findsOneWidget);
+      expect(_amountTyped(tester), '1249.9978');
+    });
+
+    testOnMac('the shares and MAX are unavailable while what is available is not known', (tester) async {
+      final chain = FakeSendChain()..fee = () async => throw TimeoutException('slow');
+      await _openSheet(tester, chain: chain);
+
+      for (final key in _stripKeys) {
+        expect(tester.widget<SendStripButton>(_key(key)).onPressed, isNull);
+      }
+
+      chain.fee = () async => FakeSendChain.usualFee;
+      await _press(tester, SwapSheet.retryFeeKey);
+
+      for (final key in _stripKeys) {
+        expect(tester.widget<SendStripButton>(_key(key)).onPressed, isNotNull);
+      }
+    });
+
+    testOnMac('both amounts are drawn large and light', (tester) async {
+      await _openSheet(tester);
+      await _typeAmount(tester, '250');
+
+      final hero = tester.element(find.byType(SwapSheet)).themeTextV3.amountHero;
+      final typed = tester.widget<TextField>(_key(SwapSheet.amountFieldKey)).style!;
+      final other = tester.widget<Text>(_key(SwapSheet.otherAmountKey)).style!;
+      for (final style in [typed, other]) {
+        expect(style.fontSize, hero.fontSize);
+        expect(style.fontWeight, hero.fontWeight);
+      }
     });
 
     testOnMac('more than the account can pay is said, and cannot be reviewed', (tester) async {
@@ -470,6 +600,71 @@ void main() {
 
       expect(find.text(_l10n.desktopApprovalNeedsMacPassword), findsOneWidget);
       expect(_button(tester, SwapSheet.reviewKey).isDisabled, isTrue);
+    });
+  });
+
+  group('the terms', () {
+    testOnMac('the rate and the slippage stand as a pair under a hairline, each under its label', (tester) async {
+      await _openSheet(tester);
+      await _typeAmount(tester, '250');
+
+      final rate = tester.getRect(_caps(_l10n.swapRate));
+      final slippage = tester.getRect(_caps(_l10n.swapSlippageTitle));
+      final estimate = tester.getRect(find.text(_l10n.swapRateEstimateLabel('QTC', '0.4188', 'USDC')));
+      final notice = tester.getRect(find.text(_l10n.swapRecipientAddressNotice('USDC')));
+      expect(slippage.top, rate.top);
+      expect(slippage.left, greaterThan(rate.right));
+      expect(estimate.top, greaterThan(rate.bottom));
+      expect(estimate.left, rate.left);
+      expect(tester.getRect(_key(SwapSheet.slippageKey)).top, greaterThan(slippage.bottom));
+      // The hairline between the address's notice and the terms.
+      final hairlines = tester
+          .widgetList<ColoredBox>(_inSheet(find.byType(ColoredBox)))
+          .where((box) => box.color == tester.element(find.byType(SwapSheet)).colorsV3.borderHairline);
+      expect(
+        hairlines
+            .map((box) => tester.getRect(find.byWidget(box)))
+            .where((line) => line.top > notice.bottom && line.bottom <= rate.top),
+        hasLength(1),
+      );
+    });
+
+    testOnMac('once quoted, the swap fee and the withdrawal fee stand as a second pair', (tester) async {
+      final swaps = FakeSwapService();
+      swaps.quote = (request) async => fakeQuoteFor(request, withdrawFee: BigInt.from(20000), feeBps: 30);
+      await _openSheet(tester, swaps: swaps);
+
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+
+      final rate = tester.getRect(_caps(_l10n.swapRate));
+      final swapFee = tester.getRect(_caps(_l10n.swapReviewSwapFee));
+      final withdrawalFee = tester.getRect(_caps(_l10n.swapReviewWithdrawalFee));
+      expect(swapFee.top, greaterThan(rate.bottom));
+      expect(swapFee.left, rate.left);
+      expect(withdrawalFee.top, swapFee.top);
+      expect(withdrawalFee.left, greaterThan(swapFee.right));
+      expect(find.text('0.02 USDC'), findsOneWidget);
+    });
+
+    testOnMac('a single fee stands at the start of its line; with none there is no second line', (tester) async {
+      final swaps = FakeSwapService();
+      swaps.quote = (request) async => fakeQuoteFor(request, withdrawFee: BigInt.from(20000));
+      await _openSheet(tester, swaps: swaps);
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+
+      expect(tester.getRect(_caps(_l10n.swapReviewWithdrawalFee)).left, tester.getRect(_caps(_l10n.swapRate)).left);
+      expect(_caps(_l10n.swapReviewSwapFee), findsNothing);
+
+      swaps.quote = (request) async => fakeQuoteFor(request);
+      await _typeAmount(tester, '260');
+      await _rest(tester);
+
+      expect(_caps(_l10n.swapReviewWithdrawalFee), findsNothing);
+      expect(_caps(_l10n.swapReviewSwapFee), findsNothing);
     });
   });
 
@@ -618,11 +813,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.enterText(_key(SwapSheet.customSlippageKey), '3.5');
+      // The quote asked for starts its wait on the frame that follows.
+      await tester.pump();
       await _rest(tester);
 
       expect(swaps.quoteRequests.last.slippageBps, 350);
 
       await tester.enterText(_key(SwapSheet.customSlippageKey), '99.5');
+      await tester.pump();
       await _rest(tester);
 
       expect(find.text(_l10n.swapSlippageCustomMax('99')), findsOneWidget);
@@ -1197,6 +1395,22 @@ void main() {
       expect(_key(SwapSheet.savedRowKey(onEthereum)), findsNothing);
     });
 
+    testOnMac('the saved addresses sit in a frame, their heading inside it over a hairline, as Send\'s recents', (
+      tester,
+    ) async {
+      await _openSheet(tester, swaps: withSaved());
+
+      final frame = tester.getRect(_key(SwapSheet.savedFrameKey));
+      final heading = tester.getRect(_in(SwapSheet.savedFrameKey, _caps(_l10n.swapSavedAddressesTitle)));
+      final list = tester.getRect(_in(SwapSheet.savedFrameKey, _key(SwapSheet.savedListKey)));
+      expect(heading.left, greaterThan(frame.left));
+      expect(heading.top, greaterThan(frame.top));
+      expect(list.top, greaterThan(heading.bottom));
+      expect(list.left, frame.left);
+      expect(list.right, frame.right);
+      expect(frame.left, tester.getRect(_key(SwapSheet.addressFieldKey)).left);
+    });
+
     testOnMac('a chain with nothing saved shows no list, and no heading for one', (tester) async {
       await _openSheet(tester);
 
@@ -1459,6 +1673,42 @@ void main() {
 
       await _press(tester, SwapSheet.reviewKey);
       expect(_key(SwapSheet.confirmKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testOnMac('in the smallest window the form keeps Review in place, and its body scrolls to the last fees', (
+      tester,
+    ) async {
+      final swaps = FakeSwapService();
+      swaps.quote = (request) async => fakeQuoteFor(request, withdrawFee: BigInt.from(20000), feeBps: 30);
+      await _openSheet(tester, swaps: swaps, window: const Size(960, 640));
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      final review = tester.getRect(_key(SwapSheet.reviewKey));
+      final rule = tester.getRect(find.byKey(SheetScaffold.footerRuleKey));
+
+      await tester.ensureVisible(_caps(_l10n.swapReviewWithdrawalFee));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(find.text('0.02 USDC')).bottom, lessThanOrEqualTo(rule.top));
+      expect(tester.getRect(_key(SwapSheet.reviewKey)), review);
+      expect(tester.takeException(), isNull);
+    });
+
+    testOnMac('a large swap\'s review puts what is received under what is paid, every digit shown', (tester) async {
+      await _openSheet(tester, held: _qtc(200000000));
+
+      await _openReview(tester, amount: '123456789.1234');
+
+      final pay = tester.getRect(_caps(_l10n.swapYouPay));
+      final receive = tester.getRect(_caps(_l10n.swapYouReceive));
+      final paid = find.text('123,456,789.1246');
+      expect(receive.left, pay.left);
+      expect(receive.top, greaterThan(tester.getRect(_inSheet(paid)).bottom));
+      for (final paragraph in tester.renderObjectList<RenderParagraph>(_inSheet(find.byType(RichText)))) {
+        expect(paragraph.didExceedMaxLines, isFalse);
+      }
       expect(tester.takeException(), isNull);
     });
 

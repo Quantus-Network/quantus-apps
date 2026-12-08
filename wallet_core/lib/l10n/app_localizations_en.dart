@@ -3566,11 +3566,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String desktopSwapForAmountOnNetwork(String amount, String network) {
-    return 'for $amount on $network';
-  }
-
-  @override
   String desktopSwapRecipientOn(String network) {
     return 'Recipient on $network';
   }
@@ -3637,9 +3632,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopSwapRefundFeeIfFails => 'Refund fee if the swap fails';
-
-  @override
-  String get desktopSwapMaximum => 'Swap the maximum amount';
 
   @override
   String desktopSwapAccountAvailable(String account, String amount) {
