@@ -11,9 +11,11 @@ import 'package:quantus_desktop_wallet/models/network_settings.dart';
 import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/notifications_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/services/desktop_push_registration.dart';
 import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
 import 'package:quantus_desktop_wallet/services/mac_push_registration.dart';
+import 'package:quantus_desktop_wallet/services/memory_protection.dart';
 import 'package:quantus_desktop_wallet/services/network_settings_store.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
@@ -34,7 +36,8 @@ import 'package:wallet_core/services/swap_harness_service.dart';
 ///
 /// The network is the one stored, set before the SDK first reads it: every
 /// endpoint and every per-network store of this run follows from it. So is
-/// the seal on recovery phrases, Windows Hello on Windows (finding 19).
+/// the seal on recovery phrases, Windows Hello on Windows (finding 19) and the
+/// wallet password on Linux (finding 67).
 Future<NetworkSettings> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
   checkSwapPreflightDefines(
@@ -45,7 +48,11 @@ Future<NetworkSettings> bootstrap() async {
   checkSwapHarnessDefine(enabled: swapHarnessDefine, isDebugBuild: kDebugMode);
   final network = await FileNetworkSettingsStore().read();
   ActiveNetwork.use(chainNetworkOf(network));
-  SettingsService().usePhraseSeal(phraseSealFor(defaultTargetPlatform, const ChannelWindowsHelloKeys()));
+  // Before anything holds the wallet password or a recovery phrase.
+  blockMemoryReads(defaultTargetPlatform);
+  SettingsService().usePhraseSeal(
+    phraseSealFor(defaultTargetPlatform, const ChannelWindowsHelloKeys(), appWalletPasswordSeal),
+  );
   // Signed with the team's keychain group, so every build reads the phrase.
   await QuantusSdk.init(macDataProtectionKeychain: true);
   return network;

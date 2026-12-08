@@ -2430,6 +2430,89 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletLockedUnlock => 'Buka Kunci';
 
   @override
+  String get desktopWalletPasswordEyebrow => 'Kata sandi dompet';
+
+  @override
+  String get desktopWalletPasswordChooseHeadline => 'Segel frasa pemulihan Anda.';
+
+  @override
+  String get desktopWalletPasswordChooseLede =>
+      'Di Linux, aplikasi lain dapat membaca apa yang disimpan dompet di keyring. Kata sandi ini menyegel frasa pemulihan, sehingga hanya Anda yang dapat membukanya.';
+
+  @override
+  String get desktopWalletPasswordTipAsked => 'Diminta sekali setiap kali dompet dibuka, dan untuk setiap pengiriman';
+
+  @override
+  String get desktopWalletPasswordTipNoRecovery => 'Kata sandi ini tidak dapat dipulihkan';
+
+  @override
+  String get desktopWalletPasswordTipForgot => 'Lupa? Hapus dompet, lalu impor frasa pemulihannya';
+
+  @override
+  String get desktopWalletPasswordLabel => 'Kata sandi';
+
+  @override
+  String get desktopWalletPasswordRepeatLabel => 'Ketik sekali lagi';
+
+  @override
+  String get desktopWalletPasswordSuggestion => 'Gunakan minimal 8 karakter.';
+
+  @override
+  String get desktopWalletPasswordMismatch => 'Kedua kata sandi tidak sama.';
+
+  @override
+  String get desktopWalletPasswordCreateWallet => 'Buat Dompet';
+
+  @override
+  String get desktopWalletPasswordUnlockBody => 'Ketik kata sandi dompet untuk membuka frasa pemulihan Anda.';
+
+  @override
+  String get desktopWalletPasswordHint => 'Kata sandi dompet';
+
+  @override
+  String get desktopWalletPasswordWrong => 'Itu bukan kata sandi dompet.';
+
+  @override
+  String get desktopWalletPasswordForgot => 'Lupa kata sandi?';
+
+  @override
+  String get desktopWalletPasswordRemoveTitle => 'Hapus Dompet Ini?';
+
+  @override
+  String get desktopWalletPasswordRemoveBody =>
+      'Kata sandi dompet tidak dapat dipulihkan. Hapus dompet dari komputer ini, lalu impor lagi dengan frasa pemulihannya dan pilih kata sandi baru. Tanpa frasa pemulihan, dananya hilang.';
+
+  @override
+  String get desktopWalletPasswordPromptTitle => 'Kata Sandi Dompet';
+
+  @override
+  String get desktopWalletPasswordX11Notice =>
+      'Sesi desktop ini menggunakan X11, tempat aplikasi apa pun dapat melihat apa yang Anda ketik. Masuk dengan sesi Wayland agar ketikan Anda hanya untuk aplikasi ini.';
+
+  @override
+  String get desktopWalletPasswordChangeTitle => 'Kata Sandi Dompet';
+
+  @override
+  String get desktopWalletPasswordChangeSubtitle => 'Ubah kata sandi yang menyegel frasa pemulihan';
+
+  @override
+  String get desktopWalletPasswordCurrentLabel => 'Kata sandi saat ini';
+
+  @override
+  String get desktopWalletPasswordNewLabel => 'Kata sandi baru';
+
+  @override
+  String get desktopWalletPasswordChangeButton => 'Ubah Kata Sandi';
+
+  @override
+  String get desktopWalletPasswordChanged => 'Kata sandi dompet telah diubah.';
+
+  @override
+  String desktopWalletPasswordChangeFailed(String error) {
+    return 'Kata sandi tidak diubah: $error. Kata sandi saat ini masih berlaku.';
+  }
+
+  @override
   String get desktopBalanceLabel => 'Saldo';
 
   @override
@@ -2473,24 +2556,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopApprovalNeedsWindowsHello => 'Atur Windows Hello agar dapat menggunakan fitur ini.';
 
   @override
-  String get desktopApprovalNeedsLinuxService =>
-      'Pasang layanan PAM Quantus Wallet (/etc/pam.d/quantus-wallet) agar dapat menggunakan fitur ini.';
-
-  @override
-  String get desktopApprovalLoginAsksMore =>
-      'Login komputer ini meminta lebih dari kata sandi, yang belum dapat dijawab oleh Quantus Wallet.';
-
-  @override
-  String get desktopPasswordPromptTitle => 'Masukkan kata sandi login Anda';
-
-  @override
-  String get desktopPasswordPromptHint => 'Kata sandi';
-
-  @override
   String get desktopPasswordPromptConfirm => 'Konfirmasi';
-
-  @override
-  String get desktopPasswordPromptWrong => 'Kata sandi itu salah. Coba lagi.';
 
   @override
   String desktopApprovalFailed(String error) {

@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantus_desktop_wallet/services/pam/pam_session.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
@@ -18,10 +17,11 @@ String? approvalUnavailableNote(AppLocalizations l10n, ApprovalAvailability avai
   ApprovalAvailability.notSetUp => approvalNotSetUpNote(l10n),
 };
 
-/// What to set up so that approval can be asked for.
+/// What to set up so that approval can be asked for. Linux approval asks for
+/// the wallet password, which is always set up: there it is an error.
 String approvalNotSetUpNote(AppLocalizations l10n) => switch (defaultTargetPlatform) {
   TargetPlatform.windows => l10n.desktopApprovalNeedsWindowsHello,
-  TargetPlatform.linux => l10n.desktopApprovalNeedsLinuxService,
+  TargetPlatform.linux => throw StateError('Approval on Linux is always set up: it asks for the wallet password.'),
   _ => l10n.desktopApprovalNeedsMacPassword,
 };
 
@@ -39,8 +39,6 @@ Future<String?> askForApproval(
       ApprovalResult.declined => declined,
       ApprovalResult.notSetUp => approvalNotSetUpNote(l10n),
     };
-  } on PamUnexpectedPromptException {
-    return l10n.desktopApprovalLoginAsksMore;
   } catch (e) {
     return l10n.desktopApprovalFailed('$e');
   }

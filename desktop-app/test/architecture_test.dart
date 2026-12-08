@@ -25,7 +25,7 @@ const _knownUnsupportedPlugins = {
       'and never calls it.',
   'local_auth':
       'Asks macOS and Windows for approval (UserApproval). It has no Linux implementation, so systemApprovalProvider '
-      'never calls it there: Linux checks the login password through PAM instead (PasswordApproval).',
+      'never calls it there: Linux asks for the wallet password in its own prompt instead (PasswordApproval).',
 };
 
 final _directiveUri = RegExp(r'''^\s*(?:import|export)\s+['"]([^'"]+)['"]''', multiLine: true);
