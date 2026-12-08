@@ -196,16 +196,28 @@ class _SendRecentRowState extends State<SendRecentRow> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(color: colors.textContent.useOpacity(backing), borderRadius: radius),
               child: widget.showsCheckphrase
-                  ? Row(
-                      children: [
-                        _initial(context),
-                        const SizedBox(width: 12),
-                        Expanded(child: DesktopAddressCheckphrase(address: widget.address)),
-                        if (widget.name case final name?) ...[
+                  ? LayoutBuilder(
+                      builder: (context, constraints) => Row(
+                        children: [
+                          _initial(context),
                           const SizedBox(width: 12),
-                          Text(name, style: context.sendBody()),
+                          Expanded(child: DesktopAddressCheckphrase(address: widget.address)),
+                          if (widget.name case final name?) ...[
+                            const SizedBox(width: 12),
+                            // A long name is cut short at a third of the
+                            // row, so the address keeps room to be read.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 3),
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.sendBody(),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     )
                   : Text(widget.address, style: context.sendMono(colors.textWhite)),
             ),

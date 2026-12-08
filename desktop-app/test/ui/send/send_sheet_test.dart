@@ -10,6 +10,7 @@ import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/segmented_control.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
@@ -132,6 +133,7 @@ Future<FakeSendChain> _openSend(
   Size? window,
   Future<String?> Function(String address)? checkphraseOf,
   FakeSwapService? swaps,
+  List<Account> extra = const [],
 }) async {
   _opened.clear();
   _shared.clear();
@@ -140,7 +142,7 @@ Future<FakeSendChain> _openSend(
     tester,
     overrides: [
       ...shellOverrides(
-        accounts: const [mainAccount, savingsAccount, encryptedAccount],
+        accounts: [mainAccount, savingsAccount, encryptedAccount, ...extra],
         settings: FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
         balances: {'qzMain': _qtc(balance), 'qzSavings': oneToken},
         balanceOf: balanceOf,
@@ -515,6 +517,27 @@ void main() {
       final stranger = find.byKey(SendSheet.recentKey('qzAda'));
       expect(find.descendant(of: stranger, matching: find.text('Main')), findsNothing);
       expect(find.descendant(of: stranger, matching: find.text('Savings')), findsNothing);
+    });
+
+    testOnMac('an own account with a very long name keeps its address readable in the smallest window', (tester) async {
+      final name = 'Treasury' * 12;
+      await _openSend(
+        tester,
+        chain: FakeSendChain()..recents = ['qzTreasury'],
+        extra: [Account(walletIndex: 0, index: 3, name: name, accountId: 'qzTreasury')],
+        window: _smallestWindow,
+      );
+
+      expect(tester.takeException(), isNull);
+      final row = find.byKey(SendSheet.recentKey('qzTreasury'));
+      final rowRect = tester.getRect(row);
+      final nameRect = tester.getRect(find.descendant(of: row, matching: find.text(name)));
+      // The room the address and its checkphrase are given, not the width
+      // of this short test address.
+      final address = tester.getRect(find.descendant(of: row, matching: find.byType(DesktopAddressCheckphrase)));
+      expect(nameRect.right, lessThanOrEqualTo(rowRect.right));
+      expect(address.width, greaterThanOrEqualTo(rowRect.width / 2));
+      expect(address.right, lessThan(nameRect.left));
     });
 
     testOnMac('in the smallest window, four addresses paid before keep two rows in view, the form scrolls under them '
