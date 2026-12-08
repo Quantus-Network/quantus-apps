@@ -20,7 +20,7 @@ import 'package:quantus_desktop_wallet/services/app_updates.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/background_mode.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/account_menu_entries.dart';
-import 'package:quantus_desktop_wallet/ui/approval/login_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel_resize_handle.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/boot_intro.dart';
@@ -143,13 +143,13 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     });
   }
 
-  /// Asks for the login password in a dialog over the window, and over the
+  /// Asks for the wallet password in a dialog over the window, and over the
   /// sheet that asked.
   Future<void> _askForPassword(PasswordPromptRequest request) async {
     final prompt = ref.read(passwordPromptProvider.notifier);
     final bool approved;
     try {
-      approved = await showLoginPasswordDialog(context, request);
+      approved = await showWalletPasswordDialog(context, request);
     } catch (error, stackTrace) {
       prompt.fail(error, stackTrace);
       return;

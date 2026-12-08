@@ -5,9 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
 import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
-import 'package:quantus_desktop_wallet/ui/approval/login_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
@@ -81,7 +80,7 @@ Future<FakeWalletDevice> _openStep(WidgetTester tester, {bool x11Session = false
   expect(await device.walletPassword.unlock('correct horse'), isTrue);
   await pumpShell(
     tester,
-    loginPassword: WalletPasswordLogin(device.walletPassword),
+    walletPasswordCheck: device.walletPassword.verify,
     x11Session: x11Session,
     overrides: device.overrides,
   );
@@ -186,12 +185,12 @@ void main() {
 
     await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
     await _press(tester, find.byKey(SettingsSheet.continueKey));
-    await _type(tester, LoginPasswordDialog.fieldKey, 'correct horse');
-    await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+    await _type(tester, WalletPasswordDialog.fieldKey, 'correct horse');
+    await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
     expect(find.text(_wrong), findsOneWidget, reason: 'the old password no longer approves');
 
-    await _type(tester, LoginPasswordDialog.fieldKey, 'battery staple');
-    await _tap(tester, find.byKey(LoginPasswordDialog.confirmKey));
+    await _type(tester, WalletPasswordDialog.fieldKey, 'battery staple');
+    await _tap(tester, find.byKey(WalletPasswordDialog.confirmKey));
     expect(find.byKey(SettingsSheet.phraseGridKey), findsOneWidget);
   });
 

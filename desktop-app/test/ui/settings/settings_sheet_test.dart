@@ -9,10 +9,9 @@ import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_slots_provider.dart';
-import 'package:quantus_desktop_wallet/services/pam/pam_session.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
-import 'package:quantus_desktop_wallet/ui/approval/login_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/recovery_phrase_grid.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
@@ -36,13 +35,13 @@ final _words = [for (var i = 1; i <= 24; i++) 'w${i.toString().padLeft(2, '0')}'
 Finder _inSheet(Finder matching) => find.descendant(of: find.byType(ShellSheetView), matching: matching);
 
 /// Puts a wallet with [_words] (or [mnemonic]) on the device, then opens
-/// Settings. With a [loginPassword] the app's own approval is left in place,
+/// Settings. With a [walletPassword] the app's own approval is left in place,
 /// to ask for that password as it does on Linux; otherwise approval is
 /// [approval], or one that approves.
 Future<FakeWalletDevice> _openSettings(
   WidgetTester tester, {
   FakeUserApproval? approval,
-  FakeLoginPassword? loginPassword,
+  FakeWalletPasswordCheck? walletPassword,
   FakeSensitiveClipboard? clipboard,
   String? mnemonic,
   bool storePhrase = true,
@@ -51,11 +50,11 @@ Future<FakeWalletDevice> _openSettings(
   final device = FakeWalletDevice()..store([mainAccount], mnemonic: mnemonic ?? _words.join(' '));
   await pumpShell(
     tester,
-    loginPassword: loginPassword,
+    walletPasswordCheck: walletPassword?.check,
     x11Session: x11Session,
     overrides: [
       ...device.overrides,
-      if (loginPassword == null) systemApprovalProvider.overrideWithValue(approval ?? FakeUserApproval()),
+      if (walletPassword == null) systemApprovalProvider.overrideWithValue(approval ?? FakeUserApproval()),
       sensitiveClipboardProvider.overrideWithValue(clipboard ?? FakeSensitiveClipboard()),
     ],
   );
@@ -95,29 +94,29 @@ Future<List<String>> _logged(Future<void> Function() body) async {
 }
 
 /// Presses [finder] where what follows keeps a spinner turning, which never
-/// settles: an approval that is waiting for the login password.
+/// settles: an approval that is waiting for the wallet password.
 Future<void> _press(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
 
-/// Opens Settings as Linux does, with [loginPassword] as the system's check,
-/// and presses Continue on the Recovery Phrase caution, which asks for the
-/// login password.
+/// Opens Settings as Linux does, with [walletPassword] as the check, and
+/// presses Continue on the Recovery Phrase caution, which asks for the wallet
+/// password.
 Future<FakeWalletDevice> _toPasswordPrompt(
   WidgetTester tester,
-  FakeLoginPassword loginPassword, {
+  FakeWalletPasswordCheck walletPassword, {
   bool x11Session = false,
 }) async {
-  final device = await _openSettings(tester, loginPassword: loginPassword, x11Session: x11Session);
+  final device = await _openSettings(tester, walletPassword: walletPassword, x11Session: x11Session);
   await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
   await _press(tester, find.byKey(SettingsSheet.continueKey));
   return device;
 }
 
 final _passwordField = find.descendant(
-  of: find.byKey(LoginPasswordDialog.fieldKey),
+  of: find.byKey(WalletPasswordDialog.fieldKey),
   matching: find.byType(EditableText),
 );
 
@@ -128,7 +127,7 @@ Future<void> _typePassword(WidgetTester tester, String password) async {
 
 /// Whether the dialog's Confirm can be pressed.
 bool _confirmEnabled(WidgetTester tester) =>
-    !tester.widget<SheetButton>(find.byKey(LoginPasswordDialog.confirmKey)).isDisabled;
+    !tester.widget<SheetButton>(find.byKey(WalletPasswordDialog.confirmKey)).isDisabled;
 
 /// Presses Tab until the keyboard's focus is inside [target].
 Future<void> _tabTo(WidgetTester tester, Finder target) async {
@@ -280,27 +279,6 @@ void main() {
       },
     );
 
-    _testOnLinux('on Linux without the app\'s PAM service the wallet rows cannot be used and say what to install, '
-        'while Language still works', (tester) async {
-      final loginPassword = FakeLoginPassword()..isSetUpAnswer = false;
-      final device = await _openSettings(tester, loginPassword: loginPassword);
-      const note = 'Install Quantus Wallet’s PAM service (/etc/pam.d/quantus-wallet) to use this.';
-
-      expect(_inSheet(find.text(note)), findsNWidgets(2));
-
-      await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
-      await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-
-      expect(_inSheet(find.text('WALLET')), findsOneWidget);
-      expect(find.byType(LoginPasswordDialog), findsNothing);
-      expect(loginPassword.checked, isEmpty);
-
-      await _tap(tester, find.byKey(SettingsSheet.languageKey));
-      await _tap(tester, find.text('Bahasa Indonesia').last);
-
-      expect(device.storage.locale, 'id');
-    });
-
     testOnMac('on a Mac with no login password the wallet rows cannot be used and say what to set up', (tester) async {
       await _openSettings(tester, approval: FakeUserApproval()..availabilityAnswer = ApprovalAvailability.notSetUp);
 
@@ -343,8 +321,8 @@ void main() {
       semantics.dispose();
     });
 
-    _testOnLinux('on Linux with the PAM service installed the wallet rows can be used', (tester) async {
-      await _openSettings(tester, loginPassword: FakeLoginPassword());
+    _testOnLinux('on Linux the wallet rows can be used: the wallet password is always set up', (tester) async {
+      await _openSettings(tester, walletPassword: FakeWalletPasswordCheck());
 
       expect(_inSheet(find.text('View your 24-word Backup Password')), findsOneWidget);
 
@@ -353,21 +331,9 @@ void main() {
       expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
     });
 
-    _testOnLinux('on a Linux system that cannot check passwords at all, the wallet rows say what failed', (
-      tester,
-    ) async {
-      await _openSettings(
-        tester,
-        loginPassword: FakeLoginPassword()..isSetUpError = ArgumentError('Failed to load dynamic library libpam.so.0'),
-      );
-
-      expect(_inSheet(find.textContaining('Couldn’t ask for approval: ')), findsNWidgets(2));
-      expect(_inSheet(find.textContaining('libpam.so.0')), findsNWidgets(2));
-    });
-
-    _testOnLinux('a screen reader finds an unavailable row disabled, with nothing to press', (tester) async {
+    testOnMac('a screen reader finds an unavailable row disabled, with nothing to press', (tester) async {
       final semantics = tester.ensureSemantics();
-      await _openSettings(tester, loginPassword: FakeLoginPassword()..isSetUpAnswer = false);
+      await _openSettings(tester, approval: FakeUserApproval()..availabilityAnswer = ApprovalAvailability.notSetUp);
 
       final data = tester.getSemantics(find.byKey(SettingsSheet.recoveryPhraseRowKey)).getSemanticsData();
       expect(data.hasAction(SemanticsAction.tap), isFalse);
@@ -707,16 +673,16 @@ void main() {
     _testOnLinux('Continue asks for the wallet password in a dialog, saying why, with the field ready to type in', (
       tester,
     ) async {
-      final loginPassword = FakeLoginPassword();
-      await _toPasswordPrompt(tester, loginPassword);
+      final walletPassword = FakeWalletPasswordCheck();
+      await _toPasswordPrompt(tester, walletPassword);
 
-      final dialog = find.byType(LoginPasswordDialog);
+      final dialog = find.byType(WalletPasswordDialog);
       expect(dialog, findsOneWidget);
       expect(find.descendant(of: dialog, matching: find.text('Wallet Password')), findsOneWidget);
       expect(find.descendant(of: dialog, matching: find.text('Authenticate to see recovery phrase')), findsOneWidget);
       expect(tester.widget<EditableText>(_passwordField).focusNode.hasFocus, isTrue);
       expect(tester.widget<EditableText>(_passwordField).obscureText, isTrue);
-      expect(loginPassword.checked, isEmpty);
+      expect(walletPassword.checked, isEmpty);
       // The sheet is still there underneath, on its caution.
       expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
     });
@@ -724,32 +690,32 @@ void main() {
     _testOnLinux('in an X11 session the dialog says other apps can see what is typed, in a box above the field', (
       tester,
     ) async {
-      await _toPasswordPrompt(tester, FakeLoginPassword(), x11Session: true);
+      await _toPasswordPrompt(tester, FakeWalletPasswordCheck(), x11Session: true);
       const notice =
           'This desktop session uses X11, where any app can see what you type. '
           'Log in with a Wayland session to keep your typing to this app.';
 
-      final dialog = find.byType(LoginPasswordDialog);
+      final dialog = find.byType(WalletPasswordDialog);
       expect(find.descendant(of: dialog, matching: find.text(notice)), findsOneWidget);
       expect(find.ancestor(of: find.text(notice), matching: find.byType(NoticeBox)), findsOneWidget);
       expect(tester.getRect(find.text(notice)).bottom, lessThan(tester.getRect(_passwordField).top));
     });
 
     _testOnLinux('in a Wayland session the dialog says nothing of the kind', (tester) async {
-      await _toPasswordPrompt(tester, FakeLoginPassword());
+      await _toPasswordPrompt(tester, FakeWalletPasswordCheck());
 
-      expect(find.descendant(of: find.byType(LoginPasswordDialog), matching: find.byType(NoticeBox)), findsNothing);
+      expect(find.descendant(of: find.byType(WalletPasswordDialog), matching: find.byType(NoticeBox)), findsNothing);
     });
 
     _testOnLinux('the right password closes the dialog and shows the words, masked', (tester) async {
-      final loginPassword = FakeLoginPassword();
-      await _toPasswordPrompt(tester, loginPassword);
+      final walletPassword = FakeWalletPasswordCheck();
+      await _toPasswordPrompt(tester, walletPassword);
 
       await _typePassword(tester, 'correct horse');
-      await _tap(tester, find.byKey(LoginPasswordDialog.confirmKey));
+      await _tap(tester, find.byKey(WalletPasswordDialog.confirmKey));
 
-      expect(loginPassword.checked, ['correct horse']);
-      expect(find.byType(LoginPasswordDialog), findsNothing);
+      expect(walletPassword.checked, ['correct horse']);
+      expect(find.byType(WalletPasswordDialog), findsNothing);
       expect(find.byKey(SettingsSheet.phraseGridKey), findsOneWidget);
       expect(_inSheet(find.text(RecoveryPhraseGrid.maskedWord)), findsNWidgets(24));
     });
@@ -757,13 +723,13 @@ void main() {
     _testOnLinux('a wrong password keeps the dialog open, says so, and empties the field for another try', (
       tester,
     ) async {
-      final loginPassword = FakeLoginPassword();
-      await _toPasswordPrompt(tester, loginPassword);
+      final walletPassword = FakeWalletPasswordCheck();
+      await _toPasswordPrompt(tester, walletPassword);
 
       await _typePassword(tester, 'wrong');
-      await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+      await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
 
-      final dialog = find.byType(LoginPasswordDialog);
+      final dialog = find.byType(WalletPasswordDialog);
       expect(dialog, findsOneWidget);
       expect(find.descendant(of: dialog, matching: find.text('That is not the wallet password.')), findsOneWidget);
       expect(tester.widget<EditableText>(_passwordField).controller.text, isEmpty);
@@ -772,80 +738,72 @@ void main() {
 
       await _typePassword(tester, 'correct horse');
       expect(find.text('That is not the wallet password.'), findsOneWidget, reason: 'stays while retyping');
-      await _tap(tester, find.byKey(LoginPasswordDialog.confirmKey));
+      await _tap(tester, find.byKey(WalletPasswordDialog.confirmKey));
 
-      expect(loginPassword.checked, ['wrong', 'correct horse']);
-      expect(find.byType(LoginPasswordDialog), findsNothing);
+      expect(walletPassword.checked, ['wrong', 'correct horse']);
+      expect(find.byType(WalletPasswordDialog), findsNothing);
       expect(find.byKey(SettingsSheet.phraseGridKey), findsOneWidget);
     });
 
     _testOnLinux('Cancel closes the dialog; the step says approval is needed, and the sheet stays', (tester) async {
-      final loginPassword = FakeLoginPassword();
-      await _toPasswordPrompt(tester, loginPassword);
+      final walletPassword = FakeWalletPasswordCheck();
+      await _toPasswordPrompt(tester, walletPassword);
       await _typePassword(tester, 'correct horse');
 
-      await _tap(tester, find.byKey(LoginPasswordDialog.cancelKey));
+      await _tap(tester, find.byKey(WalletPasswordDialog.cancelKey));
 
-      expect(find.byType(LoginPasswordDialog), findsNothing);
-      expect(loginPassword.checked, isEmpty);
+      expect(find.byType(WalletPasswordDialog), findsNothing);
+      expect(walletPassword.checked, isEmpty);
       expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
       expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
       expect(find.byKey(SettingsSheet.phraseGridKey), findsNothing);
     });
 
     _testOnLinux('Escape closes the dialog only, not the sheet under it', (tester) async {
-      await _toPasswordPrompt(tester, FakeLoginPassword());
+      await _toPasswordPrompt(tester, FakeWalletPasswordCheck());
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
-      expect(find.byType(LoginPasswordDialog), findsNothing);
+      expect(find.byType(WalletPasswordDialog), findsNothing);
       expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
       expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
     });
 
     _testOnLinux('a click outside the dialog does not throw away what was typed', (tester) async {
-      await _toPasswordPrompt(tester, FakeLoginPassword());
+      await _toPasswordPrompt(tester, FakeWalletPasswordCheck());
       await _typePassword(tester, 'correct');
 
       await tester.tapAt(const Offset(600, 780));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(find.byType(LoginPasswordDialog), findsOneWidget);
+      expect(find.byType(WalletPasswordDialog), findsOneWidget);
       expect(tester.widget<EditableText>(_passwordField).controller.text, 'correct');
     });
 
-    _testOnLinux('while the system checks, nothing closes the dialog, and what the system says is shown', (
-      tester,
-    ) async {
-      final loginPassword = FakeLoginPassword()
-        ..held = Completer<void>()
-        ..messages = ['Place your finger on the fingerprint reader'];
-      await _toPasswordPrompt(tester, loginPassword);
+    _testOnLinux('while the password is checked nothing closes the dialog', (tester) async {
+      final walletPassword = FakeWalletPasswordCheck()..held = Completer<void>();
+      await _toPasswordPrompt(tester, walletPassword);
       await _typePassword(tester, 'correct horse');
 
-      await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+      await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
 
-      final dialog = find.byType(LoginPasswordDialog);
-      expect(
-        find.descendant(of: dialog, matching: find.text('Place your finger on the fingerprint reader')),
-        findsOneWidget,
-      );
-      expect(tester.widget<SheetButton>(find.byKey(LoginPasswordDialog.cancelKey)).isDisabled, isTrue);
-      expect(tester.widget<SheetButton>(find.byKey(LoginPasswordDialog.confirmKey)).isLoading, isTrue);
+      final dialog = find.byType(WalletPasswordDialog);
+      expect(tester.widget<SheetButton>(find.byKey(WalletPasswordDialog.cancelKey)).isDisabled, isTrue);
+      expect(tester.widget<SheetButton>(find.byKey(WalletPasswordDialog.confirmKey)).isLoading, isTrue);
       expect(tester.widget<EditableText>(_passwordField).readOnly, isTrue);
 
-      await _press(tester, find.byKey(LoginPasswordDialog.cancelKey));
+      await _press(tester, find.byKey(WalletPasswordDialog.cancelKey));
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+      await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
       await tester.tapAt(const Offset(600, 780));
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(dialog, findsOneWidget);
-      expect(loginPassword.checked, ['correct horse'], reason: 'one check, however often Confirm is pressed');
+      expect(walletPassword.checked, ['correct horse'], reason: 'one check, however often Confirm is pressed');
 
-      loginPassword.held!.complete();
+      walletPassword.held!.complete();
       await tester.pumpAndSettle();
 
       expect(dialog, findsNothing);
@@ -853,53 +811,35 @@ void main() {
     });
 
     _testOnLinux('a check that could not be made closes the dialog, and the step says what failed', (tester) async {
-      final loginPassword = FakeLoginPassword()
-        ..error = const PamException(9, 'Authentication service cannot retrieve authentication info');
-      await _toPasswordPrompt(tester, loginPassword);
+      final walletPassword = FakeWalletPasswordCheck()
+        ..error = StateError('The wallet password has not been typed in this run.');
+      await _toPasswordPrompt(tester, walletPassword);
       await _typePassword(tester, 'correct horse');
 
-      await _tap(tester, find.byKey(LoginPasswordDialog.confirmKey));
+      await _tap(tester, find.byKey(WalletPasswordDialog.confirmKey));
 
-      expect(find.byType(LoginPasswordDialog), findsNothing);
+      expect(find.byType(WalletPasswordDialog), findsNothing);
       expect(
         _inSheet(
-          find.text(
-            'Couldn’t ask for approval: Authentication service cannot retrieve authentication info (PAM error 9)',
-          ),
+          find.text('Couldn’t ask for approval: Bad state: The wallet password has not been typed in this run.'),
         ),
         findsOneWidget,
       );
       expect(find.byKey(SettingsSheet.phraseGridKey), findsNothing);
     });
 
-    _testOnLinux('a login that asks for more than a password is said in plain words', (tester) async {
-      final loginPassword = FakeLoginPassword()..error = const PamUnexpectedPromptException('One-time code: ');
-      await _toPasswordPrompt(tester, loginPassword);
-      await _typePassword(tester, 'correct horse');
-
-      await _tap(tester, find.byKey(LoginPasswordDialog.confirmKey));
-
-      expect(find.byType(LoginPasswordDialog), findsNothing);
-      expect(
-        _inSheet(
-          find.text('This computer’s login asks for more than a password, which Quantus Wallet can’t answer yet.'),
-        ),
-        findsOneWidget,
-      );
-    });
-
     _testOnLinux('an empty password cannot be submitted, by the button or by Enter', (tester) async {
-      final loginPassword = FakeLoginPassword();
-      await _toPasswordPrompt(tester, loginPassword);
+      final walletPassword = FakeWalletPasswordCheck();
+      await _toPasswordPrompt(tester, walletPassword);
 
       expect(_confirmEnabled(tester), isFalse);
 
-      await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+      await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(loginPassword.checked, isEmpty);
-      expect(find.byType(LoginPasswordDialog), findsOneWidget);
+      expect(walletPassword.checked, isEmpty);
+      expect(find.byType(WalletPasswordDialog), findsOneWidget);
 
       await _typePassword(tester, 'c');
 
@@ -907,20 +847,20 @@ void main() {
     });
 
     _testOnLinux('Enter submits the password', (tester) async {
-      final loginPassword = FakeLoginPassword();
-      await _toPasswordPrompt(tester, loginPassword);
+      final walletPassword = FakeWalletPasswordCheck();
+      await _toPasswordPrompt(tester, walletPassword);
       await _typePassword(tester, 'correct horse');
 
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
-      expect(loginPassword.checked, ['correct horse']);
+      expect(walletPassword.checked, ['correct horse']);
       expect(find.byKey(SettingsSheet.phraseGridKey), findsOneWidget);
     });
 
     _testOnLinux('a screen reader finds the password field by name, as a hidden text field', (tester) async {
       final semantics = tester.ensureSemantics();
-      await _toPasswordPrompt(tester, FakeLoginPassword());
+      await _toPasswordPrompt(tester, FakeWalletPasswordCheck());
 
       final data = tester.getSemantics(_passwordField).getSemanticsData();
       expect(data.flagsCollection.isTextField, isTrue);
@@ -935,25 +875,25 @@ void main() {
       semantics.dispose();
     });
 
-    _testOnLinux('Reset Wallet asks for the login password too, and the right one wipes the wallet', (tester) async {
-      final loginPassword = FakeLoginPassword();
-      final device = await _openSettings(tester, loginPassword: loginPassword);
+    _testOnLinux('Reset Wallet asks for the wallet password too, and the right one wipes the wallet', (tester) async {
+      final walletPassword = FakeWalletPasswordCheck();
+      final device = await _openSettings(tester, walletPassword: walletPassword);
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
       await _tap(tester, find.text("I've backed up my recovery phrase"));
 
       await _press(tester, find.byKey(SettingsSheet.resetButtonKey));
 
       expect(
-        find.descendant(of: find.byType(LoginPasswordDialog), matching: find.text('Authenticate to reset wallet')),
+        find.descendant(of: find.byType(WalletPasswordDialog), matching: find.text('Authenticate to reset wallet')),
         findsOneWidget,
       );
       expect(device.logouts, 0);
 
       await _typePassword(tester, 'correct horse');
-      await _tap(tester, find.byKey(LoginPasswordDialog.confirmKey));
+      await _tap(tester, find.byKey(WalletPasswordDialog.confirmKey));
 
       expect(device.logouts, 1);
-      expect(find.byType(LoginPasswordDialog), findsNothing);
+      expect(find.byType(WalletPasswordDialog), findsNothing);
       expect(find.byType(ShellSheetView), findsNothing);
       expect(find.byType(WelcomePage), findsOneWidget);
     });

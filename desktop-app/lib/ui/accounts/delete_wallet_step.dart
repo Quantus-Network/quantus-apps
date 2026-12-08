@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantus_desktop_wallet/services/pam/pam_session.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
@@ -65,8 +64,6 @@ class _DeleteWalletStepState extends ConsumerState<DeleteWalletStep> {
         ApprovalResult.approved || ApprovalResult.notSetUp => null,
         ApprovalResult.declined => l10n.desktopDisconnectWalletDeclined(wallet),
       };
-    } on PamUnexpectedPromptException {
-      return l10n.desktopApprovalLoginAsksMore;
     } catch (e) {
       return l10n.desktopApprovalFailed('$e');
     }

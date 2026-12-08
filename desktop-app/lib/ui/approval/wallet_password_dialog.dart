@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/password_prompt_provider.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
 import 'package:quantus_desktop_wallet/ui/components/password_field.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/x11_notice.dart';
@@ -20,7 +19,7 @@ class _CheckFailure {
 /// Shows [request] as a dialog over the window and answers whether a
 /// password the person typed passed its check: false if they gave up. A
 /// check that could not be made closes the dialog and is thrown.
-Future<bool> showLoginPasswordDialog(BuildContext context, PasswordPromptRequest request) async {
+Future<bool> showWalletPasswordDialog(BuildContext context, PasswordPromptRequest request) async {
   final outcome = await showGeneralDialog<Object>(
     context: context,
     // A stray click must not throw away a typed password: only Cancel and
@@ -28,7 +27,7 @@ Future<bool> showLoginPasswordDialog(BuildContext context, PasswordPromptRequest
     barrierDismissible: false,
     barrierColor: context.colorsV3.bgVoid.useOpacity(0.55),
     transitionDuration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
-    pageBuilder: (_, _, _) => Center(child: LoginPasswordDialog(request: request)),
+    pageBuilder: (_, _, _) => Center(child: WalletPasswordDialog(request: request)),
   );
   return switch (outcome) {
     _CheckFailure(:final error, :final stackTrace) => Error.throwWithStackTrace(error, stackTrace),
@@ -40,33 +39,29 @@ Future<bool> showLoginPasswordDialog(BuildContext context, PasswordPromptRequest
 /// Asks for the wallet password, where the system has no prompt of its own
 /// for the app to use (Linux). In an X11 session it says first that other
 /// apps can see what is typed. A wrong password can be tried again.
-class LoginPasswordDialog extends ConsumerStatefulWidget {
-  const LoginPasswordDialog({super.key, required this.request});
+class WalletPasswordDialog extends ConsumerStatefulWidget {
+  const WalletPasswordDialog({super.key, required this.request});
 
   final PasswordPromptRequest request;
 
-  static const fieldKey = Key('login-password-field');
-  static const confirmKey = Key('login-password-confirm');
-  static const cancelKey = Key('login-password-cancel');
+  static const fieldKey = Key('wallet-password-field');
+  static const confirmKey = Key('wallet-password-confirm');
+  static const cancelKey = Key('wallet-password-cancel');
 
   static const double width = 380;
 
   @override
-  ConsumerState<LoginPasswordDialog> createState() => _LoginPasswordDialogState();
+  ConsumerState<WalletPasswordDialog> createState() => _WalletPasswordDialogState();
 }
 
-class _LoginPasswordDialogState extends ConsumerState<LoginPasswordDialog> {
+class _WalletPasswordDialogState extends ConsumerState<WalletPasswordDialog> {
   final _password = TextEditingController();
   final _field = FocusNode();
 
-  /// Whether the system is checking a password. The check cannot be
-  /// interrupted, so nothing closes the dialog meanwhile.
+  /// Whether a password is being checked. The check cannot be interrupted,
+  /// so nothing closes the dialog meanwhile.
   bool _isChecking = false;
   bool _wasRefused = false;
-
-  /// The last thing the system said during a check, such as a fingerprint
-  /// reader's instructions.
-  String? _message;
 
   @override
   void initState() {
@@ -101,23 +96,17 @@ class _LoginPasswordDialogState extends ConsumerState<LoginPasswordDialog> {
     setState(() {
       _isChecking = true;
       _wasRefused = false;
-      _message = null;
     });
 
-    final LoginPasswordResult result;
+    final bool accepted;
     try {
-      result = await widget.request.check(
-        password,
-        onMessage: (message) {
-          if (mounted) setState(() => _message = message);
-        },
-      );
+      accepted = await widget.request.check(password);
     } catch (error, stackTrace) {
       if (mounted) Navigator.of(context).pop(_CheckFailure(error, stackTrace));
       return;
     }
     if (!mounted) return;
-    if (result == LoginPasswordResult.accepted) {
+    if (accepted) {
       Navigator.of(context).pop(true);
       return;
     }
@@ -145,7 +134,6 @@ class _LoginPasswordDialogState extends ConsumerState<LoginPasswordDialog> {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final body = text.body.copyWith(height: 1.5, color: colors.textMuted);
-    final message = _message;
 
     // A scope of its own, so Escape is heard wherever the focus is in the
     // dialog, and when nothing in it has the focus.
@@ -154,7 +142,7 @@ class _LoginPasswordDialogState extends ConsumerState<LoginPasswordDialog> {
       child: Material(
         type: MaterialType.transparency,
         child: Container(
-          width: LoginPasswordDialog.width,
+          width: WalletPasswordDialog.width,
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
             color: colors.bgSurface,
@@ -172,7 +160,7 @@ class _LoginPasswordDialogState extends ConsumerState<LoginPasswordDialog> {
               const SizedBox(height: 18),
               const X11Notice(gap: 14),
               PasswordField(
-                key: LoginPasswordDialog.fieldKey,
+                key: WalletPasswordDialog.fieldKey,
                 controller: _password,
                 focusNode: _field,
                 enabled: !_isChecking,
@@ -183,13 +171,12 @@ class _LoginPasswordDialogState extends ConsumerState<LoginPasswordDialog> {
                 const SizedBox(height: 8),
                 Text(l10n.desktopWalletPasswordWrong, style: body.copyWith(color: colors.semanticEmber)),
               ],
-              if (message != null) ...[const SizedBox(height: 8), Text(message, style: body)],
               const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   SheetButton(
-                    key: LoginPasswordDialog.cancelKey,
+                    key: WalletPasswordDialog.cancelKey,
                     label: l10n.commonCancel,
                     kind: SheetButtonKind.secondary,
                     isDisabled: _isChecking,
@@ -197,7 +184,7 @@ class _LoginPasswordDialogState extends ConsumerState<LoginPasswordDialog> {
                   ),
                   const SizedBox(width: 10),
                   SheetButton(
-                    key: LoginPasswordDialog.confirmKey,
+                    key: WalletPasswordDialog.confirmKey,
                     label: l10n.desktopPasswordPromptConfirm,
                     isDisabled: _password.text.isEmpty,
                     isLoading: _isChecking,

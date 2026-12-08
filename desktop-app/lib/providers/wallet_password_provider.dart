@@ -8,3 +8,13 @@ final appWalletPasswordSeal = WalletPasswordSeal();
 
 /// The seal the wallet password opens: [appWalletPasswordSeal].
 final walletPasswordSealProvider = Provider<WalletPasswordSeal>((ref) => appWalletPasswordSeal);
+
+/// Answers whether [password] is the wallet password.
+typedef WalletPasswordCheck = Future<bool> Function(String password);
+
+/// What the app's own prompt checks a password against: the wallet password,
+/// by the seal on the recovery phrases ([WalletPasswordSeal.verify]). Linux
+/// approvals ask for it (finding 67).
+final walletPasswordCheckProvider = Provider<WalletPasswordCheck>(
+  (ref) => ref.watch(walletPasswordSealProvider).verify,
+);
