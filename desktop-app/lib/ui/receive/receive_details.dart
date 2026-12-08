@@ -203,7 +203,11 @@ class _ReceiveDetailsState extends ConsumerState<ReceiveDetails> {
             children: [
               Flexible(child: CapsText(l10n.componentCheckphraseLabel, style: labelStyle)),
               if (checkphrase != null)
-                CheckphraseInfoButton(phrase: checkphrase, advice: l10n.desktopCheckphraseInfoAdvice),
+                CheckphraseInfoButton(
+                  phrase: checkphrase,
+                  body: l10n.desktopCheckphraseInfoBody,
+                  advice: l10n.desktopCheckphraseInfoAdvice,
+                ),
             ],
           ),
           actions: [

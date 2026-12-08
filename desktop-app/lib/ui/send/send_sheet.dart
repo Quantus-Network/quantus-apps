@@ -17,6 +17,7 @@ import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/segmented_control.dart';
+import 'package:quantus_desktop_wallet/ui/components/send_strip.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
@@ -896,18 +897,18 @@ class _SendSheetState extends ConsumerState<SendSheet> {
         ),
         if (showsRecents)
           const SizedBox(height: 16)
-        else if (_isChecking || _recipientAccepted) ...[
-          const SizedBox(height: 18),
-          SendCheckphraseLabel(label: l10n.desktopSendCheckphrase),
-          const SizedBox(height: 8),
-          _isChecking
-              ? Text(l10n.sendRecipientChecking, style: context.sendBody())
-              : CheckphraseText(
-                  _recipient,
-                  style: context.sendMono(colors.semanticLilac),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+        else if (_isChecking) ...[
+          const SizedBox(height: 10),
+          SendCheckphraseLabel(label: l10n.desktopSendCheckphrase, phrase: null),
+          Text(l10n.sendRecipientChecking, style: context.sendBody()),
+        ] else if (_recipientAccepted) ...[
+          const SizedBox(height: 10),
+          SendCheckphrase(
+            address: _recipient,
+            label: l10n.desktopSendCheckphrase,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ],
     );

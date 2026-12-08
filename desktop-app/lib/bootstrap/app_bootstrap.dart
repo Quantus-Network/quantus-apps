@@ -111,6 +111,7 @@ void checkSwapHarnessDefine({required bool enabled, required bool isDebugBuild})
 List<Override> desktopWalletCoreOverrides({bool swapHarness = swapHarnessDefine}) => [
   ...walletCoreOverrides(
     telemetry: (ref) => ref.watch(desktopTelemetryProvider),
+    telemetryIdentity: (ref) => ref.watch(desktopTelemetryIdentityProvider),
     // Only a Mac can be pushed to while the app is closed.
     pushRegistration: (ref) => defaultTargetPlatform == TargetPlatform.macOS
         ? ref.watch(macPushRegistrationProvider)

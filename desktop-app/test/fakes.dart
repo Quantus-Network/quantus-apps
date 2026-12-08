@@ -9,6 +9,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:quantus_desktop_wallet/services/app_updates.dart';
 import 'package:quantus_desktop_wallet/bootstrap/app_bootstrap.dart';
 import 'package:quantus_desktop_wallet/providers/boot_intro_provider.dart';
@@ -38,6 +40,7 @@ import 'package:wallet_core/providers/keystone_sign_cache.dart';
 import 'package:wallet_core/providers/one_click_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/exchange_rate_service.dart';
@@ -1784,6 +1787,19 @@ class FakeUserApproval implements UserApproval {
 }
 
 /// The app's analytics, kept here instead of sent.
+/// The user the app's signals are sent as, without reading this computer's
+/// telemetry user file.
+class FakeTelemetryIdentity implements TelemetryIdentity {
+  const FakeTelemetryIdentity();
+
+  @override
+  String get app => 'desktop';
+
+  @override
+  Future<TelemetryUser> read() async =>
+      (clientUser: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', testMode: true);
+}
+
 class RecordingTelemetry implements Telemetry {
   /// Every event sent, in order, with its parameters.
   final events = <({String name, Map<String, String>? parameters})>[];
@@ -2207,12 +2223,14 @@ SwapQuote fakeSwapQuote({
   DateTime? deadline,
   String depositAddress = swapDepositAddress,
   String? depositMemo,
+  BigInt? amountIn,
+  BigInt? amountOut,
 }) => SwapQuote(
   fromToken: swapOut ? listedQtc : usdcOnArbitrum,
   toToken: swapOut ? usdcOnArbitrum : listedQtc,
-  amountIn: swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000),
-  minAmountIn: swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000),
-  amountOut: swapOut ? BigInt.from(104370000) : oneToken * BigInt.from(2369) ~/ BigInt.from(10),
+  amountIn: amountIn ?? (swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000)),
+  minAmountIn: amountIn ?? (swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000)),
+  amountOut: amountOut ?? (swapOut ? BigInt.from(104370000) : oneToken * BigInt.from(2369) ~/ BigInt.from(10)),
   minAmountOut: swapOut ? BigInt.from(103330000) : oneToken * BigInt.from(2345) ~/ BigInt.from(10),
   amountInUsd: 104.7,
   amountOutUsd: 104.37,
@@ -2230,7 +2248,8 @@ SwapQuote fakeSwapQuote({
 /// A swap as it is followed, started [age] ago from [account]: the app sent
 /// a swap out's deposit, a swap in waits for one made by hand, [depositSent]
 /// once that was marked sent. Swaps followed together each need a
-/// [depositAddress] of their own: it is what tells them apart.
+/// [depositAddress] of their own: it is what tells them apart. [amountIn]
+/// and [quotedOut] replace the quote's usual amounts, for a large swap.
 ActiveSwap fakeActiveSwap({
   bool swapOut = true,
   SwapStatus status = SwapStatus.knownDepositTx,
@@ -2241,6 +2260,8 @@ ActiveSwap fakeActiveSwap({
   String? depositMemo,
   bool depositSent = false,
   BigInt? amountOut,
+  BigInt? amountIn,
+  BigInt? quotedOut,
   String? refundReason,
   String? pollError,
 }) {
@@ -2253,6 +2274,8 @@ ActiveSwap fakeActiveSwap({
         deadline: deadline,
         depositAddress: depositAddress,
         depositMemo: depositMemo,
+        amountIn: amountIn,
+        amountOut: quotedOut,
       ),
       status: status,
       amountOut: amountOut,
@@ -2452,6 +2475,11 @@ Future<void> pumpShell(
         appUpdatesProvider.overrideWithValue(appUpdates ?? FakeAppUpdates()),
         // Never TelemetryDeck.
         desktopTelemetryProvider.overrideWithValue(telemetry ?? RecordingTelemetry()),
+        // Never this computer's telemetry user file, nor Senoti.
+        desktopTelemetryIdentityProvider.overrideWithValue(const FakeTelemetryIdentity()),
+        senotiClientProvider.overrideWithValue(
+          SenotiAuthClient('https://senoti.test/api', client: MockClient((_) async => http.Response('', 202))),
+        ),
         // Never the PC's own Windows Hello: one that is set up, unless a test
         // gives one.
         windowsHelloKeysProvider.overrideWithValue(windowsHello ?? FakeWindowsHello()),

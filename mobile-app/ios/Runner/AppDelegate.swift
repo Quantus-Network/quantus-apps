@@ -2,6 +2,7 @@ import Flutter
 import UIKit
 import flutter_local_notifications
 import FirebaseMessaging
+import TelemetryDeck
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -71,6 +72,30 @@ import FirebaseMessaging
     }
   }
 
+  /// Tells Dart the user TelemetryDeck sends the app's signals as (SHA-256 of
+  /// its user ID and the salt), which the Flutter plugin does not expose, so
+  /// Senoti can report how a swap ended as the same user.
+  private func setupTelemetryIdentityChannel(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "app.quantus/telemetry_identity",
+      binaryMessenger: messenger
+    )
+
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "clientUser" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard TelemetryManager.isInitialized else {
+        result(FlutterError(code: "not_started", message: "TelemetryDeck has not started", details: nil))
+        return
+      }
+      Task { @MainActor in
+        result(TelemetryManager.shared.hashedDefaultUser)
+      }
+    }
+  }
+
   // With FirebaseAppDelegateProxyEnabled = NO, we must manually forward
   // the APNs device token to Firebase Messaging.
   override func application(
@@ -89,6 +114,9 @@ import FirebaseMessaging
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SwapLiveActivity") {
       SwapLiveActivityBridge.shared.register(messenger: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "TelemetryIdentity") {
+      setupTelemetryIdentityChannel(messenger: registrar.messenger())
     }
   }
 }

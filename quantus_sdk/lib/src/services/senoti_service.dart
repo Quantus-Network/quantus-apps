@@ -71,6 +71,36 @@ class SenotiAuthClient {
       throw Exception('remove address failed: ${r.statusCode} ${r.body}');
     }
   }
+
+  /// Asks the service to report to telemetry how the swap paying into
+  /// [depositAddress] (with [depositMemo] where its chain needs one) ends.
+  /// [swap] is what swap_started said of it, never an address or an exact
+  /// amount; [clientUser] and [testMode] are those of the app's own signals,
+  /// so the report joins them.
+  Future<void> registerSwapOutcome({
+    required String depositAddress,
+    required String? depositMemo,
+    required String app,
+    required String clientUser,
+    required bool testMode,
+    required Map<String, String> swap,
+  }) async {
+    final r = await _client.post(
+      Uri.parse('$senotiEndpointUrl/swap-outcomes'),
+      headers: getAuthHeaders(),
+      body: jsonEncode({
+        'deposit_address': depositAddress,
+        'deposit_memo': depositMemo,
+        'app': app,
+        'client_user': clientUser,
+        'test_mode': testMode,
+        ...swap,
+      }),
+    );
+    if (r.statusCode != 202) {
+      throw Exception('register swap outcome failed: ${r.statusCode} ${r.body}');
+    }
+  }
 }
 
 class SenotiService {

@@ -24,6 +24,7 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/services/transaction_submission_service.dart';
 import 'package:wallet_core/services/user_approval.dart';
+import 'package:resonance_network_wallet/services/telemetry_identity.dart';
 import 'package:resonance_network_wallet/v2/components/search_field.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/review_swap_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_progress_screen.dart';
@@ -335,6 +336,9 @@ SwapQuote _quote({
   refundFee: refundFee,
   feeBps: feeBps,
 );
+
+/// The user TelemetryDeck sends the app's signals as, in these tests.
+const _telemetryUser = 'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -1184,9 +1188,12 @@ void main() {
       final oneClick = _OneClick(dryOut: outQuote.amountOut);
       final submission = FakeTransactionSubmissionService();
       final settings = FakeSettingsService(activeAccount: RegularAccount(account));
+      final senoti = FakeSenoti();
+      mockTelemetryUser(_telemetryUser);
       await tester.pumpApp(
         ReviewSwapScreen(account: account, quote: outQuote),
         overrides: overrides(oneClick.service(), submission: submission, settings: settings),
+        walletCore: testWalletCoreOverrides(senoti: senoti.client),
       );
       await settle(tester);
 
@@ -1219,6 +1226,16 @@ void main() {
         'rate': '0.099639',
         'size_usd': '<100',
       });
+      expect(senoti.swapOutcomes, [
+        {
+          'deposit_address': _deposit,
+          'deposit_memo': null,
+          'app': 'mobile',
+          'client_user': _telemetryUser,
+          'test_mode': mobileTelemetryTestMode,
+          ...signals('swap_started').single['additionalPayload']! as Map<Object?, Object?>,
+        },
+      ]);
     });
 
     testWidgets('a swap confirmed through the debug harness sends no telemetry', (tester) async {
@@ -1231,9 +1248,12 @@ void main() {
         recipient: account.accountId,
         deadline: clock.now().add(SwapService.depositWindow),
       );
+      final senoti = FakeSenoti();
+      mockTelemetryUser(_telemetryUser);
       await tester.pumpApp(
         ReviewSwapScreen(account: account, quote: quote),
         overrides: [...overrides(harness), swapHarnessServiceProvider.overrideWith((ref) => harness)],
+        walletCore: testWalletCoreOverrides(senoti: senoti.client),
       );
       await settle(tester);
 
@@ -1242,6 +1262,7 @@ void main() {
 
       expect(find.byType(SwapProgressScreen), findsOneWidget);
       expect(signals('swap_started'), isEmpty);
+      expect(senoti.requests, isEmpty);
     });
 
     testWidgets('a simulated progress row sends no telemetry', (tester) async {

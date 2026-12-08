@@ -2638,6 +2638,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopSendCheckphrase => 'Checkphrase';
 
   @override
+  String get desktopSendCheckphraseInfoBody =>
+      'Five words generated from this address. The same address always gives the same words.';
+
+  @override
+  String get desktopSendCheckphraseInfoAdvice =>
+      'Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.';
+
+  @override
   String get desktopSendTransactionFee => 'Transaction fee';
 
   @override
@@ -3424,9 +3432,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCreateMultisigAddress => 'Address';
 
   @override
-  String get desktopCreateMultisigPaidBy => 'Paid by';
-
-  @override
   String get desktopCreateMultisigCreationFee => 'Creation fee';
 
   @override
@@ -3571,11 +3576,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String desktopSwapForAmountOnNetwork(String amount, String network) {
-    return 'for $amount on $network';
-  }
-
-  @override
   String desktopSwapRecipientOn(String network) {
     return 'Recipient on $network';
   }
@@ -3642,9 +3642,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopSwapRefundFeeIfFails => 'Refund fee if the swap fails';
-
-  @override
-  String get desktopSwapMaximum => 'Swap the maximum amount';
 
   @override
   String desktopSwapAccountAvailable(String account, String amount) {

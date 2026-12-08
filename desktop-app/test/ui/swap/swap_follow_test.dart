@@ -1,5 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ import 'package:quantus_desktop_wallet/ui/activity/in_progress_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/copy_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
@@ -29,6 +31,7 @@ import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/utils/explorer_url.dart';
 
+import '../../../tool/support.dart';
 import '../../fakes.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
@@ -42,6 +45,43 @@ ProviderContainer _container(WidgetTester tester) =>
 Finder _inRow(Finder finder) => find.descendant(of: find.byType(SwapRowView), matching: finder);
 Finder _inPanel(Finder finder) => find.descendant(of: find.byType(SwapDetail), matching: finder);
 Finder _text(String text) => find.text(text, findRichText: true);
+
+/// What is paid and what is received, each a figure under its label, side
+/// by side.
+void _expectFigures(WidgetTester tester, {required (String, String) paid, required (String, String) received}) {
+  final pay = tester.getRect(_inPanel(find.text(_l10n.swapYouPay.toUpperCase())));
+  final receive = tester.getRect(_inPanel(find.text(_l10n.swapYouReceive.toUpperCase())));
+  expect(receive.top, pay.top);
+  expect(receive.left, greaterThan(pay.right));
+  for (final (figure, symbol) in [paid, received]) {
+    expect(_inPanel(find.text(figure)), findsOne, reason: figure);
+    expect(_inPanel(find.text(symbol)), findsWidgets, reason: symbol);
+  }
+}
+
+/// What is received under what is paid, the large figures whole.
+void _expectStacked(WidgetTester tester) {
+  final pay = tester.getRect(_inPanel(find.text(_l10n.swapYouPay.toUpperCase())));
+  final receive = tester.getRect(_inPanel(find.text(_l10n.swapYouReceive.toUpperCase())));
+  expect(receive.left, pay.left);
+  expect(receive.top, greaterThan(tester.getRect(_inPanel(find.text('1,234,567.8912'))).bottom));
+  expect(_inPanel(find.text('518,234.12')), findsOne);
+  for (final paragraph in tester.renderObjectList<RenderParagraph>(_inPanel(find.byType(RichText)))) {
+    expect(paragraph.didExceedMaxLines, isFalse);
+  }
+  expect(tester.takeException(), isNull);
+}
+
+/// The span of [part] in the rich text [sentence] of the panel.
+TextSpan _spanOf(WidgetTester tester, String sentence, String part) {
+  final text = tester.widget<RichText>(_inPanel(find.text(sentence, findRichText: true))).text;
+  TextSpan? found;
+  text.visitChildren((span) {
+    if (span is TextSpan && span.text == part) found = span;
+    return found == null;
+  });
+  return found ?? (throw StateError('no span "$part" in "$sentence"'));
+}
 
 /// The step named [step], as the panel lists it.
 TerminalLine _line(WidgetTester tester, String step) =>
@@ -128,6 +168,11 @@ TransferEvent _received(String id) => TransferEvent(
 );
 
 void main() {
+  // Whether the two figures fit side by side is measured in the fonts the
+  // app ships with: the test font draws every letter a full square, far
+  // wider than Geist. Fonts once loaded stay for the whole file.
+  setUpAll(loadRealFonts);
+
   group('the row in In progress', () {
     testOnMac('a running swap is the first row of its account: what is paid, what for, and the step it is on', (
       tester,
@@ -278,8 +323,7 @@ void main() {
 
       expect(find.descendant(of: find.byType(ActivityInspector), matching: find.text(_l10n.swapTitle)), findsOne);
       expect(_inPanel(find.text(_l10n.activityDetailStatusInProcess.toUpperCase())), findsOne);
-      expect(_inPanel(find.text('250 QTC')), findsOne);
-      expect(_inPanel(find.text(_l10n.desktopSwapForAmountOnNetwork('104.37 USDC', 'Arbitrum'))), findsOne);
+      _expectFigures(tester, paid: ('250', 'QTC'), received: ('104.37', 'USDC'));
       expect(_inPanel(find.text(_l10n.desktopSwapRecipientOn('Arbitrum').toUpperCase())), findsOne);
       expect(_inPanel(find.text(swapRecipient)), findsOne, reason: 'the address whole');
 
@@ -308,8 +352,7 @@ void main() {
       await _open(tester, swap: fakeActiveSwap(swapOut: false, status: SwapStatus.processing, depositSent: true));
       await _openSwap(tester);
 
-      expect(_inPanel(find.text('100 USDC')), findsOne);
-      expect(_inPanel(find.text(_l10n.desktopSwapForAmountOnNetwork('236.9 QTC', 'Quantus'))), findsOne);
+      _expectFigures(tester, paid: ('100', 'USDC'), received: ('236.9', 'QTC'));
       expect(_line(tester, _l10n.swapStepDeposited('USDC')).status, '[OK]');
       expect(_line(tester, _l10n.swapStepConfirming('Arbitrum')).status, '[OK]');
       expect(_line(tester, _l10n.swapStepSwapping).isBusy, isTrue);
@@ -384,7 +427,7 @@ void main() {
       final until = TimeOfDay.fromDateTime(deadline.toLocal()).format(tester.element(find.byType(SwapDetail)));
 
       expect(_inPanel(find.text(_l10n.desktopSwapAwaitingDeposit.toUpperCase())), findsOne);
-      expect(_inPanel(find.text(_l10n.desktopSwapSendAmount('100 USDC'))), findsOne);
+      expect(_inPanel(_text(_l10n.desktopSwapSendAmount('100 USDC'))), findsOne);
       expect(_inPanel(_text(_l10n.swapDepositOnly('USDC', 'Arbitrum'))), findsOne);
       expect(tester.widget<QuantusQr>(_inPanel(find.byType(QuantusQr))).accountId, swapDepositAddress);
       expect(_inPanel(find.text(swapDepositAddress)), findsOne);
@@ -442,7 +485,7 @@ void main() {
       await _openSwap(tester);
 
       expect(_inPanel(find.text(_l10n.activityDetailStatusCompleted.toUpperCase())), findsOne);
-      expect(_inPanel(find.text(_l10n.desktopSwapReceived('104.41 USDC'))), findsOne);
+      expect(_inPanel(_text(_l10n.desktopSwapReceived('104.41 USDC'))), findsOne);
       expect(_inPanel(find.text(_l10n.desktopSwapCompleteBody('250 QTC'))), findsOne);
       expect(_inPanel(find.text(swapRecipient)), findsOne);
       expect(_inPanel(find.byType(TerminalLine)), findsNothing);
@@ -451,6 +494,62 @@ void main() {
       expect(settings.activeSwap, isNull);
       expect(find.byType(SwapDetail), findsNothing);
       expect(find.byType(SwapRowView), findsNothing);
+    });
+
+    testOnMac('a swap that ended badly shows what was paid and what was to be received, side by side', (tester) async {
+      await _open(tester, swap: fakeActiveSwap(status: SwapStatus.failed));
+      await _openSwap(tester);
+
+      _expectFigures(tester, paid: ('250', 'QTC'), received: ('104.37', 'USDC'));
+    });
+
+    testOnMac('a large swap puts what is received under what is paid, every digit shown', (tester) async {
+      final large = fakeActiveSwap(
+        amountIn: oneToken * BigInt.from(12345678912) ~/ BigInt.from(10000),
+        quotedOut: BigInt.from(518234120000),
+      );
+      await _open(tester, swap: large);
+      await _openSwap(tester);
+
+      _expectStacked(tester);
+    });
+
+    testOnMac('the deposit asked for and what arrived are headlines whose number alone is the large figure', (
+      tester,
+    ) async {
+      TextStyle hero(WidgetTester tester) => tester.element(find.byType(SwapDetail)).themeTextV3.amountHero;
+      await _open(tester, swap: fakeActiveSwap(swapOut: false, status: SwapStatus.pendingDeposit));
+      await _openSwap(tester);
+
+      final sent = _l10n.desktopSwapSendAmount('100 USDC');
+      expect(_spanOf(tester, sent, '100').style!.fontSize, hero(tester).fontSize);
+      expect(_spanOf(tester, sent, '100').style!.fontWeight, hero(tester).fontWeight);
+      final words = _spanOf(tester, sent, 'Send ').style!;
+      expect(words.fontSize, lessThan(hero(tester).fontSize!));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _open(
+        tester,
+        swap: fakeActiveSwap(status: SwapStatus.success, amountOut: BigInt.from(104410000)),
+      );
+      await _openSwap(tester);
+
+      final received = _l10n.desktopSwapReceived('104.41 USDC');
+      expect(_spanOf(tester, received, '104.41').style!.fontSize, hero(tester).fontSize);
+      expect(_spanOf(tester, received, ' USDC received').style!.fontSize, lessThan(hero(tester).fontSize!));
+    });
+
+    testOnMac('the rate, the guaranteed minimum and the network fee sit quiet; what was paid stands strong', (
+      tester,
+    ) async {
+      await _open(tester, swap: fakeActiveSwap());
+      await _openSwap(tester);
+
+      FigureRow row(String label) => tester.widget<FigureRow>(_inPanel(find.widgetWithText(FigureRow, label)));
+      for (final label in [_l10n.swapRate, _l10n.swapReviewGuaranteedMinimum, _l10n.swapReviewNetworkFee]) {
+        expect(row(label).isQuiet, isTrue, reason: label);
+      }
+      expect(row(_l10n.desktopSendYouPaid).isStrong, isTrue);
     });
 
     testOnMac('a swap that paid nothing out says how it ended, with addresses whole', (tester) async {
@@ -649,13 +748,13 @@ void main() {
 
       await _openRow(tester, first);
       expect(_panelSwapId(tester), first.id);
-      expect(_inPanel(find.text('250 QTC')), findsOne);
+      expect(_inPanel(find.text('250')), findsOne);
       expect(tester.widget<SwapRowView>(_rowOf(first)).isSelected, isTrue);
       expect(tester.widget<SwapRowView>(_rowOf(second)).isSelected, isFalse);
 
       await _openRow(tester, second);
       expect(_panelSwapId(tester), second.id);
-      expect(_inPanel(find.text('100 USDC')), findsOne);
+      expect(_inPanel(find.text('100')), findsOne);
       expect(tester.widget<SwapRowView>(_rowOf(first)).isSelected, isFalse);
       expect(tester.widget<SwapRowView>(_rowOf(second)).isSelected, isTrue);
     });
@@ -900,6 +999,21 @@ void main() {
       ('complete', () => fakeActiveSwap(status: SwapStatus.success)),
       ('refunded', () => fakeActiveSwap(swapOut: false, status: SwapStatus.refunded, refundReason: 'PARTIAL_DEPOSIT')),
     ];
+    testOnMac('a large swap under way stacks its figures, every digit shown', (tester) async {
+      await _open(
+        tester,
+        swap: fakeActiveSwap(
+          amountIn: oneToken * BigInt.from(12345678912) ~/ BigInt.from(10000),
+          quotedOut: BigInt.from(518234120000),
+        ),
+      );
+      tester.view.physicalSize = const Size(960, 640);
+      await tester.pumpAndSettle();
+      await _openSwap(tester);
+
+      _expectStacked(tester);
+    });
+
     for (final (state, swap) in swaps) {
       testOnMac('a swap $state fits: its row, and its panel', (tester) async {
         final settings = FakeSettingsService(activeAccount: const RegularAccount(mainAccount))

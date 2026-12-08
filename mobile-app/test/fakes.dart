@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:quantus_sdk/generated/bell/pallets/balances.dart' as balances_pallet;
 import 'package:quantus_sdk/generated/bell/types/pallet_balances/pallet/call.dart' as balances_call;
@@ -16,9 +19,11 @@ import 'package:wallet_core/services/history_polling_manager.dart';
 import 'package:wallet_core/services/remote_config_service.dart';
 import 'package:resonance_network_wallet/services/local_auth_service.dart';
 import 'package:resonance_network_wallet/services/local_auth_user_approval.dart';
+import 'package:resonance_network_wallet/services/telemetry_identity.dart';
 import 'package:resonance_network_wallet/services/telemetry_service.dart';
 import 'package:wallet_core/services/transaction_submission_service.dart';
 import 'package:wallet_core/models/notification_models.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/wallet_core_overrides.dart';
 import 'package:wallet_core/services/local_notifications.dart';
 import 'package:wallet_core/services/push_registration.dart';
@@ -408,14 +413,51 @@ class FakeTelemetry implements Telemetry {
 /// Firebase and the notification plugin. Approval defaults to the app's own
 /// binding over [localAuthServiceProvider], so a test sets up authentication
 /// the way it would for the app.
+///
+/// The telemetry user defaults to the app's own, read over its channel
+/// ([mockTelemetryUser]); Senoti is never the real one: [senoti], or one
+/// that takes everything.
 List<Override> testWalletCoreOverrides({
   Telemetry? telemetry,
+  TelemetryIdentity? telemetryIdentity,
   PushRegistration? pushRegistration,
   LocalNotifications? localNotifications,
   UserApproval? userApproval,
-}) => walletCoreOverrides(
-  telemetry: (_) => telemetry ?? TelemetryService(),
-  pushRegistration: (_) => pushRegistration ?? FakePushRegistration(),
-  localNotifications: (_) => localNotifications ?? FakeLocalNotifications(),
-  userApproval: (ref) => userApproval ?? LocalAuthUserApproval(ref.watch(localAuthServiceProvider)),
-);
+  SenotiAuthClient? senoti,
+}) => [
+  ...walletCoreOverrides(
+    telemetry: (_) => telemetry ?? TelemetryService(),
+    telemetryIdentity: (_) => telemetryIdentity ?? const MobileTelemetryIdentity(testMode: mobileTelemetryTestMode),
+    pushRegistration: (_) => pushRegistration ?? FakePushRegistration(),
+    localNotifications: (_) => localNotifications ?? FakeLocalNotifications(),
+    userApproval: (ref) => userApproval ?? LocalAuthUserApproval(ref.watch(localAuthServiceProvider)),
+  ),
+  senotiClientProvider.overrideWithValue(senoti ?? FakeSenoti().client),
+];
+
+/// Stands in for the app's own channel to the user TelemetryDeck sends as,
+/// answering [clientUser].
+void mockTelemetryUser(String clientUser) {
+  final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(telemetryIdentityChannel, (call) async => clientUser);
+  addTearDown(() => messenger.setMockMethodCallHandler(telemetryIdentityChannel, null));
+}
+
+/// Senoti, through the app's client, taking every request and keeping it.
+class FakeSenoti {
+  final requests = <http.Request>[];
+
+  late final client = SenotiAuthClient(
+    'https://senoti.test/api',
+    client: MockClient((request) async {
+      requests.add(request);
+      return http.Response('', 202);
+    }),
+  );
+
+  /// The bodies of the swap outcome registrations asked for, in order.
+  List<Map<String, dynamic>> get swapOutcomes => [
+    for (final r in requests)
+      if (r.url.path.endsWith('/swap-outcomes')) jsonDecode(r.body) as Map<String, dynamic>,
+  ];
+}

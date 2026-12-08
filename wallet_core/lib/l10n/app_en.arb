@@ -3774,6 +3774,14 @@
     "@desktopSendCheckphrase": {
       "description": "Desktop Send: the label over the checkphrase of the address being paid, drawn in capitals"
     },
+    "desktopSendCheckphraseInfoBody": "Five words generated from this address. The same address always gives the same words.",
+    "@desktopSendCheckphraseInfoBody": {
+      "description": "Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what a checkphrase is, above the phrase of the address being paid"
+    },
+    "desktopSendCheckphraseInfoAdvice": "Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.",
+    "@desktopSendCheckphraseInfoAdvice": {
+      "description": "Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what to do with the words, under the phrase"
+    },
     "desktopSendTransactionFee": "Transaction fee",
     "@desktopSendTransactionFee": {
       "description": "Desktop Send: label of what a private send from the Encrypted account costs, on the form, the review and the receipt"
@@ -5004,10 +5012,6 @@
     "@desktopCreateMultisigAddress": {
       "description": "Desktop Create Multisig review: label of the address the new multisig will have"
     },
-    "desktopCreateMultisigPaidBy": "Paid by",
-    "@desktopCreateMultisigPaidBy": {
-      "description": "Desktop Create Multisig review: label of the account that signs and pays for the creation"
-    },
     "desktopCreateMultisigCreationFee": "Creation fee",
     "@desktopCreateMultisigCreationFee": {
       "description": "Desktop Create Multisig review: label of the chain's fixed fee for creating a multisig"
@@ -5220,18 +5224,6 @@
         }
       }
     },
-    "desktopSwapForAmountOnNetwork": "for {amount} on {network}",
-    "@desktopSwapForAmountOnNetwork": {
-      "description": "Desktop swap panel: what the amount in the headline is swapped for; amount includes the token symbol",
-      "placeholders": {
-        "amount": {
-          "type": "String"
-        },
-        "network": {
-          "type": "String"
-        }
-      }
-    },
     "desktopSwapRecipientOn": "Recipient on {network}",
     "@desktopSwapRecipientOn": {
       "description": "Desktop swap panel: heading over the address a swap pays out at",
@@ -5351,10 +5343,6 @@
     "desktopSwapRefundFeeIfFails": "Refund fee if the swap fails",
     "@desktopSwapRefundFeeIfFails": {
       "description": "Desktop swap review: label of the fee taken from a refund if the swap fails"
-    },
-    "desktopSwapMaximum": "Swap the maximum amount",
-    "@desktopSwapMaximum": {
-      "description": "Desktop swap sheet: checkbox that puts in the most QTC the account can swap"
     },
     "desktopSwapAccountAvailable": "{account} · {amount} available",
     "@desktopSwapAccountAvailable": {

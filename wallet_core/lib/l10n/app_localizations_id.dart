@@ -2644,6 +2644,14 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopSendCheckphrase => 'Checkphrase';
 
   @override
+  String get desktopSendCheckphraseInfoBody =>
+      'Lima kata yang dibuat dari alamat ini. Alamat yang sama selalu menghasilkan kata-kata yang sama.';
+
+  @override
+  String get desktopSendCheckphraseInfoAdvice =>
+      'Cocokkan kata-kata ini dengan siapa pun yang Anda bayar. Jika layar mereka menampilkan kata-kata yang berbeda, alamat yang Anda miliki bukan milik mereka.';
+
+  @override
   String get desktopSendTransactionFee => 'Biaya transaksi';
 
   @override
@@ -3428,9 +3436,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopCreateMultisigAddress => 'Alamat';
 
   @override
-  String get desktopCreateMultisigPaidBy => 'Dibayar oleh';
-
-  @override
   String get desktopCreateMultisigCreationFee => 'Biaya pembuatan';
 
   @override
@@ -3576,11 +3581,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String desktopSwapForAmountOnNetwork(String amount, String network) {
-    return 'untuk $amount di $network';
-  }
-
-  @override
   String desktopSwapRecipientOn(String network) {
     return 'Penerima di $network';
   }
@@ -3647,9 +3647,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopSwapRefundFeeIfFails => 'Biaya refund jika swap gagal';
-
-  @override
-  String get desktopSwapMaximum => 'Swap jumlah maksimum';
 
   @override
   String desktopSwapAccountAvailable(String account, String amount) {

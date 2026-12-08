@@ -12,11 +12,13 @@ import 'package:wallet_core/services/user_approval.dart';
 /// compile.
 List<Override> walletCoreOverrides({
   required Telemetry Function(Ref ref) telemetry,
+  required TelemetryIdentity Function(Ref ref) telemetryIdentity,
   required PushRegistration Function(Ref ref) pushRegistration,
   required LocalNotifications Function(Ref ref) localNotifications,
   required UserApproval Function(Ref ref) userApproval,
 }) => [
   telemetryProvider.overrideWith(telemetry),
+  telemetryIdentityProvider.overrideWith(telemetryIdentity),
   pushRegistrationProvider.overrideWith(pushRegistration),
   localNotificationsProvider.overrideWith(localNotifications),
   userApprovalProvider.overrideWith(userApproval),

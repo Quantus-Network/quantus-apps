@@ -4844,6 +4844,18 @@ abstract class AppLocalizations {
   /// **'Checkphrase'**
   String get desktopSendCheckphrase;
 
+  /// Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what a checkphrase is, above the phrase of the address being paid
+  ///
+  /// In en, this message translates to:
+  /// **'Five words generated from this address. The same address always gives the same words.'**
+  String get desktopSendCheckphraseInfoBody;
+
+  /// Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what to do with the words, under the phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.'**
+  String get desktopSendCheckphraseInfoAdvice;
+
   /// Desktop Send: label of what a private send from the Encrypted account costs, on the form, the review and the receipt
   ///
   /// In en, this message translates to:
@@ -6140,12 +6152,6 @@ abstract class AppLocalizations {
   /// **'Address'**
   String get desktopCreateMultisigAddress;
 
-  /// Desktop Create Multisig review: label of the account that signs and pays for the creation
-  ///
-  /// In en, this message translates to:
-  /// **'Paid by'**
-  String get desktopCreateMultisigPaidBy;
-
   /// Desktop Create Multisig review: label of the chain's fixed fee for creating a multisig
   ///
   /// In en, this message translates to:
@@ -6410,12 +6416,6 @@ abstract class AppLocalizations {
   /// **'{amount} on {network}'**
   String desktopSwapAmountOnNetwork(String amount, String network);
 
-  /// Desktop swap panel: what the amount in the headline is swapped for; amount includes the token symbol
-  ///
-  /// In en, this message translates to:
-  /// **'for {amount} on {network}'**
-  String desktopSwapForAmountOnNetwork(String amount, String network);
-
   /// Desktop swap panel: heading over the address a swap pays out at
   ///
   /// In en, this message translates to:
@@ -6511,12 +6511,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refund fee if the swap fails'**
   String get desktopSwapRefundFeeIfFails;
-
-  /// Desktop swap sheet: checkbox that puts in the most QTC the account can swap
-  ///
-  /// In en, this message translates to:
-  /// **'Swap the maximum amount'**
-  String get desktopSwapMaximum;
 
   /// Desktop swap sheet: who pays and the most they can put in; amount includes the token symbol
   ///

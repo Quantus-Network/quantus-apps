@@ -16,6 +16,7 @@ import '../../fakes.dart';
 final _l10n = lookupAppLocalizations(const Locale('en'));
 
 const _phrase = 'Stand-Envelope-Topic-Term-Help';
+const _body = 'Five words generated from your address.';
 const _advice = 'Read them to whoever is paying you.';
 
 Future<void> _pump(WidgetTester tester) async {
@@ -30,7 +31,7 @@ Future<void> _pump(WidgetTester tester) async {
           theme: AppTheme.darkTheme(context, text: const AppTextThemeV3.desktop()),
           home: const Scaffold(
             body: Center(
-              child: CheckphraseInfoButton(phrase: _phrase, advice: _advice),
+              child: CheckphraseInfoButton(phrase: _phrase, body: _body, advice: _advice),
             ),
           ),
         ),
@@ -54,13 +55,13 @@ Finder _inDialog(Finder finder) => find.descendant(of: _dialog, matching: finder
 BuildContext _context(WidgetTester tester) => tester.element(_dialog);
 
 void main() {
-  testOnMac('its icon opens the explainer: what a checkphrase is, the phrase, the advice given, and Got it', (
+  testOnMac('its icon opens the explainer: the title, the body and advice given, the phrase, and Got it', (
     tester,
   ) async {
     await _open(tester);
 
     expect(_inDialog(find.text(_l10n.desktopCheckphraseInfoTitle)), findsOne);
-    expect(_inDialog(find.text(_l10n.desktopCheckphraseInfoBody)), findsOne);
+    expect(_inDialog(find.text(_body)), findsOne);
     expect(_inDialog(find.text(_advice)), findsOne);
     expect(_inDialog(find.widgetWithText(SheetButton, _l10n.desktopCheckphraseInfoDone)), findsOne);
 
