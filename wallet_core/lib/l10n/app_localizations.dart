@@ -4514,13 +4514,13 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 word} other{{count} words}}'**
   String desktopImportWordCount(int count);
 
-  /// Desktop Receive sheet: label above the encrypted account's next unused deposit address, shown in capitals
+  /// Desktop Home's receive details: label above the encrypted account's next unused deposit address, shown in capitals
   ///
   /// In en, this message translates to:
   /// **'Deposit address'**
   String get desktopReceiveDepositAddressLabel;
 
-  /// Desktop Receive sheet: notice on the encrypted account, why its deposit address changes
+  /// Desktop Home's receive details: notice on the encrypted account, why its deposit address changes
   ///
   /// In en, this message translates to:
   /// **'A new address once this one has been paid, so your deposits can’t be linked to each other.'**
@@ -4531,6 +4531,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copied'**
   String get desktopCopied;
+
+  /// Desktop: title of the short explainer the info icon beside a checkphrase opens; also that icon's tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'What is a checkphrase?'**
+  String get desktopCheckphraseInfoTitle;
+
+  /// Desktop checkphrase explainer: what a checkphrase is, above the phrase itself
+  ///
+  /// In en, this message translates to:
+  /// **'Five words generated from your address. The same address always gives the same words.'**
+  String get desktopCheckphraseInfoBody;
+
+  /// Desktop checkphrase explainer on Home's receive details: what to do with the words, under the phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Read them to whoever is paying you. If their screen shows different words, the address they have is not yours.'**
+  String get desktopCheckphraseInfoAdvice;
+
+  /// Desktop checkphrase explainer: the button that closes it
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get desktopCheckphraseInfoDone;
 
   /// Desktop Settings: under Recovery Phrase and Reset Wallet on a Mac with no login password to approve with
   ///
