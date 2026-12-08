@@ -19,6 +19,9 @@ const desktopTelemetryAppId = '56C8354B-882C-4A7E-A50C-971B41F8010E';
 /// The phone's salt, so that the two apps hash their users alike.
 const desktopTelemetrySalt = 'QDay';
 
+/// Whether the app's signals are test signals: in a debug build.
+const desktopTelemetryTestMode = kDebugMode;
+
 /// Sends the app's analytics to TelemetryDeck through its HTTP API, as its
 /// Swift SDK does on the phone: TelemetryDeck has no SDK for Windows or Linux.
 ///
@@ -107,8 +110,7 @@ class DesktopTelemetry implements Telemetry {
     }
   }
 
-  /// SHA-256 of the user ID and the salt, as the Swift SDK hashes it.
-  Future<String> _hashedUser() async => sha256.convert(utf8.encode('${await _userStore.userId()}$salt')).toString();
+  Future<String> _hashedUser() async => telemetryClientUser(await _userStore.userId(), salt);
 
   /// The Swift SDK's form: `yyyy-MM-dd'T'HH:mm:ssZ` in UTC.
   static String _formatReceivedAt(DateTime at) {
@@ -117,6 +119,28 @@ class DesktopTelemetry implements Telemetry {
     return '${utc.year.toString().padLeft(4, '0')}-${two(utc.month)}-${two(utc.day)}'
         'T${two(utc.hour)}:${two(utc.minute)}:${two(utc.second)}+0000';
   }
+}
+
+/// The user a signal names: SHA-256 of the user ID and the salt, in
+/// lowercase hex, as the Swift SDK hashes it.
+String telemetryClientUser(String userId, String salt) => sha256.convert(utf8.encode('$userId$salt')).toString();
+
+/// The user the desktop's signals are sent as, for Senoti to report how a
+/// swap ended under it.
+class DesktopTelemetryIdentity implements TelemetryIdentity {
+  DesktopTelemetryIdentity({required TelemetryUserStore userStore, required this.salt, required this.isTestMode})
+    : _userStore = userStore;
+
+  final TelemetryUserStore _userStore;
+  final String salt;
+  final bool isTestMode;
+
+  @override
+  String get app => 'desktop';
+
+  @override
+  Future<TelemetryUser> read() async =>
+      (clientUser: telemetryClientUser(await _userStore.userId(), salt), testMode: isTestMode);
 }
 
 /// What every signal carries, under the names TelemetryDeck's SDKs use.
@@ -156,6 +180,16 @@ final desktopTelemetryProvider = Provider<Telemetry>(
     userStore: ref.watch(telemetryUserStoreProvider),
     appId: desktopTelemetryAppId,
     salt: desktopTelemetrySalt,
-    isTestMode: kDebugMode,
+    isTestMode: desktopTelemetryTestMode,
+  ),
+);
+
+/// The user the app's signals are sent as, bound to wallet_core's
+/// [telemetryIdentityProvider].
+final desktopTelemetryIdentityProvider = Provider<TelemetryIdentity>(
+  (ref) => DesktopTelemetryIdentity(
+    userStore: ref.watch(telemetryUserStoreProvider),
+    salt: desktopTelemetrySalt,
+    isTestMode: desktopTelemetryTestMode,
   ),
 );

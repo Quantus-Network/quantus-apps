@@ -14,3 +14,21 @@ abstract interface class Telemetry {
 }
 
 final telemetryProvider = Provider<Telemetry>((ref) => throw unboundSeam('telemetryProvider'));
+
+/// The user the app's own signals are sent as, and whether they are test
+/// signals.
+typedef TelemetryUser = ({String clientUser, bool testMode});
+
+/// Who the app's analytics say sent them, so that a service reporting on the
+/// app's behalf (Senoti, for how a swap ended) files its signals under the
+/// same user. Each app binds its own through `walletCoreOverrides`.
+abstract interface class TelemetryIdentity {
+  /// Which app this is: `mobile` or `desktop`.
+  String get app;
+
+  /// The hashed user the app's signals carry, and whether they are test
+  /// signals. Fails when the app's analytics cannot say.
+  Future<TelemetryUser> read();
+}
+
+final telemetryIdentityProvider = Provider<TelemetryIdentity>((ref) => throw unboundSeam('telemetryIdentityProvider'));

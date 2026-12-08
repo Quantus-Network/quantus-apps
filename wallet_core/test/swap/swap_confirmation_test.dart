@@ -13,6 +13,7 @@ import 'package:wallet_core/models/swap_preflight.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_core_overrides.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
@@ -213,10 +214,12 @@ void main() {
   List<Override> overrides({SwapPreflight? preflight}) => [
     ...walletCoreOverrides(
       telemetry: (_) => telemetry,
+      telemetryIdentity: (_) => FakeTelemetryIdentity(),
       pushRegistration: (_) => FakePushRegistration(),
       localNotifications: (_) => _NoNotifications(),
       userApproval: (_) => approval,
     ),
+    senotiClientProvider.overrideWithValue(FakeSenoti().client),
     settingsServiceProvider.overrideWithValue(settings),
     l10nProvider.overrideWithValue(l10n),
     remoteConfigProvider.overrideWith((ref) => config),

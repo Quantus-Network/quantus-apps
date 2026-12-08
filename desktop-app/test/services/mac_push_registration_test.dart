@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/notification_config_provider.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/services/push_registration.dart';
 import 'package:wallet_core/services/remote_notifications_registration.dart';
 import 'package:wallet_core/services/telemetry.dart';

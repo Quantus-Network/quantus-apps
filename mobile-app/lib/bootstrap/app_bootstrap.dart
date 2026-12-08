@@ -14,6 +14,7 @@ import 'package:resonance_network_wallet/providers/local_auth_provider.dart';
 import 'package:resonance_network_wallet/services/firebase_messaging_service.dart';
 import 'package:resonance_network_wallet/services/local_auth_user_approval.dart';
 import 'package:resonance_network_wallet/services/local_notifications_service.dart';
+import 'package:resonance_network_wallet/services/telemetry_identity.dart';
 import 'package:resonance_network_wallet/services/telemetry_service.dart';
 import 'package:telemetrydecksdk/telemetrydecksdk.dart';
 import 'package:wallet_core/providers/wallet_core_overrides.dart';
@@ -50,16 +51,23 @@ Future<void> bootstrap() async {
   ConnectivityService.instanceRetryInterval = const Duration(seconds: 3);
   await QuantusSdk.init();
 
-  Telemetrydecksdk.start(
-    const TelemetryManagerConfiguration(appID: '098B4397-8426-4054-B379-0E4C53D2CA63', salt: 'QDay'),
-  );
+  Telemetrydecksdk.start(mobileTelemetryConfiguration);
 
   _initialized = true;
 }
 
+/// Where the app's signals go, and how. The test mode is set here rather than
+/// left to the native SDKs, which differ, so that Senoti can be told it.
+const mobileTelemetryConfiguration = TelemetryManagerConfiguration(
+  appID: '098B4397-8426-4054-B379-0E4C53D2CA63',
+  salt: 'QDay',
+  testMode: mobileTelemetryTestMode,
+);
+
 /// The mobile implementations of wallet_core's platform seams.
 List<Override> mobileWalletCoreOverrides() => walletCoreOverrides(
   telemetry: (_) => TelemetryService(),
+  telemetryIdentity: (_) => const MobileTelemetryIdentity(testMode: mobileTelemetryTestMode),
   pushRegistration: (ref) => ref.watch(firebaseMessagingServiceProvider),
   localNotifications: (ref) => ref.watch(localNotificationsServiceProvider),
   userApproval: (ref) => LocalAuthUserApproval(ref.watch(localAuthServiceProvider)),

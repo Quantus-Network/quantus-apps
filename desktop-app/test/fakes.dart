@@ -9,6 +9,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:quantus_desktop_wallet/services/app_updates.dart';
 import 'package:quantus_desktop_wallet/bootstrap/app_bootstrap.dart';
 import 'package:quantus_desktop_wallet/providers/boot_intro_provider.dart';
@@ -38,6 +40,7 @@ import 'package:wallet_core/providers/keystone_sign_cache.dart';
 import 'package:wallet_core/providers/one_click_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/exchange_rate_service.dart';
@@ -1784,6 +1787,19 @@ class FakeUserApproval implements UserApproval {
 }
 
 /// The app's analytics, kept here instead of sent.
+/// The user the app's signals are sent as, without reading this computer's
+/// telemetry user file.
+class FakeTelemetryIdentity implements TelemetryIdentity {
+  const FakeTelemetryIdentity();
+
+  @override
+  String get app => 'desktop';
+
+  @override
+  Future<TelemetryUser> read() async =>
+      (clientUser: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', testMode: true);
+}
+
 class RecordingTelemetry implements Telemetry {
   /// Every event sent, in order, with its parameters.
   final events = <({String name, Map<String, String>? parameters})>[];
@@ -2452,6 +2468,11 @@ Future<void> pumpShell(
         appUpdatesProvider.overrideWithValue(appUpdates ?? FakeAppUpdates()),
         // Never TelemetryDeck.
         desktopTelemetryProvider.overrideWithValue(telemetry ?? RecordingTelemetry()),
+        // Never this computer's telemetry user file, nor Senoti.
+        desktopTelemetryIdentityProvider.overrideWithValue(const FakeTelemetryIdentity()),
+        senotiClientProvider.overrideWithValue(
+          SenotiAuthClient('https://senoti.test/api', client: MockClient((_) async => http.Response('', 202))),
+        ),
         // Never the PC's own Windows Hello: one that is set up, unless a test
         // gives one.
         windowsHelloKeysProvider.overrideWithValue(windowsHello ?? FakeWindowsHello()),
