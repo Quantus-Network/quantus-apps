@@ -28,6 +28,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 /// A stored phrase whose words say where they are: `w01` … `w24`.
 final _words = [for (var i = 1; i <= 24; i++) 'w${i.toString().padLeft(2, '0')}'];
@@ -1040,6 +1041,13 @@ void main() {
       await tester.pumpAndSettle();
       return device;
     }
+
+    testOnMac('the list of wallets fades its edges', (tester) async {
+      await openWithWallets(tester);
+      await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
 
     testOnMac('the row says how many wallets there are, and opens a list of them, Keystone wallets left out', (
       tester,

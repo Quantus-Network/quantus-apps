@@ -20,6 +20,7 @@ import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/pending_multisig_creations_provider.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 const _otherSigner = 'qzOtherSigner';
 const _thirdSigner = 'qzThirdSigner';
@@ -159,6 +160,13 @@ void main() {
   });
 
   group('the list', () {
+    testOnMac('fades its edges', (tester) async {
+      await _pump(tester, found: [_foundA]);
+      await _openSheet(tester);
+
+      expectScrollingFades(tester, _sheet);
+    });
+
     testOnMac('opening it reads the chain again', (tester) async {
       final device = await _pump(tester, found: [_foundA]);
 

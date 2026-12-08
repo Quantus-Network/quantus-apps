@@ -16,6 +16,7 @@ import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 Finder _inSheet(Finder matching) => find.descendant(of: find.byType(ShellSheetView), matching: matching);
 
@@ -81,6 +82,12 @@ Future<void> _record(WidgetTester tester, AppCommand command) async {
 void main() {
   test('a key Flutter has no name for is called by its letter on its keycap', () {
     expect(KeyCaps.keyName(const LogicalKeyboardKey(0x00f6)), 'Ö');
+  });
+
+  testOnMac('the shortcuts list fades its edges', (tester) async {
+    await _openShortcuts(tester);
+
+    expectScrollingFades(tester, find.byType(KeyboardShortcutsStep));
   });
 
   testOnMac('the Keyboard Shortcuts row opens the step, and Back returns to the list', (tester) async {

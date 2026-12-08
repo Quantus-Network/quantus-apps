@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:quantus_desktop_wallet/services/window_chrome.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/window_header_row.dart';
 
 /// The frame of an onboarding page: [child] in a column of readable width in
@@ -23,13 +24,15 @@ class OnboardingPage extends StatelessWidget {
         WindowHeaderRow(leadsTheWindow: true, children: [?leading]),
         Expanded(
           child: Center(
-            child: SingleChildScrollView(
-              // The bottom padding matches the top row, so the content sits in
-              // the middle of the window, not of the space under the row.
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, shellHeaderHeight),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: contentWidth),
-                child: child,
+            child: ScrollEdgeFade(
+              child: SingleChildScrollView(
+                // The bottom padding matches the top row, so the content sits in
+                // the middle of the window, not of the space under the row.
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, shellHeaderHeight),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: contentWidth),
+                  child: child,
+                ),
               ),
             ),
           ),

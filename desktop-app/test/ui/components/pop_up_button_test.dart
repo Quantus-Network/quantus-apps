@@ -6,6 +6,8 @@ import 'package:quantus_desktop_wallet/ui/components/menu_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
+import 'expect_scrolling_fades.dart';
+
 const _items = [PopUpItem('en', 'English'), PopUpItem('id', 'Bahasa Indonesia'), PopUpItem('fr', 'Français')];
 
 /// A pop-up button showing [value], placed by [alignment] in a window of
@@ -301,6 +303,14 @@ void main() {
       final row = tester.getRect(_inMenu(label));
       return row.top >= menu.top && row.bottom <= menu.bottom && _inMenu(label).hitTestable().evaluate().isNotEmpty;
     }
+
+    testWidgets('a menu that scrolls fades its edges', (tester) async {
+      await _pump(tester, chosen: [], items: many, value: 's0', size: window);
+
+      await _open(tester);
+
+      expectScrollingFades(tester, find.byType(MenuPanel));
+    });
 
     testWidgets('the menu stays inside the window and scrolls to its last item, which can be chosen', (tester) async {
       final chosen = <String>[];

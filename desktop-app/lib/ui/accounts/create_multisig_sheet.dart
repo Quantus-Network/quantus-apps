@@ -10,6 +10,7 @@ import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/keystone/keystone_signing_view.dart';
@@ -436,98 +437,100 @@ class _CreateMultisigSheetState extends ConsumerState<CreateMultisigSheet> {
 
     return [
       Flexible(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _FormRow(
-                label: l10n.desktopAccountInfoName,
-                labelTop: _FormRow.besideField,
-                child: SendField(
-                  key: CreateMultisigSheet.nameFieldKey,
-                  controller: _name,
-                  focusNode: _nameFocus,
-                  hint: l10n.desktopAccountInfoName,
-                  style: text.body.copyWith(color: colors.textContent),
-                  onChanged: (_) => setState(() => _problem = null),
-                  onSubmitted: (_) => _signerFocus.requestFocus(),
-                ),
-              ),
-              _FormRow(
-                label: l10n.desktopCreateMultisigSigners,
-                labelTop: _FormRow.besideBadge,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _YouSigner(account: _creator, youLabel: l10n.multisigYouLabel),
-                    for (final address in _others)
-                      _OtherSigner(
-                        key: ValueKey(address),
-                        address: address,
-                        remove: ToolbarActionRow(
-                          edge: ToolbarActionEdge.trailing,
-                          spacing: 0,
-                          children: [
-                            ToolbarAction.symbol(
-                              key: CreateMultisigSheet.removeSignerKey(address),
-                              symbol: CupertinoIcons.xmark,
-                              label: l10n.desktopCreateMultisigRemoveSigner,
-                              iconOnly: true,
-                              onPressed: () => _setSigners(_others.where((other) => other != address).toList()),
-                            ),
-                          ],
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: SendField(
-                            key: CreateMultisigSheet.signerFieldKey,
-                            controller: _signerField,
-                            focusNode: _signerFocus,
-                            hint: l10n.multisigCreateAddSignerHint,
-                            style: context.sendMono(colors.textWhite),
-                            error: _signerError,
-                            onChanged: (_) => setState(() => _signerError = null),
-                            onSubmitted: (_) => _addSigner(),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Padding(
-                          padding: const EdgeInsets.only(top: (SendField.height - SheetButton.height) / 2),
-                          child: SheetButton(
-                            key: CreateMultisigSheet.addSignerKey,
-                            label: l10n.multisigCreateAddSignerButton,
-                            kind: SheetButtonKind.secondary,
-                            isDisabled: _signerField.text.trim().isEmpty,
-                            onTap: _addSigner,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              _FormRow(
-                label: l10n.desktopCreateMultisigApprovalsNeeded,
-                labelTop: _FormRow.besidePopUp,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: PopUpButton<int>(
-                    key: CreateMultisigSheet.approvalsKey,
-                    semanticLabel: l10n.desktopCreateMultisigApprovalsNeeded,
-                    items: [
-                      for (var count = 1; count <= signerCount; count++)
-                        PopUpItem(count, l10n.multisigCreateThresholdValue(count, signerCount)),
-                    ],
-                    value: _threshold,
-                    onSelected: _setThreshold,
+        child: ScrollEdgeFade(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _FormRow(
+                  label: l10n.desktopAccountInfoName,
+                  labelTop: _FormRow.besideField,
+                  child: SendField(
+                    key: CreateMultisigSheet.nameFieldKey,
+                    controller: _name,
+                    focusNode: _nameFocus,
+                    hint: l10n.desktopAccountInfoName,
+                    style: text.body.copyWith(color: colors.textContent),
+                    onChanged: (_) => setState(() => _problem = null),
+                    onSubmitted: (_) => _signerFocus.requestFocus(),
                   ),
                 ),
-              ),
-            ],
+                _FormRow(
+                  label: l10n.desktopCreateMultisigSigners,
+                  labelTop: _FormRow.besideBadge,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _YouSigner(account: _creator, youLabel: l10n.multisigYouLabel),
+                      for (final address in _others)
+                        _OtherSigner(
+                          key: ValueKey(address),
+                          address: address,
+                          remove: ToolbarActionRow(
+                            edge: ToolbarActionEdge.trailing,
+                            spacing: 0,
+                            children: [
+                              ToolbarAction.symbol(
+                                key: CreateMultisigSheet.removeSignerKey(address),
+                                symbol: CupertinoIcons.xmark,
+                                label: l10n.desktopCreateMultisigRemoveSigner,
+                                iconOnly: true,
+                                onPressed: () => _setSigners(_others.where((other) => other != address).toList()),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 6),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: SendField(
+                              key: CreateMultisigSheet.signerFieldKey,
+                              controller: _signerField,
+                              focusNode: _signerFocus,
+                              hint: l10n.multisigCreateAddSignerHint,
+                              style: context.sendMono(colors.textWhite),
+                              error: _signerError,
+                              onChanged: (_) => setState(() => _signerError = null),
+                              onSubmitted: (_) => _addSigner(),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Padding(
+                            padding: const EdgeInsets.only(top: (SendField.height - SheetButton.height) / 2),
+                            child: SheetButton(
+                              key: CreateMultisigSheet.addSignerKey,
+                              label: l10n.multisigCreateAddSignerButton,
+                              kind: SheetButtonKind.secondary,
+                              isDisabled: _signerField.text.trim().isEmpty,
+                              onTap: _addSigner,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                _FormRow(
+                  label: l10n.desktopCreateMultisigApprovalsNeeded,
+                  labelTop: _FormRow.besidePopUp,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: PopUpButton<int>(
+                      key: CreateMultisigSheet.approvalsKey,
+                      semanticLabel: l10n.desktopCreateMultisigApprovalsNeeded,
+                      items: [
+                        for (var count = 1; count <= signerCount; count++)
+                          PopUpItem(count, l10n.multisigCreateThresholdValue(count, signerCount)),
+                      ],
+                      value: _threshold,
+                      onSelected: _setThreshold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -578,53 +581,55 @@ class _CreateMultisigSheetState extends ConsumerState<CreateMultisigSheet> {
 
     return [
       Flexible(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _FormRow(label: l10n.desktopAccountInfoName, child: _Value(draft.name, isStrong: true)),
-              _FormRow(
-                label: l10n.desktopCreateMultisigAddress,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: DesktopAddressCheckphrase(address: draft.accountId, isCompact: true),
+        child: ScrollEdgeFade(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _FormRow(label: l10n.desktopAccountInfoName, child: _Value(draft.name, isStrong: true)),
+                _FormRow(
+                  label: l10n.desktopCreateMultisigAddress,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: DesktopAddressCheckphrase(address: draft.accountId, isCompact: true),
+                  ),
                 ),
-              ),
-              _FormRow(
-                label: l10n.desktopCreateMultisigApprovals,
-                child: _Value(
-                  l10n.desktopCreateMultisigApprovalsValue(draft.threshold, draft.signers.length),
-                  isStrong: true,
+                _FormRow(
+                  label: l10n.desktopCreateMultisigApprovals,
+                  child: _Value(
+                    l10n.desktopCreateMultisigApprovalsValue(draft.threshold, draft.signers.length),
+                    isStrong: true,
+                  ),
                 ),
-              ),
-              _FormRow(
-                label: l10n.desktopCreateMultisigSigners,
-                labelTop: _FormRow.besideBadge,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _YouSigner(account: _creator, youLabel: l10n.multisigYouLabel),
-                    for (final address in _others) _OtherSigner(address: address),
-                  ],
+                _FormRow(
+                  label: l10n.desktopCreateMultisigSigners,
+                  labelTop: _FormRow.besideBadge,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _YouSigner(account: _creator, youLabel: l10n.multisigYouLabel),
+                      for (final address in _others) _OtherSigner(address: address),
+                    ],
+                  ),
                 ),
-              ),
-              _FormRow(
-                label: l10n.desktopCreateMultisigPaidBy,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: AccountLabel(
-                      account: _creator,
-                      style: text.body.copyWith(color: colors.textContent),
+                _FormRow(
+                  label: l10n.desktopCreateMultisigPaidBy,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AccountLabel(
+                        account: _creator,
+                        style: text.body.copyWith(color: colors.textContent),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              _FormRow(label: l10n.desktopCreateMultisigCreationFee, child: _Value(amount(cost.palletFee))),
-              _FormRow(label: l10n.swapReviewNetworkFee, child: _Value(amount(cost.networkFee))),
-              _FormRow(label: l10n.swapYouPay, child: _Value(amount(cost.totalCost), isStrong: true)),
-            ],
+                _FormRow(label: l10n.desktopCreateMultisigCreationFee, child: _Value(amount(cost.palletFee))),
+                _FormRow(label: l10n.swapReviewNetworkFee, child: _Value(amount(cost.networkFee))),
+                _FormRow(label: l10n.swapYouPay, child: _Value(amount(cost.totalCost), isStrong: true)),
+              ],
+            ),
           ),
         ),
       ),

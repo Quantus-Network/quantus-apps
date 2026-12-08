@@ -6,6 +6,7 @@ import 'package:quantus_desktop_wallet/providers/account_management_providers.da
 import 'package:quantus_desktop_wallet/providers/approval_providers.dart';
 import 'package:quantus_desktop_wallet/providers/background_mode_provider.dart';
 import 'package:quantus_desktop_wallet/providers/network_providers.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/settings_group.dart';
 import 'package:quantus_desktop_wallet/ui/settings/keyboard_shortcuts_step.dart';
 import 'package:quantus_desktop_wallet/ui/settings/language_pop_up.dart';
@@ -331,18 +332,20 @@ class _PhraseWallets extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = ref.watch(l10nProvider);
-    return SingleChildScrollView(
-      child: SettingsGroup(
-        label: l10n.desktopRecoveryPhraseChooseWallet,
-        rows: [
-          for (final wallet in ref.watch(softwareWalletsProvider))
-            SettingsRow.action(
-              key: SettingsSheet.phraseWalletKey(wallet.walletIndex),
-              title: wallet.name,
-              subtitle: wallet.accounts.join(', '),
-              onPressed: () => onOpen(wallet.walletIndex),
-            ),
-        ],
+    return ScrollEdgeFade(
+      child: SingleChildScrollView(
+        child: SettingsGroup(
+          label: l10n.desktopRecoveryPhraseChooseWallet,
+          rows: [
+            for (final wallet in ref.watch(softwareWalletsProvider))
+              SettingsRow.action(
+                key: SettingsSheet.phraseWalletKey(wallet.walletIndex),
+                title: wallet.name,
+                subtitle: wallet.accounts.join(', '),
+                onPressed: () => onOpen(wallet.walletIndex),
+              ),
+          ],
+        ),
       ),
     );
   }

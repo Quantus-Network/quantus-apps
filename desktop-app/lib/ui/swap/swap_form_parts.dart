@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/swap_token_mark.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
@@ -354,21 +355,23 @@ class _TokenListState extends State<_TokenList> {
               Flexible(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: _listHeight),
-                  child: ListView.builder(
-                    key: widget.listKey,
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    itemExtent: _TokenRow.height,
-                    itemCount: matches.length,
-                    itemBuilder: (context, index) {
-                      final token = matches[index];
-                      return _TokenRow(
-                        key: widget.rowKey(token),
-                        token: token,
-                        isCurrent: token == widget.current,
-                        onPressed: () => Navigator.of(context).pop(token),
-                      );
-                    },
+                  child: ScrollEdgeFade(
+                    child: ListView.builder(
+                      key: widget.listKey,
+                      shrinkWrap: true,
+                      padding: EdgeInsets.zero,
+                      itemExtent: _TokenRow.height,
+                      itemCount: matches.length,
+                      itemBuilder: (context, index) {
+                        final token = matches[index];
+                        return _TokenRow(
+                          key: widget.rowKey(token),
+                          token: token,
+                          isCurrent: token == widget.current,
+                          onPressed: () => Navigator.of(context).pop(token),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),

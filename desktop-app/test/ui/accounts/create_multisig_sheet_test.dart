@@ -31,6 +31,7 @@ import 'package:wallet_core/services/multisig_creation_polling_service.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 const _other = 'qzOtherSigner';
 const _third = 'qzThirdSigner';
@@ -177,6 +178,22 @@ bool _isOnReview() => find.byKey(CreateMultisigSheet.createKey).evaluate().isNot
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('scrolling', () {
+    testOnMac('the form fades its edges', (tester) async {
+      await _pump(tester);
+      await _openSheet(tester);
+
+      expectScrollingFades(tester, _sheet);
+    });
+
+    testOnMac('the review fades its edges', (tester) async {
+      await _pump(tester);
+      await _toReview(tester);
+
+      expectScrollingFades(tester, _sheet);
+    });
+  });
 
   group('where it is offered', () {
     testOnMac('the Add Account menu has it just above Manage Multisigs', (tester) async {

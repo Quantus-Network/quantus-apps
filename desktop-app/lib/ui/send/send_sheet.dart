@@ -17,6 +17,7 @@ import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
@@ -282,18 +283,20 @@ class _SendSheetState extends ConsumerState<SendSheet> {
           ),
         ),
         Positioned.fill(
-          child: ListView.builder(
-            key: SendSheet.recentsKey,
-            padding: EdgeInsets.zero,
-            itemCount: _recents.length,
-            itemBuilder: (context, index) {
-              final address = _recents[index];
-              return SendRecentRow(
-                key: SendSheet.recentKey(address),
-                address: address,
-                onPressed: () => _address.text = address,
-              );
-            },
+          child: ScrollEdgeFade(
+            child: ListView.builder(
+              key: SendSheet.recentsKey,
+              padding: EdgeInsets.zero,
+              itemCount: _recents.length,
+              itemBuilder: (context, index) {
+                final address = _recents[index];
+                return SendRecentRow(
+                  key: SendSheet.recentKey(address),
+                  address: address,
+                  onPressed: () => _address.text = address,
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -1004,14 +1007,16 @@ class _SendSheetState extends ConsumerState<SendSheet> {
       // The lines scroll where the window is too low for them all; what is
       // paid in all and the buttons stay under them in the sheet.
       Flexible(
-        child: SingleChildScrollView(
-          child: SendSummary(
-            l10n: l10n,
-            recipient: _recipient,
-            from: _account,
-            rows: rows,
-            feeLabel: sendFeeLabel(_strategy, l10n),
-            signer: _signer,
+        child: ScrollEdgeFade(
+          child: SingleChildScrollView(
+            child: SendSummary(
+              l10n: l10n,
+              recipient: _recipient,
+              from: _account,
+              rows: rows,
+              feeLabel: sendFeeLabel(_strategy, l10n),
+              signer: _signer,
+            ),
           ),
         ),
       ),
@@ -1130,37 +1135,39 @@ class _SendSheetState extends ConsumerState<SendSheet> {
       if (isCancelled || failure != null) ...[
         const SizedBox(height: 4),
         Flexible(
-          child: SingleChildScrollView(
-            child: isCancelled
-                ? send.submittedRecipientToken > BigInt.zero
-                      ? NoticeBox(
-                          tone: colors.semanticSand,
-                          child: Text(
-                            l10n.encryptedSendCancelledPartial(amountLabel(send.submittedRecipientToken)),
-                            style: text.body.copyWith(color: colors.textContent),
-                          ),
-                        )
-                      : NoticeBox(
-                          tone: colors.semanticSage,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.encryptedSendFundsSafeLabel,
-                                style: text.bodyEmphasis.copyWith(color: colors.textContent),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                l10n.encryptedSendFundsSafeCaption(_account.name),
-                                style: text.body.copyWith(color: colors.textContent),
-                              ),
-                            ],
-                          ),
-                        )
-                : NoticeBox(
-                    tone: colors.semanticEmber,
-                    child: Text(failure!, style: text.body.copyWith(color: colors.textContent)),
-                  ),
+          child: ScrollEdgeFade(
+            child: SingleChildScrollView(
+              child: isCancelled
+                  ? send.submittedRecipientToken > BigInt.zero
+                        ? NoticeBox(
+                            tone: colors.semanticSand,
+                            child: Text(
+                              l10n.encryptedSendCancelledPartial(amountLabel(send.submittedRecipientToken)),
+                              style: text.body.copyWith(color: colors.textContent),
+                            ),
+                          )
+                        : NoticeBox(
+                            tone: colors.semanticSage,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l10n.encryptedSendFundsSafeLabel,
+                                  style: text.bodyEmphasis.copyWith(color: colors.textContent),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  l10n.encryptedSendFundsSafeCaption(_account.name),
+                                  style: text.body.copyWith(color: colors.textContent),
+                                ),
+                              ],
+                            ),
+                          )
+                  : NoticeBox(
+                      tone: colors.semanticEmber,
+                      child: Text(failure!, style: text.body.copyWith(color: colors.textContent)),
+                    ),
+            ),
           ),
         ),
       ],
@@ -1323,21 +1330,23 @@ class _SendSheetState extends ConsumerState<SendSheet> {
       },
       const SizedBox(height: 24),
       Flexible(
-        child: SingleChildScrollView(
-          child: SendSummary(
-            l10n: l10n,
-            recipient: submitted.recipientAddress,
-            from: _account,
-            rows: _submittedRows,
-            feeLabel: sendFeeLabel(_strategy, l10n),
-            signer: _signer,
-            // Proposing is the proposer's own approval, the first, once
-            // there is a proposal to have approved.
-            approvals: _signer == null
-                ? null
-                : isConfirmed
-                ? 1
-                : 0,
+        child: ScrollEdgeFade(
+          child: SingleChildScrollView(
+            child: SendSummary(
+              l10n: l10n,
+              recipient: submitted.recipientAddress,
+              from: _account,
+              rows: _submittedRows,
+              feeLabel: sendFeeLabel(_strategy, l10n),
+              signer: _signer,
+              // Proposing is the proposer's own approval, the first, once
+              // there is a proposal to have approved.
+              approvals: _signer == null
+                  ? null
+                  : isConfirmed
+                  ? 1
+                  : 0,
+            ),
           ),
         ),
       ),
@@ -1355,21 +1364,23 @@ class _SendSheetState extends ConsumerState<SendSheet> {
       if (pages.length > 1) ...[
         const MenuDivider(),
         Flexible(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            children: [
-              for (final (index, page) in pages.indexed)
-                Row(
-                  key: SendSheet.transactionKey(index),
-                  children: [
-                    Expanded(
-                      child: Text(l10n.desktopSendTransactionOf(index + 1, pages.length), style: context.sendBody()),
-                    ),
-                    ToolbarActionRow(edge: ToolbarActionEdge.trailing, children: [_viewInExplorer(l10n, page)]),
-                  ],
-                ),
-            ],
+          child: ScrollEdgeFade(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              children: [
+                for (final (index, page) in pages.indexed)
+                  Row(
+                    key: SendSheet.transactionKey(index),
+                    children: [
+                      Expanded(
+                        child: Text(l10n.desktopSendTransactionOf(index + 1, pages.length), style: context.sendBody()),
+                      ),
+                      ToolbarActionRow(edge: ToolbarActionEdge.trailing, children: [_viewInExplorer(l10n, page)]),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ],
