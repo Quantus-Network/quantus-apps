@@ -129,10 +129,11 @@ class _ReceiveDetailsState extends ConsumerState<ReceiveDetails> {
       // A deposit to the address shown moves the account on to its next
       // one: look it up then, and not on every reading of the account. The
       // first reading counts too: the address shown before it is the one
-      // saved last, which the account's load may since have found paid.
+      // saved last, which the account's load may since have found paid. A
+      // lookup that failed is tried again at the next reading, a refresh's.
       ref.listen(encryptedStateProvider(_walletIndex), (_, next) {
         final index = next.value?.nextIndex;
-        if (index == null || index == _depositIndex) return;
+        if (index == null || (index == _depositIndex && _error == null)) return;
         _depositIndex = index;
         unawaited(_lookUp());
       });

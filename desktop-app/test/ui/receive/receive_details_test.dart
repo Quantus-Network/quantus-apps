@@ -339,6 +339,27 @@ void main() {
     expect(find.byKey(ReceiveDetails.copyAddressKey), findsNothing);
   });
 
+  testOnMac('a next deposit address that could not be worked out is worked out again when the account refreshes', (
+    tester,
+  ) async {
+    Future<String> Function() next = () async => 'qzDeposit7';
+    await _openHome(tester, const RegularAccount(encryptedAccount), depositAddress: () => next());
+    next = () async => throw StateError('keychain is locked');
+    await _encryptedStateMovesTo(tester, 1);
+    await tester.pumpAndSettle();
+    expect(_inDetails(find.text('Error loading account data: Bad state: keychain is locked')), findsOneWidget);
+
+    // The keychain opens again; a refresh finds the account where it was.
+    next = () async => 'qzDeposit8';
+    await _encryptedStateMovesTo(tester, 1);
+    await tester.pumpAndSettle();
+
+    expect(_inDetails(find.text('qzDeposit8')), findsOneWidget);
+    expect(tester.widget<QuantusQr>(_inDetails(find.byType(QuantusQr))).accountId, 'qzDeposit8');
+    expect(_inDetails(find.textContaining('keychain is locked')), findsNothing);
+    expect(_inDetails(find.text('qzDeposit7')), findsNothing, reason: 'the paid address is not to be paid again');
+  });
+
   testOnMac('the paid address\'s phrase, come after the next address is known, is not offered with the next', (
     tester,
   ) async {
