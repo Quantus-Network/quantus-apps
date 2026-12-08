@@ -191,9 +191,15 @@ jobs:
           for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
           if not defined VS_PATH exit /b 1
           call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /W4 /WX /LD test\native\windows_hook_probe_dll.cpp user32.lib ^
+            /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_hook_probe.dll" || exit /b 1
+          cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
+            test\native\windows_hook_target.cpp windows\runner\process_protection.cpp ^
+            advapi32.lib user32.lib shell32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_hook_target.exe" ^
+            /link /SUBSYSTEM:WINDOWS || exit /b 1
           cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
             test\native\windows_process_protection_test.cpp windows\runner\process_protection.cpp ^
-            windows\runner\open_url_helper.cpp advapi32.lib shell32.lib ole32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
+            windows\runner\open_url_helper.cpp advapi32.lib shell32.lib ole32.lib user32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
           "%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
 
   build-windows:

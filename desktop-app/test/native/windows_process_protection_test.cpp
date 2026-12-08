@@ -5,16 +5,20 @@
 //
 //   cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
 //     test\native\windows_process_protection_test.cpp windows\runner\process_protection.cpp ^
-//     windows\runner\open_url_helper.cpp advapi32.lib shell32.lib ole32.lib ^
+//     windows\runner\open_url_helper.cpp advapi32.lib shell32.lib ole32.lib user32.lib ^
 //     /Fe:%TEMP%\windows_process_protection_test.exe
 //   %TEMP%\windows_process_protection_test.exe
 //
+// windows_hook_target.exe and windows_hook_probe.dll (see their sources) must
+// be built next to it.
+//
 // Each check starts a copy of this program as a probe: another program of
 // the same user, which opens this process, one of its threads or its token
-// with the rights it is given. Once this program is protected it starts
-// programs as the app does, with the usual rules, so a probe is an ordinary
-// program of the user. Lines starting with NOTE record what the protection
-// changes for the app itself and for the programs it starts.
+// with the rights it is given, or hooks a window. Once this program is
+// protected it starts programs as the app does, with the usual rules, so a
+// probe is an ordinary program of the user. Lines starting with NOTE record
+// what the protection changes for the app itself and for the programs it
+// starts.
 #include <windows.h>
 
 #include <aclapi.h>
@@ -57,6 +61,15 @@ constexpr DWORD kProgramTimeoutMs = 60000;
 
 // What a test thread ends with.
 constexpr DWORD kWorkerExitCode = 7;
+
+// What windows_hook_target.exe exits with.
+constexpr DWORD kTargetHookLoaded = 0x20001;
+constexpr DWORD kTargetHookNotLoaded = 0x20002;
+constexpr DWORD kTargetSetupFailed = 0x20003;
+// What a hook probe exits with when Windows refused the hook itself;
+// otherwise it exits with the count of events it was sent.
+constexpr DWORD kHookCallFailed = 0x20004;
+constexpr DWORD kHookWaitMs = 30000;
 
 // What a probe that may read memory looks for in this process.
 const char kMarker[] = "quantus-process-protection-marker";
@@ -179,11 +192,11 @@ std::wstring SystemProgram(const wchar_t* relative_path) {
 // once it is protected), or with a plain CreateProcessW.
 enum class Start { kAsTheApp, kPlain };
 
-// Starts |path| with |arguments| as a program of the same user and returns
-// what it exited with. With |share_output| it writes into this program's
-// output.
-DWORD RunProgram(const std::wstring& path, const std::wstring& arguments, bool share_output = false,
-                 Start start = Start::kAsTheApp) {
+// Starts |path| with |arguments| as a program of the same user, without
+// waiting for it. With |share_output| it writes into this program's output.
+// The caller closes the handles in the result.
+PROCESS_INFORMATION StartProgram(const std::wstring& path, const std::wstring& arguments, bool share_output,
+                                 Start start) {
   std::wstring command_line = L"\"" + path + L"\" " + arguments;
   STARTUPINFOW startup = {};
   startup.cb = sizeof(startup);
@@ -210,6 +223,15 @@ DWORD RunProgram(const std::wstring& path, const std::wstring& arguments, bool s
     std::printf("Could not start %ls (error %lu)\n", path.c_str(), ::GetLastError());
     std::exit(1);
   }
+  return program;
+}
+
+// Starts |path| with |arguments| as a program of the same user and returns
+// what it exited with. With |share_output| it writes into this program's
+// output.
+DWORD RunProgram(const std::wstring& path, const std::wstring& arguments, bool share_output = false,
+                 Start start = Start::kAsTheApp) {
+  PROCESS_INFORMATION program = StartProgram(path, arguments, share_output, start);
   DWORD exit_code = kProgramTimedOut;
   if (::WaitForSingleObject(program.hProcess, kProgramTimeoutMs) == WAIT_OBJECT_0) {
     ::GetExitCodeProcess(program.hProcess, &exit_code);
@@ -252,6 +274,189 @@ DWORD ProbeThread(DWORD thread_id, DWORD access) {
 
 DWORD ProbeToken(DWORD access) {
   return StartProbe(L"probe-token " + Hex(::GetCurrentProcessId()) + L" " + Hex(access));
+}
+
+// A file CI builds next to this program.
+std::wstring BesideThisProgram(const wchar_t* name) {
+  std::wstring path = ThisProgram();
+  return path.substr(0, path.find_last_of(L'\\') + 1) + name;
+}
+
+// How another program hooks the app's window: an in-context event hook
+// (SetWinEventHook), which takes only the process's ID, or a message hook on
+// its thread (SetWindowsHookEx). Either way Windows loads the hook's DLL into
+// the app, unless the app stops it.
+enum class Hook { kEvent, kMessage };
+
+const char* HookName(Hook hook) {
+  return hook == Hook::kEvent ? "an in-context event hook" : "a message hook";
+}
+
+// hook-probe <event|message> <pid> <tid> <hooked event> <stop event>: hooks
+// the process's window (event) or its thread (message) with
+// windows_hook_probe.dll, sets <hooked event>, then answers messages until
+// <stop event>. Exits with the count of events Windows sent it here, or
+// kHookCallFailed.
+int RunHookProbe(int argc, wchar_t** argv) {
+  if (argc != 7 || !DropPrivilege(L"SeDebugPrivilege") || !DropPrivilege(L"SeTakeOwnershipPrivilege")) {
+    return static_cast<int>(kProbeSetupFailed);
+  }
+  const Hook hook = std::wcscmp(argv[2], L"event") == 0 ? Hook::kEvent : Hook::kMessage;
+  const DWORD process_id = static_cast<DWORD>(std::wcstoul(argv[3], nullptr, 16));
+  const DWORD thread_id = static_cast<DWORD>(std::wcstoul(argv[4], nullptr, 16));
+  HANDLE hooked = ::OpenEventW(EVENT_MODIFY_STATE, FALSE, argv[5]);
+  HANDLE stop = ::OpenEventW(SYNCHRONIZE, FALSE, argv[6]);
+  HMODULE dll = ::LoadLibraryW(BesideThisProgram(L"windows_hook_probe.dll").c_str());
+  if (hooked == nullptr || stop == nullptr || dll == nullptr) {
+    return static_cast<int>(kProbeSetupFailed);
+  }
+  auto win_event = reinterpret_cast<WINEVENTPROC>(::GetProcAddress(dll, "ProbeWinEvent"));
+  auto message_hook = reinterpret_cast<HOOKPROC>(::GetProcAddress(dll, "ProbeMessageHook"));
+  auto events_seen = reinterpret_cast<LONG (*)()>(::GetProcAddress(dll, "ProbeEventsSeen"));
+  if (win_event == nullptr || message_hook == nullptr || events_seen == nullptr) {
+    return static_cast<int>(kProbeSetupFailed);
+  }
+
+  HWINEVENTHOOK event_hook = nullptr;
+  HHOOK message_hook_handle = nullptr;
+  if (hook == Hook::kEvent) {
+    event_hook = ::SetWinEventHook(EVENT_MIN, EVENT_MAX, dll, win_event, process_id, 0, WINEVENT_INCONTEXT);
+  } else {
+    message_hook_handle = ::SetWindowsHookExW(WH_GETMESSAGE, message_hook, dll, thread_id);
+  }
+  if (event_hook == nullptr && message_hook_handle == nullptr) {
+    std::printf("NOTE: Windows refused %s on the window (error %lu)\n", HookName(hook), ::GetLastError());
+    std::fflush(stdout);
+    return static_cast<int>(kHookCallFailed);
+  }
+  if (!::SetEvent(hooked)) {
+    return static_cast<int>(kProbeSetupFailed);
+  }
+  for (;;) {
+    DWORD result = ::MsgWaitForMultipleObjects(1, &stop, FALSE, kProgramTimeoutMs, QS_ALLINPUT);
+    if (result != WAIT_OBJECT_0 + 1) {
+      break;
+    }
+    MSG message;
+    while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+      ::TranslateMessage(&message);
+      ::DispatchMessageW(&message);
+    }
+  }
+  if (event_hook != nullptr) {
+    ::UnhookWinEvent(event_hook);
+  }
+  if (message_hook_handle != nullptr) {
+    ::UnhookWindowsHookEx(message_hook_handle);
+  }
+  LONG seen = events_seen();
+  return seen > 0xFFFF ? 0xFFFF : static_cast<int>(seen);
+}
+
+HANDLE CreateNamedEvent(const std::wstring& name) {
+  HANDLE event = ::CreateEventW(nullptr, TRUE, FALSE, name.c_str());
+  if (event == nullptr) {
+    std::printf("Could not create the event %ls (error %lu)\n", name.c_str(), ::GetLastError());
+    std::exit(1);
+  }
+  return event;
+}
+
+// Waits for |event|, or for |program| to end first. Returns whether the event
+// came.
+bool WaitForEventOrEnd(HANDLE event, HANDLE program) {
+  HANDLE handles[] = {event, program};
+  return ::WaitForMultipleObjects(2, handles, FALSE, kHookWaitMs) == WAIT_OBJECT_0;
+}
+
+DWORD WaitForExit(const PROCESS_INFORMATION& program, const char* what) {
+  DWORD exit_code = kProgramTimedOut;
+  if (::WaitForSingleObject(program.hProcess, kHookWaitMs) == WAIT_OBJECT_0) {
+    ::GetExitCodeProcess(program.hProcess, &exit_code);
+  } else {
+    std::printf("%s did not end within %lu ms\n", what, kHookWaitMs);
+    ::TerminateProcess(program.hProcess, kProgramTimedOut);
+  }
+  ::CloseHandle(program.hThread);
+  ::CloseHandle(program.hProcess);
+  return exit_code;
+}
+
+struct HookOutcome {
+  // What windows_hook_target.exe exited with.
+  DWORD target = kTargetSetupFailed;
+  // What the hook probe exited with: the events Windows sent it in its own
+  // process, or kHookCallFailed.
+  DWORD probe = kProbeSetupFailed;
+};
+
+// Starts windows_hook_target.exe, which protects itself first when
+// |protect_target|; once its window exists, a hook probe hooks it; then the
+// window sends events and reads messages, and says whether the hook's DLL got
+// loaded into it. Runs before this program protects itself, so both start as
+// ordinary programs of the user.
+HookOutcome HookTheWindow(Hook hook, bool protect_target) {
+  if (app_protected) {
+    std::printf("The hook checks must run before this program protects itself\n");
+    std::exit(1);
+  }
+  static int hook_count = 0;
+  hook_count++;
+  const std::wstring prefix =
+      L"Local\\quantus-hook-" + Hex(::GetCurrentProcessId()) + L"-" + std::to_wstring(hook_count);
+  const std::wstring ready_name = prefix + L"-ready";
+  const std::wstring go_name = prefix + L"-go";
+  const std::wstring hooked_name = prefix + L"-hooked";
+  const std::wstring stop_name = prefix + L"-stop";
+  HANDLE ready = CreateNamedEvent(ready_name);
+  HANDLE go = CreateNamedEvent(go_name);
+  HANDLE hooked = CreateNamedEvent(hooked_name);
+  HANDLE stop = CreateNamedEvent(stop_name);
+
+  HookOutcome outcome;
+  PROCESS_INFORMATION target =
+      StartProgram(BesideThisProgram(L"windows_hook_target.exe"),
+                   std::wstring(protect_target ? L"protected " : L"plain ") + ready_name + L" " + go_name,
+                   /*share_output=*/false, Start::kPlain);
+  if (!WaitForEventOrEnd(ready, target.hProcess)) {
+    std::printf("The hook target did not open its window (exit code 0x%lx)\n", WaitForExit(target, "The hook target"));
+    std::exit(1);
+  }
+  PROCESS_INFORMATION probe =
+      StartProgram(ThisProgram(),
+                   std::wstring(L"hook-probe ") + (hook == Hook::kEvent ? L"event " : L"message ") +
+                       Hex(target.dwProcessId) + L" " + Hex(target.dwThreadId) + L" " + hooked_name + L" " + stop_name,
+                   /*share_output=*/true, Start::kPlain);
+  if (!WaitForEventOrEnd(hooked, probe.hProcess)) {
+    DWORD probe_exit = WaitForExit(probe, "The hook probe");
+    if (probe_exit != kHookCallFailed) {
+      std::printf("The hook probe could not set itself up (exit code 0x%lx)\n", probe_exit);
+      std::exit(1);
+    }
+    // Windows refused the hook: the window still runs, and says whether
+    // anything got loaded.
+    ::SetEvent(go);
+    outcome.target = WaitForExit(target, "The hook target");
+    outcome.probe = kHookCallFailed;
+  } else {
+    ::SetEvent(go);
+    outcome.target = WaitForExit(target, "The hook target");
+    ::SetEvent(stop);
+    outcome.probe = WaitForExit(probe, "The hook probe");
+  }
+  if (outcome.target == kTargetSetupFailed || outcome.target == kProgramTimedOut) {
+    std::printf("The hook target could not set itself up or did not end (exit code 0x%lx)\n", outcome.target);
+    std::exit(1);
+  }
+  ::CloseHandle(ready);
+  ::CloseHandle(go);
+  ::CloseHandle(hooked);
+  ::CloseHandle(stop);
+  return outcome;
+}
+
+const char* TargetOutcome(DWORD target) {
+  return target == kTargetHookLoaded ? "loaded" : target == kTargetHookNotLoaded ? "not loaded" : "unknown";
 }
 
 // A thread of this process that waits until it is told to stop, as the app's
@@ -645,6 +850,46 @@ void TestFailureNamesTheCallAndItsError() {
   CHECK(text.find(L"(error 5)") != std::wstring::npos);
 }
 
+void CheckHookDll(Hook hook, bool protect_target, DWORD expected) {
+  HookOutcome outcome = HookTheWindow(hook, protect_target);
+  if (outcome.target != expected) {
+    std::printf("FAILED %s:%d: %s on %s window: its DLL was %s, expected %s\n", __FILE__, __LINE__, HookName(hook),
+                protect_target ? "a protected" : "an unprotected", TargetOutcome(outcome.target),
+                TargetOutcome(expected));
+    failures++;
+  }
+  if (protect_target && hook == Hook::kEvent && outcome.probe != kHookCallFailed) {
+    // Windows sends a hook it keeps out of the app to the hooking program
+    // instead, as screen readers expect.
+    std::printf("NOTE: %s on a protected window: the hooking program got %lu events in its own process\n",
+                HookName(hook), outcome.probe);
+  }
+}
+
+// Shows the gap is real, and that this Windows sends window events at all.
+void TestUnprotectedWindowLoadsEventHookDll() {
+  CheckHookDll(Hook::kEvent, /*protect_target=*/false, kTargetHookLoaded);
+}
+
+void TestUnprotectedWindowLoadsMessageHookDll() {
+  CheckHookDll(Hook::kMessage, /*protect_target=*/false, kTargetHookLoaded);
+}
+
+void TestProtectedWindowRefusesEventHookDll() {
+  CheckHookDll(Hook::kEvent, /*protect_target=*/true, kTargetHookNotLoaded);
+}
+
+void TestProtectedWindowRefusesMessageHookDll() {
+  CheckHookDll(Hook::kMessage, /*protect_target=*/true, kTargetHookNotLoaded);
+}
+
+void TestExtensionPointsDisabled() {
+  PROCESS_MITIGATION_EXTENSION_POINT_DISABLE_POLICY policy = {};
+  CHECK(::GetProcessMitigationPolicy(::GetCurrentProcess(), ProcessExtensionPointDisablePolicy, &policy,
+                                     sizeof(policy)));
+  CHECK(policy.DisableExtensionPoints == 1);
+}
+
 // An ordinary user does not hold these; CI's administrator does. Without them
 // this program can start programs only as an ordinary user's app can.
 void RemovePrivilegeAnOrdinaryUserLacks(const wchar_t* name) {
@@ -925,6 +1170,9 @@ int wmain(int argc, wchar_t** argv) {
                     std::wcscmp(argv[1], L"probe-token") == 0)) {
     return RunProbe(argc, argv);
   }
+  if (argc >= 2 && std::wcscmp(argv[1], L"hook-probe") == 0) {
+    return RunHookProbe(argc, argv);
+  }
   if (argc == 2 && std::wcscmp(argv[1], L"child") == 0) {
     return RunChild();
   }
@@ -946,6 +1194,12 @@ int wmain(int argc, wchar_t** argv) {
   TestStartingWithUsualRulesRefusedBeforeTheCopyIsKept();
   TestOpenUrlRequestIsExact();
   TestOpenUrlCommandLineCarriesTheUrlWhole();
+  // Other programs hooking the app's window, in a windowed program that
+  // stands for the app.
+  TestUnprotectedWindowLoadsEventHookDll();
+  TestUnprotectedWindowLoadsMessageHookDll();
+  TestProtectedWindowRefusesEventHookDll();
+  TestProtectedWindowRefusesMessageHookDll();
   // What the usual rules are.
   const std::wstring before_protection = ReportOfAProgram(L"before", Start::kPlain);
 
@@ -965,6 +1219,7 @@ int wmain(int argc, wchar_t** argv) {
   Worker after;
   StartWorker(&after);
 
+  TestExtensionPointsDisabled();
   TestMemoryReadRefused();
   TestMemoryWriteAndThreadInjectionRefused();
   TestRewritingTheRulesRefused();
