@@ -193,6 +193,8 @@ jobs:
           call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           cl /nologo /W4 /WX /LD test\native\windows_hook_probe_dll.cpp user32.lib ^
             /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_hook_probe.dll" || exit /b 1
+          cl /nologo /W4 /WX /LD test\native\windows_hook_probe_dll.cpp user32.lib ^
+            /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_unsigned_copy.dll" || exit /b 1
           cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
             test\native\windows_hook_target.cpp windows\runner\process_protection.cpp ^
             advapi32.lib user32.lib shell32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_hook_target.exe" ^
@@ -227,3 +229,18 @@ jobs:
       - name: Build Windows debug
         run: flutter build windows --debug
         working-directory: ./desktop-app
+
+      # Once protected, the app loads only code Microsoft signed, so a DLL of
+      # its own it did not load first would stop it: start it and see it draw.
+      - name: Check the app starts and draws its first screen
+        shell: pwsh
+        working-directory: ./desktop-app
+        run: ./test/native/windows_app_start_check.ps1 -Exe "$PWD\build\windows\x64\runner\Debug\quantus_desktop_wallet.exe"
+
+      - name: Keep the app's first screen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-app-start
+          path: ${{ runner.temp }}/app-start
+          if-no-files-found: ignore

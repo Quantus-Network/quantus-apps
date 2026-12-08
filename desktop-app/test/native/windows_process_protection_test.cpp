@@ -10,7 +10,9 @@
 //   %TEMP%\windows_process_protection_test.exe
 //
 // windows_hook_target.exe and windows_hook_probe.dll (see their sources) must
-// be built next to it.
+// be built next to it, and windows_hook_probe.dll a second time as
+// windows_unsigned_copy.dll: a DLL nobody signed, which this program has not
+// loaded before it protects itself.
 //
 // Each check starts a copy of this program as a probe: another program of
 // the same user, which opens this process, one of its threads or its token
@@ -840,6 +842,17 @@ void TestProgramsTheAppStartsStillRun() {
                    L"-NoProfile -NonInteractive -Command exit 7") == 7);
 }
 
+void TestFailureNamesTheFile() {
+  ProcessProtectionFailure failure;
+  failure.step = L"LoadLibrary";
+  failure.subject = L"C:\\Quantus Wallet\\broken.dll";
+  failure.error = ERROR_BAD_EXE_FORMAT;
+  std::wstring text = DescribeProcessProtectionFailure(failure);
+  CHECK(text.find(L"LoadLibrary") != std::wstring::npos);
+  CHECK(text.find(L"C:\\Quantus Wallet\\broken.dll") != std::wstring::npos);
+  CHECK(text.find(L"(error 193)") != std::wstring::npos);
+}
+
 void TestFailureNamesTheCallAndItsError() {
   ProcessProtectionFailure failure;
   failure.step = L"SetSecurityInfo";
@@ -879,13 +892,65 @@ void TestProtectedWindowRefusesEventHookDll() {
   CheckHookDll(Hook::kEvent, /*protect_target=*/true, kTargetHookNotLoaded);
 }
 
-// A known limit (finding 72): disabling extension points does not cover a
-// message hook on one of the app's threads, so Windows still loads its DLL.
-// Recorded, not checked, so a change in Windows shows here.
-void NoteMessageHookOnProtectedWindow() {
-  HookOutcome outcome = HookTheWindow(Hook::kMessage, /*protect_target=*/true);
-  std::printf("NOTE: %s on a protected window: its DLL was %s (known limit, finding 72)\n", HookName(Hook::kMessage),
-              TargetOutcome(outcome.target));
+// A message hook names only the app's thread, and disabling extension points
+// does not cover it; the hook's DLL is not signed by Microsoft.
+void TestProtectedWindowRefusesMessageHookDll() {
+  CheckHookDll(Hook::kMessage, /*protect_target=*/true, kTargetHookNotLoaded);
+}
+
+void TestOnlyCodeMicrosoftSignedLoads() {
+  PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY policy = {};
+  CHECK(::GetProcessMitigationPolicy(::GetCurrentProcess(), ProcessSignaturePolicy, &policy, sizeof(policy)));
+  CHECK(policy.MicrosoftSignedOnly == 1);
+}
+
+// Stands for the app's own DLLs, which LoadAppLibraries loads before the
+// protection.
+HMODULE LoadUnsignedDllBeforeProtection() {
+  HMODULE module = ::LoadLibraryW(BesideThisProgram(L"windows_hook_probe.dll").c_str());
+  if (module == nullptr) {
+    std::printf("Could not load windows_hook_probe.dll (error %lu)\n", ::GetLastError());
+    std::exit(1);
+  }
+  return module;
+}
+
+// As Dart does when it opens the app's Rust library.
+void TestLibraryLoadedBeforeProtectionStillLoads() {
+  HMODULE again = ::LoadLibraryW(BesideThisProgram(L"windows_hook_probe.dll").c_str());
+  CHECK(again != nullptr);
+  if (again == nullptr) {
+    return;
+  }
+  auto events_seen = reinterpret_cast<LONG (*)()>(::GetProcAddress(again, "ProbeEventsSeen"));
+  CHECK(events_seen != nullptr && events_seen() == 0);
+  ::FreeLibrary(again);
+}
+
+void TestNewUnsignedLibraryRefused() {
+  HMODULE fresh = ::LoadLibraryW(BesideThisProgram(L"windows_unsigned_copy.dll").c_str());
+  DWORD error = ::GetLastError();
+  CHECK(fresh == nullptr);
+  CHECK(error == ERROR_INVALID_IMAGE_HASH);
+  if (fresh != nullptr) {
+    ::FreeLibrary(fresh);
+  }
+}
+
+// report-signature-policy: exits with 1 when this program may load only code
+// Microsoft signed, 0 when it may load any, 2 when it cannot tell.
+int RunReportSignaturePolicy() {
+  PROCESS_MITIGATION_BINARY_SIGNATURE_POLICY policy = {};
+  if (!::GetProcessMitigationPolicy(::GetCurrentProcess(), ProcessSignaturePolicy, &policy, sizeof(policy))) {
+    return 2;
+  }
+  return policy.MicrosoftSignedOnly == 1 ? 1 : 0;
+}
+
+// A new instance of the app, or the program opened for a link, starts as
+// usual and sets its own rules.
+void TestProgramsTheAppStartsMayLoadAnyCode() {
+  CHECK(RunProgram(ThisProgram(), L"report-signature-policy") == 0);
 }
 
 void TestExtensionPointsDisabled() {
@@ -1150,6 +1215,58 @@ void TestProgramsOpenedForALinkGetUsualRules(const std::wstring& before_protecti
   ::DeleteFileW(script.c_str());
 }
 
+// A new folder under the temporary folder, ending in a backslash.
+std::wstring NewFolder(const wchar_t* name) {
+  std::wstring folder = TempFile(name);
+  if (!::CreateDirectoryW(folder.c_str(), nullptr)) {
+    std::printf("Could not create %ls (error %lu)\n", folder.c_str(), ::GetLastError());
+    std::exit(1);
+  }
+  return folder + L"\\";
+}
+
+void WriteText(const std::wstring& path, const char* text) {
+  HANDLE output =
+      ::CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
+  DWORD written = 0;
+  const DWORD bytes = static_cast<DWORD>(std::strlen(text));
+  if (output == INVALID_HANDLE_VALUE || !::WriteFile(output, text, bytes, &written, nullptr) || written != bytes) {
+    std::printf("Could not write %ls (error %lu)\n", path.c_str(), ::GetLastError());
+    std::exit(1);
+  }
+  ::CloseHandle(output);
+}
+
+void CopyUnsignedDll(const std::wstring& to) {
+  if (!::CopyFileW(BesideThisProgram(L"windows_unsigned_copy.dll").c_str(), to.c_str(), TRUE)) {
+    std::printf("Could not copy windows_unsigned_copy.dll to %ls (error %lu)\n", to.c_str(), ::GetLastError());
+    std::exit(1);
+  }
+}
+
+void TestLoadAppLibrariesLoadsEveryDllButDartJni() {
+  const std::wstring folder = NewFolder(L"libraries");
+  CopyUnsignedDll(folder + L"one.dll");
+  CopyUnsignedDll(folder + L"two.dll");
+  WriteText(folder + L"dartjni.dll", "not a DLL, as dartjni.dll cannot load without Java");
+  WriteText(folder + L"notes.txt", "not a DLL");
+  ProcessProtectionFailure failure;
+  CHECK(LoadAppLibraries(folder, &failure));
+  CHECK(::GetModuleHandleW((folder + L"one.dll").c_str()) != nullptr);
+  CHECK(::GetModuleHandleW((folder + L"two.dll").c_str()) != nullptr);
+  CHECK(::GetModuleHandleW((folder + L"dartjni.dll").c_str()) == nullptr);
+}
+
+void TestLoadAppLibrariesNamesTheDllThatDidNotLoad() {
+  const std::wstring folder = NewFolder(L"broken-libraries");
+  WriteText(folder + L"broken.dll", "not a DLL");
+  ProcessProtectionFailure failure;
+  CHECK(!LoadAppLibraries(folder, &failure));
+  CHECK(std::wcscmp(failure.step, L"LoadLibrary") == 0);
+  CHECK(failure.subject == folder + L"broken.dll");
+  CHECK(failure.error != ERROR_SUCCESS);
+}
+
 // Only recorded: what any program started some other way would meet.
 void NoteProgramsStartedThePlainWay() {
   std::wstring file = TempFile(L"plain");
@@ -1181,6 +1298,9 @@ int wmain(int argc, wchar_t** argv) {
   if (argc == 2 && std::wcscmp(argv[1], L"child") == 0) {
     return RunChild();
   }
+  if (argc == 2 && std::wcscmp(argv[1], L"report-signature-policy") == 0) {
+    return RunReportSignaturePolicy();
+  }
 
   RemovePrivilegeAnOrdinaryUserLacks(L"SeAssignPrimaryTokenPrivilege");
   RemovePrivilegeAnOrdinaryUserLacks(L"SeIncreaseQuotaPrivilege");
@@ -1196,6 +1316,7 @@ int wmain(int argc, wchar_t** argv) {
   TestUnprotectedThreadCanBeTakenOver(before.id);
   TestUnprotectedTokenDefaultRulesCanBeChanged();
   TestFailureNamesTheCallAndItsError();
+  TestFailureNamesTheFile();
   TestStartingWithUsualRulesRefusedBeforeTheCopyIsKept();
   TestOpenUrlRequestIsExact();
   TestOpenUrlCommandLineCarriesTheUrlWhole();
@@ -1204,7 +1325,11 @@ int wmain(int argc, wchar_t** argv) {
   TestUnprotectedWindowLoadsEventHookDll();
   TestUnprotectedWindowLoadsMessageHookDll();
   TestProtectedWindowRefusesEventHookDll();
-  NoteMessageHookOnProtectedWindow();
+  TestProtectedWindowRefusesMessageHookDll();
+  // The app's own DLLs, loaded before it protects itself.
+  TestLoadAppLibrariesLoadsEveryDllButDartJni();
+  TestLoadAppLibrariesNamesTheDllThatDidNotLoad();
+  HMODULE loaded_before_protection = LoadUnsignedDllBeforeProtection();
   // What the usual rules are.
   const std::wstring before_protection = ReportOfAProgram(L"before", Start::kPlain);
 
@@ -1225,6 +1350,10 @@ int wmain(int argc, wchar_t** argv) {
   StartWorker(&after);
 
   TestExtensionPointsDisabled();
+  TestOnlyCodeMicrosoftSignedLoads();
+  TestLibraryLoadedBeforeProtectionStillLoads();
+  TestNewUnsignedLibraryRefused();
+  TestProgramsTheAppStartsMayLoadAnyCode();
   TestMemoryReadRefused();
   TestMemoryWriteAndThreadInjectionRefused();
   TestRewritingTheRulesRefused();
@@ -1250,6 +1379,7 @@ int wmain(int argc, wchar_t** argv) {
 
   StopWorker(&after);
   StopWorker(&before);
+  ::FreeLibrary(loaded_before_protection);
 
   if (failures > 0) {
     std::printf("%d check(s) failed\n", failures);

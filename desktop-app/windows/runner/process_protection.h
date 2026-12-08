@@ -43,11 +43,21 @@ constexpr DWORD kOwnerRights = READ_CONTROL;
 // instance of the app would refuse to start and a browser might not run.
 // Programs the app starts therefore go through StartProgramWithUsualRules.
 
-// Which Windows call failed, and its error code.
+// Which Windows call failed, the file it was for if any, and its error code.
 struct ProcessProtectionFailure {
   const wchar_t* step = L"";
+  std::wstring subject;
   DWORD error = ERROR_SUCCESS;
 };
+
+// Loads every DLL in |folder| (ending in a backslash) except dartjni.dll, and
+// keeps them loaded. Call it with the app's own folder before
+// ProtectProcessFromSameUser: once the app is protected, Windows loads only
+// code Microsoft signed, which the app's own DLLs are not. dartjni.dll (the
+// jni plugin, which path_provider_android brings in) needs Java, and the app
+// never uses it on Windows. Returns false and fills |failure|, naming the
+// file, when one does not load; the app must not start then.
+bool LoadAppLibraries(const std::wstring& folder, ProcessProtectionFailure* failure);
 
 // Disables the extension points through which Windows loads other programs'
 // code into the app (in-context event hooks on its window, AppInit DLLs,

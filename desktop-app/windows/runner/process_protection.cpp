@@ -304,6 +304,10 @@ bool StartProgramWithUsualRules(const std::wstring& path, std::wstring command_l
   return true;
 }
 
+bool LoadAppLibraries(const std::wstring& /*folder*/, ProcessProtectionFailure* failure) {
+  return Fail(failure, L"LoadAppLibraries", ERROR_CALL_NOT_IMPLEMENTED);
+}
+
 std::wstring DescribeProcessProtectionFailure(const ProcessProtectionFailure& failure) {
   std::wstring text =
       L"Quantus Wallet could not stop other programs from reading its memory, so it will not start.\n\n";
