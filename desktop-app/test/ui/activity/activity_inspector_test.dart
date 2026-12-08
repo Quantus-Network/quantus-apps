@@ -96,7 +96,11 @@ TransferEvent _transfer(
 
 /// Opens the row of the transaction with [id].
 Future<void> _openRow(WidgetTester tester, String id) async {
-  await tester.tap(find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id));
+  final row = find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id);
+  // The main column scrolls: the row may sit below its fold.
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
   await tester.pumpAndSettle();
 }
 

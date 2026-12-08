@@ -145,11 +145,14 @@ void main() {
 
   testOnMac('in the smallest window, with the sidebar and the panel at the right, the rows are brief', (tester) async {
     await _open(tester, window: const Size(960, 640));
-    // Under the backup reminder and In progress, only the row's top shows.
-    await tester.tapAt(
-      tester.getTopLeft(find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == 'first')) +
-          const Offset(40, 10),
+    // Under the backup reminder and In progress: the column scrolls to it.
+    final first = find.byWidgetPredicate(
+      (widget) => widget is ActivityRowView && widget.id == 'first',
+      skipOffstage: false,
     );
+    await tester.ensureVisible(first);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getTopLeft(first) + const Offset(40, 10));
     await tester.pumpAndSettle();
 
     final forms = {

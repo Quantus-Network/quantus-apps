@@ -16,6 +16,7 @@ import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/receive/receive_sheet.dart';
+import 'package:quantus_desktop_wallet/ui/shell/account_pane.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
@@ -33,6 +34,7 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/global_history_polling_service.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 final _now = DateTime.now();
@@ -232,7 +234,7 @@ void main() {
     expect(tester.getRect(find.byType(ActivityPanel)).top, tester.getRect(find.byType(BalanceCard)).bottom + Panel.gap);
   });
 
-  testOnMac('a long In progress list stops at half the column and scrolls', (tester) async {
+  testOnMac('a long In progress list stops at about five rows and scrolls', (tester) async {
     final chain = FakeSendChain()
       ..scheduledTransfers = [
         for (var i = 0; i < 12; i++)
@@ -251,9 +253,7 @@ void main() {
       ];
     await _open(tester, chain: chain);
 
-    final column = tester.getRect(find.byType(BalanceCard)).top;
-    final footerTop = tester.getRect(find.byType(ActivityPanel)).bottom;
-    expect(tester.getRect(find.byType(InProgressPanel)).height, lessThanOrEqualTo((footerTop - column) / 2));
+    expect(tester.getRect(find.byType(InProgressPanel)).height, AccountPane.listCap);
     expect(find.descendant(of: find.byType(InProgressPanel), matching: find.byType(Scrollable)), findsOne);
   });
 
@@ -289,59 +289,60 @@ void main() {
         ],
     );
 
+    // Each list's own fade, the nearest over it: the column has one too.
     for (final panel in [InProgressPanel, ActivityPanel]) {
-      final list = find.descendant(of: find.byType(panel), matching: find.byType(Scrollable));
-      expect(
-        find.ancestor(of: list, matching: find.byType(ScrollEdgeFade)),
-        findsOne,
-        reason: '$panel',
-      );
+      expectScrollingFades(tester, find.byType(panel));
     }
   });
 
   // The bug: with the backup reminder over the lists in the smallest window,
   // the second row of In progress was cut at the panel's edge, as if broken.
-  testOnMac('in the smallest window under the backup reminder, a cut In progress fades into more to scroll to', (
-    tester,
-  ) async {
-    await _open(
-      tester,
-      phraseSeen: false,
-      chain: FakeSendChain()
-        ..scheduledTransfers = [_scheduled('scheduled', const Duration(hours: 23))]
-        ..historyPages = [
-          [_received('settled', const Duration(hours: 2))],
-        ],
-    );
-    _container(tester)
-        .read(pendingTransactionsProvider.notifier)
-        .add(
-          PendingTransactionEvent(
-            tempId: 'sending',
-            from: 'qzMain',
-            to: 'qzBob',
-            amount: oneToken,
-            timestamp: _now,
-            fee: null,
-          ),
-        );
-    tester.view.physicalSize = const Size(960, 640);
-    await tester.pumpAndSettle();
-    expect(find.byType(BackupReminder), findsOne);
+  // The column now scrolls instead of squeezing the panel.
+  testOnMac(
+    'in the smallest window under the backup reminder, In progress shows its rows whole, and the column scrolls',
+    (tester) async {
+      await _open(
+        tester,
+        phraseSeen: false,
+        chain: FakeSendChain()
+          ..scheduledTransfers = [_scheduled('scheduled', const Duration(hours: 23))]
+          ..historyPages = [
+            [_received('settled', const Duration(hours: 2))],
+          ],
+      );
+      _container(tester)
+          .read(pendingTransactionsProvider.notifier)
+          .add(
+            PendingTransactionEvent(
+              tempId: 'sending',
+              from: 'qzMain',
+              to: 'qzBob',
+              amount: oneToken,
+              timestamp: _now,
+              fee: null,
+            ),
+          );
+      tester.view.physicalSize = const Size(960, 640);
+      await tester.pumpAndSettle();
+      expect(find.byType(BackupReminder), findsOne);
 
-    final inProgress = find.byType(InProgressPanel);
-    final fade = find.descendant(of: inProgress, matching: find.byType(EdgeFade));
-    final pending = find.descendant(of: inProgress, matching: find.byKey(const ValueKey('scheduled')));
-    expect(tester.getRect(pending).bottom, greaterThan(tester.getRect(inProgress).bottom));
-    expect(tester.widget<EdgeFade>(fade).bottom, isTrue);
+      final inProgress = find.byType(InProgressPanel);
+      final fade = find.descendant(of: inProgress, matching: find.byType(EdgeFade));
+      final pending = find.descendant(of: inProgress, matching: find.byKey(const ValueKey('scheduled')));
+      expect(tester.getRect(pending).bottom, lessThanOrEqualTo(tester.getRect(inProgress).bottom));
+      expect(tester.widget<EdgeFade>(fade).bottom, isFalse);
 
-    await tester.drag(inProgress, const Offset(0, -300));
-    await tester.pumpAndSettle();
+      final column = find.byKey(AccountPane.columnKey);
+      // Below what the column shows, until it scrolls.
+      final activity = find.byType(ActivityPanel, skipOffstage: false);
+      expect(tester.getRect(activity).bottom, greaterThan(tester.getRect(column).bottom));
 
-    expect(tester.getRect(pending).bottom, lessThanOrEqualTo(tester.getRect(inProgress).bottom));
-    expect(tester.widget<EdgeFade>(fade).bottom, isFalse);
-    expect(tester.widget<EdgeFade>(fade).top, isTrue);
-  });
+      await tester.drag(column, const Offset(0, -600));
+      await tester.pumpAndSettle();
+
+      expect(tester.getRect(activity).bottom, lessThanOrEqualTo(tester.getRect(column).bottom));
+    },
+  );
 
   testOnMac('with no activity at all it says there are no transactions yet, how to get some, and offers Receive', (
     tester,

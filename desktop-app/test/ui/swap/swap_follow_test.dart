@@ -88,6 +88,9 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> _openSwap(WidgetTester tester) async {
+  // The main column scrolls: in a short window the row may sit below its fold.
+  await tester.ensureVisible(find.byType(SwapRowView));
+  await tester.pumpAndSettle();
   await tester.tap(find.byType(SwapRowView));
   await tester.pumpAndSettle();
 }
