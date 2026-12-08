@@ -2484,6 +2484,29 @@ class AppLocalizationsEn extends AppLocalizations {
       'This desktop session uses X11, where any app can see what you type. Log in with a Wayland session to keep your typing to this app.';
 
   @override
+  String get desktopWalletPasswordChangeTitle => 'Wallet Password';
+
+  @override
+  String get desktopWalletPasswordChangeSubtitle => 'Change the password that seals the recovery phrase';
+
+  @override
+  String get desktopWalletPasswordCurrentLabel => 'Current password';
+
+  @override
+  String get desktopWalletPasswordNewLabel => 'New password';
+
+  @override
+  String get desktopWalletPasswordChangeButton => 'Change Password';
+
+  @override
+  String get desktopWalletPasswordChanged => 'Wallet password changed.';
+
+  @override
+  String desktopWalletPasswordChangeFailed(String error) {
+    return 'The password was not changed: $error. The current one still works.';
+  }
+
+  @override
   String get desktopBalanceLabel => 'Balance';
 
   @override

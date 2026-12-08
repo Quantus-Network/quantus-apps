@@ -63,6 +63,8 @@ import 'package:wallet_core/providers/multisig_action_confirmations_provider.dar
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/wallet_password_locked_page.dart';
+import 'package:quantus_desktop_wallet/ui/settings/wallet_password_step.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -296,6 +298,31 @@ void main() {
     await tester.pumpAndSettle();
     await _tapAndSettle(tester, find.text('Forgot the password?'));
   }, platform: TargetPlatform.linux);
+
+  for (final (name, x11, wrong, done) in [
+    ('wallet_password_change', false, false, false),
+    ('wallet_password_change_wrong_x11', true, true, false),
+    ('wallet_password_changed', false, false, true),
+  ]) {
+    _scene(name, (tester) async {
+      final device = FakeWalletDevice()..store([_root, _second, _encrypted], mnemonic: _phrase);
+      await device.lockWithPassword('correct horse');
+      // Typed at this start, as the app asks for it.
+      await expectLater(device.walletPassword.open(device.storage.mnemonics[0]!), throwsA(isA<WalletPasswordNeeded>()));
+      await device.walletPassword.unlock('correct horse');
+      await _open(tester, device, reduceMotion: true, overrides: [isX11SessionProvider.overrideWithValue(x11)]);
+      await tester.pumpAndSettle();
+      ProviderScope.containerOf(
+        tester.element(find.byType(DesktopShell)),
+      ).read(shellSheetProvider.notifier).open(ShellSheet.settings);
+      await tester.pumpAndSettle();
+      await _tapAndSettle(tester, find.byKey(SettingsSheet.walletPasswordRowKey));
+      await _typeInto(tester, WalletPasswordStep.currentKey, wrong ? 'wrong horse' : 'correct horse');
+      await _typeInto(tester, WalletPasswordStep.newKey, 'battery staple');
+      await _typeInto(tester, WalletPasswordStep.repeatKey, 'battery staple');
+      if (wrong || done) await _tapAndSettle(tester, find.byKey(WalletPasswordStep.changeKey));
+    }, platform: TargetPlatform.linux);
+  }
 
   _scene('shell', (tester) async {
     await _open(tester, FakeWalletDevice()..store([_root, _second, _encrypted]), reduceMotion: true);

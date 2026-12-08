@@ -3547,6 +3547,39 @@
     "@desktopWalletPasswordX11Notice": {
       "description": "Desktop on Linux in an X11 session: boxed notice above the wallet password fields"
     },
+    "desktopWalletPasswordChangeTitle": "Wallet Password",
+    "@desktopWalletPasswordChangeTitle": {
+      "description": "Desktop on Linux, Settings: title of the row, and of the step it opens, that changes the wallet password"
+    },
+    "desktopWalletPasswordChangeSubtitle": "Change the password that seals the recovery phrase",
+    "@desktopWalletPasswordChangeSubtitle": {
+      "description": "Desktop on Linux, Settings: line under the Wallet Password row"
+    },
+    "desktopWalletPasswordCurrentLabel": "Current password",
+    "@desktopWalletPasswordCurrentLabel": {
+      "description": "Desktop on Linux, Settings › Wallet Password: label above the field for the password in use, shown in capitals"
+    },
+    "desktopWalletPasswordNewLabel": "New password",
+    "@desktopWalletPasswordNewLabel": {
+      "description": "Desktop on Linux, Settings › Wallet Password: label above the field for the new password, shown in capitals"
+    },
+    "desktopWalletPasswordChangeButton": "Change Password",
+    "@desktopWalletPasswordChangeButton": {
+      "description": "Desktop on Linux, Settings › Wallet Password: button that changes the wallet password"
+    },
+    "desktopWalletPasswordChanged": "Wallet password changed.",
+    "@desktopWalletPasswordChanged": {
+      "description": "Desktop on Linux, Settings: line under the Wallet group after the wallet password was changed"
+    },
+    "desktopWalletPasswordChangeFailed": "The password was not changed: {error}. The current one still works.",
+    "@desktopWalletPasswordChangeFailed": {
+      "description": "Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed",
+      "placeholders": {
+        "error": {
+          "type": "String"
+        }
+      }
+    },
     "desktopBalanceLabel": "Balance",
     "@desktopBalanceLabel": {
       "description": "Desktop account panel: label over the account's balance, shown in capitals"

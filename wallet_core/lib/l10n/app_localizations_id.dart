@@ -2490,6 +2490,29 @@ class AppLocalizationsId extends AppLocalizations {
       'Sesi desktop ini menggunakan X11, tempat aplikasi apa pun dapat melihat apa yang Anda ketik. Masuk dengan sesi Wayland agar ketikan Anda hanya untuk aplikasi ini.';
 
   @override
+  String get desktopWalletPasswordChangeTitle => 'Kata Sandi Dompet';
+
+  @override
+  String get desktopWalletPasswordChangeSubtitle => 'Ubah kata sandi yang menyegel frasa pemulihan';
+
+  @override
+  String get desktopWalletPasswordCurrentLabel => 'Kata sandi saat ini';
+
+  @override
+  String get desktopWalletPasswordNewLabel => 'Kata sandi baru';
+
+  @override
+  String get desktopWalletPasswordChangeButton => 'Ubah Kata Sandi';
+
+  @override
+  String get desktopWalletPasswordChanged => 'Kata sandi dompet telah diubah.';
+
+  @override
+  String desktopWalletPasswordChangeFailed(String error) {
+    return 'Kata sandi tidak diubah: $error. Kata sandi saat ini masih berlaku.';
+  }
+
+  @override
   String get desktopBalanceLabel => 'Saldo';
 
   @override

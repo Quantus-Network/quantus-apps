@@ -4580,6 +4580,48 @@ abstract class AppLocalizations {
   /// **'This desktop session uses X11, where any app can see what you type. Log in with a Wayland session to keep your typing to this app.'**
   String get desktopWalletPasswordX11Notice;
 
+  /// Desktop on Linux, Settings: title of the row, and of the step it opens, that changes the wallet password
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet Password'**
+  String get desktopWalletPasswordChangeTitle;
+
+  /// Desktop on Linux, Settings: line under the Wallet Password row
+  ///
+  /// In en, this message translates to:
+  /// **'Change the password that seals the recovery phrase'**
+  String get desktopWalletPasswordChangeSubtitle;
+
+  /// Desktop on Linux, Settings › Wallet Password: label above the field for the password in use, shown in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get desktopWalletPasswordCurrentLabel;
+
+  /// Desktop on Linux, Settings › Wallet Password: label above the field for the new password, shown in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get desktopWalletPasswordNewLabel;
+
+  /// Desktop on Linux, Settings › Wallet Password: button that changes the wallet password
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get desktopWalletPasswordChangeButton;
+
+  /// Desktop on Linux, Settings: line under the Wallet group after the wallet password was changed
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet password changed.'**
+  String get desktopWalletPasswordChanged;
+
+  /// Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed
+  ///
+  /// In en, this message translates to:
+  /// **'The password was not changed: {error}. The current one still works.'**
+  String desktopWalletPasswordChangeFailed(String error);
+
   /// Desktop account panel: label over the account's balance, shown in capitals
   ///
   /// In en, this message translates to:

@@ -139,6 +139,118 @@ void main() {
     });
   });
 
+  group('changing the password', () {
+    late String sealed;
+
+    /// How many times the re-sealing step ran.
+    var reseals = 0;
+
+    /// A re-sealing step that opens [sealed] with the key in use and seals
+    /// it again with what it is handed; its result goes to [onResealed].
+    ResealPhrases resealing(void Function(String resealed) onResealed) => (sealAgain) async {
+      reseals++;
+      onResealed(await sealAgain(await seal.open(sealed)));
+    };
+
+    setUp(() async {
+      reseals = 0;
+      await seal.choose('correct horse');
+      sealed = await seal.seal(_phrase);
+    });
+
+    test('the right current password re-seals the phrase under the new one, with a new salt: at the next start '
+        'the new password opens it and the old does not', () async {
+      late String resealed;
+
+      expect(await seal.change('correct horse', 'battery staple', resealing((r) => resealed = r)), isTrue);
+
+      expect(resealed, startsWith('qwp1:'));
+      expect(_saltOf(resealed), isNot(_saltOf(sealed)));
+      final launch = nextLaunch();
+      await expectLater(launch.open(resealed), throwsA(isA<WalletPasswordNeeded>()));
+      expect(await launch.unlock('correct horse'), isFalse);
+      expect(await launch.unlock('battery staple'), isTrue);
+      expect(await launch.open(resealed), _phrase);
+    });
+
+    test('after a change only the new password passes, and a phrase sealed after opens with it', () async {
+      await seal.change('correct horse', 'battery staple', resealing((_) {}));
+
+      expect(await seal.verify('battery staple'), isTrue);
+      expect(await seal.verify('correct horse'), isFalse);
+      final later = await seal.seal('another phrase');
+      final launch = nextLaunch();
+      await expectLater(launch.open(later), throwsA(isA<WalletPasswordNeeded>()));
+      expect(await launch.unlock('battery staple'), isTrue);
+      expect(await launch.open(later), 'another phrase');
+    });
+
+    test('the same password again is taken, and re-seals with a new salt', () async {
+      late String resealed;
+
+      expect(await seal.change('correct horse', 'correct horse', resealing((r) => resealed = r)), isTrue);
+
+      expect(_saltOf(resealed), isNot(_saltOf(sealed)));
+      expect(await seal.verify('correct horse'), isTrue);
+      final launch = nextLaunch();
+      await expectLater(launch.open(resealed), throwsA(isA<WalletPasswordNeeded>()));
+      expect(await launch.unlock('correct horse'), isTrue);
+    });
+
+    test('while re-sealing the old key is still in use: the new one only once every phrase is written', () async {
+      final duringReseal = <Object>[];
+
+      await seal.change('correct horse', 'battery staple', (sealAgain) async {
+        duringReseal
+          ..add(await seal.open(sealed))
+          ..add(await seal.verify('correct horse'));
+      });
+
+      expect(duringReseal, [_phrase, true]);
+      expect(await seal.verify('battery staple'), isTrue);
+    });
+
+    test(
+      'a wrong current password changes nothing: false, nothing re-sealed, and the old password still works',
+      () async {
+        expect(await seal.change('wrong horse', 'battery staple', resealing((_) {})), isFalse);
+
+        expect(reseals, 0);
+        expect(await seal.verify('correct horse'), isTrue);
+        expect(await seal.open(sealed), _phrase);
+      },
+    );
+
+    test('an empty new password is refused before anything is re-sealed', () async {
+      await expectLater(seal.change('correct horse', '', resealing((_) {})), throwsArgumentError);
+
+      expect(reseals, 0);
+      expect(await seal.verify('correct horse'), isTrue);
+    });
+
+    test('a re-seal that fails keeps the old password, and its error reaches the caller', () async {
+      final failure = StateError('the keyring refused the write');
+
+      await expectLater(
+        seal.change('correct horse', 'battery staple', (sealAgain) async {
+          await sealAgain(_phrase);
+          throw failure;
+        }),
+        throwsA(same(failure)),
+      );
+
+      expect(await seal.verify('correct horse'), isTrue);
+      expect(await seal.verify('battery staple'), isFalse);
+      expect(await seal.open(sealed), _phrase);
+    });
+
+    test('changing before the password was typed in this run fails, and re-seals nothing', () async {
+      await expectLater(nextLaunch().change('correct horse', 'battery staple', resealing((_) {})), throwsStateError);
+
+      expect(reseals, 0);
+    });
+  });
+
   test('forgetting locks it again: the phrase cannot be opened, nor a password verified', () async {
     await seal.choose('correct horse');
     final sealed = await seal.seal(_phrase);

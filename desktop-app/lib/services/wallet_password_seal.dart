@@ -18,6 +18,10 @@ class WalletPasswordNeeded implements Exception {
 /// The key [password] gives with [salt]; see [deriveWalletKey].
 typedef DeriveWalletKey = Future<List<int>> Function(String password, List<int> salt);
 
+/// Writes every stored recovery phrase again, each sealed by [sealAgain]:
+/// what [WalletPasswordSeal.change] runs between the old key and the new.
+typedef ResealPhrases = Future<void> Function(Future<String> Function(String phrase) sealAgain);
+
 /// The name of the isolate [deriveWalletKey] runs in.
 const deriveWalletKeyIsolateName = 'wallet password key';
 
@@ -78,11 +82,32 @@ class WalletPasswordSeal implements RecoveryPhraseSeal {
   /// with no wallet yet: a phrase sealed before cannot be opened after. An
   /// empty password is refused.
   Future<void> choose(String password) async {
+    _unlocked = await _newKey(password);
+    _waiting = null;
+  }
+
+  /// Changes the wallet password from [current] to [next], which gets a new
+  /// salt: [reseal] is handed what seals a phrase under [next], and writes
+  /// every stored phrase again with it. Until it returns the old key stays
+  /// in use; if it fails, the old one is kept and its error goes on. False,
+  /// with nothing re-sealed, when [current] is not the wallet password. An
+  /// empty [next] is refused; [next] may be [current]. Fails while locked.
+  Future<bool> change(String current, String next, ResealPhrases reseal) async {
+    if (next.isEmpty) throw ArgumentError.value(next, 'next', 'The wallet password cannot be empty');
+    if (!await verify(current)) return false;
+    final changed = await _newKey(next);
+    await reseal((phrase) => _sealWith(changed, phrase));
+    _unlocked = changed;
+    return true;
+  }
+
+  /// A new salt, and the key [password] gives with it. An empty password is
+  /// refused.
+  Future<({List<int> salt, SecretKey key})> _newKey(String password) async {
     if (password.isEmpty) throw ArgumentError.value(password, 'password', 'The wallet password cannot be empty');
     final random = Random.secure();
     final salt = List<int>.generate(_saltLength, (_) => random.nextInt(256));
-    _unlocked = (salt: salt, key: SecretKey(await _derive(password, salt)));
-    _waiting = null;
+    return (salt: salt, key: SecretKey(await _derive(password, salt)));
   }
 
   /// Whether [password] opens the sealed phrase the last [open] could not:
@@ -114,6 +139,10 @@ class WalletPasswordSeal implements RecoveryPhraseSeal {
   Future<String> seal(String phrase) async {
     final unlocked = _unlocked;
     if (unlocked == null) throw StateError('No wallet password has been chosen or typed in this run.');
+    return _sealWith(unlocked, phrase);
+  }
+
+  static Future<String> _sealWith(({List<int> salt, SecretKey key}) unlocked, String phrase) async {
     final box = await _cipher.encrypt(utf8.encode(phrase), secretKey: unlocked.key);
     return '$_prefix${base64.encode([...unlocked.salt, ...box.concatenation()])}';
   }
