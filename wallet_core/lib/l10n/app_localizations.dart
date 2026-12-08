@@ -6140,12 +6140,6 @@ abstract class AppLocalizations {
   /// **'Address'**
   String get desktopCreateMultisigAddress;
 
-  /// Desktop Create Multisig review: label of the account that signs and pays for the creation
-  ///
-  /// In en, this message translates to:
-  /// **'Paid by'**
-  String get desktopCreateMultisigPaidBy;
-
   /// Desktop Create Multisig review: label of the chain's fixed fee for creating a multisig
   ///
   /// In en, this message translates to:
