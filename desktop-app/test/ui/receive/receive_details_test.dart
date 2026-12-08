@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
 import 'package:quantus_desktop_wallet/ui/components/checkphrase_info.dart';
+import 'package:quantus_desktop_wallet/ui/components/copy_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/receive/receive_details.dart';
@@ -336,6 +337,46 @@ void main() {
     expect(_inDetails(find.text('qzDeposit7')), findsNothing, reason: 'the paid address is not to be paid again');
     expect(_inDetails(find.byType(QuantusQr)), findsNothing);
     expect(find.byKey(ReceiveDetails.copyAddressKey), findsNothing);
+  });
+
+  testOnMac('the paid address\'s phrase, come after the next address is known, is not offered with the next', (
+    tester,
+  ) async {
+    final first = Completer<String>();
+    var next = first.future;
+    await _openHome(tester, const RegularAccount(encryptedAccount), depositAddress: () => next, settle: false);
+    final paidPhrase = Completer<String?>();
+    final nextPhrase = Completer<String?>();
+    useFakeCheckphrases(
+      (address) => switch (address) {
+        'qzDeposit7' => paidPhrase.future,
+        'qzDeposit8' => nextPhrase.future,
+        _ => fakeCheckphrase(address),
+      },
+    );
+    first.complete('qzDeposit7');
+    await tester.pump();
+    await tester.pump();
+    expect(_inDetails(find.text('qzDeposit7')), findsOneWidget);
+
+    // The next address is worked out; before Home draws it, the paid
+    // address's phrase comes in.
+    next = Future.value('qzDeposit8');
+    _encryptedStates[0] = _stateAt(1);
+    _container(tester).invalidate(encryptedStateProvider(0));
+    await tester.idle();
+    await tester.idle();
+    paidPhrase.complete('Phrase-qzDeposit7');
+    await tester.idle();
+    // The next address's phrase cannot be looked up.
+    await tester.pump();
+    nextPhrase.complete(null);
+    await tester.pumpAndSettle();
+
+    expect(_inDetails(find.text('qzDeposit8')), findsOneWidget);
+    final copy = find.ancestor(of: find.byKey(ReceiveDetails.copyCheckphraseKey), matching: find.byType(CopyAction));
+    expect(tester.widget<CopyAction>(copy).text, isNull);
+    expect(_inDetails(find.byType(CheckphraseInfoButton)), findsNothing);
   });
 
   testOnMac('Share hands the address to the system share picker, from the Share button', (tester) async {

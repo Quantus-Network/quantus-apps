@@ -220,7 +220,8 @@ class _ReceiveDetailsState extends ConsumerState<ReceiveDetails> {
           key: ValueKey(address),
           style: valueStyle.copyWith(color: colors.semanticLilac),
           onResolved: (phrase) {
-            if (mounted) setState(() => _checkphrase = phrase);
+            // Not a phrase for an address no longer shown, drawn till the next frame.
+            if (mounted && address == _address) setState(() => _checkphrase = phrase);
           },
         ),
         const SizedBox(height: 6),
