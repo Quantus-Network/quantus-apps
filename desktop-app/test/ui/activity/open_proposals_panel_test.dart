@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +38,7 @@ MultisigProposal _proposal({
   required Duration changed,
   List<String> approvals = const [],
   MultisigProposalStatus status = MultisigProposalStatus.active,
+  int expiryBlock = 1300000,
 }) => MultisigProposal(
   entityId: 'proposal-$id',
   id: id,
@@ -47,7 +50,7 @@ MultisigProposal _proposal({
   call: '',
   recipient: _bob,
   amount: oneToken * BigInt.from(tokens),
-  expiryBlock: 1300000,
+  expiryBlock: expiryBlock,
   approvals: approvals,
   deposit: oneToken,
   status: status,
@@ -157,6 +160,103 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_l10n.activityTxExecuting), findsOne);
     expect(find.text(_l10n.multisigStatusApproved), findsNothing);
+  });
+
+  // The chain is at block 1250000 (the fake's): a proposal expiring at
+  // 1249000 is past its expiry, one at 1300000 is not (finding 74).
+  group('a proposal past its expiry block', () {
+    const expiredAt = 1249000;
+    Finder rowOf(String id) => find.byWidgetPredicate((widget) => widget is OpenProposalRowView && widget.id == id);
+    Finder inRow(String id, Finder finder) => find.descendant(of: rowOf(id), matching: finder);
+
+    testOnMac('shows EXPIRED instead of PROPOSED, and stays in the panel', (tester) async {
+      final expired = _proposal(id: 1, tokens: 100, changed: const Duration(hours: 1), expiryBlock: expiredAt);
+      await _openTeam(tester, FakeSendChain()..openProposals = [expired]);
+
+      expect(_openAmounts(tester), [oneToken * BigInt.from(100)]);
+      expect(inRow(expired.entityId, find.text(_l10n.multisigStatusExpired)), findsOne);
+      expect(find.text(_l10n.multisigStatusProposed), findsNothing);
+    });
+
+    testOnMac('approved by every signer here, shows EXPIRED instead of SIGNED', (tester) async {
+      final expired = _proposal(
+        id: 1,
+        tokens: 100,
+        changed: const Duration(hours: 1),
+        approvals: const ['qzMain'],
+        expiryBlock: expiredAt,
+      );
+      await _openTeam(tester, FakeSendChain()..openProposals = [expired]);
+
+      expect(inRow(expired.entityId, find.text(_l10n.multisigStatusExpired)), findsOne);
+      expect(find.text(_l10n.multisigStatusApproved), findsNothing);
+    });
+
+    testOnMac('one before its expiry block still shows PROPOSED or SIGNED', (tester) async {
+      await _openTeam(
+        tester,
+        FakeSendChain()
+          ..openProposals = [
+            _proposal(id: 1, tokens: 100, changed: const Duration(hours: 1)),
+            _proposal(id: 2, tokens: 200, changed: const Duration(hours: 2), approvals: const ['qzMain']),
+          ],
+      );
+
+      expect(find.text(_l10n.multisigStatusProposed), findsOne);
+      expect(find.text(_l10n.multisigStatusApproved), findsOne);
+      expect(find.text(_l10n.multisigStatusExpired), findsNothing);
+    });
+
+    testOnMac('with no current block known yet, no row says EXPIRED', (tester) async {
+      await _openTeam(
+        tester,
+        FakeSendChain()
+          ..currentBlock = (() async => throw StateError('the node did not answer'))
+          ..openProposals = [_proposal(id: 1, tokens: 100, changed: const Duration(hours: 1), expiryBlock: expiredAt)],
+      );
+
+      expect(find.text(_l10n.multisigStatusExpired), findsNothing);
+      expect(find.text(_l10n.multisigStatusProposed), findsOne);
+    });
+
+    testOnMac('while this Mac executes it, the row says so, not EXPIRED', (tester) async {
+      final expired = _proposal(
+        id: 2,
+        tokens: 200,
+        changed: const Duration(hours: 1),
+        approvals: const ['qzMain'],
+        expiryBlock: expiredAt,
+      );
+      await _openTeam(tester, FakeSendChain()..openProposals = [expired]);
+      _container(tester)
+          .read(pendingMultisigExecutionsProvider.notifier)
+          .add(
+            PendingMultisigExecutionEvent.create(
+              multisigAddress: teamMultisig.accountId,
+              proposalId: 2,
+              executorId: 'qzMain',
+              recipient: _bob,
+              amount: oneToken * BigInt.from(200),
+              fee: BigInt.one,
+            ),
+          );
+      await tester.pumpAndSettle();
+
+      expect(inRow(expired.entityId, find.text(_l10n.activityTxExecuting)), findsOne);
+      expect(find.text(_l10n.multisigStatusExpired), findsNothing);
+    });
+
+    testOnMac('its icon is the sand clock; the other rows keep the vote', (tester) async {
+      final expired = _proposal(id: 1, tokens: 100, changed: const Duration(hours: 1), expiryBlock: expiredAt);
+      final open = _proposal(id: 2, tokens: 200, changed: const Duration(hours: 2));
+      await _openTeam(tester, FakeSendChain()..openProposals = [expired, open]);
+
+      final clock = tester.widget<Icon>(inRow(expired.entityId, find.byIcon(CupertinoIcons.clock)));
+      expect(clock.color, tester.element(find.byType(OpenProposalsPanel)).colorsV3.semanticSand);
+      expect(inRow(expired.entityId, find.byIcon(Icons.how_to_vote_outlined)), findsNothing);
+      expect(inRow(open.entityId, find.byIcon(Icons.how_to_vote_outlined)), findsOne);
+      expect(inRow(open.entityId, find.byIcon(CupertinoIcons.clock)), findsNothing);
+    });
   });
 
   /// A proposal whose call is the sample call [name].

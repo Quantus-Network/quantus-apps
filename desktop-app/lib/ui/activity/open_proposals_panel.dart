@@ -1,6 +1,8 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
+import 'package:quantus_desktop_wallet/providers/chain_status_providers.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
@@ -50,6 +52,7 @@ class OpenProposalsPanel extends ConsumerWidget {
     final executions = ref.watch(pendingMultisigExecutionsProvider);
     final cancellations = ref.watch(pendingMultisigCancellationsProvider);
     final opened = ref.watch(openedActivityViewProvider);
+    final currentBlock = ref.watch(latestBlockProvider);
 
     Widget line(String words, Color color) => Padding(
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
@@ -98,6 +101,7 @@ class OpenProposalsPanel extends ConsumerWidget {
                       executions: executions,
                       cancellations: cancellations,
                     ),
+                    isExpired: currentBlock != null && proposal.expired(currentBlock),
                     approved: proposal.approvalCount,
                     needed: proposal.threshold,
                     form: form,
@@ -128,9 +132,9 @@ class OpenProposalsPanel extends ConsumerWidget {
 }
 
 /// One open proposal: what it waits for (a step on its way in glacier, or
-/// the phone's PROPOSED / SIGNED badge) over how far its approvals are, then
-/// whom it pays, whole, then what it moves. [wait] is null while it is still
-/// being proposed.
+/// the phone's PROPOSED / SIGNED badge, or EXPIRED in sand past its expiry
+/// block) over how far its approvals are, then whom it pays, whole, then what
+/// it moves. [wait] is null while it is still being proposed.
 class OpenProposalRowView extends StatefulWidget {
   const OpenProposalRowView({
     super.key,
@@ -140,6 +144,7 @@ class OpenProposalRowView extends StatefulWidget {
     this.call,
     this.callUnreadable = false,
     required this.wait,
+    this.isExpired = false,
     this.approved,
     required this.needed,
     required this.form,
@@ -160,6 +165,10 @@ class OpenProposalRowView extends StatefulWidget {
   /// Whether the indexer gave the call's bytes and this wallet could not read them.
   final bool callUnreadable;
   final ProposalWait? wait;
+
+  /// Whether the chain is past its expiry block; a step on its way still
+  /// shows over it.
+  final bool isExpired;
 
   /// How many have approved; none is shown while it is being proposed.
   final int? approved;
@@ -202,6 +211,7 @@ class _OpenProposalRowViewState extends State<OpenProposalRowView> {
     if (word != null) {
       return Text(word, style: context.themeTextV3.bodyEmphasis.copyWith(color: colors.semanticGlacier));
     }
+    if (widget.isExpired) return QuantusBadge(label: l10n.multisigStatusExpired, tone: BadgeTone.sand);
     final isSigned = widget.wait == ProposalWait.signed;
     return QuantusBadge(
       label: isSigned ? l10n.multisigStatusApproved : l10n.multisigStatusProposed,
@@ -292,7 +302,11 @@ class _OpenProposalRowViewState extends State<OpenProposalRowView> {
             borderRadius: context.radiusV3.xsBorder,
             border: Border.all(color: _isUnderWay ? accent.useOpacity(0.15) : colors.borderHairline, width: 1.5),
           ),
-          child: Center(child: Icon(Icons.how_to_vote_outlined, size: 14, color: accent)),
+          child: Center(
+            child: widget.isExpired && !_isUnderWay
+                ? Icon(CupertinoIcons.clock, size: 14, color: colors.semanticSand)
+                : Icon(Icons.how_to_vote_outlined, size: 14, color: accent),
+          ),
         );
         final approvals = _approvals(colors);
         final Widget? who = widget.callUnreadable
