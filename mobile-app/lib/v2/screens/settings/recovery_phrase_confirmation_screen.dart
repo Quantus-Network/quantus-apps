@@ -24,6 +24,27 @@ class RecoveryPhraseConfirmationScreen extends ConsumerStatefulWidget {
 class _RecoveryPhraseConfirmationScreenState extends ConsumerState<RecoveryPhraseConfirmationScreen> {
   Future<void> _onContinue() async {
     final l10n = ref.read(l10nProvider);
+    final sealed = ref.read(sealedKeyStoreProvider);
+    if (sealed != null) {
+      try {
+        final phrase = await sealed.revealPhrase(widget.walletIndex, prompt: l10n.settingsRecoveryConfirmAuthReason);
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (_) => RecoveryPhraseScreen(walletIndex: widget.walletIndex, revealedPhrase: phrase),
+          ),
+        );
+      } on SealedKeyError catch (e) {
+        if (!mounted) return;
+        if (e.failure == SealedKeyFailure.cancelled || e.failure == SealedKeyFailure.notRecognised) {
+          context.showErrorToaster(message: l10n.settingsRecoveryConfirmAuthRequired);
+          return;
+        }
+        context.showErrorToaster(message: l10n.settingsRecoveryConfirmAuthRequired);
+      }
+      return;
+    }
+
     final authed = await LocalAuthService().authenticate(localizedReason: l10n.settingsRecoveryConfirmAuthReason);
 
     if (authed && mounted) {

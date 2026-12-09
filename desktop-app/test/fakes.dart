@@ -73,6 +73,9 @@ class FakeSettingsService extends Fake implements SettingsService {
   }
 
   DisplayAccount? activeAccount;
+
+  @override
+  SealedWalletKeyStore? get sealedKeyStore => null;
   final List<MultisigAccount> multisigs;
   final Map<int, String> walletNames;
   final Map<int, String> mnemonics;
@@ -2317,6 +2320,9 @@ class FakeEncryptedAccountService extends Fake implements EncryptedAccountServic
 
   @override
   Future<bool> ownsAddress(String address) async => ownAddresses.contains(address);
+
+  @override
+  Future<String> receiveAddress({bool allowPrompt = true, String prompt = 'Unlock encrypted address'}) => nextAddress();
 
   @override
   Future<WormholeKeyPair> receiveKeyPair() async => WormholeKeyPair(

@@ -9,5 +9,5 @@ import 'package:wallet_core/utils/provider_reader.dart';
 Future<String> receiveAddress(ProviderReader read, BaseAccount account) async {
   if (!isEncryptedAccount(account)) return account.accountId;
   final service = read(encryptedAccountServiceProvider((account as Account).walletIndex));
-  return (await service.receiveKeyPair()).address;
+  return service.receiveAddress();
 }

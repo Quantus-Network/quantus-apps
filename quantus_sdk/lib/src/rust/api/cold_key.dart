@@ -7,8 +7,9 @@ import '../frb_generated.dart';
 import '../lib.dart';
 import 'crypto.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'wormhole.dart';
 
-// These functions are ignored because they are not marked as `pub`: `failed`, `invalid`, `public_key_at`, `public_keys`, `refused`, `require_account`, `sealed_seed`, `sealed_text`, `sign_extrinsic_at`, `sign_near_at`, `stretch`
+// These functions are ignored because they are not marked as `pub`: `failed`, `invalid`, `public_key_at`, `public_keys`, `refused`, `require_account`, `require_slot`, `sealed_seed_in`, `sealed_text_in`, `sign_extrinsic_at`, `sign_near_at`, `stretch`, `wormhole_address_ss58`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `clone`, `eq`, `fmt`, `fmt`, `fmt`
 
 /// Public keys from a phrase the caller holds (creation, import, restore). Never prompts.
@@ -17,6 +18,79 @@ Future<List<AccountPublicKey>> deriveAccountKeys({required String phrase, requir
 
 /// Whether this device can currently enforce OS user presence. Never prompts.
 Future<bool> sealAvailable() => RustLib.instance.api.crateApiColdKeySealAvailable();
+
+/// Whether a sealed recovery phrase currently exists in `slot`. Never prompts.
+Future<bool> hasSealedPhraseInSlot({required String slot}) =>
+    RustLib.instance.api.crateApiColdKeyHasSealedPhraseInSlot(slot: slot);
+
+/// Seals `phrase` in `slot` behind OS user presence, replacing any existing phrase. Never prompts.
+Future<void> sealPhraseInSlot({required String slot, required String phrase}) =>
+    RustLib.instance.api.crateApiColdKeySealPhraseInSlot(slot: slot, phrase: phrase);
+
+/// Public keys of `accounts` derived from the sealed phrase in `slot`. One prompt for the batch.
+Future<List<AccountPublicKey>> sealedAccountKeysInSlot({
+  required String slot,
+  required List<AccountPath> accounts,
+  required String prompt,
+}) => RustLib.instance.api.crateApiColdKeySealedAccountKeysInSlot(slot: slot, accounts: accounts, prompt: prompt);
+
+/// `signature ‖ public_key` over a Quantus extrinsic payload from `slot`, refused unless `account` derives `address`. One prompt.
+Future<Uint8List> sealedSignExtrinsicInSlot({
+  required String slot,
+  required AccountPath account,
+  required String address,
+  required List<int> message,
+  required int specVersion,
+  U8Array32? entropy,
+  required String prompt,
+}) => RustLib.instance.api.crateApiColdKeySealedSignExtrinsicInSlot(
+  slot: slot,
+  account: account,
+  address: address,
+  message: message,
+  specVersion: specVersion,
+  entropy: entropy,
+  prompt: prompt,
+);
+
+/// The sealed phrase in `slot`, for the screen that shows it. One prompt.
+Future<String> revealSealedPhraseInSlot({required String slot, required String prompt}) =>
+    RustLib.instance.api.crateApiColdKeyRevealSealedPhraseInSlot(slot: slot, prompt: prompt);
+
+/// Removes the sealed phrase in `slot`. Never prompts; a missing phrase is not an error.
+Future<void> deleteSealedPhraseInSlot({required String slot}) =>
+    RustLib.instance.api.crateApiColdKeyDeleteSealedPhraseInSlot(slot: slot);
+
+/// Public wormhole SS58 addresses at `paths` derived from the sealed phrase in `slot`. One prompt for the batch.
+Future<List<String>> sealedWormholeAddressesInSlot({
+  required String slot,
+  required List<String> paths,
+  required String prompt,
+}) => RustLib.instance.api.crateApiColdKeySealedWormholeAddressesInSlot(slot: slot, paths: paths, prompt: prompt);
+
+/// Mining-rewards inner hash (`0x`-prefixed `first_hash`) at `path` from the sealed phrase in `slot`. One prompt.
+Future<String> sealedWormholeFirstHashInSlot({required String slot, required String path, required String prompt}) =>
+    RustLib.instance.api.crateApiColdKeySealedWormholeFirstHashInSlot(slot: slot, path: path, prompt: prompt);
+
+/// Computes `0x`-prefixed nullifiers for `targets` from the sealed phrase in `slot`, refusing any path
+/// whose derived address does not match `expected_address`. One prompt for the batch; secrets never leave Rust.
+Future<List<String>> sealedWormholeNullifiersInSlot({
+  required String slot,
+  required List<WormholeNullifierTarget> targets,
+  required String prompt,
+}) => RustLib.instance.api.crateApiColdKeySealedWormholeNullifiersInSlot(slot: slot, targets: targets, prompt: prompt);
+
+/// Requests cancellation of an in-flight [`sealed_wormhole_generate_proofs_in_slot`] call between leaf proofs.
+void cancelSealedWormholeProve() => RustLib.instance.api.crateApiColdKeyCancelSealedWormholeProve();
+
+/// Proves a batch of wormhole leaf spends from the sealed phrase in `slot`. One prompt for the batch;
+/// wormhole secrets are derived and wiped strictly inside Rust and never cross FFI.
+Future<List<ProofOutput>> sealedWormholeGenerateProofsInSlot({
+  required String slot,
+  required List<SealedWormholeProofInput> inputs,
+  required String prompt,
+}) =>
+    RustLib.instance.api.crateApiColdKeySealedWormholeGenerateProofsInSlot(slot: slot, inputs: inputs, prompt: prompt);
 
 /// Whether a sealed recovery phrase currently exists on this device. Never prompts.
 Future<bool> hasSealedPhrase() => RustLib.instance.api.crateApiColdKeyHasSealedPhrase();
@@ -116,3 +190,114 @@ class SealedKeyError implements FrbException {
 }
 
 enum SealedKeyFailure { cancelled, notRecognised, missing, unavailable, wrongAccount, invalid, platform }
+
+class SealedWormholeProofInput {
+  final String path;
+  final BigInt transferCount;
+  final Uint8List wormholeAddress;
+  final int inputAmount;
+  final Uint8List blockHash;
+  final int blockNumber;
+  final Uint8List parentHash;
+  final Uint8List stateRoot;
+  final Uint8List extrinsicsRoot;
+  final Uint8List digest;
+  final Uint8List zkTreeRoot;
+  final Uint8List sortedSiblingsFlat;
+  final Uint8List positions;
+  final Uint8List exitAccount1;
+  final int outputAmount1;
+  final Uint8List exitAccount2;
+  final int outputAmount2;
+  final int volumeFeeBps;
+  final int assetId;
+
+  const SealedWormholeProofInput({
+    required this.path,
+    required this.transferCount,
+    required this.wormholeAddress,
+    required this.inputAmount,
+    required this.blockHash,
+    required this.blockNumber,
+    required this.parentHash,
+    required this.stateRoot,
+    required this.extrinsicsRoot,
+    required this.digest,
+    required this.zkTreeRoot,
+    required this.sortedSiblingsFlat,
+    required this.positions,
+    required this.exitAccount1,
+    required this.outputAmount1,
+    required this.exitAccount2,
+    required this.outputAmount2,
+    required this.volumeFeeBps,
+    required this.assetId,
+  });
+
+  @override
+  int get hashCode =>
+      path.hashCode ^
+      transferCount.hashCode ^
+      wormholeAddress.hashCode ^
+      inputAmount.hashCode ^
+      blockHash.hashCode ^
+      blockNumber.hashCode ^
+      parentHash.hashCode ^
+      stateRoot.hashCode ^
+      extrinsicsRoot.hashCode ^
+      digest.hashCode ^
+      zkTreeRoot.hashCode ^
+      sortedSiblingsFlat.hashCode ^
+      positions.hashCode ^
+      exitAccount1.hashCode ^
+      outputAmount1.hashCode ^
+      exitAccount2.hashCode ^
+      outputAmount2.hashCode ^
+      volumeFeeBps.hashCode ^
+      assetId.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SealedWormholeProofInput &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          transferCount == other.transferCount &&
+          wormholeAddress == other.wormholeAddress &&
+          inputAmount == other.inputAmount &&
+          blockHash == other.blockHash &&
+          blockNumber == other.blockNumber &&
+          parentHash == other.parentHash &&
+          stateRoot == other.stateRoot &&
+          extrinsicsRoot == other.extrinsicsRoot &&
+          digest == other.digest &&
+          zkTreeRoot == other.zkTreeRoot &&
+          sortedSiblingsFlat == other.sortedSiblingsFlat &&
+          positions == other.positions &&
+          exitAccount1 == other.exitAccount1 &&
+          outputAmount1 == other.outputAmount1 &&
+          exitAccount2 == other.exitAccount2 &&
+          outputAmount2 == other.outputAmount2 &&
+          volumeFeeBps == other.volumeFeeBps &&
+          assetId == other.assetId;
+}
+
+class WormholeNullifierTarget {
+  final String path;
+  final String expectedAddress;
+  final BigInt transferCount;
+
+  const WormholeNullifierTarget({required this.path, required this.expectedAddress, required this.transferCount});
+
+  @override
+  int get hashCode => path.hashCode ^ expectedAddress.hashCode ^ transferCount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WormholeNullifierTarget &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          expectedAddress == other.expectedAddress &&
+          transferCount == other.transferCount;
+}

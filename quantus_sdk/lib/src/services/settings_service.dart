@@ -11,6 +11,7 @@ import 'package:quantus_sdk/src/rust/api/crypto.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
 import 'package:quantus_sdk/src/services/network/active_network.dart';
 import 'package:quantus_sdk/src/services/recovery_phrase_seal.dart';
+import 'package:quantus_sdk/src/services/sealed_wallet_key_store.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -665,6 +666,40 @@ class SettingsService {
 
   RecoveryPhraseSeal? _phraseSeal;
 
+  /// Hardware-backed Rust sealed key store (used by mobile-app). When set,
+  /// recovery phrases live in the OS keystore behind user presence instead of
+  /// `FlutterSecureStorage`, and [getMnemonic] refuses to hand phrases to Dart.
+  void useSealedKeyStore(SealedWalletKeyStore? store) => _sealedKeyStore = store;
+
+  SealedWalletKeyStore? get sealedKeyStore => _sealedKeyStore;
+
+  SealedWalletKeyStore? _sealedKeyStore;
+
+  /// Whether wallet [walletIndex] has a stored recovery phrase (sealed or
+  /// unsealed). Never prompts when [sealedKeyStore] is installed.
+  Future<bool> hasMnemonic(int walletIndex) async {
+    final sealed = _sealedKeyStore;
+    if (sealed != null) return sealed.hasPhrase(walletIndex);
+    return (await getMnemonic(walletIndex)) != null;
+  }
+
+  /// Legacy `FlutterSecureStorage` accessors used only during one-time
+  /// migration into [sealedKeyStore] (and cleanup afterwards).
+  Future<bool> hasLegacySecureStorageMnemonic(int walletIndex) async {
+    await _ensureKeychainMigrated();
+    return (await _secureStorage.read(key: getMnemonicKey(walletIndex))) != null;
+  }
+
+  Future<String?> readLegacySecureStorageMnemonic(int walletIndex) async {
+    await _ensureKeychainMigrated();
+    return _secureStorage.read(key: getMnemonicKey(walletIndex));
+  }
+
+  Future<void> deleteLegacySecureStorageMnemonic(int walletIndex) async {
+    await _ensureKeychainMigrated();
+    await _secureStorage.delete(key: getMnemonicKey(walletIndex));
+  }
+
   /// Where [resealPhrases] stores every phrase sealed again, in one write,
   /// until each is in place: key → sealed phrase, as JSON.
   static const _resealedPhrasesKey = 'mnemonic_reseal';
@@ -685,8 +720,13 @@ class SettingsService {
     await _secureStorage.delete(key: _resealedPhrasesKey);
   }
 
-  // Mnemonic Settings - Using secure storage
+  // Mnemonic Settings - Using sealed store (mobile) or secure storage (desktop)
   Future<void> setMnemonic(String mnemonic, int walletIndex) async {
+    final sealed = _sealedKeyStore;
+    if (sealed != null) {
+      await sealed.sealPhrase(walletIndex, mnemonic);
+      return;
+    }
     await _ensureKeychainMigrated();
     await _finishResealing();
     final seal = _phraseSeal;
@@ -699,6 +739,9 @@ class SettingsService {
   /// The phrase of [walletIndex], null when none is stored. A phrase that is
   /// stored and cannot be opened throws the seal's error.
   Future<String?> getMnemonic(int walletIndex) async {
+    if (_sealedKeyStore != null) {
+      throw StateError('Recovery phrases are sealed in Rust; use sealedKeyStore instead of getMnemonic($walletIndex).');
+    }
     await _ensureKeychainMigrated();
     await _finishResealing();
     final stored = await _secureStorage.read(key: getMnemonicKey(walletIndex));
@@ -743,6 +786,16 @@ class SettingsService {
   static bool _isMnemonicKey(String key) => key == 'mnemonic' || RegExp(r'^mnemonic_\d+$').hasMatch(key);
 
   Future<void> deleteMnemonic(int walletIndex) async {
+    final sealed = _sealedKeyStore;
+    if (sealed != null) {
+      await sealed.deletePhrase(walletIndex);
+      try {
+        await _secureStorage.delete(key: getMnemonicKey(walletIndex));
+      } catch (e) {
+        quantusPrint('Best-effort legacy mnemonic cleanup failed for wallet $walletIndex: $e');
+      }
+      return;
+    }
     await _ensureKeychainMigrated();
     await _finishResealing();
     await _secureStorage.delete(key: getMnemonicKey(walletIndex));
@@ -890,6 +943,11 @@ class SettingsService {
   /// first: if it cannot, nothing is cleared, and its error is thrown.
   Future<void> clearAll() async {
     await _phraseSeal?.forget();
+    final sealed = _sealedKeyStore;
+    if (sealed != null) {
+      final indices = <int>{for (var i = 0; i < 10; i++) i, for (final a in await getAccounts()) a.walletIndex};
+      await sealed.deleteAll(indices);
+    }
     await _prefs.clear();
     await _secureStorage.deleteAll();
     // What an earlier version kept in the login keychain, if never moved.

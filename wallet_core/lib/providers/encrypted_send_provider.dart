@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/utils/recipient_rememberer.dart';
@@ -165,7 +166,7 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
       }
 
       final circuitDir = await CircuitManager.getCircuitDirectory();
-      final result = await service.send(
+      Future<ClaimResult> runSend() => service.send(
         plan: plan,
         recipientAddress: recipientAddress,
         circuitBinsDir: circuitDir,
@@ -184,6 +185,9 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
           );
         },
       );
+      final result = ref.read(sealedKeyStoreProvider) != null
+          ? await SealedWalletKeyStore.withPrompt(ref.read(l10nProvider).sendReviewAuthReason, runSend)
+          : await runSend();
 
       if (result.cancelled) {
         endRowAfter(result.txHashes.length, result.txHashes);

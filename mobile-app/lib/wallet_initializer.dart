@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
 import 'package:resonance_network_wallet/providers/encrypted_account_renames_provider.dart';
+import 'package:resonance_network_wallet/services/sealed_key_migration_service.dart';
 import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
+import 'package:resonance_network_wallet/v2/screens/auth/migrate_sealed_key_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/auth/restore_sealed_key_screen.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/mainnet_migration_provider.dart';
@@ -27,7 +30,10 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
   bool _loading = true;
   bool _walletExists = false;
   bool _migrationPending = false;
+  List<int> _sealedMigrationWallets = const [];
+  List<int> _sealedLostWallets = const [];
   final SettingsService _settingsService = SettingsService();
+  final SealedKeyMigrationService _sealedMigration = const SealedKeyMigrationService();
 
   @override
   void initState() {
@@ -39,18 +45,52 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
     final hasWallet = await _settingsService.getHasWallet();
 
     if (hasWallet) {
-      final String? mnemonic;
-      try {
-        mnemonic = await _settingsService.getMnemonic(0);
-      } catch (e) {
-        _reportPhraseReadFailure('Reading the recovery phrase failed', e);
-        if (mounted) await _askAboutLostPhrase();
-        return;
-      }
-      if (mnemonic == null) {
-        TelemetryService().sendEvent('user_lost_mnemonic');
-        if (mounted) await _askAboutLostPhrase();
-        return;
+      final sealed = ref.read(sealedKeyStoreProvider);
+      if (sealed != null) {
+        try {
+          final pendingMigration = await _sealedMigration.walletsNeedingMigration(_settingsService);
+          if (pendingMigration.isNotEmpty) {
+            if (!mounted) return;
+            setState(() {
+              _walletExists = true;
+              _sealedMigrationWallets = pendingMigration;
+              _sealedLostWallets = const [];
+              _loading = false;
+            });
+            return;
+          }
+          final lostWallets = await _sealedMigration.walletsWithLostKeys(_settingsService);
+          if (lostWallets.isNotEmpty) {
+            TelemetryService().sendEvent('user_lost_mnemonic');
+            if (!mounted) return;
+            setState(() {
+              _walletExists = true;
+              _sealedMigrationWallets = const [];
+              _sealedLostWallets = lostWallets;
+              _loading = false;
+            });
+            return;
+          }
+          unawaited(_sealedMigration.cleanUpMigratedLegacyPhrases(_settingsService));
+        } catch (e) {
+          _reportPhraseReadFailure('Checking sealed recovery phrase failed', e);
+          if (mounted) await _askAboutLostPhrase();
+          return;
+        }
+      } else {
+        final String? mnemonic;
+        try {
+          mnemonic = await _settingsService.getMnemonic(0);
+        } catch (e) {
+          _reportPhraseReadFailure('Reading the recovery phrase failed', e);
+          if (mounted) await _askAboutLostPhrase();
+          return;
+        }
+        if (mnemonic == null) {
+          TelemetryService().sendEvent('user_lost_mnemonic');
+          if (mounted) await _askAboutLostPhrase();
+          return;
+        }
       }
     }
     _open(hasWallet: hasWallet);
@@ -61,6 +101,8 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
     if (hasWallet) unawaited(_finishWalletSetup());
     setState(() {
       _walletExists = hasWallet;
+      _sealedMigrationWallets = const [];
+      _sealedLostWallets = const [];
       _migrationPending = hasWallet && ref.read(mainnetMigrationPendingProvider);
       _loading = false;
     });
@@ -142,17 +184,53 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
       if (!mounted) return;
       switch (choice) {
         case _LostPhraseChoice.tryAgain:
-          final String? mnemonic;
-          try {
-            mnemonic = await _settingsService.getMnemonic(0);
-          } catch (e) {
-            // Still unreadable: asked again, as when it reads as missing.
-            _reportPhraseReadFailure('Reading the recovery phrase again failed', e);
-            continue;
-          }
-          if (mnemonic != null) {
-            if (mounted) _open(hasWallet: true);
-            return;
+          final sealed = ref.read(sealedKeyStoreProvider);
+          if (sealed != null) {
+            try {
+              final pendingMigration = await _sealedMigration.walletsNeedingMigration(_settingsService);
+              if (pendingMigration.isNotEmpty) {
+                if (mounted) {
+                  setState(() {
+                    _walletExists = true;
+                    _sealedMigrationWallets = pendingMigration;
+                    _sealedLostWallets = const [];
+                    _loading = false;
+                  });
+                }
+                return;
+              }
+              final lostWallets = await _sealedMigration.walletsWithLostKeys(_settingsService);
+              if (lostWallets.isNotEmpty) {
+                if (mounted) {
+                  setState(() {
+                    _walletExists = true;
+                    _sealedMigrationWallets = const [];
+                    _sealedLostWallets = lostWallets;
+                    _loading = false;
+                  });
+                }
+                return;
+              }
+              unawaited(_sealedMigration.cleanUpMigratedLegacyPhrases(_settingsService));
+              if (mounted) _open(hasWallet: true);
+              return;
+            } catch (e) {
+              _reportPhraseReadFailure('Checking sealed recovery phrase again failed', e);
+              continue;
+            }
+          } else {
+            final String? mnemonic;
+            try {
+              mnemonic = await _settingsService.getMnemonic(0);
+            } catch (e) {
+              // Still unreadable: asked again, as when it reads as missing.
+              _reportPhraseReadFailure('Reading the recovery phrase again failed', e);
+              continue;
+            }
+            if (mnemonic != null) {
+              if (mounted) _open(hasWallet: true);
+              return;
+            }
           }
         case _LostPhraseChoice.removeWallet:
           final confirmed = await showQuantusDialog(
@@ -179,6 +257,12 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
     }
 
     if (!_walletExists) return const WelcomeScreenV2();
+    if (_sealedMigrationWallets.isNotEmpty) {
+      return MigrateSealedKeyScreen(walletIndices: _sealedMigrationWallets, onComplete: _checkWallet);
+    }
+    if (_sealedLostWallets.isNotEmpty) {
+      return RestoreSealedKeyScreen(walletIndex: _sealedLostWallets.first, onRestored: _checkWallet);
+    }
     if (_migrationPending) {
       return MainnetMigrationScreen(onFinished: () => setState(() => _migrationPending = false));
     }

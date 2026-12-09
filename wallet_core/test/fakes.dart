@@ -43,6 +43,9 @@ class FakeSettingsService extends Fake implements SettingsService {
   Object? addAccountError;
 
   @override
+  SealedWalletKeyStore? get sealedKeyStore => null;
+
+  @override
   Future<List<Account>> getAccounts() async => List.of(accounts);
 
   @override

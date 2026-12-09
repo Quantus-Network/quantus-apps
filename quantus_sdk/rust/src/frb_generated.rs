@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -924790577;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1425788115;
 
 // Section: executor
 
@@ -79,6 +79,37 @@ fn wire__crate__api__wormhole__aggregate_proofs_impl(
                     Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__cold_key__cancel_sealed_wormhole_prove_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "cancel_sealed_wormhole_prove",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Result::<_, ()>::Ok({
+                    crate::api::cold_key::cancel_sealed_wormhole_prove();
+                })?;
+                Ok(output_ok)
+            })())
         },
     )
 }
@@ -473,6 +504,40 @@ fn wire__crate__api__cold_key__delete_sealed_phrase_impl(
             move |context| {
                 transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
                     let output_ok = crate::api::cold_key::delete_sealed_phrase()?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__cold_key__delete_sealed_phrase_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "delete_sealed_phrase_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::cold_key::delete_sealed_phrase_in_slot(api_slot)?;
                     Ok(output_ok)
                 })(
                 ))
@@ -881,6 +946,40 @@ fn wire__crate__api__cold_key__has_sealed_phrase_impl(
         },
     )
 }
+fn wire__crate__api__cold_key__has_sealed_phrase_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "has_sealed_phrase_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::cold_key::has_sealed_phrase_in_slot(api_slot)?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
 fn wire__crate__api__crypto__init_app_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1260,6 +1359,42 @@ fn wire__crate__api__cold_key__reveal_sealed_phrase_impl(
         },
     )
 }
+fn wire__crate__api__cold_key__reveal_sealed_phrase_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "reveal_sealed_phrase_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok =
+                        crate::api::cold_key::reveal_sealed_phrase_in_slot(api_slot, api_prompt)?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
 fn wire__crate__api__cold_key__seal_available_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1327,6 +1462,42 @@ fn wire__crate__api__cold_key__seal_phrase_impl(
         },
     )
 }
+fn wire__crate__api__cold_key__seal_phrase_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "seal_phrase_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            let api_phrase = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok =
+                        crate::api::cold_key::seal_phrase_in_slot(api_slot, api_phrase)?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
 fn wire__crate__api__cold_key__sealed_account_keys_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1357,6 +1528,47 @@ fn wire__crate__api__cold_key__sealed_account_keys_impl(
                 transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
                     let output_ok =
                         crate::api::cold_key::sealed_account_keys(api_accounts, api_prompt)?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__cold_key__sealed_account_keys_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_account_keys_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            let api_accounts =
+                <Vec<crate::api::cold_key::AccountPath>>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::cold_key::sealed_account_keys_in_slot(
+                        api_slot,
+                        api_accounts,
+                        api_prompt,
+                    )?;
                     Ok(output_ok)
                 })(
                 ))
@@ -1410,6 +1622,54 @@ fn wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
         },
     )
 }
+fn wire__crate__api__cold_key__sealed_sign_extrinsic_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_sign_extrinsic_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            let api_account = <crate::api::cold_key::AccountPath>::sse_decode(&mut deserializer);
+            let api_address = <String>::sse_decode(&mut deserializer);
+            let api_message = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_spec_version = <u32>::sse_decode(&mut deserializer);
+            let api_entropy = <Option<[u8; 32]>>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::cold_key::sealed_sign_extrinsic_in_slot(
+                        api_slot,
+                        api_account,
+                        api_address,
+                        api_message,
+                        api_spec_version,
+                        api_entropy,
+                        api_prompt,
+                    )?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
 fn wire__crate__api__cold_key__sealed_sign_near_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1445,6 +1705,163 @@ fn wire__crate__api__cold_key__sealed_sign_near_impl(
                         api_address,
                         api_transaction,
                         api_entropy,
+                        api_prompt,
+                    )?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__cold_key__sealed_wormhole_addresses_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_wormhole_addresses_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            let api_paths = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::cold_key::sealed_wormhole_addresses_in_slot(
+                        api_slot, api_paths, api_prompt,
+                    )?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__cold_key__sealed_wormhole_first_hash_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_wormhole_first_hash_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::cold_key::sealed_wormhole_first_hash_in_slot(
+                        api_slot, api_path, api_prompt,
+                    )?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__cold_key__sealed_wormhole_generate_proofs_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_wormhole_generate_proofs_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            let api_inputs = <Vec<crate::api::cold_key::SealedWormholeProofInput>>::sse_decode(
+                &mut deserializer,
+            );
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::cold_key::sealed_wormhole_generate_proofs_in_slot(
+                        api_slot, api_inputs, api_prompt,
+                    )?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__cold_key__sealed_wormhole_nullifiers_in_slot_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_wormhole_nullifiers_in_slot",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_slot = <String>::sse_decode(&mut deserializer);
+            let api_targets =
+                <Vec<crate::api::cold_key::WormholeNullifierTarget>>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::cold_key::sealed_wormhole_nullifiers_in_slot(
+                        api_slot,
+                        api_targets,
                         api_prompt,
                     )?;
                     Ok(output_ok)
@@ -2042,6 +2459,46 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for Vec<crate::api::wormhole::ProofOutput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::wormhole::ProofOutput>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::cold_key::SealedWormholeProofInput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::cold_key::SealedWormholeProofInput>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::cold_key::WormholeNullifierTarget> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::cold_key::WormholeNullifierTarget>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::crypto::WormholeResult> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2293,6 +2750,52 @@ impl SseDecode for crate::api::cold_key::SealedKeyFailure {
     }
 }
 
+impl SseDecode for crate::api::cold_key::SealedWormholeProofInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_transferCount = <u64>::sse_decode(deserializer);
+        let mut var_wormholeAddress = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_inputAmount = <u32>::sse_decode(deserializer);
+        let mut var_blockHash = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_blockNumber = <u32>::sse_decode(deserializer);
+        let mut var_parentHash = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_stateRoot = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_extrinsicsRoot = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_digest = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_zkTreeRoot = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_sortedSiblingsFlat = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_positions = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_exitAccount1 = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_outputAmount1 = <u32>::sse_decode(deserializer);
+        let mut var_exitAccount2 = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_outputAmount2 = <u32>::sse_decode(deserializer);
+        let mut var_volumeFeeBps = <u32>::sse_decode(deserializer);
+        let mut var_assetId = <u32>::sse_decode(deserializer);
+        return crate::api::cold_key::SealedWormholeProofInput {
+            path: var_path,
+            transfer_count: var_transferCount,
+            wormhole_address: var_wormholeAddress,
+            input_amount: var_inputAmount,
+            block_hash: var_blockHash,
+            block_number: var_blockNumber,
+            parent_hash: var_parentHash,
+            state_root: var_stateRoot,
+            extrinsics_root: var_extrinsicsRoot,
+            digest: var_digest,
+            zk_tree_root: var_zkTreeRoot,
+            sorted_siblings_flat: var_sortedSiblingsFlat,
+            positions: var_positions,
+            exit_account_1: var_exitAccount1,
+            output_amount_1: var_outputAmount1,
+            exit_account_2: var_exitAccount2,
+            output_amount_2: var_outputAmount2,
+            volume_fee_bps: var_volumeFeeBps,
+            asset_id: var_assetId,
+        };
+    }
+}
+
 impl SseDecode for u16 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2341,6 +2844,20 @@ impl SseDecode for usize {
     }
 }
 
+impl SseDecode for crate::api::cold_key::WormholeNullifierTarget {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_path = <String>::sse_decode(deserializer);
+        let mut var_expectedAddress = <String>::sse_decode(deserializer);
+        let mut var_transferCount = <u64>::sse_decode(deserializer);
+        return crate::api::cold_key::WormholeNullifierTarget {
+            path: var_path,
+            expected_address: var_expectedAddress,
+            transfer_count: var_transferCount,
+        };
+    }
+}
+
 impl SseDecode for crate::api::crypto::WormholeResult {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2365,49 +2882,106 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__wormhole__aggregate_proofs_impl(port, ptr, rust_vec_len, data_len),
-        14 => {
+        15 => {
             wire__crate__api__cold_key__delete_sealed_phrase_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => {
+        16 => wire__crate__api__cold_key__delete_sealed_phrase_in_slot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        17 => {
             wire__crate__api__cold_key__derive_account_keys_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__crypto__derive_wormhole_addresses_impl(
+        19 => wire__crate__api__crypto__derive_wormhole_addresses_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        18 => {
+        20 => {
             wire__crate__api__crypto__derive_wormhole_batch_impl(port, ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__api__wormhole__ensure_circuit_binaries_impl(
+        22 => wire__crate__api__wormhole__ensure_circuit_binaries_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => wire__crate__api__wormhole__generate_proof_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__cold_key__has_sealed_phrase_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__crypto__init_app_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__near__near_action_default_impl(port, ptr, rust_vec_len, data_len),
-        32 => {
+        27 => wire__crate__api__wormhole__generate_proof_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__cold_key__has_sealed_phrase_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__cold_key__has_sealed_phrase_in_slot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        30 => wire__crate__api__crypto__init_app_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__near__near_action_default_impl(port, ptr, rust_vec_len, data_len),
+        35 => {
             wire__crate__api__near__near_action_kind_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        38 => {
+        41 => {
             wire__crate__api__cold_key__reveal_sealed_phrase_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
-        41 => {
-            wire__crate__api__cold_key__sealed_account_keys_impl(port, ptr, rust_vec_len, data_len)
-        }
-        42 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
+        42 => wire__crate__api__cold_key__reveal_sealed_phrase_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
+        45 => {
+            wire__crate__api__cold_key__seal_phrase_in_slot_impl(port, ptr, rust_vec_len, data_len)
+        }
+        46 => {
+            wire__crate__api__cold_key__sealed_account_keys_impl(port, ptr, rust_vec_len, data_len)
+        }
+        47 => wire__crate__api__cold_key__sealed_account_keys_in_slot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        48 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        49 => wire__crate__api__cold_key__sealed_sign_extrinsic_in_slot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        50 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__cold_key__sealed_wormhole_addresses_in_slot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        52 => wire__crate__api__cold_key__sealed_wormhole_first_hash_in_slot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        53 => wire__crate__api__cold_key__sealed_wormhole_generate_proofs_in_slot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        54 => wire__crate__api__cold_key__sealed_wormhole_nullifiers_in_slot_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
         _ => unreachable!(),
     }
 }
@@ -2420,54 +2994,59 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        2 => wire__crate__api__wormhole__compute_address_hash_hex_impl(ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__wormhole__compute_merkle_positions_impl(ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__wormhole__compute_nullifier_impl(ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__wormhole__compute_wormhole_address_impl(ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__crypto__crystal_alice_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__crypto__crystal_bob_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__crypto__crystal_charlie_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__wormhole__decode_leaf_amount_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__wormhole__decode_leaf_to_account_impl(ptr, rust_vec_len, data_len),
-        11 => {
-            wire__crate__api__wormhole__decode_leaf_transfer_count_impl(ptr, rust_vec_len, data_len)
-        }
-        12 => wire__crate__api__near__decode_near_transaction_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__ur__decode_ur_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__crypto__derive_wormhole_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__ur__encode_ur_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__crypto__first_hash_to_address_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__crypto__generate_derived_keypair_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__crypto__generate_keypair_impl(ptr, rust_vec_len, data_len),
-        24 => {
-            wire__crate__api__crypto__generate_keypair_from_seed_impl(ptr, rust_vec_len, data_len)
-        }
-        28 => wire__crate__api__ur__is_complete_ur_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__ur__max_ur_part_chars_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__ur__max_ur_parts_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__near__near_public_key_handle_impl(ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__near__near_public_key_text_impl(ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__near__near_transaction_hash_impl(ptr, rust_vec_len, data_len),
-        36 => {
-            wire__crate__api__multisig__predict_multisig_address_impl(ptr, rust_vec_len, data_len)
-        }
-        37 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
+        2 => wire__crate__api__cold_key__cancel_sealed_wormhole_prove_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__wormhole__compute_address_hash_hex_impl(ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__wormhole__compute_merkle_positions_impl(ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__wormhole__compute_nullifier_impl(ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__wormhole__compute_wormhole_address_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__crypto__crystal_alice_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__crypto__crystal_bob_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__crypto__crystal_charlie_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__wormhole__decode_leaf_amount_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__wormhole__decode_leaf_to_account_impl(ptr, rust_vec_len, data_len),
+        12 => {
+            wire__crate__api__wormhole__decode_leaf_transfer_count_impl(ptr, rust_vec_len, data_len)
+        }
+        13 => wire__crate__api__near__decode_near_transaction_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__ur__decode_ur_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__crypto__derive_wormhole_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__ur__encode_ur_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__crypto__first_hash_to_address_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__crypto__generate_derived_keypair_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__crypto__generate_keypair_impl(ptr, rust_vec_len, data_len),
+        26 => {
+            wire__crate__api__crypto__generate_keypair_from_seed_impl(ptr, rust_vec_len, data_len)
+        }
+        31 => wire__crate__api__ur__is_complete_ur_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__ur__max_ur_part_chars_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__ur__max_ur_parts_impl(ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__near__near_public_key_handle_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__near__near_public_key_text_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__near__near_transaction_hash_impl(ptr, rust_vec_len, data_len),
+        39 => {
+            wire__crate__api__multisig__predict_multisig_address_impl(ptr, rust_vec_len, data_len)
+        }
+        40 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        66 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2780,6 +3359,66 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::cold_key::SealedKeyFailure>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::cold_key::SealedWormholeProofInput {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.transfer_count.into_into_dart().into_dart(),
+            self.wormhole_address.into_into_dart().into_dart(),
+            self.input_amount.into_into_dart().into_dart(),
+            self.block_hash.into_into_dart().into_dart(),
+            self.block_number.into_into_dart().into_dart(),
+            self.parent_hash.into_into_dart().into_dart(),
+            self.state_root.into_into_dart().into_dart(),
+            self.extrinsics_root.into_into_dart().into_dart(),
+            self.digest.into_into_dart().into_dart(),
+            self.zk_tree_root.into_into_dart().into_dart(),
+            self.sorted_siblings_flat.into_into_dart().into_dart(),
+            self.positions.into_into_dart().into_dart(),
+            self.exit_account_1.into_into_dart().into_dart(),
+            self.output_amount_1.into_into_dart().into_dart(),
+            self.exit_account_2.into_into_dart().into_dart(),
+            self.output_amount_2.into_into_dart().into_dart(),
+            self.volume_fee_bps.into_into_dart().into_dart(),
+            self.asset_id.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::cold_key::SealedWormholeProofInput
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::cold_key::SealedWormholeProofInput>
+    for crate::api::cold_key::SealedWormholeProofInput
+{
+    fn into_into_dart(self) -> crate::api::cold_key::SealedWormholeProofInput {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::cold_key::WormholeNullifierTarget {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.path.into_into_dart().into_dart(),
+            self.expected_address.into_into_dart().into_dart(),
+            self.transfer_count.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::cold_key::WormholeNullifierTarget
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::cold_key::WormholeNullifierTarget>
+    for crate::api::cold_key::WormholeNullifierTarget
+{
+    fn into_into_dart(self) -> crate::api::cold_key::WormholeNullifierTarget {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::crypto::WormholeResult {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -2945,6 +3584,36 @@ impl SseEncode for Vec<u8> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <u8>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::wormhole::ProofOutput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::wormhole::ProofOutput>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::cold_key::SealedWormholeProofInput> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::cold_key::SealedWormholeProofInput>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::cold_key::WormholeNullifierTarget> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::cold_key::WormholeNullifierTarget>::sse_encode(item, serializer);
         }
     }
 }
@@ -3142,6 +3811,31 @@ impl SseEncode for crate::api::cold_key::SealedKeyFailure {
     }
 }
 
+impl SseEncode for crate::api::cold_key::SealedWormholeProofInput {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <u64>::sse_encode(self.transfer_count, serializer);
+        <Vec<u8>>::sse_encode(self.wormhole_address, serializer);
+        <u32>::sse_encode(self.input_amount, serializer);
+        <Vec<u8>>::sse_encode(self.block_hash, serializer);
+        <u32>::sse_encode(self.block_number, serializer);
+        <Vec<u8>>::sse_encode(self.parent_hash, serializer);
+        <Vec<u8>>::sse_encode(self.state_root, serializer);
+        <Vec<u8>>::sse_encode(self.extrinsics_root, serializer);
+        <Vec<u8>>::sse_encode(self.digest, serializer);
+        <Vec<u8>>::sse_encode(self.zk_tree_root, serializer);
+        <Vec<u8>>::sse_encode(self.sorted_siblings_flat, serializer);
+        <Vec<u8>>::sse_encode(self.positions, serializer);
+        <Vec<u8>>::sse_encode(self.exit_account_1, serializer);
+        <u32>::sse_encode(self.output_amount_1, serializer);
+        <Vec<u8>>::sse_encode(self.exit_account_2, serializer);
+        <u32>::sse_encode(self.output_amount_2, serializer);
+        <u32>::sse_encode(self.volume_fee_bps, serializer);
+        <u32>::sse_encode(self.asset_id, serializer);
+    }
+}
+
 impl SseEncode for u16 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3195,6 +3889,15 @@ impl SseEncode for usize {
             .cursor
             .write_u64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for crate::api::cold_key::WormholeNullifierTarget {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.path, serializer);
+        <String>::sse_encode(self.expected_address, serializer);
+        <u64>::sse_encode(self.transfer_count, serializer);
     }
 }
 

@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:convert/convert.dart' show hex;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantus_sdk/src/rust/api/cold_key.dart';
+import 'package:quantus_sdk/src/rust/api/wormhole.dart';
 import 'package:quantus_sdk/src/services/account_discovery_service.dart';
 import 'package:quantus_sdk/src/services/encrypted_account_service.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
@@ -201,6 +203,8 @@ class _FakeUtxoService extends WormholeUtxoService {
   @override
   Future<WormholeUtxoResult> getUnspentUtxos({
     required List<WormholeAddressInfo> addresses,
+    Future<Map<String, String>> Function(List<({String address, WormholeTransfer transfer})> missing)?
+    computeMissingNullifiers,
     WormholeProgressCallback? onProgress,
     IsCancelledCallback? isCancelled,
   }) async {
@@ -238,6 +242,7 @@ class _FakeSendService extends WormholeSendService {
     required ClaimProgressCallback onProgress,
     Future<void> Function(int batchIndex, List<String> nullifierHexes)? onBatchSubmitted,
     void Function(String txHash)? onTransactionSubmitted,
+    Future<List<ProofOutput>> Function(List<SealedWormholeProofInput> inputs)? sealedProver,
     String? rpcUrl,
   }) async {
     capturedBatchesList.add(batches);

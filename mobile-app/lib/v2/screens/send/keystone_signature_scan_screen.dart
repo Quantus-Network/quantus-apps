@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/scanner_labels_provider.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/services/telemetry_service.dart';
 import 'package:wallet_core/providers/keystone_sign_cache.dart';
 import 'package:wallet_core/send/keystone_signing_session.dart';
@@ -65,6 +66,16 @@ class _KeystoneSignatureScanScreenState extends ConsumerState<KeystoneSignatureS
 
   Future<List<String>> _simulateSignature() async {
     final account = widget.session.account;
+    final sealed = ref.read(sealedKeyStoreProvider);
+    if (sealed != null) {
+      final signed = await sealed.signExtrinsic(
+        account,
+        widget.unsignedData.encodedPayloadToSign,
+        specVersion: widget.unsignedData.payloadToSign.specVersion,
+        prompt: 'Simulate Keystone signature',
+      );
+      return encodeUr(data: signed);
+    }
     final mnemonic = (await account.getMnemonic())!;
     final keypair = HdWalletService().keyPairAtIndex(mnemonic, account.index, DilithiumScheme.mlDsa87);
     final signed = signMessageWithPubkey(

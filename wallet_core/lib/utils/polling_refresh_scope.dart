@@ -84,8 +84,16 @@ Future<void> refreshActiveAccountBalance(Ref ref, {bool discardCaches = false}) 
 
   if (isEncryptedAccount(account)) {
     final walletIndex = (account as Account).walletIndex;
+    final service = ref.read(encryptedAccountServiceProvider(walletIndex));
     if (discardCaches) {
-      await ref.read(encryptedAccountServiceProvider(walletIndex)).discardCachedState();
+      if (ref.read(sealedKeyStoreProvider) != null) {
+        // Explicit pull-to-refresh on a sealed mobile wallet: keep cached
+        // nullifiers and prompt once only if new uncached deposits or
+        // lookahead addresses need derivation.
+        await service.syncWithPrompt();
+      } else {
+        await service.discardCachedState();
+      }
     }
     final provider = encryptedStateProvider(walletIndex);
     ref.invalidate(provider);

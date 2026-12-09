@@ -19,14 +19,28 @@ class AccountsService {
   void Function()? onAccountsChanged;
 
   Future<Account> createNewAccount({required int walletIndex}) async {
-    final mnemonic = await _settingsService.getMnemonic(walletIndex);
-    if (mnemonic == null) {
-      throw Exception('Mnemonic not found. Cannot create new account.');
-    }
     final accounts = await getAccounts();
     const scheme = DilithiumSchemeExtension.current;
     final nextIndex = await _settingsService.getNextFreeAccountIndex(walletIndex, scheme: scheme);
     final path = HdWalletService.pathForIndex(nextIndex, scheme);
+    final sealed = _settingsService.sealedKeyStore;
+    if (sealed != null) {
+      final derived = await sealed.deriveAccountKeys(walletIndex, [
+        AccountPath(path: path, scheme: scheme),
+      ], prompt: SealedWalletKeyStore.currentPrompt('Add an account'));
+      return Account(
+        walletIndex: walletIndex,
+        index: nextIndex,
+        name: 'Account ${accounts.length + 1}',
+        accountId: derived.single.address,
+        scheme: scheme,
+        derivationPath: path,
+      );
+    }
+    final mnemonic = await _settingsService.getMnemonic(walletIndex);
+    if (mnemonic == null) {
+      throw Exception('Mnemonic not found. Cannot create new account.');
+    }
     return Account.derived(
       walletIndex: walletIndex,
       index: nextIndex,
@@ -36,24 +50,65 @@ class AccountsService {
     );
   }
 
-  Future<Account> createEncryptedAccount({required int walletIndex, required String name}) async {
-    final mnemonic = await _settingsService.getMnemonic(walletIndex);
-    if (mnemonic == null) {
-      throw Exception('Mnemonic not found. Cannot create encrypted account.');
-    }
-    final keyPair = HdWalletService().deriveWormholeKeyPair(mnemonic: mnemonic);
+  /// Creates the encrypted (wormhole) account for [walletIndex] using an
+  /// in-memory [mnemonic] without reading storage or prompting the OS.
+  Account createEncryptedAccountFromMnemonic({
+    required int walletIndex,
+    required String name,
+    required String mnemonic,
+  }) {
+    final address = HdWalletService().deriveWormholeKeyPair(mnemonic: mnemonic).address;
     return Account(
       walletIndex: walletIndex,
       index: AppConstants.encryptedAccountIndex,
       name: name,
-      accountId: keyPair.address,
+      accountId: address,
       accountType: AccountType.encrypted,
     );
   }
 
+  /// Adds the encrypted (wormhole) account for [walletIndex] from [mnemonic] if
+  /// not already present. Idempotent; returns whether an account was added.
+  Future<bool> ensureEncryptedAccountFromMnemonic({
+    required int walletIndex,
+    required String name,
+    required String mnemonic,
+  }) async {
+    final accounts = await getAccounts();
+    final hasEncrypted = accounts.any((a) => a.walletIndex == walletIndex && a.accountType == AccountType.encrypted);
+    if (hasEncrypted) return false;
+    await addAccount(createEncryptedAccountFromMnemonic(walletIndex: walletIndex, name: name, mnemonic: mnemonic));
+    return true;
+  }
+
+  Future<Account> createEncryptedAccount({required int walletIndex, required String name}) async {
+    final sealed = _settingsService.sealedKeyStore;
+    if (sealed != null) {
+      final derived = await sealed.deriveWormholeAddresses(walletIndex, [
+        HdWalletService.wormholePath(index: 0),
+      ], prompt: SealedWalletKeyStore.currentPrompt('Set up encrypted account'));
+      return Account(
+        walletIndex: walletIndex,
+        index: AppConstants.encryptedAccountIndex,
+        name: name,
+        accountId: derived.single,
+        accountType: AccountType.encrypted,
+      );
+    }
+    final stored = await _settingsService.getMnemonic(walletIndex);
+    if (stored == null) {
+      throw Exception('Mnemonic not found. Cannot create encrypted account.');
+    }
+    return createEncryptedAccountFromMnemonic(walletIndex: walletIndex, name: name, mnemonic: stored);
+  }
+
   /// Ensures every software (non-hardware) wallet has its single encrypted
   /// (wormhole) account persisted. Idempotent; returns true if any were added.
+  /// When [SettingsService.sealedKeyStore] is active, skips wallets that do not
+  /// yet have an encrypted account so opening Accounts never triggers a prompt
+  /// (creation, import, and migration call [ensureEncryptedAccountFromMnemonic]).
   Future<bool> ensureEncryptedAccountsForSoftwareWallets({required String name}) async {
+    if (_settingsService.sealedKeyStore != null) return false;
     final accounts = await getAccounts();
     final byWallet = <int, List<Account>>{};
     for (final a in accounts) {
