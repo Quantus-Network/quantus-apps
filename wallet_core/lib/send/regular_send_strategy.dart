@@ -222,7 +222,7 @@ class RegularSendStrategy extends SendStrategy {
           // these words in its place.
           primaryDetail: sendAll
               ? l10n.keystoneSignEntireBalance
-              : l10n.commonAmountBalance(fmt.formatAmount(amount), AppConstants.tokenSymbol),
+              : l10n.commonAmountBalance(fmt.formatExactAmount(amount), AppConstants.tokenSymbol),
           primaryIsAmount: !sendAll,
           secondaryDetail: recipient,
           secondaryIsAddress: true,

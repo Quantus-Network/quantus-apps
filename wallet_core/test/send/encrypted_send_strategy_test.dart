@@ -82,6 +82,29 @@ void main() {
     }
   });
 
+  testWidgets('a sent 0.0100001 QTC is said to every digit when the send is done', (tester) async {
+    // 0.0100001 QTC: a digit past the four decimals an amount is usually cut to.
+    final exact = BigInt.from(10000100000);
+    final ref = await pumpRef(tester, overrides: bed.overrides);
+
+    final outcome = await EncryptedSendStrategy(account: account).submit(
+      ref,
+      recipientAddress: recipient.accountId,
+      amount: exact,
+      fee: EncryptedFee(
+        plan: WormholeSpendPlan(
+          batches: plan.batches,
+          amountToken: exact,
+          changeToken: BigInt.zero,
+          feeToken: feeToken,
+        ),
+      ),
+      isPayMode: false,
+    );
+
+    expect((outcome as SendNeedsProving).terminal.headline, '0.0100001 QTC sent');
+  });
+
   testWidgets('reviewRows are the recipient, the amount, the encrypted send\'s fee and their sum', (tester) async {
     final read = await pumpWatched(
       tester,
