@@ -1,144 +1,123 @@
+import 'dart:io';
+
 import 'package:convert/convert.dart';
 import 'package:cryptography/cryptography.dart' show SecretBoxAuthenticationError;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/models/cold_account.dart';
-import 'package:quantus_cold_wallet/services/cold_auth_service.dart';
+import 'package:quantus_cold_wallet/models/held_account.dart';
+import 'package:quantus_cold_wallet/services/cold_key_service.dart';
+import 'package:quantus_cold_wallet/services/held_account_store.dart';
 import 'package:quantus_cold_wallet/services/vault_service.dart';
+import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 
-enum WalletStatus { initializing, needsSetup, needsMigration, locked, unlocked }
-
-/// What the device key entry is behind. [upgradePending] is a plain entry on
-/// a device that can now protect it: the next read moves it behind user
-/// presence, and that move's prompt gates the read. [legacyPrompt] is a plain
-/// entry the previous app version kept behind its own device prompt, which
-/// stays in front of it. [none] was accepted on the no-lock warning.
-enum KeyProtection { userPresence, upgradePending, legacyPrompt, none }
-
-/// [WalletState.error] after the user dismissed the device prompt.
-const unlockCancelledError = 'cancelled';
+/// [keyLost] is a wallet whose sealed phrase was removed by the OS (for
+/// example, when the screen lock was turned off): its public accounts remain so
+/// the user can restore the same wallet from its recovery phrase.
+enum WalletStatus { initializing, needsSetup, needsMigration, unlocked, keyLost }
 
 @immutable
 class WalletState {
   final WalletStatus status;
-  final String? mnemonic;
   final List<ColdAccount> accounts;
 
-  /// A device key entry exists, so the vault opens without a password.
-  final bool biometricEnabled;
+  /// Whether a legacy vault awaiting migration has a device-key entry (true) or
+  /// requires its legacy app password (false).
+  final bool legacyHasDeviceKey;
   final String? error;
 
-  const WalletState({
-    required this.status,
-    this.mnemonic,
-    this.accounts = const [],
-    this.biometricEnabled = false,
-    this.error,
-  });
+  const WalletState({required this.status, this.accounts = const [], this.legacyHasDeviceKey = false, this.error});
 
-  WalletState copyWith({
-    WalletStatus? status,
-    String? mnemonic,
-    List<ColdAccount>? accounts,
-    bool? biometricEnabled,
-    String? error,
-  }) => WalletState(
-    status: status ?? this.status,
-    mnemonic: mnemonic ?? this.mnemonic,
-    accounts: accounts ?? this.accounts,
-    biometricEnabled: biometricEnabled ?? this.biometricEnabled,
-    error: error,
-  );
+  WalletState copyWith({WalletStatus? status, List<ColdAccount>? accounts, bool? legacyHasDeviceKey, String? error}) =>
+      WalletState(
+        status: status ?? this.status,
+        accounts: accounts ?? this.accounts,
+        legacyHasDeviceKey: legacyHasDeviceKey ?? this.legacyHasDeviceKey,
+        error: error,
+      );
 }
 
-/// Injectable so a test can stand in for the platform biometric prompt.
-final coldAuthServiceProvider = Provider<ColdAuthService>((ref) => ColdAuthService());
+/// The key cannot be used, for the user-facing reason in [message].
+class KeyRefused implements Exception {
+  final String message;
 
-/// Injectable so a test can stand in for the Rust key derivation.
-final hdWalletServiceProvider = Provider<HdWalletService>((ref) => HdWalletService());
+  const KeyRefused(this.message);
 
-/// What the stored key is behind, read fresh each time a screen watches it
-/// and again after every change of the wallet's state: the user can add or
-/// remove the device lock between visits.
-final keyProtectionProvider = FutureProvider.autoDispose<KeyProtection>((ref) {
-  ref.watch(walletControllerProvider.select((s) => s.status));
-  return ref.watch(walletControllerProvider.notifier).keyProtection();
-});
+  @override
+  String toString() => message;
+}
 
+/// Injectable so tests can stand in for the Rust signer and sealed store.
+final coldKeyServiceProvider = Provider<ColdKeyService>((ref) => ColdKeyService());
+
+/// Injectable so tests can control Android's once-per-process legacy store check.
+final legacyStorePromptsOnCheckProvider = Provider<bool>((ref) => Platform.isAndroid);
+
+/// Whether this device can currently enforce OS user presence (has a screen
+/// lock, and on Android 7–10 a strong biometric). Refreshed on genuine return
+/// from background.
+final sealAvailableProvider = FutureProvider.autoDispose<bool>((ref) async {
+  try {
+    return await ref.watch(coldKeyServiceProvider).isSealAvailable();
+  } catch (e, st) {
+    debugPrint('Could not check device security availability: $e\n$st');
+    rethrow;
+  }
+}, retry: (_, _) => null);
+
+extension SealAvailabilityAnswer on AsyncValue<bool> {
+  bool get isLockMissing => !hasError && hasValue && value == false;
+  bool get cannotSeal => hasError || isLockMissing;
+
+  String? get failure => switch (error) {
+    null => null,
+    SealedKeyError(:final detail) => 'Secure storage failed.\n$detail',
+    final error => 'Secure storage failed.\n$error',
+  };
+}
+
+/// Single-path cold wallet controller: keeps only public account metadata in
+/// memory and delegates every sensitive operation to Rust behind a fresh OS
+/// user-presence prompt.
 class WalletController extends Notifier<WalletState> {
-  static const _keyLostMessage =
-      'This device can no longer open the wallet. Reset it and restore the key from your recovery phrase.';
+  static const _signPrompt = 'Sign this transaction';
+  static const _revealPrompt = 'Show your recovery phrase';
+  static const _confirmPrompt = 'Confirm your new signing key';
+  static const _addAccountPrompt = 'Add an account';
+  static const _otherWalletMessage = 'This recovery phrase belongs to a different wallet.';
 
+  final HeldAccountStore _store = HeldAccountStore();
   final VaultService _vault = VaultService();
 
-  List<int>? _keyBytes;
+  HeldAccounts? _held;
+  int _prompts = 0;
 
-  VaultService get vault => _vault;
-  ColdAuthService get auth => ref.read(coldAuthServiceProvider);
+  ColdKeyService get _keys => ref.read(coldKeyServiceProvider);
+
+  /// True while a system biometric/passcode prompt is in flight so lifecycle
+  /// pause/resume transitions caused by the prompt overlay are ignored.
+  bool get promptInProgress => _prompts > 0 || _vault.promptInProgress;
+
+  Future<T> _prompting<T>(Future<T> Function() op) async {
+    _prompts++;
+    try {
+      return await op();
+    } finally {
+      _prompts--;
+    }
+  }
 
   @override
   WalletState build() {
-    _init();
+    _start();
     return const WalletState(status: WalletStatus.initializing);
   }
 
-  Future<void> _init() async {
+  Future<void> _start() async {
     try {
-      if (!await _vault.hasWallet()) {
-        state = const WalletState(status: WalletStatus.needsSetup);
-        return;
-      }
-      final canProtect = await auth.deviceCanProtect();
-      if (await _vault.restoreVaultBackupIfPresent()) {
-        // A migration died between its vault write and a verified key entry:
-        // the password vault is back, so any entry it left is for a vault
-        // that no longer exists.
-        debugPrint('Restored the vault backup of an interrupted migration');
-        await _vault.deleteKeyEntry(protected: false);
-        if (canProtect) await _vault.deleteKeyEntry(protected: true);
-        state = const WalletState(status: WalletStatus.needsMigration);
-        return;
-      }
-      final plainKey = await _vault.plainKeyKind();
-      if (plainKey != PlainKeyKind.none) {
-        // A legacy entry without any device lock has lost the prompt the
-        // previous app version kept it behind; the password and the no-lock
-        // warning decide what replaces it.
-        if (plainKey == PlainKeyKind.legacy && !canProtect && !await auth.isDeviceSecure()) {
-          state = const WalletState(status: WalletStatus.needsMigration);
-          return;
-        }
-        state = const WalletState(status: WalletStatus.locked, biometricEnabled: true);
-        return;
-      }
-      if (auth.storeAuthenticatesOncePerProcess) {
-        // Even an existence check opens the store and prompts there; the
-        // first unlock opens it instead, and one that finds no entry moves
-        // the wallet to migration. Without a device lock the store cannot be
-        // opened at all, so only a password can open this vault.
-        state = canProtect
-            ? const WalletState(status: WalletStatus.locked, biometricEnabled: true)
-            : const WalletState(status: WalletStatus.needsMigration);
-        return;
-      }
-      final bool protectedKey;
-      try {
-        protectedKey = await _vault.hasProtectedKey();
-      } on VaultAccessCancelled {
-        state = const WalletState(status: WalletStatus.locked, biometricEnabled: true);
-        return;
-      } catch (e, st) {
-        // The OS can no longer open the store (lock removed, key invalidated).
-        // The vault stays; the lock screen offers the reset.
-        debugPrint('Protected key store unavailable at startup: $e\n$st');
-        state = const WalletState(status: WalletStatus.locked, biometricEnabled: true, error: _keyLostMessage);
-        return;
-      }
-      state = WalletState(
-        status: protectedKey ? WalletStatus.locked : WalletStatus.needsMigration,
-        biometricEnabled: protectedKey,
-      );
+      state = await _load();
     } catch (e, st) {
       debugPrint('Wallet init failed reading secure storage: $e\n$st');
       state = WalletState(status: WalletStatus.initializing, error: 'Could not read secure storage.\n$e');
@@ -147,174 +126,187 @@ class WalletController extends Notifier<WalletState> {
 
   Future<void> retryInit() async {
     state = const WalletState(status: WalletStatus.initializing);
-    await _init();
+    await _start();
   }
 
-  /// Creates the vault under an internal random secret and keeps its derived
-  /// key in the device key entry, [protected] by user presence or plain. Any
-  /// failure after the vault write (its read-back, a cancelled prompt, a
-  /// storage error) removes the vault again and rethrows, so a vault without
-  /// a readable key never survives creation, even when the cleanup's own
-  /// prompt is cancelled as well.
-  Future<void> createWallet({
-    required String mnemonic,
-    required List<ColdAccount> accounts,
-    required bool protected,
-  }) async {
-    final List<int> keyBytes;
+  Future<WalletState> _load() async {
+    final held = await _store.read();
+    final hasPhrase = await _use(_keys.hasSealedPhrase);
+    if (held != null) {
+      _held = held;
+      if (hasPhrase) await _discardLegacyVault();
+      return WalletState(status: hasPhrase ? WalletStatus.unlocked : WalletStatus.keyLost, accounts: held.coldAccounts);
+    }
+    if (hasPhrase) {
+      debugPrint('Removing a sealed phrase whose creation never finished');
+      await _use(_keys.delete);
+    }
+    if (!await _vault.hasWallet()) return const WalletState(status: WalletStatus.needsSetup);
+    var interrupted = false;
     try {
-      keyBytes = await _writeVault(mnemonic, accounts);
-      await _vault.storeBiometricKey(keyBytes, protected: protected);
+      interrupted = await _vault.undoInterruptedMigration();
     } catch (e, st) {
-      debugPrint('Create wallet failed, removing the vault: $e\n$st');
-      await _vault.discardIncompleteVault();
+      debugPrint('Could not finish cleaning up an interrupted migration at startup: $e\n$st');
+      interrupted = true;
+    }
+    return WalletState(
+      status: WalletStatus.needsMigration,
+      legacyHasDeviceKey: !interrupted && await _legacyHasDeviceKey(),
+    );
+  }
+
+  Future<bool> _legacyHasDeviceKey() async {
+    if (await _vault.hasPlainKey()) return true;
+    if (ref.read(legacyStorePromptsOnCheckProvider)) return true;
+    try {
+      return await _vault.hasProtectedKey();
+    } on VaultAccessCancelled {
+      return true;
+    } catch (e, st) {
+      debugPrint('Legacy protected key check failed at startup: $e\n$st');
+      return false;
+    }
+  }
+
+  Future<T> _use<T>(Future<T> Function() operation) async {
+    try {
+      return await operation();
+    } on SealedKeyError catch (e) {
+      debugPrint('Sealed key refused: ${e.failure.name}, ${e.detail}');
+      switch (e.failure) {
+        case SealedKeyFailure.cancelled:
+          throw VaultAccessCancelled(PlatformException(code: e.failure.name, message: e.detail));
+        case SealedKeyFailure.notRecognised:
+          throw KeyRefused(notRecognisedMessage);
+        case SealedKeyFailure.missing:
+          if (_held != null) state = state.copyWith(status: WalletStatus.keyLost);
+          throw KeyRefused(
+            'This $deviceName no longer holds the signing key. Go back and restore it from your recovery phrase.',
+          );
+        case SealedKeyFailure.unavailable:
+          throw KeyRefused(unavailableErrorMessage);
+        case SealedKeyFailure.wrongAccount:
+          throw const KeyRefused('This signing request does not match the account on this device.');
+        case SealedKeyFailure.invalid:
+          throw StateError('Signing key ${e.failure.name}: ${e.detail}');
+        case SealedKeyFailure.platform:
+          throw const KeyRefused('Secure storage could not complete that request. Try again.');
+      }
+    }
+  }
+
+  HeldAccount _holding(String address) =>
+      _held?.accounts.where((held) => held.address == address).firstOrNull ??
+      (throw StateError('Account $address is not in this wallet'));
+
+  static HeldAccount _hold(ColdAccount account, AccountPublicKey key) =>
+      HeldAccount(account: account, address: key.address, publicKey: key.publicKey);
+
+  Map<String, ColdAccount> get addresses => {
+    for (final held in _held?.accounts ?? const <HeldAccount>[]) held.address: held.account,
+  };
+
+  Uint8List publicKeyOf(String address) => _holding(address).publicKey;
+
+  int get phraseWords => (_held ?? (throw StateError('No wallet on this device'))).phraseWords;
+
+  Future<Uint8List> signExtrinsic(String address, Uint8List message, {required int specVersion}) => _prompting(
+    () => _use(() => _keys.signExtrinsic(_holding(address).account, address, message, specVersion, _signPrompt)),
+  );
+
+  Future<Uint8List> signNear(String address, List<int> transaction) =>
+      _prompting(() => _use(() => _keys.signNear(_holding(address).account, address, transaction, _signPrompt)));
+
+  Future<String?> revealPhrase() async {
+    try {
+      return await _prompting(() => _use(() => _keys.reveal(_revealPrompt)));
+    } on VaultAccessCancelled {
+      return null;
+    }
+  }
+
+  Future<HeldAccounts> _derive(String phrase, List<ColdAccount> accounts) async {
+    final keys = await _use(() => _keys.deriveKeys(phrase, accounts));
+    final derived = HeldAccounts(
+      phraseWords: RegExp(r'\S+').allMatches(phrase).length,
+      accounts: [for (final (i, account) in accounts.indexed) _hold(account, keys[i])],
+    );
+    final lost = _held;
+    if (lost != null && !listEquals(lost.addresses, derived.addresses)) throw const KeyRefused(_otherWalletMessage);
+    return derived;
+  }
+
+  Future<void> checkPhrase(String phrase, List<ColdAccount> accounts) => _derive(phrase, accounts);
+
+  Future<void> _seal(String phrase, List<ColdAccount> accounts) async {
+    final held = await _derive(phrase, accounts);
+    if (!await _use(_keys.isSealAvailable)) throw KeyRefused(lockRequiredMessage);
+    await _use(() => _keys.seal(phrase));
+    try {
+      final released = await _prompting(() => _use(() => _keys.sealedKeys([accounts.first], _confirmPrompt)));
+      if (released.single.address != held.accounts.first.address) {
+        throw StateError('The sealed phrase derives another key than the phrase entered');
+      }
+    } catch (e, st) {
+      debugPrint('The sealed phrase was not confirmed, removing it: $e\n$st');
+      await _use(_keys.delete);
       rethrow;
     }
-    _keyBytes = keyBytes;
-    state = WalletState(status: WalletStatus.unlocked, mnemonic: mnemonic, accounts: accounts, biometricEnabled: true);
+    await _publish(held);
   }
 
-  /// Writes the vault under a fresh internal secret and returns its derived key.
-  Future<List<int>> _writeVault(String mnemonic, List<ColdAccount> accounts) async {
-    final secret = VaultService.randomSecret();
-    await _vault.createVault(mnemonic: mnemonic, password: secret, accounts: accounts);
-    return (await _vault.unlockWithPassword(secret)).keyBytes;
+  Future<void> _publish(HeldAccounts held) async {
+    await _store.write(held);
+    _held = held;
+    state = WalletState(status: WalletStatus.unlocked, accounts: held.coldAccounts);
   }
 
-  Future<bool> unlockWithPassword(String password) async {
-    try {
-      final result = await _vault.unlockWithPassword(password);
-      _keyBytes = result.keyBytes;
-      state = state.copyWith(status: WalletStatus.unlocked, mnemonic: result.mnemonic, accounts: result.accounts);
-      return true;
-    } catch (e) {
-      debugPrint('Password unlock failed: $e');
-      return false;
-    }
-  }
+  Future<void> createWallet({required String mnemonic, required List<ColdAccount> accounts}) =>
+      _seal(mnemonic, accounts);
 
-  /// What the key entry is behind right now. Decided at each read rather than
-  /// at startup, since the device lock can be added or removed while the app
-  /// runs. Never opens the protected store: a vault without a plain entry
-  /// keeps its key there by construction.
-  Future<KeyProtection> keyProtection() async {
-    final plainKey = await _vault.plainKeyKind();
-    if (plainKey == PlainKeyKind.none) return KeyProtection.userPresence;
-    if (await auth.deviceCanProtect()) return KeyProtection.upgradePending;
-    return plainKey == PlainKeyKind.legacy ? KeyProtection.legacyPrompt : KeyProtection.none;
-  }
-
-  /// The one way to the key: the prompt its protection needs, the read, and
-  /// for a plain entry the device can now protect, the move behind user
-  /// presence, whose own prompt is what gates that read. Null when a prompt
-  /// was dismissed; throws as the vault does.
-  Future<UnlockResult?> _openWithDeviceKey(String reason) async {
-    final protection = await keyProtection();
-    final passed = switch (protection) {
-      KeyProtection.none => true,
-      KeyProtection.legacyPrompt => await auth.authenticate(reason),
-      // Android's store answers silently once it has prompted in this
-      // process; the first read of a process and every iOS read are gated by
-      // the store itself.
-      KeyProtection.userPresence ||
-      KeyProtection.upgradePending => !_vault.protectedStoreOpened || await auth.gateProtectedRead(reason),
-    };
-    if (!passed) return null;
-    final result = await _vault.unlockWithBiometricKey();
-    if (protection == KeyProtection.upgradePending) await _vault.storeBiometricKey(result.keyBytes, protected: true);
-    return result;
-  }
-
-  /// Opens the vault with the device key ([_openWithDeviceKey]). Returns
-  /// false with [WalletState.error] set: [unlockCancelledError] for a
-  /// dismissed prompt, a message for a key this device can no longer release.
-  Future<bool> unlockWithBiometric() async {
-    try {
-      final result = await _openWithDeviceKey('Unlock your cold wallet');
-      if (result == null) {
-        state = state.copyWith(error: unlockCancelledError);
-        return false;
-      }
-      _keyBytes = result.keyBytes;
-      state = state.copyWith(status: WalletStatus.unlocked, mnemonic: result.mnemonic, accounts: result.accounts);
-      return true;
-    } on VaultAccessCancelled {
-      state = state.copyWith(error: unlockCancelledError);
-      return false;
-    } on SecretBoxAuthenticationError {
-      // The vault removed a key that belonged to a previous vault; nothing
-      // else can open this vault.
-      debugPrint('Biometric unlock failed with a stale key; biometric unlock disabled');
-      state = state.copyWith(biometricEnabled: false, error: _keyLostMessage);
-      return false;
-    } on StateError catch (e) {
-      // A vault with no key entry is a password wallet.
-      debugPrint('Biometric unlock found nothing to unlock with: $e');
-      state = const WalletState(status: WalletStatus.needsMigration);
-      return false;
-    } catch (e, st) {
-      debugPrint('Biometric unlock failed: $e\n$st');
-      state = state.copyWith(error: '$_keyLostMessage\n$e');
-      return false;
-    }
-  }
-
-  /// Moves a password vault to the device key, [protected] by user presence
-  /// or, once the user accepted the no-lock warning, plain: a rotation to an
-  /// internal secret, then the key entry, with the old blob kept aside until
-  /// the entry is verified readable. Returns false for a wrong password
-  /// before anything is written. A cancelled prompt or a storage failure
-  /// after the rotation puts the password vault back and rethrows, so the old
-  /// password keeps working; the plain entry is never a fallback for that.
-  /// A legacy vault has no key entry, so the protected store is not probed:
-  /// on a device that cannot protect it cannot even be opened.
-  Future<bool> migrateLegacy(String password, {required bool protected}) async {
+  /// Moves a wallet left by an earlier vault-based version into the sealed store
+  /// and discards the old vault only after read-back verification succeeds.
+  Future<bool> migrateLegacy(String password) async {
+    final withDeviceKey = state.legacyHasDeviceKey;
     final UnlockResult legacy;
     try {
-      legacy = await _vault.unlockWithPassword(password);
-    } on SecretBoxAuthenticationError {
-      debugPrint('Migration: password rejected');
+      legacy = withDeviceKey
+          ? await _prompting(_vault.unlockWithBiometricKey)
+          : await _vault.unlockWithPassword(password);
+    } on VaultAccessCancelled {
+      rethrow;
+    } catch (e) {
+      final deviceKeyFailed = withDeviceKey && (e is StateError || e is PlatformException);
+      if (e is! SecretBoxAuthenticationError && !deviceKeyFailed) rethrow;
+      debugPrint('Migration: the old vault did not open with ${withDeviceKey ? 'its device key' : 'the password'}: $e');
+      if (withDeviceKey) state = state.copyWith(legacyHasDeviceKey: false);
       return false;
     }
-    await _vault.backupVaultForMigration();
-    var keyAttempted = false;
-    try {
-      final keyBytes = await _writeVault(legacy.mnemonic, legacy.accounts);
-      keyAttempted = true;
-      await _vault.storeBiometricKey(keyBytes, protected: protected);
-      _keyBytes = keyBytes;
-    } catch (e, st) {
-      debugPrint('Migration failed, restoring the password vault: $e\n$st');
-      await _vault.restoreVaultBackupIfPresent();
-      if (keyAttempted) await _vault.deleteKeyEntry(protected: protected);
-      rethrow;
-    }
-    await _vault.deleteVaultBackup();
-    state = WalletState(
-      status: WalletStatus.unlocked,
-      mnemonic: legacy.mnemonic,
-      accounts: legacy.accounts,
-      biometricEnabled: true,
-    );
+    await _seal(legacy.mnemonic, legacy.accounts);
+    await _discardLegacyVault();
     return true;
   }
 
-  /// A fresh user-presence check through [_openWithDeviceKey], so it prompts
-  /// exactly where an unlock would, nothing for an accepted plain entry. The
-  /// key read back must be the one this session unlocked with. False when
-  /// the prompt was dismissed.
-  Future<bool> confirmPresence() async {
-    final keyBytes = _keyBytes;
-    if (keyBytes == null) throw StateError('Wallet is locked');
-    try {
-      final result = await _openWithDeviceKey('Confirm it is you to show the recovery phrase');
-      return result != null && listEquals(result.keyBytes, keyBytes);
-    } on VaultAccessCancelled {
-      return false;
-    }
+  Future<void> _discardLegacyVault() async {
+    if (await _vault.hasWallet()) await _vault.discardVault();
   }
 
-  /// Adds an account derived from the seed already in the vault.
+  Future<void> _saveAccounts(List<ColdAccount> accounts) async {
+    final held = _held ?? (throw StateError('No wallet on this device'));
+    HeldAccount? holding(ColdAccount account) =>
+        held.accounts.where((h) => h.account.derivesSameKey(account)).firstOrNull;
+    final added = accounts.where((account) => holding(account) == null).toList();
+    final keys = added.isEmpty
+        ? const <AccountPublicKey>[]
+        : await _prompting(() => _use(() => _keys.sealedKeys(added, _addAccountPrompt)));
+    await _publish(
+      held.withAccounts([
+        for (final account in accounts)
+          holding(account)?.withAccount(account) ?? _hold(account, keys[added.indexOf(account)]),
+      ]),
+    );
+  }
+
   Future<void> addAccount(ColdAccount account) => _saveAccounts([...state.accounts, account]);
 
   Future<void> renameAccount(ColdAccount account, String label) {
@@ -322,8 +314,6 @@ class WalletController extends Notifier<WalletState> {
     return _saveAccounts([for (final a in state.accounts) a.derivesSameKey(account) ? a.withLabel(label) : a]);
   }
 
-  /// Drops [account] from the vault. The seed still derives it, so adding the
-  /// same derivation path again brings it back.
   Future<void> removeAccount(ColdAccount account) {
     _requireHeld(account);
     final accounts = state.accounts.where((a) => !a.derivesSameKey(account)).toList();
@@ -335,92 +325,29 @@ class WalletController extends Notifier<WalletState> {
     if (!state.accounts.any(account.derivesSameKey)) throw StateError('Account ${account.label} is not in this wallet');
   }
 
-  Future<void> _saveAccounts(List<ColdAccount> accounts) async {
-    final mnemonic = state.mnemonic;
-    final keyBytes = _keyBytes;
-    if (mnemonic == null || keyBytes == null) throw StateError('Wallet is locked');
-
-    await _vault.replaceContents(
-      keyBytes: keyBytes,
-      contents: VaultContents(mnemonic: mnemonic, accounts: accounts),
-    );
-    state = state.copyWith(accounts: accounts);
-  }
-
-  void lock() {
-    if (state.status != WalletStatus.unlocked) return;
-    _keyBytes = null;
-    state = WalletState(status: WalletStatus.locked, biometricEnabled: state.biometricEnabled);
-  }
-
-  /// The lifecycle re-lock. Android's system prompt for the protected store
-  /// pauses the activity; that is not the user leaving the app.
-  void lockOnBackground() {
-    if (_vault.promptInProgress || auth.promptInProgress) return;
-    lock();
-  }
-
-  /// A wipe the user cancels at its system prompt leaves the vault, and with
-  /// it the key the session holds.
   Future<void> wipe() async {
-    await _vault.wipe();
-    _keyBytes = null;
+    await _use(_keys.delete);
+    await _store.delete();
+    await _discardLegacyVault();
+    _held = null;
     state = const WalletState(status: WalletStatus.needsSetup);
   }
 }
 
 final walletControllerProvider = NotifierProvider<WalletController, WalletState>(WalletController.new);
 
-/// Every account, in the order they were added to the wallet.
 final accountsProvider = Provider<List<ColdAccount>>((ref) => ref.watch(walletControllerProvider).accounts);
 
-/// Every account's address, resolved once per unlock so a scanned request can
-/// be matched to the account that must sign it. Addresses only — key pairs are
-/// derived at the point of use and never cached.
 final addressesProvider = Provider<Map<String, ColdAccount>>((ref) {
-  final mnemonic = ref.watch(walletControllerProvider).mnemonic;
-  if (mnemonic == null) return const {};
-  final service = HdWalletService();
-  return {
-    for (final account in ref.watch(accountsProvider))
-      service.keyPairAtPath(mnemonic, account.derivationPath, account.scheme).ss58Address: account,
-  };
+  ref.watch(walletControllerProvider.select((s) => (s.status, s.accounts)));
+  return ref.watch(walletControllerProvider.notifier).addresses;
 });
 
-Keypair? keypairFor(WidgetRef ref, String address) {
-  final mnemonic = ref.read(walletControllerProvider).mnemonic;
-  final account = ref.read(addressesProvider)[address];
-  if (mnemonic == null || account == null) return null;
-  return HdWalletService().keyPairAtPath(mnemonic, account.derivationPath, account.scheme);
-}
-
-/// The address of the account whose ML-DSA-65 public key is [publicKeyHex],
-/// or null when no account in this wallet holds it. A NEAR transaction names
-/// its key rather than a Quantus address, and the address is a hash of the
-/// key, so each ML-DSA-65 account's key pair is derived and compared. Keyed
-/// by hex so equal keys resolve to the same provider instance.
 final nearKeyOwnerProvider = Provider.family<String?, String>((ref, publicKeyHex) {
-  final mnemonic = ref.watch(walletControllerProvider).mnemonic;
-  if (mnemonic == null) return null;
-  final service = HdWalletService();
+  final wallet = ref.watch(walletControllerProvider.notifier);
   for (final entry in ref.watch(addressesProvider).entries) {
     if (entry.value.scheme != DilithiumScheme.mlDsa65) continue;
-    final keypair = service.keyPairAtPath(mnemonic, entry.value.derivationPath, entry.value.scheme);
-    if (hex.encode(keypair.publicKey) == publicKeyHex) return entry.key;
+    if (hex.encode(wallet.publicKeyOf(entry.key)) == publicKeyHex) return entry.key;
   }
   return null;
-});
-
-/// The first account, which the home screen leads with.
-final addressProvider = Provider<String?>((ref) => ref.watch(addressesProvider).keys.firstOrNull);
-
-/// The address a derivation path produces, so an account can be checked before
-/// it is added. Auto-disposed: a path still being typed is not worth keeping.
-final derivedAddressProvider = FutureProvider.autoDispose.family<String, ({String path, DilithiumScheme scheme})>((
-  ref,
-  key,
-) async {
-  final mnemonic = ref.watch(walletControllerProvider).mnemonic;
-  if (mnemonic == null) throw StateError('Wallet is locked');
-  return HdWalletService().keyPairAtPath(mnemonic, key.path, key.scheme).ss58Address;
 });

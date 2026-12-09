@@ -21,7 +21,7 @@ class DebugCallsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
-    final signer = ref.watch(addressProvider);
+    final signer = ref.watch(addressesProvider).keys.firstOrNull;
     final nearSamples = DebugNearPayloads.samples(_nearSigningKey(ref));
 
     return ScaffoldBase(
@@ -61,7 +61,7 @@ class DebugCallsScreen extends ConsumerWidget {
         .where((e) => e.value.scheme == DilithiumScheme.mlDsa65)
         .firstOrNull
         ?.key;
-    return address == null ? null : keypairFor(ref, address)?.publicKey;
+    return address == null ? null : ref.read(walletControllerProvider.notifier).publicKeyOf(address);
   }
 
   Widget _header(BuildContext context, String title, Color color) {

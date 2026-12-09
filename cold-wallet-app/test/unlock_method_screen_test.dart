@@ -6,9 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_cold_wallet/models/cold_account.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/key_created_screen.dart';
-import 'package:quantus_cold_wallet/screens/secure_element_warning_screen.dart';
 import 'package:quantus_cold_wallet/screens/unlock_method_screen.dart';
 import 'package:quantus_cold_wallet/services/vault_service.dart';
+import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 import 'fakes/wallet_fakes.dart';
@@ -17,32 +17,33 @@ class _RecordingController extends WalletController {
   _RecordingController({this.failure});
 
   final Object? failure;
-  final protectedCalls = <bool>[];
+  int createCalls = 0;
 
   @override
   WalletState build() => const WalletState(status: WalletStatus.needsSetup);
 
   @override
-  Future<void> createWallet({
-    required String mnemonic,
-    required List<ColdAccount> accounts,
-    required bool protected,
-  }) async {
-    protectedCalls.add(protected);
+  Future<void> createWallet({required String mnemonic, required List<ColdAccount> accounts}) async {
+    createCalls++;
     if (failure != null) throw failure!;
-    state = WalletState(status: WalletStatus.unlocked, mnemonic: mnemonic, accounts: accounts, biometricEnabled: true);
+    state = WalletState(status: WalletStatus.unlocked, accounts: accounts);
   }
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<void> pump(WidgetTester tester, {required FakeColdAuth auth, required _RecordingController controller}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    required FakeColdKeys keys,
+    required _RecordingController controller,
+    bool restoring = false,
+  }) async {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          coldAuthServiceProvider.overrideWithValue(auth),
+          coldKeyServiceProvider.overrideWithValue(keys),
           walletControllerProvider.overrideWith(() => controller),
         ],
         child: Builder(
@@ -54,7 +55,8 @@ void main() {
                   onPressed: () => Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => UnlockMethodScreen(mnemonic: testMnemonic, accounts: testAccounts),
+                      builder: (_) =>
+                          UnlockMethodScreen(mnemonic: testMnemonic, accounts: testAccounts, restoring: restoring),
                     ),
                   ),
                   child: const Text('open'),
@@ -69,20 +71,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('offers Face ID when biometrics are enrolled; enabling it creates a protected key', (tester) async {
+  testWidgets('seals behind OS user presence and advances to KeyCreatedScreen', (tester) async {
     final controller = _RecordingController();
-    await pump(tester, auth: FakeColdAuth(biometrics: true), controller: controller);
+    await pump(tester, keys: FakeColdKeys(available: true), controller: controller);
 
-    expect(find.text('Unlock with Face ID'), findsOneWidget);
-    expect(find.text('Enable Face ID'), findsOneWidget);
-    expect(find.text('Use Passcode only'), findsOneWidget);
-    expect(find.text('Your device may still offer Face ID first in the system prompt.'), findsOneWidget);
-    expect(controller.protectedCalls, isEmpty);
+    expect(find.text('Confirm every signature'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+    expect(controller.createCalls, 0);
 
-    await tester.tap(find.text('Enable Face ID'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(controller.protectedCalls, [true]);
+    expect(controller.createCalls, 1);
     expect(find.byType(KeyCreatedScreen), findsOneWidget);
     expect(find.text('Key Created'), findsOneWidget);
     expect(find.text('Main key'), findsOneWidget);
@@ -90,95 +90,83 @@ void main() {
     expect(find.byType(UnlockMethodScreen), findsNothing);
   });
 
-  testWidgets('passcode only still stores the key behind user presence', (tester) async {
+  testWidgets('restoring pops back to the first route instead of showing KeyCreatedScreen', (tester) async {
     final controller = _RecordingController();
-    await pump(tester, auth: FakeColdAuth(biometrics: true), controller: controller);
+    await pump(tester, keys: FakeColdKeys(available: true), controller: controller, restoring: true);
 
-    await tester.tap(find.text('Use Passcode only'));
+    expect(find.text('Restore Key'), findsOneWidget);
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(controller.protectedCalls, [true]);
-    expect(find.byType(KeyCreatedScreen), findsOneWidget);
+    expect(controller.createCalls, 1);
+    expect(find.byType(KeyCreatedScreen), findsNothing);
+    expect(find.text('open'), findsOneWidget);
   });
 
   testWidgets('a cancelled prompt stays on the screen and can be retried', (tester) async {
     final controller = _RecordingController(failure: VaultAccessCancelled(PlatformException(code: 'cancel')));
-    await pump(tester, auth: FakeColdAuth(biometrics: true), controller: controller);
+    await pump(tester, keys: FakeColdKeys(available: true), controller: controller);
 
-    await tester.tap(find.text('Enable Face ID'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Face ID was cancelled. Tap to try again.'), findsOneWidget);
+    expect(find.text('Cancelled. Tap to try again.'), findsOneWidget);
     expect(find.byType(KeyCreatedScreen), findsNothing);
 
-    await tester.tap(find.text('Enable Face ID'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(controller.protectedCalls, [true, true]);
+    expect(controller.createCalls, 2);
   });
 
   testWidgets('a storage failure is shown and nothing moves on', (tester) async {
     final controller = _RecordingController(failure: Exception('keystore down'));
-    await pump(tester, auth: FakeColdAuth(biometrics: true), controller: controller);
+    await pump(tester, keys: FakeColdKeys(available: true), controller: controller);
 
-    await tester.tap(find.text('Enable Face ID'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Secure storage failed. Nothing was saved.'), findsOneWidget);
     expect(find.byType(KeyCreatedScreen), findsNothing);
   });
 
-  testWidgets('a passcode-only device skips the choice', (tester) async {
+  testWidgets('when no screen lock is configured, blocks sealing until re-checked', (tester) async {
+    final keys = FakeColdKeys(available: false);
     final controller = _RecordingController();
-    await pump(tester, auth: FakeColdAuth(biometrics: false), controller: controller);
+    await pump(tester, keys: keys, controller: controller);
 
-    expect(controller.protectedCalls, [true]);
-    expect(find.text('Unlock with Face ID'), findsNothing);
-    expect(find.byType(KeyCreatedScreen), findsOneWidget);
-  });
+    expect(find.text(lockRequiredTitle), findsOneWidget);
+    expect(find.text('Check again'), findsOneWidget);
+    expect(controller.createCalls, 0);
 
-  testWidgets('a passcode-only device can retry after a cancelled prompt', (tester) async {
-    final controller = _RecordingController(failure: VaultAccessCancelled(PlatformException(code: 'cancel')));
-    await pump(tester, auth: FakeColdAuth(biometrics: false), controller: controller);
+    keys.available = true;
+    await tester.tap(find.text('Check again'));
+    await tester.pumpAndSettle();
 
-    expect(find.text('Unlock with your passcode'), findsOneWidget);
-    expect(find.text('Unlock was cancelled. Tap Continue to try again.'), findsOneWidget);
-
+    expect(find.text('Confirm every signature'), findsOneWidget);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(controller.protectedCalls, [true, true]);
+    expect(controller.createCalls, 1);
   });
 
-  testWidgets('no device lock warns first; continuing stores a plain key', (tester) async {
+  testWidgets('availability lookup failure shows securityCheckErrorTitle and Check again', (tester) async {
+    final keys = FakeColdKeys(available: true)..refuseNext = SealedKeyFailure.platform;
     final controller = _RecordingController();
-    await pump(tester, auth: FakeColdAuth(canProtect: false), controller: controller);
+    await pump(tester, keys: keys, controller: controller);
 
-    expect(find.byType(SecureElementWarningScreen), findsOneWidget);
-    expect(find.text('No device lock'), findsOneWidget);
-    expect(controller.protectedCalls, isEmpty);
+    expect(find.text(securityCheckErrorTitle), findsOneWidget);
+    expect(find.text('Check again'), findsOneWidget);
 
-    await tester.tap(find.text('Continue anyway'));
+    await tester.tap(find.text('Check again'));
     await tester.pumpAndSettle();
-
-    expect(controller.protectedCalls, [false]);
-    expect(find.byType(KeyCreatedScreen), findsOneWidget);
-  });
-
-  testWidgets('going back from the warning leaves the unlock step', (tester) async {
-    final controller = _RecordingController();
-    await pump(tester, auth: FakeColdAuth(canProtect: false), controller: controller);
-
-    await tester.tap(find.text('Go back'));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(SecureElementWarningScreen), findsNothing);
-    expect(find.byType(UnlockMethodScreen), findsNothing);
-    expect(find.text('open'), findsOneWidget);
-    expect(controller.protectedCalls, isEmpty);
+    expect(find.text('Confirm every signature'), findsOneWidget);
   });
 
   testWidgets('Key Created cannot be left by going back', (tester) async {
     final controller = _RecordingController();
-    await pump(tester, auth: FakeColdAuth(biometrics: false), controller: controller);
+    await pump(tester, keys: FakeColdKeys(available: true), controller: controller);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
     expect(find.byType(KeyCreatedScreen), findsOneWidget);
 
     await tester.binding.handlePopRoute();

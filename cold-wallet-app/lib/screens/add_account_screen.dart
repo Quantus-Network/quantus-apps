@@ -1,15 +1,13 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
-import 'package:quantus_cold_wallet/components/address_with_checkphrase.dart';
 import 'package:quantus_cold_wallet/components/advanced_section.dart';
 import 'package:quantus_cold_wallet/components/scheme_picker.dart';
 import 'package:quantus_cold_wallet/models/cold_account.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/rename_account_screen.dart';
+import 'package:quantus_cold_wallet/services/vault_service.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 
 enum _Derivation { accountIndex, fullPath }
@@ -30,8 +28,6 @@ class AddAccountScreen extends ConsumerStatefulWidget {
 }
 
 class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
-  static const _previewDelay = Duration(milliseconds: 250);
-
   late final TextEditingController _name;
   late final TextEditingController _index;
   final _path = TextEditingController();
@@ -48,11 +44,6 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
   bool _adding = false;
   String? _error;
 
-  /// The derivation the preview is for, held one step behind the field so a
-  /// key derivation does not run on every keystroke.
-  String? _previewPath;
-  Timer? _previewDebounce;
-
   @override
   void initState() {
     super.initState();
@@ -61,12 +52,10 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
     _name.addListener(_onInputChanged);
     _index.addListener(_onInputChanged);
     _path.addListener(_onInputChanged);
-    _previewPath = _account?.derivationPath;
   }
 
   @override
   void dispose() {
-    _previewDebounce?.cancel();
     _name.dispose();
     _index.dispose();
     _path.dispose();
@@ -111,13 +100,7 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
     return ref.read(accountsProvider).where(target.derivesSameKey).firstOrNull;
   }
 
-  void _onInputChanged() {
-    setState(() => _error = null);
-    _previewDebounce?.cancel();
-    _previewDebounce = Timer(_previewDelay, () {
-      if (mounted) setState(() => _previewPath = _account?.derivationPath);
-    });
-  }
+  void _onInputChanged() => setState(() => _error = null);
 
   void _setScheme(DilithiumScheme scheme) {
     if (scheme == _scheme) return;
@@ -139,10 +122,7 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
     if (mode == _Derivation.fullPath && !_userChangedPath) {
       _path.text = ColdAccount.atIndexText(_index.text, scheme: _scheme)?.derivationPath ?? '';
     }
-    setState(() {
-      _mode = mode;
-      _previewPath = null;
-    });
+    setState(() => _mode = mode);
     _onInputChanged();
   }
 
@@ -165,6 +145,15 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
     try {
       await ref.read(walletControllerProvider.notifier).addAccount(account);
       if (mounted) Navigator.pop(context);
+    } on VaultAccessCancelled {
+      if (mounted) setState(() => _adding = false);
+    } on KeyRefused catch (e) {
+      if (mounted) {
+        setState(() {
+          _adding = false;
+          _error = e.message;
+        });
+      }
     } catch (e) {
       debugPrint('Add account failed: $e');
       if (mounted) {
@@ -322,9 +311,8 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
     );
   }
 
-  /// What will be added, answered before it is: the path, and the address it
-  /// derives to with its checkphrase, so the account can be recognised here
-  /// rather than after the fact.
+  /// Shows the derivation path that will be added. Deriving the address needs
+  /// the sealed phrase, so the address is derived when the user confirms.
   Widget _preview(BuildContext context, ColdAccount? account, ColdAccount? duplicate) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
@@ -340,11 +328,6 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
       return _notice(context, 'This wallet already holds this account as ${duplicate.label}.', isError: true);
     }
 
-    final path = account.derivationPath;
-    final address = _previewPath == path
-        ? ref.watch(derivedAddressProvider((path: path, scheme: account.scheme)))
-        : const AsyncValue<String>.loading();
-
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -355,34 +338,12 @@ class _AddAccountScreenState extends ConsumerState<AddAccountScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(path, style: text.caption.copyWith(color: colors.textMuted)),
-          const SizedBox(height: 4),
-          address.when(
-            data: (value) => AddressWithCheckphrase(label: 'Address', address: value),
-            loading: () => _addressPlaceholder(context),
-            error: (e, _) {
-              debugPrint('Address preview failed for $path: $e');
-              return Text('Could not derive this account.', style: text.caption.copyWith(color: colors.semanticEmber));
-            },
+          Text(account.derivationPath, style: text.caption.copyWith(color: colors.textMuted)),
+          const SizedBox(height: 8),
+          Text(
+            'The address is derived when you add this account.',
+            style: text.caption.copyWith(color: colors.textMuted),
           ),
-        ],
-      ),
-    );
-  }
-
-  /// Holds the address row's height while it derives, so the card does not jump
-  /// as the preview settles.
-  Widget _addressPlaceholder(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final width in const [0.4, 0.9, 0.55])
-            FractionallySizedBox(
-              widthFactor: width,
-              child: Container(height: 12, margin: const EdgeInsets.only(bottom: 8), child: const Skeleton(height: 12)),
-            ),
         ],
       ),
     );

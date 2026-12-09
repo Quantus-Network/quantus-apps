@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
-import 'package:quantus_cold_wallet/components/lock_screen.dart';
+import 'package:quantus_cold_wallet/components/cold_dialog.dart';
 import 'package:quantus_cold_wallet/components/qr_tuning_controls.dart';
+import 'package:quantus_cold_wallet/components/reset_wallet_dialog.dart';
 import 'package:quantus_cold_wallet/providers/settings_providers.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/show_secret_phrase_screen.dart';
-import 'package:quantus_cold_wallet/components/cold_dialog.dart';
+import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 
-class SettingsScreen extends ConsumerWidget {
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _setWifiOverride(BuildContext context, WidgetRef ref, bool enabled) async {
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _revealingPhrase = false;
+
+  Future<void> _setWifiOverride(BuildContext context, bool enabled) async {
     if (!enabled) {
       await ref.read(coldSettingsProvider.notifier).setWifiOverrideEnabled(false);
       return;
@@ -29,29 +37,35 @@ class SettingsScreen extends ConsumerWidget {
     if (confirmed) await ref.read(coldSettingsProvider.notifier).setWifiOverrideEnabled(true);
   }
 
-  Future<void> _showSecretPhrase(BuildContext context, WidgetRef ref) async {
-    final bool confirmed;
+  Future<void> _showSecretPhrase(BuildContext context) async {
+    if (_revealingPhrase) return;
+    setState(() => _revealingPhrase = true);
+    final String? phrase;
     try {
-      confirmed = await ref.read(walletControllerProvider.notifier).confirmPresence();
-    } catch (e, st) {
-      debugPrint('Show secret phrase: presence check failed: $e\n$st');
-      if (context.mounted) context.showErrorToaster(message: 'Could not read the signing key: $e');
+      phrase = await ref.read(walletControllerProvider.notifier).revealPhrase();
+    } on KeyRefused catch (e) {
+      if (context.mounted) context.showErrorToaster(message: e.message);
       return;
+    } catch (e, st) {
+      debugPrint('Show secret phrase: the key was not released: $e\n$st');
+      if (context.mounted) context.showErrorToaster(message: 'Could not read the signing key.');
+      return;
+    } finally {
+      if (mounted) setState(() => _revealingPhrase = false);
     }
     if (!context.mounted) return;
-    if (!confirmed) {
+    if (phrase == null) {
       context.showInfoToaster(message: 'Could not confirm it is you.');
       return;
     }
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => const ShowSecretPhraseScreen()));
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => ShowSecretPhraseScreen(phrase: phrase!)));
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final settings = ref.watch(coldSettingsProvider);
-    final protection = ref.watch(keyProtectionProvider).value;
 
     return ScaffoldBase(
       appBar: const V2AppBar(title: 'Settings'),
@@ -62,26 +76,18 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 8),
             const _SectionLabel('SECURITY'),
             _SettingsCard(
-              title: 'Unlock method',
-              subtitle: switch (protection) {
-                null => 'Checking the signing key…',
-                KeyProtection.userPresence =>
-                  'Face ID or passcode. This device releases the signing key only after you confirm it is you.',
-                KeyProtection.upgradePending =>
-                  'None yet. This phone has a device lock now, so the signing key moves behind Face ID or passcode '
-                      'at your next unlock.',
-                KeyProtection.legacyPrompt =>
-                  'Device prompt. This phone cannot keep the signing key behind user presence, so the app asks you '
-                      'to confirm it is you before each use.',
-                KeyProtection.none =>
-                  'None. This phone has no device lock, so the signing key is stored without user presence.',
-              },
+              title: 'Signing confirmation',
+              subtitle:
+                  '${userPresenceLabel[0].toUpperCase()}${userPresenceLabel.substring(1)}, every time. This '
+                  '$deviceName releases the signing key for one signature at a time. Turning the $screenLockName off '
+                  'removes the key.',
             ),
             const SizedBox(height: 12),
             _SettingsCard(
               title: 'Show secret phrase',
               subtitle: 'Reveal the recovery phrase for this wallet. Confirm it is you first.',
-              onTap: () => _showSecretPhrase(context, ref),
+              trailing: _revealingPhrase ? const Loader(size: 18) : null,
+              onTap: _revealingPhrase ? null : () => _showSecretPhrase(context),
             ),
             const SizedBox(height: 12),
             // INTENTIONAL: this override ships in RELEASE builds. The cold wallet is
@@ -100,7 +106,7 @@ class SettingsScreen extends ConsumerWidget {
               trailing: Switch(
                 value: settings.wifiOverrideEnabled,
                 activeTrackColor: colors.accentFlare,
-                onChanged: (v) => _setWifiOverride(context, ref, v),
+                onChanged: (v) => _setWifiOverride(context, v),
               ),
             ),
             const SizedBox(height: 32),
@@ -115,9 +121,9 @@ class SettingsScreen extends ConsumerWidget {
             const _SectionLabel('DANGER ZONE'),
             _SettingsCard(
               title: 'Reset wallet',
-              subtitle: 'Erase the encrypted key and its device-protected unlock key from this phone.',
+              subtitle: 'Erase the signing key and the list of accounts from this $deviceName.',
               titleColor: colors.semanticEmber,
-              onTap: () => confirmResetWallet(context, ref),
+              onTap: _revealingPhrase ? null : () => confirmResetWallet(context, ref),
             ),
             const SizedBox(height: 16),
           ],
@@ -139,8 +145,6 @@ class _SectionLabel extends StatelessWidget {
   );
 }
 
-/// One settings row on a surface card: a title, its explanation and either a
-/// chevron (tappable), a control, or nothing (read-only).
 class _SettingsCard extends StatelessWidget {
   final String title;
   final String subtitle;

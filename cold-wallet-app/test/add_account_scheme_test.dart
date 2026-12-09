@@ -22,10 +22,7 @@ void main() {
   Future<void> pumpScreen(WidgetTester tester, List<ColdAccount> held) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          accountsProvider.overrideWith((ref) => held),
-          derivedAddressProvider.overrideWith((ref, key) async => 'qzaddress'),
-        ],
+        overrides: [accountsProvider.overrideWith((ref) => held)],
         child: Builder(
           builder: (context) => MaterialApp(theme: AppTheme.darkTheme(context), home: const AddAccountScreen()),
         ),
