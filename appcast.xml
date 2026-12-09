@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Quantus Wallet</title>
+    <item>
+      <title>Quantus Wallet 0.1.0</title>
+      <pubDate>Wed, 09 Dec 2026 12:56:32 +0000</pubDate>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+      <description>&lt;pre&gt;The first release of Quantus Wallet for desktop.
+&lt;/pre&gt;</description>
+      <enclosure url="https://github.com/Quantus-Network/quantus-apps/releases/download/desktop-v0.1.0%2B3/Quantus-Wallet-0.1.0.dmg" length="51616880" type="application/octet-stream" sparkle:edSignature="htJh8LntcKDXLuxUX4xVNC1kV+XH/TReQfwTlMpqSFzYRJP919CjE4+3q9q0ZRuKeMHHImjalExqy7Gh7a1WAg=="/>
+    </item>
+  </channel>
+</rss>
