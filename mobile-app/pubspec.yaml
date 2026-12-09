@@ -86,7 +86,6 @@ flutter:
   uses-material-design: true
   assets:
     - .env
-    - assets/
     - assets/text/human_checkphrase_final_wordlist.txt
     - assets/notification/
     - assets/notification/notification_top_icon.png
