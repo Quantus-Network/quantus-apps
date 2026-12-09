@@ -2424,6 +2424,89 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletLockedUnlock => 'Unlock';
 
   @override
+  String get desktopWalletPasswordEyebrow => 'Wallet password';
+
+  @override
+  String get desktopWalletPasswordChooseHeadline => 'Seal your recovery phrase.';
+
+  @override
+  String get desktopWalletPasswordChooseLede =>
+      'On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.';
+
+  @override
+  String get desktopWalletPasswordTipAsked => 'Asked once each time the wallet opens, and for every send';
+
+  @override
+  String get desktopWalletPasswordTipNoRecovery => 'It cannot be recovered';
+
+  @override
+  String get desktopWalletPasswordTipForgot => 'Forgot it? Remove the wallet, then import its recovery phrase';
+
+  @override
+  String get desktopWalletPasswordLabel => 'Password';
+
+  @override
+  String get desktopWalletPasswordRepeatLabel => 'Type it again';
+
+  @override
+  String get desktopWalletPasswordSuggestion => 'Use at least 8 characters.';
+
+  @override
+  String get desktopWalletPasswordMismatch => 'The two passwords are not the same.';
+
+  @override
+  String get desktopWalletPasswordCreateWallet => 'Create Wallet';
+
+  @override
+  String get desktopWalletPasswordUnlockBody => 'Type the wallet password to open your recovery phrase.';
+
+  @override
+  String get desktopWalletPasswordHint => 'Wallet password';
+
+  @override
+  String get desktopWalletPasswordWrong => 'That is not the wallet password.';
+
+  @override
+  String get desktopWalletPasswordForgot => 'Forgot the password?';
+
+  @override
+  String get desktopWalletPasswordRemoveTitle => 'Remove This Wallet?';
+
+  @override
+  String get desktopWalletPasswordRemoveBody =>
+      'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.';
+
+  @override
+  String get desktopWalletPasswordPromptTitle => 'Wallet Password';
+
+  @override
+  String get desktopWalletPasswordX11Notice =>
+      'This desktop session uses X11, where any app can see what you type. Log in with a Wayland session to keep your typing to this app.';
+
+  @override
+  String get desktopWalletPasswordChangeTitle => 'Wallet Password';
+
+  @override
+  String get desktopWalletPasswordChangeSubtitle => 'Change the password that seals the recovery phrase';
+
+  @override
+  String get desktopWalletPasswordCurrentLabel => 'Current password';
+
+  @override
+  String get desktopWalletPasswordNewLabel => 'New password';
+
+  @override
+  String get desktopWalletPasswordChangeButton => 'Change Password';
+
+  @override
+  String get desktopWalletPasswordChanged => 'Wallet password changed.';
+
+  @override
+  String desktopWalletPasswordChangeFailed(String error) {
+    return 'The password was not changed: $error. The current one still works.';
+  }
+
+  @override
   String get desktopBalanceLabel => 'Balance';
 
   @override
@@ -2461,30 +2544,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCopied => 'Copied';
 
   @override
+  String get desktopCheckphraseInfoTitle => 'What is a checkphrase?';
+
+  @override
+  String get desktopCheckphraseInfoBody =>
+      'Five words generated from your address. The same address always gives the same words.';
+
+  @override
+  String get desktopCheckphraseInfoAdvice =>
+      'Read them to whoever is paying you. If their screen shows different words, the address they have is not yours.';
+
+  @override
+  String get desktopCheckphraseInfoDone => 'Got it';
+
+  @override
   String get desktopApprovalNeedsMacPassword => 'Set up a login password for this Mac to use this.';
 
   @override
   String get desktopApprovalNeedsWindowsHello => 'Set up Windows Hello to use this.';
 
   @override
-  String get desktopApprovalNeedsLinuxService =>
-      'Install Quantus Wallet’s PAM service (/etc/pam.d/quantus-wallet) to use this.';
-
-  @override
-  String get desktopApprovalLoginAsksMore =>
-      'This computer’s login asks for more than a password, which Quantus Wallet can’t answer yet.';
-
-  @override
-  String get desktopPasswordPromptTitle => 'Enter your login password';
-
-  @override
-  String get desktopPasswordPromptHint => 'Password';
-
-  @override
   String get desktopPasswordPromptConfirm => 'Confirm';
-
-  @override
-  String get desktopPasswordPromptWrong => 'That password is not right. Try again.';
 
   @override
   String desktopApprovalFailed(String error) {
@@ -2527,7 +2607,43 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopSendMaximum => 'Send the maximum amount';
+  String get desktopSendAmountIn => 'Amount in';
+
+  @override
+  String desktopSendShare(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String desktopSendWorth(String worth) {
+    return '≈ $worth';
+  }
+
+  @override
+  String desktopSendWorthBelow(String smallest) {
+    return '< $smallest';
+  }
+
+  @override
+  String desktopSendWorthThen(String worth, String line) {
+    return '$worth · $line';
+  }
+
+  @override
+  String desktopSendWithWorth(String text, String worth) {
+    return '$text ($worth)';
+  }
+
+  @override
+  String get desktopSendCheckphrase => 'Checkphrase';
+
+  @override
+  String get desktopSendCheckphraseInfoBody =>
+      'Five words generated from this address. The same address always gives the same words.';
+
+  @override
+  String get desktopSendCheckphraseInfoAdvice =>
+      'Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.';
 
   @override
   String get desktopSendTransactionFee => 'Transaction fee';
@@ -2662,20 +2778,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopProposeCost => 'Proposal cost';
 
   @override
-  String desktopProposeCostPaidBy(String cost) {
-    return '$cost, paid by';
-  }
-
-  @override
   String get desktopProposePaidBy => 'Paid by';
 
   @override
   String desktopProposeCostNotCovered(String account) {
     return '$account does not hold enough to pay the proposal cost.';
   }
-
-  @override
-  String get desktopProposeMaximum => 'Propose the maximum amount';
 
   @override
   String get desktopProposeProposing => 'Proposing';
@@ -2888,6 +2996,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopActivityLoadFailed => 'Couldn\'t load the activity';
+
+  @override
+  String get desktopActivityEmptyReceive => 'Receive QTC to this account and it will show up here.';
 
   @override
   String get desktopActivityRefreshFailed => 'Couldn\'t refresh the activity';
@@ -3321,9 +3432,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopCreateMultisigAddress => 'Address';
 
   @override
-  String get desktopCreateMultisigPaidBy => 'Paid by';
-
-  @override
   String get desktopCreateMultisigCreationFee => 'Creation fee';
 
   @override
@@ -3468,11 +3576,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String desktopSwapForAmountOnNetwork(String amount, String network) {
-    return 'for $amount on $network';
-  }
-
-  @override
   String desktopSwapRecipientOn(String network) {
     return 'Recipient on $network';
   }
@@ -3515,7 +3618,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get desktopSwapMaximum => 'Swap the maximum amount';
+  String desktopSwapSwappedPlusFee(String swapped, String fee) {
+    return '$swapped swapped plus $fee network fee';
+  }
+
+  @override
+  String desktopSwapSwappedPlusTheFee(String swapped) {
+    return '$swapped swapped plus the network fee';
+  }
+
+  @override
+  String desktopSwapSentByYouOn(String network) {
+    return 'Sent by you on $network, its fee paid there';
+  }
+
+  @override
+  String desktopSwapAtLeastAfterSlippage(String amount, String percent) {
+    return 'At least $amount after $percent% slippage';
+  }
+
+  @override
+  String get desktopSwapExactAmount => 'Exact amount, slippage is on what you pay';
+
+  @override
+  String get desktopSwapRefundFeeIfFails => 'Refund fee if the swap fails';
 
   @override
   String desktopSwapAccountAvailable(String account, String amount) {

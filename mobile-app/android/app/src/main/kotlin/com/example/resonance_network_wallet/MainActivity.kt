@@ -7,5 +7,6 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         SwapLiveNotifications.bind(flutterEngine.dartExecutor.binaryMessenger, this)
+        TelemetryIdentityChannel.bind(flutterEngine.dartExecutor.binaryMessenger)
     }
 }

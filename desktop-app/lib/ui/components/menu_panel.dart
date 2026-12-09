@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// The surface every menu the app draws itself sits on (a pop-up button's
@@ -48,7 +49,7 @@ class MenuPanel extends StatelessWidget {
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: padding),
-              child: scrolls ? SingleChildScrollView(child: rows) : rows,
+              child: scrolls ? ScrollEdgeFade(child: SingleChildScrollView(child: rows)) : rows,
             ),
           ),
         ),

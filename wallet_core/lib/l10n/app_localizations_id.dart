@@ -2430,6 +2430,89 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletLockedUnlock => 'Buka Kunci';
 
   @override
+  String get desktopWalletPasswordEyebrow => 'Kata sandi dompet';
+
+  @override
+  String get desktopWalletPasswordChooseHeadline => 'Segel frasa pemulihan Anda.';
+
+  @override
+  String get desktopWalletPasswordChooseLede =>
+      'Di Linux, aplikasi lain dapat membaca apa yang disimpan dompet di keyring. Kata sandi ini menyegel frasa pemulihan, sehingga hanya Anda yang dapat membukanya.';
+
+  @override
+  String get desktopWalletPasswordTipAsked => 'Diminta sekali setiap kali dompet dibuka, dan untuk setiap pengiriman';
+
+  @override
+  String get desktopWalletPasswordTipNoRecovery => 'Kata sandi ini tidak dapat dipulihkan';
+
+  @override
+  String get desktopWalletPasswordTipForgot => 'Lupa? Hapus dompet, lalu impor frasa pemulihannya';
+
+  @override
+  String get desktopWalletPasswordLabel => 'Kata sandi';
+
+  @override
+  String get desktopWalletPasswordRepeatLabel => 'Ketik sekali lagi';
+
+  @override
+  String get desktopWalletPasswordSuggestion => 'Gunakan minimal 8 karakter.';
+
+  @override
+  String get desktopWalletPasswordMismatch => 'Kedua kata sandi tidak sama.';
+
+  @override
+  String get desktopWalletPasswordCreateWallet => 'Buat Dompet';
+
+  @override
+  String get desktopWalletPasswordUnlockBody => 'Ketik kata sandi dompet untuk membuka frasa pemulihan Anda.';
+
+  @override
+  String get desktopWalletPasswordHint => 'Kata sandi dompet';
+
+  @override
+  String get desktopWalletPasswordWrong => 'Itu bukan kata sandi dompet.';
+
+  @override
+  String get desktopWalletPasswordForgot => 'Lupa kata sandi?';
+
+  @override
+  String get desktopWalletPasswordRemoveTitle => 'Hapus Dompet Ini?';
+
+  @override
+  String get desktopWalletPasswordRemoveBody =>
+      'Kata sandi dompet tidak dapat dipulihkan. Hapus dompet dari komputer ini, lalu impor lagi dengan frasa pemulihannya dan pilih kata sandi baru. Tanpa frasa pemulihan, dananya hilang.';
+
+  @override
+  String get desktopWalletPasswordPromptTitle => 'Kata Sandi Dompet';
+
+  @override
+  String get desktopWalletPasswordX11Notice =>
+      'Sesi desktop ini menggunakan X11, tempat aplikasi apa pun dapat melihat apa yang Anda ketik. Masuk dengan sesi Wayland agar ketikan Anda hanya untuk aplikasi ini.';
+
+  @override
+  String get desktopWalletPasswordChangeTitle => 'Kata Sandi Dompet';
+
+  @override
+  String get desktopWalletPasswordChangeSubtitle => 'Ubah kata sandi yang menyegel frasa pemulihan';
+
+  @override
+  String get desktopWalletPasswordCurrentLabel => 'Kata sandi saat ini';
+
+  @override
+  String get desktopWalletPasswordNewLabel => 'Kata sandi baru';
+
+  @override
+  String get desktopWalletPasswordChangeButton => 'Ubah Kata Sandi';
+
+  @override
+  String get desktopWalletPasswordChanged => 'Kata sandi dompet telah diubah.';
+
+  @override
+  String desktopWalletPasswordChangeFailed(String error) {
+    return 'Kata sandi tidak diubah: $error. Kata sandi saat ini masih berlaku.';
+  }
+
+  @override
   String get desktopBalanceLabel => 'Saldo';
 
   @override
@@ -2467,30 +2550,27 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopCopied => 'Disalin';
 
   @override
+  String get desktopCheckphraseInfoTitle => 'Apa itu checkphrase?';
+
+  @override
+  String get desktopCheckphraseInfoBody =>
+      'Lima kata yang dibuat dari alamat Anda. Alamat yang sama selalu menghasilkan kata-kata yang sama.';
+
+  @override
+  String get desktopCheckphraseInfoAdvice =>
+      'Bacakan kata-kata ini kepada siapa pun yang membayar Anda. Jika layar mereka menampilkan kata-kata yang berbeda, alamat yang mereka miliki bukan milik Anda.';
+
+  @override
+  String get desktopCheckphraseInfoDone => 'Mengerti';
+
+  @override
   String get desktopApprovalNeedsMacPassword => 'Atur kata sandi login untuk Mac ini agar dapat menggunakan fitur ini.';
 
   @override
   String get desktopApprovalNeedsWindowsHello => 'Atur Windows Hello agar dapat menggunakan fitur ini.';
 
   @override
-  String get desktopApprovalNeedsLinuxService =>
-      'Pasang layanan PAM Quantus Wallet (/etc/pam.d/quantus-wallet) agar dapat menggunakan fitur ini.';
-
-  @override
-  String get desktopApprovalLoginAsksMore =>
-      'Login komputer ini meminta lebih dari kata sandi, yang belum dapat dijawab oleh Quantus Wallet.';
-
-  @override
-  String get desktopPasswordPromptTitle => 'Masukkan kata sandi login Anda';
-
-  @override
-  String get desktopPasswordPromptHint => 'Kata sandi';
-
-  @override
   String get desktopPasswordPromptConfirm => 'Konfirmasi';
-
-  @override
-  String get desktopPasswordPromptWrong => 'Kata sandi itu salah. Coba lagi.';
 
   @override
   String desktopApprovalFailed(String error) {
@@ -2533,7 +2613,43 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopSendMaximum => 'Kirim jumlah maksimum';
+  String get desktopSendAmountIn => 'Jumlah dalam';
+
+  @override
+  String desktopSendShare(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String desktopSendWorth(String worth) {
+    return '≈ $worth';
+  }
+
+  @override
+  String desktopSendWorthBelow(String smallest) {
+    return '< $smallest';
+  }
+
+  @override
+  String desktopSendWorthThen(String worth, String line) {
+    return '$worth · $line';
+  }
+
+  @override
+  String desktopSendWithWorth(String text, String worth) {
+    return '$text ($worth)';
+  }
+
+  @override
+  String get desktopSendCheckphrase => 'Checkphrase';
+
+  @override
+  String get desktopSendCheckphraseInfoBody =>
+      'Lima kata yang dibuat dari alamat ini. Alamat yang sama selalu menghasilkan kata-kata yang sama.';
+
+  @override
+  String get desktopSendCheckphraseInfoAdvice =>
+      'Cocokkan kata-kata ini dengan siapa pun yang Anda bayar. Jika layar mereka menampilkan kata-kata yang berbeda, alamat yang Anda miliki bukan milik mereka.';
 
   @override
   String get desktopSendTransactionFee => 'Biaya transaksi';
@@ -2668,20 +2784,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopProposeCost => 'Biaya pengajuan';
 
   @override
-  String desktopProposeCostPaidBy(String cost) {
-    return '$cost, dibayar oleh';
-  }
-
-  @override
   String get desktopProposePaidBy => 'Dibayar oleh';
 
   @override
   String desktopProposeCostNotCovered(String account) {
     return '$account tidak memiliki cukup saldo untuk membayar biaya pengajuan.';
   }
-
-  @override
-  String get desktopProposeMaximum => 'Ajukan jumlah maksimum';
 
   @override
   String get desktopProposeProposing => 'Mengajukan';
@@ -2890,6 +2998,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopActivityLoadFailed => 'Tidak dapat memuat aktivitas';
+
+  @override
+  String get desktopActivityEmptyReceive => 'Terima QTC ke akun ini dan transaksinya akan muncul di sini.';
 
   @override
   String get desktopActivityRefreshFailed => 'Tidak dapat memperbarui aktivitas';
@@ -3325,9 +3436,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopCreateMultisigAddress => 'Alamat';
 
   @override
-  String get desktopCreateMultisigPaidBy => 'Dibayar oleh';
-
-  @override
   String get desktopCreateMultisigCreationFee => 'Biaya pembuatan';
 
   @override
@@ -3473,11 +3581,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String desktopSwapForAmountOnNetwork(String amount, String network) {
-    return 'untuk $amount di $network';
-  }
-
-  @override
   String desktopSwapRecipientOn(String network) {
     return 'Penerima di $network';
   }
@@ -3520,7 +3623,30 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get desktopSwapMaximum => 'Swap jumlah maksimum';
+  String desktopSwapSwappedPlusFee(String swapped, String fee) {
+    return '$swapped ditukar ditambah biaya jaringan $fee';
+  }
+
+  @override
+  String desktopSwapSwappedPlusTheFee(String swapped) {
+    return '$swapped ditukar ditambah biaya jaringan';
+  }
+
+  @override
+  String desktopSwapSentByYouOn(String network) {
+    return 'Dikirim oleh Anda di $network, biayanya dibayar di sana';
+  }
+
+  @override
+  String desktopSwapAtLeastAfterSlippage(String amount, String percent) {
+    return 'Minimal $amount setelah slippage $percent%';
+  }
+
+  @override
+  String get desktopSwapExactAmount => 'Jumlah pasti, slippage ada pada yang Anda bayar';
+
+  @override
+  String get desktopSwapRefundFeeIfFails => 'Biaya refund jika swap gagal';
 
   @override
   String desktopSwapAccountAvailable(String account, String amount) {

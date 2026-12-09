@@ -11,6 +11,7 @@ import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 import '../../fakes.dart';
@@ -63,8 +64,8 @@ void main() {
         _wordmark,
         _inTopBar(find.byTooltip('Show Sidebar')),
         _inTopBar(find.text('Encrypted Account')),
-        _inTopBar(find.byType(EncryptedLockBadge)),
-        _inTopBar(find.widgetWithText(ToolbarAction, 'Receive')),
+        _inTopBar(find.byType(EncryptedRingBadge)),
+        _inTopBar(find.widgetWithText(ToolbarAction, 'Send')),
       ]) {
         expect(tester.getCenter(finder).dy, moreOrLessEquals(26, epsilon: 0.5), reason: '$finder');
       }
@@ -99,8 +100,8 @@ void main() {
       await _hideSidebar(tester);
 
       expect(_inTopBar(find.text('Encrypted Account')), findsOneWidget);
-      expect(tester.getSize(_inTopBar(find.byType(EncryptedLockBadge))), const Size.square(24));
-      final lock = find.descendant(of: _inTopBar(find.byType(EncryptedLockBadge)), matching: find.byType(QuantusIcon));
+      expect(tester.getSize(_inTopBar(find.byType(EncryptedRingBadge))), const Size.square(24));
+      final lock = find.descendant(of: _inTopBar(find.byType(EncryptedRingBadge)), matching: find.byType(QuantusIcon));
       expect(tester.widget<QuantusIcon>(lock).size, 12);
     });
 
@@ -171,7 +172,7 @@ void main() {
       final requests = recordWindowRequests(tester);
       await pumpShell(tester, overrides: _withActive(const RegularAccount(mainAccount)));
 
-      await tester.drag(_inTopBar(find.widgetWithText(ToolbarAction, 'Receive')), const Offset(60, 0));
+      await tester.drag(_inTopBar(find.widgetWithText(ToolbarAction, 'Swap')), const Offset(60, 0));
       await tester.pumpAndSettle();
       await tester.tap(_inTopBar(find.widgetWithText(ToolbarAction, 'Send')));
       await tester.pumpAndSettle();

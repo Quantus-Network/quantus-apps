@@ -33,6 +33,7 @@ bool FlutterWindow::OnCreate() {
   window_focus_ = std::make_unique<WindowFocus>(flutter_controller_->engine()->messenger(), GetHandle());
   windows_hello_ =
       std::make_unique<WindowsHello>(flutter_controller_->engine()->messenger(), MakeWindowsKeyCredentialStore());
+  app_launcher_ = std::make_unique<AppLauncher>(flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -62,6 +63,7 @@ void FlutterWindow::OnDestroy() {
   // Their channels answer on the engine's messenger, which goes with the engine.
   window_focus_ = nullptr;
   windows_hello_ = nullptr;
+  app_launcher_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -73,6 +75,14 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // The runner's own message, before a plugin could take it for one of its.
+  if (message == AppLauncher::kOpenUrlEndedMessage) {
+    if (app_launcher_) {
+      app_launcher_->OnOpenUrlEnded(wparam);
+    }
+    return 0;
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

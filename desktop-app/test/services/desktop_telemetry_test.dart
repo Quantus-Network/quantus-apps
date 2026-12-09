@@ -309,4 +309,29 @@ void main() {
       expect(collector.requests.map((r) => r.body), everyElement(isNot(contains('qzSecretAddress'))));
     });
   });
+
+  group('the telemetry user Senoti reports swaps as', () {
+    for (final isTestMode in [true, false]) {
+      test('is the desktop app, the user its signals carry and their test mode (test mode $isTestMode)', () async {
+        final store = _MemoryUserStore('ABC');
+        final collector = _Collector();
+        final telemetry = _telemetry(collector, userStore: store, isTestMode: isTestMode)..sendEvent('swap_started');
+        await telemetry.idle;
+        final identity = DesktopTelemetryIdentity(userStore: store, salt: 'QDay', isTestMode: isTestMode);
+
+        final user = await identity.read();
+
+        expect(identity.app, 'desktop');
+        expect(collector.signals.map((s) => s['clientUser']), everyElement(user.clientUser));
+        expect(user.testMode, isTestMode);
+        expect(collector.signals.map((s) => s['isTestMode']), everyElement('$isTestMode'));
+      });
+    }
+
+    test('cannot be read without the user ID', () async {
+      final identity = DesktopTelemetryIdentity(userStore: _BrokenUserStore(), salt: 'QDay', isTestMode: false);
+
+      await expectLater(identity.read(), throwsA(isA<FileSystemException>()));
+    });
+  });
 }

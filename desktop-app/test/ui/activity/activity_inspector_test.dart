@@ -10,8 +10,10 @@ import 'package:quantus_desktop_wallet/ui/activity/activity_inspector.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/activity/open_proposals_panel.dart';
 import 'package:quantus_desktop_wallet/ui/activity/proposal_detail.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel_resize_handle.dart';
+import 'package:quantus_desktop_wallet/ui/shell/account_pane.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
@@ -94,7 +96,11 @@ TransferEvent _transfer(
 
 /// Opens the row of the transaction with [id].
 Future<void> _openRow(WidgetTester tester, String id) async {
-  await tester.tap(find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id));
+  final row = find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id);
+  // The main column scrolls: the row may sit below its fold.
+  await tester.ensureVisible(row);
+  await tester.pumpAndSettle();
+  await tester.tap(row);
   await tester.pumpAndSettle();
 }
 
@@ -107,6 +113,20 @@ ToolbarAction _action(WidgetTester tester, String label) =>
     tester.widget<ToolbarAction>(_inPanel(find.byWidgetPredicate((w) => w is ToolbarAction && w.label == label)));
 
 void main() {
+  testOnMac('the Transaction panel fades the edges of what it shows', (tester) async {
+    await _open(
+      tester,
+      FakeSendChain()
+        ..historyPages = [
+          [_transfer('sent', from: 'qzMain', to: _bob)],
+        ],
+    );
+    await _openRow(tester, 'sent');
+
+    final body = find.descendant(of: find.byType(ActivityInspector), matching: find.byType(Scrollable));
+    expect(find.ancestor(of: body, matching: find.byType(ScrollEdgeFade)), findsOne);
+  });
+
   testOnMac('clicking a row opens the Transaction panel at its saved width; the row stays selected', (tester) async {
     await _open(
       tester,
@@ -466,6 +486,9 @@ void main() {
       expect(_inPanel(find.text(_l10n.multisigExecuteButton)), findsNothing);
       expect(_inPanel(find.text(_l10n.multisigCancelProposalButton)), findsNothing);
 
+      // All of it is taller than the panel: the link is scrolled to.
+      await tester.ensureVisible(_inPanel(find.text(_l10n.desktopViewInExplorer)));
+      await tester.pumpAndSettle();
       await tester.tap(_inPanel(find.text(_l10n.desktopViewInExplorer)));
       await tester.pumpAndSettle();
       expect(outside.opened, [
@@ -718,7 +741,7 @@ void main() {
       ),
     );
     await _openRow(tester, 'sent');
-    final gap = find.byType(PanelResizeHandle).last;
+    final gap = find.descendant(of: find.byType(AccountPane), matching: find.byType(PanelResizeHandle));
 
     await tester.timedDrag(gap, const Offset(-60, 0), const Duration(milliseconds: 300));
     await tester.pumpAndSettle();

@@ -4,7 +4,9 @@ import 'package:quantus_desktop_wallet/providers/account_management_providers.da
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_switch.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/utils/managed_multisigs.dart';
@@ -94,76 +96,81 @@ class _ManageMultisigsSheetState extends ConsumerState<ManageMultisigsSheet> {
 
     return PopScope(
       canPop: _saving.isEmpty,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ShellSheetHeader(title: l10n.desktopManageMultisigsTitle),
-          const SizedBox(height: 10),
-          Text(l10n.desktopManageMultisigsLead, style: text.body.copyWith(color: colors.textMuted)),
-          const SizedBox(height: 16),
-          if (found.isLoading) ...[
-            TerminalBusyLine(label: l10n.desktopManageMultisigsFinding),
-            const SizedBox(height: 12),
-          ],
-          if (hasFailed) ...[
-            Row(
-              spacing: 12,
-              children: [
-                Expanded(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      l10n.multisigAddDiscoverFailed('${found.error}'),
-                      style: text.caption.copyWith(color: colors.semanticEmber),
+      child: SheetScaffold(
+        header: ShellSheetHeader(title: l10n.desktopManageMultisigsTitle),
+        // The list scrolls inside its box, under the lead.
+        bodyScrolls: false,
+        body: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l10n.desktopManageMultisigsLead, style: text.body.copyWith(color: colors.textMuted)),
+            const SizedBox(height: 16),
+            if (found.isLoading) ...[
+              TerminalBusyLine(label: l10n.desktopManageMultisigsFinding),
+              const SizedBox(height: 12),
+            ],
+            if (hasFailed) ...[
+              Row(
+                spacing: 12,
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        l10n.multisigAddDiscoverFailed('${found.error}'),
+                        style: text.caption.copyWith(color: colors.semanticEmber),
+                      ),
+                    ),
+                  ),
+                  SheetButton(
+                    label: l10n.commonTryAgain,
+                    kind: SheetButtonKind.secondary,
+                    onTap: () => ref.invalidate(discoveredMultisigsProvider),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_rows.isNotEmpty)
+              Flexible(
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: context.radiusV3.smBorder,
+                    border: Border.all(color: colors.borderHairline),
+                  ),
+                  child: ScrollEdgeFade(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (final (index, multisig) in _rows.indexed)
+                            _MultisigRow(
+                              key: ValueKey(multisig.accountId),
+                              multisig: multisig,
+                              isOn: savedIds.contains(multisig.accountId),
+                              hasNameLine: _rowsWithNameLine.contains(multisig.accountId),
+                              detail: _detail(l10n, multisig, accounts),
+                              error: _errors[multisig.accountId],
+                              hasDivider: index < _rows.length - 1,
+                              onChanged: _saving.contains(multisig.accountId)
+                                  ? null
+                                  : (on) => _toggle(multisig, on: on),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                SheetButton(
-                  label: l10n.commonTryAgain,
-                  kind: SheetButtonKind.secondary,
-                  onTap: () => ref.invalidate(discoveredMultisigsProvider),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
+              )
+            else if (found.hasValue && !found.isLoading)
+              Text(l10n.multisigAddNoneFound, style: text.body.copyWith(color: colors.textMuted)),
           ],
-          if (_rows.isNotEmpty)
-            Flexible(
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  borderRadius: context.radiusV3.smBorder,
-                  border: Border.all(color: colors.borderHairline),
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (index, multisig) in _rows.indexed)
-                        _MultisigRow(
-                          key: ValueKey(multisig.accountId),
-                          multisig: multisig,
-                          isOn: savedIds.contains(multisig.accountId),
-                          hasNameLine: _rowsWithNameLine.contains(multisig.accountId),
-                          detail: _detail(l10n, multisig, accounts),
-                          error: _errors[multisig.accountId],
-                          hasDivider: index < _rows.length - 1,
-                          onChanged: _saving.contains(multisig.accountId) ? null : (on) => _toggle(multisig, on: on),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else if (found.hasValue && !found.isLoading)
-            Text(l10n.multisigAddNoneFound, style: text.body.copyWith(color: colors.textMuted)),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [SheetButton(label: l10n.commonDone, onTap: () => Navigator.of(context).maybePop())],
-          ),
-        ],
+        ),
+        footer: SheetFooter(
+          buttons: [SheetButton(label: l10n.commonDone, onTap: () => Navigator.of(context).maybePop())],
+        ),
       ),
     );
   }

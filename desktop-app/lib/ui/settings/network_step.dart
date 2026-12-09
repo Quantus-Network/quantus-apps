@@ -8,9 +8,9 @@ import 'package:quantus_desktop_wallet/services/network_probe.dart';
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/segmented_control.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
-import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
 import 'package:quantus_desktop_wallet/utils/network_urls.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -202,8 +202,8 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
       color: isShownInUse ? context.colorsV3.semanticSage : context.colorsV3.textMuted,
     );
 
-    return SingleChildScrollView(
-      child: Column(
+    return SheetScaffold(
+      body: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -272,26 +272,25 @@ class _NetworkStepState extends ConsumerState<NetworkStep> {
               child: Text(l10n.desktopNetworkBusy, style: context.sendBody(color: context.colorsV3.textContent)),
             ),
           ],
-          const SizedBox(height: 22),
-          SettingsStepFooter(
-            error: _failure,
-            buttons: [
-              SheetButton(
-                key: NetworkStep.cancelKey,
-                label: l10n.commonCancel,
-                kind: SheetButtonKind.secondary,
-                onTap: widget.onCancel,
-              ),
-              SheetButton(
-                key: NetworkStep.relaunchKey,
-                label: isShownInUse
-                    ? l10n.desktopNetworkRelaunch
-                    : l10n.desktopNetworkRelaunchOn(networkKindName(l10n, _shown)),
-                isDisabled: isShownInUse || workUnderWay,
-                isLoading: _isBusy,
-                onTap: _relaunch,
-              ),
-            ],
+        ],
+      ),
+      footer: SheetFooter(
+        error: _failure,
+        buttons: [
+          SheetButton(
+            key: NetworkStep.cancelKey,
+            label: l10n.commonCancel,
+            kind: SheetButtonKind.secondary,
+            onTap: widget.onCancel,
+          ),
+          SheetButton(
+            key: NetworkStep.relaunchKey,
+            label: isShownInUse
+                ? l10n.desktopNetworkRelaunch
+                : l10n.desktopNetworkRelaunchOn(networkKindName(l10n, _shown)),
+            isDisabled: isShownInUse || workUnderWay,
+            isLoading: _isBusy,
+            onTap: _relaunch,
           ),
         ],
       ),

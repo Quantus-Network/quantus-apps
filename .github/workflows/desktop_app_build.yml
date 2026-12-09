@@ -83,6 +83,7 @@ jobs:
             libsecret-1-dev \
             libjsoncpp-dev \
             libstdc++-14-dev \
+            dbus \
             xvfb
 
       - name: Enable Linux desktop
@@ -156,21 +157,53 @@ jobs:
             $(pkg-config --libs gtk+-3.0) -o "$RUNNER_TEMP/linux_sensitive_clipboard_gtk_test"
           xvfb-run -a "$RUNNER_TEMP/linux_sensitive_clipboard_gtk_test"
 
-      # The only run of the login password check against a real libpam. The
-      # app's PAM service is installed as its package will install it, and the
-      # runner's throwaway user is given a password to check.
-      - name: Check a login password through PAM
+      # One instance per session: a second launch finds the first over D-Bus,
+      # and activating the app again brings its window to the front. Else a
+      # second instance would go on sealing recovery phrases with the old key
+      # after the first changed the wallet password.
+      - name: Check the Linux single instance
         working-directory: ./desktop-app
         run: |
-          sudo install -m 644 linux/packaging/pam.d/quantus-wallet /etc/pam.d/quantus-wallet
-          password="$(openssl rand -hex 16)"
-          echo "::add-mask::$password"
-          echo "$(id -un):$password" | sudo chpasswd
-          QUANTUS_PAM_TEST_PASSWORD="$password" flutter test tool/pam_login_password_test.dart
+          clang++ -std=c++17 -Wall -Wextra -Werror $(pkg-config --cflags gtk+-3.0 | sed 's/-I/-isystem /g') \
+            -I linux/runner test/native/linux_single_instance_test.cpp linux/runner/single_instance.cc \
+            $(pkg-config --libs gtk+-3.0) -o "$RUNNER_TEMP/linux_single_instance_test"
+          dbus-run-session -- xvfb-run -a "$RUNNER_TEMP/linux_single_instance_test"
 
       - name: Build Linux debug
         run: flutter build linux --debug
         working-directory: ./desktop-app
+
+  # The Windows runner keeps the user's other programs out of the app's
+  # memory. Only the real Windows can say whether it does, so this runs
+  # apart from the app's build and needs no Flutter.
+  check-windows-process-protection:
+    name: Check the Windows process protection
+    runs-on: windows-latest
+    # A probe that hangs would otherwise hold the runner for hours.
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build and run the check
+        working-directory: ./desktop-app
+        shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VS_PATH=%%i"
+          if not defined VS_PATH exit /b 1
+          call "%VS_PATH%\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /W4 /WX /LD test\native\windows_hook_probe_dll.cpp user32.lib ^
+            /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_hook_probe.dll" || exit /b 1
+          cl /nologo /W4 /WX /LD test\native\windows_hook_probe_dll.cpp user32.lib ^
+            /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_unsigned_copy.dll" || exit /b 1
+          cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
+            test\native\windows_hook_target.cpp windows\runner\process_protection.cpp ^
+            advapi32.lib user32.lib shell32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_hook_target.exe" ^
+            /link /SUBSYSTEM:WINDOWS || exit /b 1
+          cl /nologo /std:c++17 /W4 /WX /EHsc /DNOMINMAX /DUNICODE /D_UNICODE /I windows\runner ^
+            test\native\windows_process_protection_test.cpp windows\runner\process_protection.cpp ^
+            windows\runner\open_url_helper.cpp advapi32.lib shell32.lib ole32.lib user32.lib /Fo"%RUNNER_TEMP%\\" /Fe:"%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
+          "%RUNNER_TEMP%\windows_process_protection_test.exe" || exit /b 1
 
   build-windows:
     name: Build Windows
@@ -197,3 +230,18 @@ jobs:
       - name: Build Windows debug
         run: flutter build windows --debug
         working-directory: ./desktop-app
+
+      # Once protected, the app loads only code Microsoft signed, so a DLL of
+      # its own it did not load first would stop it: start it and see it draw.
+      - name: Check the app starts and draws its first screen
+        shell: pwsh
+        working-directory: ./desktop-app
+        run: ./test/native/windows_app_start_check.ps1 -Exe "$PWD\build\windows\x64\runner\Debug\quantus_desktop_wallet.exe"
+
+      - name: Keep the app's first screen
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-app-start
+          path: ${{ runner.temp }}/app-start
+          if-no-files-found: ignore

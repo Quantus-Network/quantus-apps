@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
+import 'package:quantus_desktop_wallet/ui/accounts/account_info_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
+import 'package:quantus_desktop_wallet/ui/shell/panel_widths.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -35,8 +39,10 @@ double _paneTop(WidgetTester tester) => tester.getRect(find.byKey(DesktopShell.t
 /// hidden: what a sheet is centred on.
 double _panelsCentre(WidgetTester tester) {
   final sidebar = find.byType(Sidebar);
-  final left = sidebar.evaluate().isEmpty ? Panel.gap : tester.getRect(sidebar).right + Panel.gap;
-  return (left + 1200 - Panel.gap) / 2;
+  final left = sidebar.evaluate().isEmpty
+      ? Panel.paneInsets.left
+      : tester.getRect(sidebar).right + sidebarEdge + Panel.paneInsets.left;
+  return (left + 1200 - Panel.paneInsets.right) / 2;
 }
 
 Rect _sheet(WidgetTester tester) => tester.getRect(find.byType(ShellSheetView));
@@ -47,7 +53,7 @@ Future<void> _openSend(WidgetTester tester) async {
 }
 
 void main() {
-  testOnMac('an open Receive sheet stays on the account it opened on, its header too', (tester) async {
+  testOnMac('an open Get Info sheet stays on the account it opened on, its header too', (tester) async {
     await pumpShell(
       tester,
       overrides: shellOverrides(
@@ -56,42 +62,75 @@ void main() {
         balances: oneTokenEach,
       ),
     );
-    await tester.tap(_toolbarButton('Receive'));
+    // Get Info, ⌘I.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
     await tester.pumpAndSettle();
+    expect(find.byType(AccountInfoSheet), findsOneWidget);
 
     final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
     await container.read(activeAccountProvider.notifier).setActiveAccount(const RegularAccount(savingsAccount));
     await tester.pumpAndSettle();
 
     Finder inSheet(Finder finder) => find.descendant(of: find.byType(ShellSheetView), matching: finder);
-    expect(inSheet(find.text('Main')), findsOneWidget);
+    expect(find.descendant(of: find.byType(ShellSheetHeader), matching: find.text('Main')), findsOneWidget);
     expect(inSheet(find.text('Savings')), findsNothing);
     expect(inSheet(find.text('qzMain')), findsOneWidget);
   });
 
-  testOnMac('a sheet\'s header names its account after the title: the badge 14 on, the name 8 after it', (
-    tester,
-  ) async {
-    await pumpShell(
-      tester,
-      overrides: shellOverrides(
-        accounts: const [mainAccount, savingsAccount],
-        settings: FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
-        balances: oneTokenEach,
-      ),
-    );
-    await tester.tap(_toolbarButton('Receive'));
-    await tester.pumpAndSettle();
+  testOnMac(
+    'a sheet\'s header names its account at the right, before the close cross: the badge, the name 8 after it',
+    (tester) async {
+      await pumpShell(
+        tester,
+        overrides: shellOverrides(
+          accounts: const [mainAccount, savingsAccount],
+          settings: FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
+          balances: oneTokenEach,
+        ),
+      );
+      await _openSend(tester);
 
-    Finder inHeader(Finder finder) => find.descendant(of: find.byType(ShellSheetHeader), matching: finder);
-    final title = tester.getRect(inHeader(find.text('Receive')));
-    final badge = tester.getRect(inHeader(find.byType(AccountBadge)));
-    final name = tester.getRect(inHeader(find.text('Main')));
-    expect(badge.size, const Size.square(24));
-    expect(badge.left, title.right + 14);
-    expect(name.left, badge.right + 8);
-    expect(name.center.dy, moreOrLessEquals(badge.center.dy, epsilon: 1));
-    expect(inHeader(find.byType(AccountLabel)), findsOneWidget);
+      Finder inHeader(Finder finder) => find.descendant(of: find.byType(ShellSheetHeader), matching: finder);
+      final title = tester.getRect(inHeader(find.text('Send')));
+      final badge = tester.getRect(inHeader(find.byType(AccountBadge)));
+      final name = tester.getRect(inHeader(find.text('Main')));
+      final close = tester.getRect(inHeader(find.byTooltip('Close')));
+      expect(badge.size, const Size.square(24));
+      expect(badge.left, greaterThan(title.right + 14));
+      expect(name.left, badge.right + 8);
+      expect(close.left, greaterThan(name.right));
+      expect(name.center.dy, moreOrLessEquals(badge.center.dy, epsilon: 1));
+      expect(inHeader(find.byType(AccountLabel)), findsOneWidget);
+    },
+  );
+
+  testOnMac('a sheet keeps 34 at its sides and 28 at its top and foot', (tester) async {
+    await _pumpWallet(tester);
+    await _openSend(tester);
+
+    final sheet = _sheet(tester);
+    final header = tester.getRect(find.byType(ShellSheetHeader));
+    final footer = tester.getRect(find.byType(SheetFooter));
+    expect(header.left - sheet.left, 34);
+    expect(sheet.right - header.right, 34);
+    expect(header.top - sheet.top, 28);
+    expect(sheet.bottom - footer.bottom, 28);
+  });
+
+  testOnMac('a sheet has small corners and the stronger border', (tester) async {
+    await _pumpWallet(tester);
+    await _openSend(tester);
+
+    final material = tester.widget<Material>(
+      find.descendant(of: find.byType(ShellSheetView), matching: find.byType(Material)).first,
+    );
+    final shape = material.shape! as RoundedRectangleBorder;
+    const colors = AppColorsV3.dark();
+    const radius = AppRadiusV3.standard();
+    expect(shape.borderRadius, BorderRadius.vertical(bottom: Radius.circular(radius.sm)));
+    expect(shape.side.color, colors.borderEmphasis);
   });
 
   testOnMac('a sheet hangs from the bottom of the top bar, centred on the panels beside the sidebar', (tester) async {

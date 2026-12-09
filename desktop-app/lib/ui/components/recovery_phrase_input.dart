@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -11,7 +12,7 @@ import 'package:wallet_core/utils/recovery_phrase.dart';
 
 /// Asks whether to scan the chain again for an imported wallet's accounts,
 /// after the scan failed. Skipping leaves the scan for the next start.
-Future<bool> askToScanImportAgain(BuildContext context, AppLocalizations l10n) => showQuantusDialog(
+Future<bool> askToScanImportAgain(BuildContext context, AppLocalizations l10n) => showDesktopDialog(
   context,
   title: l10n.importWalletScanFailedTitle,
   body: l10n.importWalletScanFailedBody,

@@ -33,4 +33,24 @@ void main() {
       expect(files, containsAll(['assets/fonts/$name-Regular.ttf', 'assets/fonts/$name-Medium.ttf']));
     });
   }
+
+  test('Geist comes in Light for the balance and SemiBold for the strongest labels, at their weights', () {
+    final pubspec = loadYaml(File('pubspec.yaml').readAsStringSync()) as YamlMap;
+    final geist = ((pubspec['flutter'] as YamlMap)['fonts'] as YamlList).cast<YamlMap>().singleWhere(
+      (family) => family['family'] == AppTextThemeV3.fontFamily,
+    );
+    final weights = {
+      for (final font in (geist['fonts'] as YamlList).cast<YamlMap>()) font['asset'] as String: font['weight'] as int?,
+    };
+
+    expect(weights, {
+      'assets/fonts/Geist-Light.ttf': 300,
+      'assets/fonts/Geist-Regular.ttf': 400,
+      'assets/fonts/Geist-Medium.ttf': 500,
+      'assets/fonts/Geist-SemiBold.ttf': 600,
+    });
+    for (final file in weights.keys) {
+      expect(File(file).existsSync(), isTrue, reason: '$file is declared but missing');
+    }
+  });
 }

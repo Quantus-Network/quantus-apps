@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/app_lifecycle_state_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/telemetry.dart';
@@ -133,8 +134,34 @@ class ActiveSwapsNotifier extends Notifier<List<ActiveSwap>> {
     _set(swap);
     _schedule(state);
     final fake = swap.simulated || ref.read(swapHarnessServiceProvider) != null;
-    if (!fake) ref.read(telemetryProvider).sendEvent('swap_started', parameters: _telemetryOf(swap.order.quote));
+    if (!fake) {
+      final started = _telemetryOf(swap.order.quote);
+      ref.read(telemetryProvider).sendEvent('swap_started', parameters: started);
+      unawaited(_registerOutcome(swap.order, started));
+    }
     return true;
+  }
+
+  /// Asks Senoti to report how the swap paid through [order] ends, with
+  /// what swap_started said of it ([started]), as the app's telemetry user.
+  /// The swap does not wait for it: a registration that fails is logged and
+  /// that swap's end goes unreported.
+  Future<void> _registerOutcome(SwapOrder order, Map<String, String> started) async {
+    try {
+      final identity = ref.read(telemetryIdentityProvider);
+      final senoti = ref.read(senotiClientProvider);
+      final user = await identity.read();
+      await senoti.registerSwapOutcome(
+        depositAddress: order.depositAddress,
+        depositMemo: order.quote.depositMemo,
+        app: identity.app,
+        clientUser: user.clientUser,
+        testMode: user.testMode,
+        swap: started,
+      );
+    } catch (e) {
+      quantusPrint('Swap outcome registration failed: $e');
+    }
   }
 
   /// What telemetry learns of a swap: the pair, the foreign token's rate per
@@ -261,7 +288,9 @@ String _sizeBucket(double usd) => switch (usd) {
   < 100 => '<100',
   < 1000 => '<1000',
   < 10000 => '<10000',
-  _ => '10000+',
+  < 50000 => '<50000',
+  < 100000 => '<100000',
+  _ => '100000+',
 };
 
 /// The time, once a second while any followed swap is still running, so

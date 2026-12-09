@@ -27,26 +27,30 @@ import 'package:quantus_desktop_wallet/providers/network_providers.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/providers/sync_status_provider.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/services/app_relaunch.dart';
 import 'package:quantus_desktop_wallet/services/background_mode.dart';
 import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
 import 'package:quantus_desktop_wallet/services/network_probe.dart';
 import 'package:quantus_desktop_wallet/services/network_settings_store.dart';
 import 'package:quantus_desktop_wallet/services/notification_plugin.dart';
 import 'package:quantus_desktop_wallet/services/qr_scan_source.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
+import 'package:quantus_desktop_wallet/services/session_type.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/account_info_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/create_multisig_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/disconnect_wallet_sheet.dart';
-import 'package:quantus_desktop_wallet/ui/approval/login_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
+import 'package:quantus_desktop_wallet/ui/components/checkphrase_info.dart';
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/hover_popover.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
+import 'package:quantus_desktop_wallet/ui/onboarding/choose_password_page.dart';
+import 'package:quantus_desktop_wallet/ui/shell/account_pane.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
@@ -60,6 +64,9 @@ import 'package:quantus_desktop_wallet/ui/activity/proposal_actions.dart';
 import 'package:wallet_core/providers/multisig_action_confirmations_provider.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
+import 'package:quantus_desktop_wallet/ui/shell/wallet_password_locked_page.dart';
+import 'package:quantus_desktop_wallet/ui/settings/wallet_password_step.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -198,7 +205,7 @@ const _encrypted = Account(
   walletIndex: 0,
   index: AppConstants.encryptedAccountIndex,
   name: 'Encrypted Account',
-  accountId: 'qzEncrypted0',
+  accountId: 'qzEnc7Hq2VtR9xLm4WbK8sYp3DfN6aJ1cGuZ5oTr8XwKy2',
   accountType: AccountType.encrypted,
 );
 
@@ -243,6 +250,81 @@ void main() {
     await tester.tap(find.widgetWithText(QuantusButton, 'Import Wallet'));
     await tester.pumpAndSettle();
   });
+
+  for (final (name, x11, repeat) in [
+    ('wallet_password_create', false, 'correct horse'),
+    ('wallet_password_mismatch', false, 'correct hors'),
+    ('wallet_password_x11', true, ''),
+  ]) {
+    _scene(name, (tester) async {
+      await _open(
+        tester,
+        FakeWalletDevice()..useWalletPassword(),
+        reduceMotion: true,
+        overrides: [isX11SessionProvider.overrideWithValue(x11)],
+      );
+      await _tapAndSettle(tester, find.widgetWithText(QuantusButton, 'Create New Wallet'));
+      if (repeat.isEmpty) return;
+      await _typeInto(tester, ChoosePasswordPage.passwordKey, 'correct horse');
+      await _typeInto(tester, ChoosePasswordPage.repeatKey, repeat);
+    }, platform: TargetPlatform.linux);
+  }
+
+  _scene('wallet_password_import', (tester) async {
+    await _open(tester, FakeWalletDevice()..useWalletPassword(), reduceMotion: true);
+    await _tapAndSettle(tester, find.widgetWithText(QuantusButton, 'Import Wallet'));
+    await tester.enterText(find.byType(EditableText), _phrase);
+    await _tapAndSettle(tester, find.widgetWithText(QuantusButton, 'Continue'));
+  }, platform: TargetPlatform.linux);
+
+  for (final (name, x11, wrong) in [
+    ('wallet_password_locked', false, false),
+    ('wallet_password_locked_wrong', false, true),
+    ('wallet_password_locked_x11', true, false),
+  ]) {
+    _scene(name, (tester) async {
+      final device = FakeWalletDevice()..store([_root, _second, _encrypted], mnemonic: _phrase);
+      await device.lockWithPassword('correct horse');
+      await _open(tester, device, reduceMotion: true, overrides: [isX11SessionProvider.overrideWithValue(x11)]);
+      await tester.pumpAndSettle();
+      if (!wrong) return;
+      await _typeInto(tester, WalletPasswordLockedPage.fieldKey, 'a guess at');
+      await _tapAndSettle(tester, find.widgetWithText(QuantusButton, 'Unlock'));
+    }, platform: TargetPlatform.linux);
+  }
+
+  _scene('wallet_password_forgot', (tester) async {
+    final device = FakeWalletDevice()..store([_root, _second, _encrypted], mnemonic: _phrase);
+    await device.lockWithPassword('correct horse');
+    await _open(tester, device, reduceMotion: true);
+    await tester.pumpAndSettle();
+    await _tapAndSettle(tester, find.text('Forgot the password?'));
+  }, platform: TargetPlatform.linux);
+
+  for (final (name, x11, wrong, done) in [
+    ('wallet_password_change', false, false, false),
+    ('wallet_password_change_wrong_x11', true, true, false),
+    ('wallet_password_changed', false, false, true),
+  ]) {
+    _scene(name, (tester) async {
+      final device = FakeWalletDevice()..store([_root, _second, _encrypted], mnemonic: _phrase);
+      await device.lockWithPassword('correct horse');
+      // Typed at this start, as the app asks for it.
+      await expectLater(device.walletPassword.open(device.storage.mnemonics[0]!), throwsA(isA<WalletPasswordNeeded>()));
+      await device.walletPassword.unlock('correct horse');
+      await _open(tester, device, reduceMotion: true, overrides: [isX11SessionProvider.overrideWithValue(x11)]);
+      await tester.pumpAndSettle();
+      ProviderScope.containerOf(
+        tester.element(find.byType(DesktopShell)),
+      ).read(shellSheetProvider.notifier).open(ShellSheet.settings);
+      await tester.pumpAndSettle();
+      await _tapAndSettle(tester, find.byKey(SettingsSheet.walletPasswordRowKey));
+      await _typeInto(tester, WalletPasswordStep.currentKey, wrong ? 'wrong horse' : 'correct horse');
+      await _typeInto(tester, WalletPasswordStep.newKey, 'battery staple');
+      await _typeInto(tester, WalletPasswordStep.repeatKey, 'battery staple');
+      if (wrong || done) await _tapAndSettle(tester, find.byKey(WalletPasswordStep.changeKey));
+    }, platform: TargetPlatform.linux);
+  }
 
   _scene('shell', (tester) async {
     await _open(tester, FakeWalletDevice()..store([_root, _second, _encrypted]), reduceMotion: true);
@@ -297,12 +379,24 @@ void main() {
     }
   });
 
-  _scene('receive', (tester) async {
-    await _openReceive(tester, 'Account 1');
+  _scene('home_receive_beside', (tester) async {
+    await _openHomeReceive(tester, 'Account 1');
   });
 
-  _scene('receive_encrypted', (tester) async {
-    await _openReceive(tester, 'Encrypted Account');
+  // Too narrow for the details beside the balance: under it, the QR code
+  // still beside the address.
+  _scene('home_receive_under', (tester) async {
+    await _openHomeReceive(tester, 'Account 1', window: const Size(1040, 760));
+  });
+
+  _scene('home_receive_encrypted', (tester) async {
+    await _openHomeReceive(tester, 'Encrypted Account');
+  });
+
+  _scene('checkphrase_info', (tester) async {
+    await _openHomeReceive(tester, 'Account 1');
+    await tester.tap(find.byType(CheckphraseInfoButton));
+    await tester.pumpAndSettle();
   });
 
   _scene('send_form_empty', (tester) async {
@@ -332,7 +426,7 @@ void main() {
   _scene('send_form_max', (tester) async {
     await _openSend(tester);
     await _fillSend(tester);
-    await _tapAndSettle(tester, find.descendant(of: find.byKey(SendSheet.maxKey), matching: find.byType(Checkbox)));
+    await _tapAndSettle(tester, find.byKey(SendSheet.maxKey));
   });
 
   _scene('send_form_wrong', (tester) async {
@@ -344,6 +438,17 @@ void main() {
     await _openSend(tester);
     await _fillSend(tester);
     await _tapAndSettle(tester, find.byKey(SendSheet.reviewKey));
+  });
+
+  // The explainer opened from the checkphrase being paid, in Send's wording.
+  _scene('send_review_checkphrase_info', (tester) async {
+    await _openSend(tester);
+    await _fillSend(tester);
+    await _tapAndSettle(tester, find.byKey(SendSheet.reviewKey));
+    await _tapAndSettle(
+      tester,
+      find.descendant(of: find.byType(ShellSheetView), matching: find.byType(CheckphraseInfoButton)),
+    );
   });
 
   _scene('send_sending', (tester) async {
@@ -482,20 +587,40 @@ void main() {
     await _tapAndSettle(tester, find.byKey(SendSheet.reviewKey));
   });
 
-  for (final (name, phase, error, hashes) in [
-    ('send_private_progress', EncryptedSendPhase.running, null, const <String>[]),
-    ('send_private_cancelled', EncryptedSendPhase.cancelled, null, const <String>[]),
+  const smallestWindow = Size(960, 640);
+  for (final (name, phase, error, hashes, window) in [
+    ('send_private_progress', EncryptedSendPhase.running, null, const <String>[], null),
+    ('send_private_progress_smallest_window', EncryptedSendPhase.running, null, const <String>[], smallestWindow),
+    ('send_private_cancelled', EncryptedSendPhase.cancelled, null, const <String>[], null),
     (
       'send_private_failed',
       EncryptedSendPhase.failed,
       'The network refused the transaction: Transaction is outdated',
       const <String>[],
+      null,
     ),
-    ('send_private_receipt', EncryptedSendPhase.succeeded, null, const ['0xproof']),
-    ('send_private_receipt_several', EncryptedSendPhase.succeeded, null, const ['0xfirst', '0xsecond', '0xthird']),
+    (
+      'send_private_failed_smallest_window',
+      EncryptedSendPhase.failed,
+      'The network refused the transaction: Transaction is outdated',
+      const <String>[],
+      smallestWindow,
+    ),
+    ('send_private_receipt', EncryptedSendPhase.succeeded, null, const ['0xproof'], null),
+    (
+      'send_private_receipt_several',
+      EncryptedSendPhase.succeeded,
+      null,
+      const ['0xfirst', '0xsecond', '0xthird'],
+      null,
+    ),
   ]) {
     _scene(name, (tester) async {
       final proving = await _openPrivateSend(tester);
+      if (window != null) {
+        tester.view.physicalSize = window * _pixelRatio;
+        await tester.pumpAndSettle();
+      }
       await _fillSend(tester);
       await _tapAndSettle(tester, find.byKey(SendSheet.reviewKey));
       await _tapAndSettle(tester, find.byKey(SendSheet.sendKey));
@@ -873,32 +998,35 @@ void main() {
     );
   }, platform: TargetPlatform.linux);
 
-  _scene('settings_linux_not_set_up', (tester) async {
-    await _openSettings(tester, loginPassword: FakeLoginPassword()..isSetUpAnswer = false);
-  }, platform: TargetPlatform.linux);
-
   _scene('password_prompt', (tester) async {
-    await _openPasswordPrompt(tester, FakeLoginPassword());
+    await _openPasswordPrompt(tester, FakeWalletPasswordCheck());
     await _typePassword(tester, 'a guess at');
   }, platform: TargetPlatform.linux);
 
   _scene('password_prompt_empty', (tester) async {
-    await _openPasswordPrompt(tester, FakeLoginPassword());
+    await _openPasswordPrompt(tester, FakeWalletPasswordCheck());
+  }, platform: TargetPlatform.linux);
+
+  _scene('password_prompt_x11', (tester) async {
+    await _openPasswordPrompt(
+      tester,
+      FakeWalletPasswordCheck(),
+      overrides: [isX11SessionProvider.overrideWithValue(true)],
+    );
+    await _typePassword(tester, 'a guess at');
   }, platform: TargetPlatform.linux);
 
   _scene('password_prompt_wrong', (tester) async {
-    await _openPasswordPrompt(tester, FakeLoginPassword());
+    await _openPasswordPrompt(tester, FakeWalletPasswordCheck());
     await _typePassword(tester, 'a guess at');
-    await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+    await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
   }, platform: TargetPlatform.linux);
 
   _scene('password_prompt_checking', (tester) async {
-    final loginPassword = FakeLoginPassword()
-      ..held = Completer<void>()
-      ..messages = ['Place your finger on the fingerprint reader'];
-    await _openPasswordPrompt(tester, loginPassword);
+    final walletPassword = FakeWalletPasswordCheck()..held = Completer<void>();
+    await _openPasswordPrompt(tester, walletPassword);
     await _typePassword(tester, 'a guess at');
-    await _press(tester, find.byKey(LoginPasswordDialog.confirmKey));
+    await _press(tester, find.byKey(WalletPasswordDialog.confirmKey));
   }, platform: TargetPlatform.linux);
 
   _scene('settings_language_open', (tester) async {
@@ -1128,23 +1256,32 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens Settings as Linux does and presses Continue on the Recovery Phrase
-/// caution, which asks for the login password.
-Future<void> _openPasswordPrompt(WidgetTester tester, FakeLoginPassword loginPassword) async {
-  await _openSettings(tester, loginPassword: loginPassword);
+/// caution, which asks for the wallet password.
+Future<void> _openPasswordPrompt(
+  WidgetTester tester,
+  FakeWalletPasswordCheck walletPassword, {
+  List<Override> overrides = const [],
+}) async {
+  await _openSettings(tester, walletPassword: walletPassword, overrides: overrides);
   await _tapAndSettle(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
   await _press(tester, find.byKey(SettingsSheet.continueKey));
 }
 
+Future<void> _typeInto(WidgetTester tester, Key field, String text) async {
+  await tester.enterText(find.descendant(of: find.byKey(field), matching: find.byType(EditableText)), text);
+  await tester.pump();
+}
+
 Future<void> _typePassword(WidgetTester tester, String password) async {
   await tester.enterText(
-    find.descendant(of: find.byKey(LoginPasswordDialog.fieldKey), matching: find.byType(EditableText)),
+    find.descendant(of: find.byKey(WalletPasswordDialog.fieldKey), matching: find.byType(EditableText)),
     password,
   );
   await tester.pump();
 }
 
 /// Opens the wallet, then Settings, which the app menu opens. With a
-/// [loginPassword] the app's own approval asks for that password, as on
+/// [walletPassword] the app's own approval asks for that password, as on
 /// Linux.
 /// The accounts the Info sheet scenes are drawn on: the first wallet's, a
 /// Keystone account, a second wallet's only account, and a multisig.
@@ -1338,6 +1475,8 @@ Future<void> _openAccounts(
       for (var i = 0; i < moreWallets; i++) 3 + i,
     ].join(',');
   }
+  // Before the window opens: Home shows the active account's checkphrase.
+  useFakeCheckphrases((address) async => 'Harbor-Velvet-Signal-Mirror-Canyon');
   await _open(
     tester,
     device,
@@ -1353,7 +1492,6 @@ Future<void> _openAccounts(
       ...overrides,
     ],
   );
-  useFakeCheckphrases((address) async => 'Harbor-Velvet-Signal-Mirror-Canyon');
   await tester.pumpAndSettle();
 }
 
@@ -1384,7 +1522,7 @@ Future<void> _openPhraseWallets(WidgetTester tester) async {
 
 Future<void> _openSettings(
   WidgetTester tester, {
-  FakeLoginPassword? loginPassword,
+  FakeWalletPasswordCheck? walletPassword,
   FakeNotificationPlugin? notifications,
   List<Override> overrides = const [],
 }) async {
@@ -1394,8 +1532,8 @@ Future<void> _openSettings(
     reduceMotion: true,
     notifications: notifications,
     overrides: [
-      if (loginPassword != null)
-        loginPasswordProvider.overrideWithValue(loginPassword)
+      if (walletPassword != null)
+        walletPasswordCheckProvider.overrideWithValue(walletPassword.check)
       else
         systemApprovalProvider.overrideWithValue(FakeUserApproval()),
       sensitiveClipboardProvider.overrideWithValue(FakeSensitiveClipboard()),
@@ -1582,7 +1720,9 @@ Future<void> _fillSend(WidgetTester tester, {String address = _depositAddress, S
 }
 
 /// Opens the wallet, selects the account named [name] and opens its Receive.
-Future<void> _openReceive(WidgetTester tester, String name) async {
+/// Home on the account called [name], its receive details beside or under
+/// the balance as the [window] has room.
+Future<void> _openHomeReceive(WidgetTester tester, String name, {Size window = _windowSize}) async {
   useFakeCheckphrases(
     (address) async =>
         address == _depositAddress ? 'Lantern-Copper-Meadow-Quartz-Harbor' : 'Harbor-Velvet-Signal-Mirror-Canyon',
@@ -1600,7 +1740,7 @@ Future<void> _openReceive(WidgetTester tester, String name) async {
   await tester.pumpAndSettle();
   await tester.tap(find.descendant(of: find.byType(Sidebar), matching: find.text(name)));
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(ToolbarAction, 'Receive'));
+  tester.view.physicalSize = window * _pixelRatio;
   await tester.pumpAndSettle();
 }
 
@@ -1716,7 +1856,11 @@ Future<ProviderContainer> _openActivity(WidgetTester tester, {FakeWalletDevice? 
 }
 
 Future<void> _openActivityRow(WidgetTester tester, String id) async {
-  await tester.tap(find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id));
+  final row = find.byWidgetPredicate((widget) => widget is ActivityRowView && widget.id == id);
+  // The main column scrolls: in a short window the row may sit below its fold.
+  await tester.dragUntilVisible(row, find.byKey(AccountPane.columnKey), const Offset(0, -100));
+  await tester.pumpAndSettle();
+  await tester.tap(row);
   await tester.pumpAndSettle();
 }
 
@@ -2576,6 +2720,14 @@ void _swapSheetScenes() {
   _scene('swap_sheet_review', (tester) async {
     await _openSwapSheet(tester);
     await _fillSwap(tester);
+    await _pressSwap(tester, SwapSheet.reviewKey);
+  });
+
+  _scene('swap_sheet_review_exact_output', (tester) async {
+    await _openSwapSheet(tester);
+    await _fillSwap(tester);
+    await _pressSwap(tester, SwapSheet.otherAmountKey);
+    await _fillSwap(tester, amount: '100');
     await _pressSwap(tester, SwapSheet.reviewKey);
   });
 

@@ -10,6 +10,7 @@ import 'package:quantus_desktop_wallet/services/qr_scan_source.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/qr_camera_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/utils/cold_wallet_target.dart';
@@ -206,9 +207,9 @@ class _ConnectColdWalletSheetState extends ConsumerState<ConnectColdWalletSheet>
       },
       child: SheetBackShortcut(
         onBack: address == null ? null : _scanAgain,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        // One step on another: the confirm step sizes the sheet once it is
+        // shown, the scan step, offstage, taking no room.
+        child: Stack(
           children: [
             // Kept in the tree on the confirm step: the macOS camera stays
             // attached to its preview between scans.
@@ -221,48 +222,47 @@ class _ConnectColdWalletSheetState extends ConsumerState<ConnectColdWalletSheet>
   }
 
   Widget _scanStep(BuildContext context, AppLocalizations l10n, String title) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ShellSheetHeader(title: title),
-        const SizedBox(height: 18),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cameraWidth = min(_cameraWidth, constraints.maxWidth - _stepsMinWidth - _columnGap);
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _Steps(l10n: l10n)),
-                const SizedBox(width: _columnGap),
-                SizedBox(
-                  width: cameraWidth,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      QrCameraBox(preview: _preview, width: cameraWidth, failure: _failure, onTryAgain: _startCamera),
-                      const SizedBox(height: 12),
-                      ConstrainedBox(constraints: const BoxConstraints(minHeight: 20), child: _status(context, l10n)),
-                    ],
+    return SheetScaffold(
+      header: ShellSheetHeader(title: title),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cameraWidth = min(_cameraWidth, constraints.maxWidth - _stepsMinWidth - _columnGap);
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _Steps(l10n: l10n)),
+                  const SizedBox(width: _columnGap),
+                  SizedBox(
+                    width: cameraWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        QrCameraBox(preview: _preview, width: cameraWidth, failure: _failure, onTryAgain: _startCamera),
+                        const SizedBox(height: 12),
+                        ConstrainedBox(constraints: const BoxConstraints(minHeight: 20), child: _status(context, l10n)),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            SheetButton(
-              label: l10n.commonCancel,
-              kind: SheetButtonKind.secondary,
-              onTap: () => Navigator.of(context).maybePop(),
-            ),
-          ],
-        ),
-      ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+      footer: SheetFooter(
+        buttons: [
+          SheetButton(
+            label: l10n.commonCancel,
+            kind: SheetButtonKind.secondary,
+            onTap: () => Navigator.of(context).maybePop(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -287,50 +287,48 @@ class _ConnectColdWalletSheetState extends ConsumerState<ConnectColdWalletSheet>
     final text = context.themeTextV3;
     final error = _saveError;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ShellSheetHeader(title: l10n.desktopColdWalletConfirmTitle, parent: (title: title, onBack: _scanAgain)),
-        const SizedBox(height: 12),
-        Text(l10n.desktopColdWalletConfirmBody, style: text.body.copyWith(color: colors.textMuted)),
-        const SizedBox(height: 14),
-        _DetailRow(
-          label: l10n.desktopCreateMultisigAddress,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: DesktopAddressCheckphrase(address: address, isCompact: true),
-          ),
-        ),
-        _DetailRow(
-          label: l10n.desktopAccountInfoName,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(name, style: text.bodyEmphasis.copyWith(color: colors.textContent)),
-          ),
-        ),
-        if (error != null) ...[
-          const SizedBox(height: 10),
-          Semantics(
-            liveRegion: true,
-            child: Text(error, style: text.caption.copyWith(color: colors.semanticEmber)),
-          ),
-        ],
-        const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.end,
-          spacing: 10,
-          children: [
-            SheetButton(
-              label: l10n.desktopColdWalletScanAgain,
-              kind: SheetButtonKind.secondary,
-              onTap: _scanAgain,
-              isDisabled: _isSaving,
+    return SheetScaffold(
+      header: ShellSheetHeader(title: l10n.desktopColdWalletConfirmTitle, parent: (title: title, onBack: _scanAgain)),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.desktopColdWalletConfirmBody, style: text.body.copyWith(color: colors.textMuted)),
+          const SizedBox(height: 14),
+          _DetailRow(
+            label: l10n.desktopCreateMultisigAddress,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: DesktopAddressCheckphrase(address: address, isCompact: true),
             ),
-            SheetButton(label: l10n.desktopColdWalletConnect, onTap: _connect, isDisabled: _isSaving),
+          ),
+          _DetailRow(
+            label: l10n.desktopAccountInfoName,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(name, style: text.bodyEmphasis.copyWith(color: colors.textContent)),
+            ),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 10),
+            Semantics(
+              liveRegion: true,
+              child: Text(error, style: text.caption.copyWith(color: colors.semanticEmber)),
+            ),
           ],
-        ),
-      ],
+        ],
+      ),
+      footer: SheetFooter(
+        buttons: [
+          SheetButton(
+            label: l10n.desktopColdWalletScanAgain,
+            kind: SheetButtonKind.secondary,
+            onTap: _scanAgain,
+            isDisabled: _isSaving,
+          ),
+          SheetButton(label: l10n.desktopColdWalletConnect, onTap: _connect, isDisabled: _isSaving),
+        ],
+      ),
     );
   }
 }

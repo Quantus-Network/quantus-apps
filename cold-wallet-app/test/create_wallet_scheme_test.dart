@@ -19,7 +19,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [coldAuthServiceProvider.overrideWithValue(FakeColdAuth(biometrics: true))],
+        overrides: [coldKeyServiceProvider.overrideWithValue(FakeColdKeys(available: true))],
         child: Builder(
           builder: (context) => MaterialApp(theme: AppTheme.darkTheme(context), home: const CreateWalletScreen()),
         ),

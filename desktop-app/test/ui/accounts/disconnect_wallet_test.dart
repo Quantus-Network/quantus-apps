@@ -30,6 +30,7 @@ import 'package:wallet_core/services/user_approval.dart';
 import 'package:wallet_core/utils/account_menu.dart';
 
 import '../../fakes.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _hedge = Account(walletIndex: 2, index: 1, name: 'Hedge', accountId: 'qzHedge');
 
@@ -247,6 +248,12 @@ void main() {
   });
 
   group('the Disconnect Wallet sheet', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _openSheet(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('names the wallet and how many accounts go, its Encrypted account counted, and Delete Wallet waits '
         'for the box', (tester) async {
       await _pump(tester);

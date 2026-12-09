@@ -2,35 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/migrate_vault_screen.dart';
 import 'package:quantus_cold_wallet/services/vault_service.dart';
+import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
-import 'fakes/account_fixtures.dart' show coldApp;
-import 'fakes/fault_injecting_storage.dart';
 import 'fakes/wallet_fakes.dart';
 
 class _MigrationController extends WalletController {
-  _MigrationController({this.failure});
+  _MigrationController({this.failure, this.hasDeviceKey = false});
 
   final Object? failure;
+  final bool hasDeviceKey;
   final passwords = <String>[];
-  final protections = <bool>[];
   bool wiped = false;
 
   @override
-  WalletState build() => const WalletState(status: WalletStatus.needsMigration);
+  WalletState build() => WalletState(status: WalletStatus.needsMigration, legacyHasDeviceKey: hasDeviceKey);
 
   @override
-  Future<bool> migrateLegacy(String password, {required bool protected}) async {
+  Future<bool> migrateLegacy(String password) async {
     passwords.add(password);
-    protections.add(protected);
     if (failure != null) throw failure!;
-    if (password != 'alpha') return false;
-    state = const WalletState(status: WalletStatus.unlocked, mnemonic: 'moved', biometricEnabled: true);
+    if (!state.legacyHasDeviceKey && password != 'alpha') return false;
+    state = WalletState(status: WalletStatus.unlocked, accounts: testAccounts);
     return true;
   }
 
@@ -47,20 +44,20 @@ void main() {
   const colors = AppColorsV3.dark();
   const text = AppTextThemeV3.standard();
 
-  Future<void> pump(WidgetTester tester, _MigrationController controller, {FakeColdAuth? auth}) async {
+  Future<void> pump(WidgetTester tester, _MigrationController controller, {FakeColdKeys? keys}) async {
     FlutterSecureStorage.setMockInitialValues({});
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           walletControllerProvider.overrideWith(() => controller),
-          coldAuthServiceProvider.overrideWithValue(auth ?? FakeColdAuth()),
+          coldKeyServiceProvider.overrideWithValue(keys ?? FakeColdKeys()),
         ],
         child: Builder(
           builder: (context) => MaterialApp(theme: AppTheme.darkTheme(context), home: const MigrateVaultScreen()),
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
   Future<void> submit(WidgetTester tester, String password) async {
@@ -69,16 +66,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('explains the one-time step', (tester) async {
-    await pump(tester, _MigrationController());
+  testWidgets('password vault asks for the password', (tester) async {
+    await pump(tester, _MigrationController(hasDeviceKey: false));
 
-    final title = tester.widget<Text>(find.text('One last password'));
+    final title = tester.widget<Text>(find.text('Enter password'));
     expect(title.style?.fontSize, text.titleHero.fontSize);
     expect(title.style?.color, colors.textContent);
-    final body = tester.widget<Text>(find.textContaining('Enter your password once'));
+    final body = tester.widget<Text>(find.text('Needed once to finish this update.'));
     expect(body.style?.color, colors.textMuted);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
+  });
+
+  testWidgets('device-key vault omits the password field', (tester) async {
+    final controller = _MigrationController(hasDeviceKey: true);
+    await pump(tester, controller);
+
+    expect(find.text('Confirm every signature'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    expect(controller.passwords, ['']);
   });
 
   testWidgets('passes the password on and reports a wrong one', (tester) async {
@@ -93,16 +103,15 @@ void main() {
 
     await submit(tester, 'alpha');
     expect(controller.passwords, ['nope', 'alpha']);
-    expect(controller.protections, [true, true]);
     expect(find.text('Incorrect password'), findsNothing);
   });
 
-  testWidgets('a cancelled prompt asks for it again', (tester) async {
+  testWidgets('a cancelled prompt stays on screen with an explanation', (tester) async {
     await pump(tester, _MigrationController(failure: VaultAccessCancelled(PlatformException(code: 'cancel'))));
 
     await submit(tester, 'alpha');
 
-    expect(find.text('Face ID is needed to finish moving your wallet.'), findsOneWidget);
+    expect(find.text('Cancelled. Your wallet has not moved yet.'), findsOneWidget);
   });
 
   testWidgets('a storage failure says nothing changed', (tester) async {
@@ -113,61 +122,21 @@ void main() {
     expect(find.text('Secure storage failed. Nothing was changed.'), findsOneWidget);
   });
 
-  testWidgets('without a device lock the rotation needs the explicit acceptance', (tester) async {
+  testWidgets('without a screen lock, blocks migration until Check again succeeds', (tester) async {
+    final keys = FakeColdKeys(available: false);
     final controller = _MigrationController();
-    await pump(tester, controller, auth: FakeColdAuth(canProtect: false));
-    await tester.enterText(find.byType(TextField), 'alpha');
+    await pump(tester, controller, keys: keys);
 
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('No device lock'), findsOneWidget);
-    expect(controller.passwords, isEmpty);
+    expect(find.text(lockRequiredTitle), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Check again'), findsOneWidget);
 
-    await tester.tap(find.text('Go back'));
-    await tester.pumpAndSettle();
-    expect(find.text('One last password'), findsOneWidget);
-    expect(controller.passwords, isEmpty, reason: 'declining leaves the password vault as it is');
-
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue anyway'));
-    await tester.pumpAndSettle();
-    expect(controller.passwords, ['alpha']);
-    expect(controller.protections, [false], reason: 'the acceptance itself is what selects the plain entry');
-  });
-
-  testWidgets('a protection check that fails after the screen decided still moves behind user presence', (
-    tester,
-  ) async {
-    final storage = FaultInjectingStorage();
-    FlutterSecureStoragePlatform.instance = storage;
-    final vault = VaultService();
-    final container = ProviderContainer(overrides: [coldAuthServiceProvider.overrideWithValue(_FlakyAuth())]);
-    addTearDown(container.dispose);
-    await tester.runAsync(() async {
-      await vault.createVault(mnemonic: testMnemonic, password: 'alpha', accounts: testAccounts);
-      container.read(walletControllerProvider.notifier);
-      await awaitInit(container);
-    });
-    expect(container.read(walletControllerProvider).status, WalletStatus.needsMigration);
-    await tester.pumpWidget(
-      UncontrolledProviderScope(container: container, child: coldApp(const MigrateVaultScreen())),
-    );
-    await tester.pump();
-    await tester.enterText(find.byType(TextField), 'alpha');
-
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Continue'));
-      for (var i = 0; i < 200 && container.read(walletControllerProvider).status != WalletStatus.unlocked; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-    });
+    keys.available = true;
+    await tester.tap(find.text('Check again'));
     await tester.pumpAndSettle();
 
-    expect(find.text('No device lock'), findsNothing);
-    expect(container.read(walletControllerProvider).status, WalletStatus.unlocked);
-    expect(await vault.plainKeyKind(), PlainKeyKind.none);
-    expect(storage.data.containsKey(protectedKeyEntry), isTrue);
+    expect(find.text('Enter password'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
   });
 
   testWidgets('reset is offered for a forgotten password', (tester) async {
@@ -183,13 +152,4 @@ void main() {
 
     expect(controller.wiped, isTrue);
   });
-}
-
-/// Protection is available for the startup check and the screen's own check,
-/// then a transient platform error reports it unavailable.
-class _FlakyAuth extends FakeColdAuth {
-  int _calls = 0;
-
-  @override
-  Future<bool> deviceCanProtect() async => ++_calls <= 2;
 }

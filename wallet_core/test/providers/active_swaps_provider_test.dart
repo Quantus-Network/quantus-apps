@@ -1,14 +1,17 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
 import 'package:wallet_core/providers/app_lifecycle_state_provider.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/services/telemetry.dart';
 
 import '../fakes.dart';
 
@@ -56,12 +59,16 @@ ActiveSwap _swapIn(String depositAddress, {required bool sent}) => ActiveSwap(
 /// A swap out of QTC the app sent the deposit of to [depositAddress], with
 /// 1Click: still within its time, or [overdue], ten minutes and more past
 /// its deadline with nothing settled, or overdue once [overdueIn] has passed.
-/// It is under way unless its [status] says otherwise.
+/// It is under way unless its [status] says otherwise, worth [amountInUsd],
+/// and paid with [depositMemo] where one is given.
 ActiveSwap _swapOut(
   String depositAddress, {
   required bool overdue,
   Duration? overdueIn,
   SwapStatus status = SwapStatus.processing,
+  double amountInUsd = 25,
+  String? depositMemo,
+  bool simulated = false,
 }) {
   final deadline = overdueIn != null
       ? clock.now().subtract(ActiveSwap.finishGrace).add(overdueIn)
@@ -77,7 +84,7 @@ ActiveSwap _swapOut(
         minAmountIn: BigInt.from(250),
         amountOut: BigInt.from(25000000),
         minAmountOut: BigInt.from(24700000),
-        amountInUsd: 25,
+        amountInUsd: amountInUsd,
         amountOutUsd: 24.8,
         slippageBps: 100,
         refundAddress: 'qzaccount',
@@ -87,6 +94,7 @@ ActiveSwap _swapOut(
         correlationId: 'c',
         signature: 's',
         depositAddress: depositAddress,
+        depositMemo: depositMemo,
       ),
       status: status,
     ),
@@ -95,6 +103,7 @@ ActiveSwap _swapOut(
     startedAt: deadline.subtract(const Duration(minutes: 20)),
     depositByHand: false,
     depositTxHash: '0xhash',
+    simulated: simulated,
   );
 }
 
@@ -286,6 +295,163 @@ void main() {
       expect(oneClick.polled, isEmpty);
       await close(tester, container);
     }, variant: const TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.macOS}));
+  });
+
+  group('swap_started telemetry', () {
+    /// The size range swap_started sends for a swap worth [usd].
+    String sizeSentFor(double usd) {
+      final telemetry = FakeTelemetry();
+      final container = ProviderContainer(
+        overrides: [
+          settingsServiceProvider.overrideWithValue(FakeSettingsService()),
+          swapServiceProvider.overrideWithValue(_OneClick()),
+          telemetryProvider.overrideWithValue(telemetry),
+          telemetryIdentityProvider.overrideWithValue(FakeTelemetryIdentity()),
+          senotiClientProvider.overrideWithValue(FakeSenoti().client),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(activeSwapsProvider.notifier).start(_swapOut('0xsized', overdue: false, amountInUsd: usd));
+
+      expect(telemetry.events, ['swap_started']);
+      return telemetry.parameters.single!['size_usd']!;
+    }
+
+    const ranges = [
+      (99.99, '<100'),
+      (100.0, '<1000'),
+      (999.99, '<1000'),
+      (1000.0, '<10000'),
+      (9999.99, '<10000'),
+      (10000.0, '<50000'),
+      (49999.99, '<50000'),
+      (50000.0, '<100000'),
+      (99999.99, '<100000'),
+      (100000.0, '100000+'),
+      (250000.0, '100000+'),
+    ];
+    for (final (usd, range) in ranges) {
+      test('puts a swap worth \$$usd in range $range', () => expect(sizeSentFor(usd), range));
+    }
+  });
+
+  group('asking Senoti to report how a started swap ends', () {
+    late FakeTelemetry telemetry;
+    late FakeSenoti senoti;
+
+    /// The swaps, with the app's telemetry user [identity], and 1Click or,
+    /// with [harness], the swap test harness.
+    ActiveSwapsNotifier swaps({TelemetryIdentity? identity, bool harness = false}) {
+      telemetry = FakeTelemetry();
+      senoti = FakeSenoti();
+      final oneClick = _OneClick();
+      final container = ProviderContainer(
+        overrides: [
+          settingsServiceProvider.overrideWithValue(FakeSettingsService()),
+          swapServiceProvider.overrideWithValue(oneClick),
+          if (harness) swapHarnessServiceProvider.overrideWith((ref) => oneClick),
+          telemetryProvider.overrideWithValue(telemetry),
+          telemetryIdentityProvider.overrideWithValue(identity ?? FakeTelemetryIdentity()),
+          senotiClientProvider.overrideWithValue(senoti.client),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container.read(activeSwapsProvider.notifier);
+    }
+
+    test(
+      'a started swap is registered once, as the app\'s telemetry user, with what swap_started said of it',
+      () async {
+        final notifier = swaps(
+          identity: FakeTelemetryIdentity(app: 'mobile', clientUser: 'c' * 64, testMode: false),
+        );
+
+        notifier.start(_swapOut('0xstarted', overdue: false));
+        await pumpEventQueue();
+
+        final started = telemetry.parameters.single!;
+        expect(started.keys, unorderedEquals(['from', 'from_network', 'to', 'to_network', 'size_usd', 'rate']));
+        expect(senoti.swapOutcomes, [
+          {
+            'deposit_address': '0xstarted',
+            'deposit_memo': null,
+            'app': 'mobile',
+            'client_user': 'c' * 64,
+            'test_mode': false,
+            ...started,
+          },
+        ]);
+      },
+    );
+
+    test('a swap whose deposit carries a memo is registered with it', () async {
+      final notifier = swaps();
+
+      notifier.start(_swapOut('0xmemo', overdue: false, depositMemo: '4242'));
+      await pumpEventQueue();
+
+      expect(senoti.swapOutcomes.single['deposit_memo'], '4242');
+    });
+
+    test(
+      'a simulated swap, a swap through the test harness and a swap on a lapsed ticket are not registered',
+      () async {
+        final simulated = swaps();
+        simulated.start(_swapOut('0xsimulated', overdue: false, simulated: true));
+        await pumpEventQueue();
+        expect(senoti.requests, isEmpty, reason: 'simulated');
+
+        final harnessed = swaps(harness: true);
+        harnessed.start(_swapOut('0xharness', overdue: false));
+        await pumpEventQueue();
+        expect(senoti.requests, isEmpty, reason: 'harness');
+
+        final lapsed = swaps();
+        expect(lapsed.start(_swapOut('0xlapsed', overdue: false), ticket: Object()), isFalse);
+        await pumpEventQueue();
+        expect(senoti.requests, isEmpty, reason: 'lapsed ticket');
+      },
+    );
+
+    test('the swap is followed while its registration still waits for Senoti', () async {
+      final notifier = swaps();
+      final hold = Completer<void>();
+      senoti.hold = hold;
+
+      expect(notifier.start(_swapOut('0xwaiting', overdue: false)), isTrue);
+      await pumpEventQueue();
+
+      expect(senoti.requests, hasLength(1));
+      expect(notifier.state.map((s) => s.id), ['0xwaiting']);
+      hold.complete();
+      await pumpEventQueue();
+    });
+
+    test('a registration Senoti refuses leaves the swap followed and swap_started sent', () async {
+      final notifier = swaps();
+      senoti.answer = 400;
+
+      expect(notifier.start(_swapOut('0xrefused', overdue: false)), isTrue);
+      await pumpEventQueue();
+
+      expect(senoti.requests, hasLength(1));
+      expect(notifier.state.map((s) => s.id), ['0xrefused']);
+      expect(telemetry.events, ['swap_started']);
+    });
+
+    test('a telemetry user that cannot be read registers nothing, and leaves the swap followed', () async {
+      final notifier = swaps(
+        identity: FakeTelemetryIdentity(error: PlatformException(code: 'not_started')),
+      );
+
+      expect(notifier.start(_swapOut('0xnouser', overdue: false)), isTrue);
+      await pumpEventQueue();
+
+      expect(senoti.requests, isEmpty);
+      expect(notifier.state.map((s) => s.id), ['0xnouser']);
+      expect(telemetry.events, ['swap_started']);
+    });
   });
 
   group('the limit on swaps followed', () {

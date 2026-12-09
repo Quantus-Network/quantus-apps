@@ -35,7 +35,8 @@ Widget inspectorHeadline(BuildContext context, String text, {Color? color}) => T
   ),
 );
 
-/// A line of the status: its mark, its word in capitals, and what follows.
+/// A line of the status: its mark, its word in capitals, and what follows,
+/// which goes under them where the panel is too narrow for it beside them.
 Widget inspectorStatusLine(
   BuildContext context, {
   Widget? mark,
@@ -44,24 +45,30 @@ Widget inspectorStatusLine(
   String? after,
 }) {
   final caps = inspectorCapsStyle(context, color: color);
-  return SizedBox(
-    height: 14,
-    child: Row(
-      children: [
-        if (mark != null) ...[mark, const SizedBox(width: 8)],
-        CapsText(label, style: caps),
-        if (after != null) ...[
-          const SizedBox(width: 12),
-          Text(
-            after,
-            style: context.themeTextV3.body.copyWith(
-              color: context.colorsV3.textMuted,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+  return Wrap(
+    spacing: 12,
+    runSpacing: 4,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      SizedBox(
+        height: 14,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (mark != null) ...[mark, const SizedBox(width: 8)],
+            CapsText(label, style: caps),
+          ],
+        ),
+      ),
+      if (after != null)
+        Text(
+          after,
+          style: context.themeTextV3.body.copyWith(
+            color: context.colorsV3.textMuted,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-        ],
-      ],
-    ),
+        ),
+    ],
   );
 }
 

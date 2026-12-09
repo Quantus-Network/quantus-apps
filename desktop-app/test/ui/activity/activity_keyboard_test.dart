@@ -10,6 +10,7 @@ import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/ui/shell/panel_widths.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
@@ -144,7 +145,15 @@ void main() {
 
   testOnMac('in the smallest window, with the sidebar and the panel at the right, the rows are brief', (tester) async {
     await _open(tester, window: const Size(960, 640));
-    await _click(tester, 'first');
+    // Under the backup reminder and In progress: the column scrolls to it.
+    final first = find.byWidgetPredicate(
+      (widget) => widget is ActivityRowView && widget.id == 'first',
+      skipOffstage: false,
+    );
+    await tester.ensureVisible(first);
+    await tester.pumpAndSettle();
+    await tester.tapAt(tester.getTopLeft(first) + const Offset(40, 10));
+    await tester.pumpAndSettle();
 
     final forms = {
       for (final row in tester.widgetList<ActivityRowView>(
@@ -162,11 +171,14 @@ void main() {
     await _click(tester, 'first');
 
     await tester.tap(
-      find.descendant(of: find.byType(AccountToolbar), matching: find.widgetWithText(ToolbarAction, 'Receive')),
+      find.descendant(of: find.byType(AccountToolbar), matching: find.widgetWithText(ToolbarAction, 'Send')),
     );
     await tester.pumpAndSettle();
 
-    final left = tester.getRect(find.byType(Sidebar)).right + Panel.gap;
-    expect(tester.getRect(find.byType(ShellSheetView)).center.dx, moreOrLessEquals((left + 1200 - Panel.gap) / 2));
+    final left = tester.getRect(find.byType(Sidebar)).right + sidebarEdge + Panel.paneInsets.left;
+    expect(
+      tester.getRect(find.byType(ShellSheetView)).center.dx,
+      moreOrLessEquals((left + 1200 - Panel.paneInsets.right) / 2),
+    );
   });
 }

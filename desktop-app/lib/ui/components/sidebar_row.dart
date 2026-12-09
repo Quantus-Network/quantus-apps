@@ -4,9 +4,11 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 /// One selectable line of the sidebar: a title, with an optional line beneath
 /// it and optional widgets before and after.
 ///
-/// An account's row has its title in full strength. A row that is not an
-/// account ([isSecondary]) is quieter until it is selected. With no [onTap]
-/// it is only shown: no click, hover or keyboard focus reaches it.
+/// An account's row has its title in full strength, and in the heavier weight
+/// while it is selected. A row that is not an account ([isSecondary]) is
+/// quieter until it is selected. The selected row is lifted on a soft ground
+/// with a hairline round it. With no [onTap] it is only shown: no click,
+/// hover or keyboard focus reaches it.
 class SidebarRow extends StatelessWidget {
   const SidebarRow({
     super.key,
@@ -30,6 +32,9 @@ class SidebarRow extends StatelessWidget {
 
   /// Shown in the title's place while the title is being typed over.
   final Widget? titleEditor;
+
+  /// The space between the row's sides and what it holds.
+  static const double padding = 8;
 
   /// How far the editor reaches above and below the title's line.
   static const double _editorOutset = 3;
@@ -59,21 +64,24 @@ class SidebarRow extends StatelessWidget {
     final borderRadius = context.radiusV3.smBorder;
     final titleStyle = isSecondary
         ? text.body.copyWith(color: isSelected ? colors.textContent : colors.textMuted)
-        : text.bodyEmphasis.copyWith(color: colors.textContent);
+        : (isSelected ? text.bodyEmphasis : text.body).copyWith(color: colors.textContent);
 
     return Semantics(
       button: onTap != null,
       selected: isSelected,
       child: Material(
-        color: isSelected ? colors.bgSurface2 : Colors.transparent,
-        borderRadius: borderRadius,
+        color: isSelected ? colors.bgSurface : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadius,
+          side: isSelected ? BorderSide(color: colors.borderHairline) : BorderSide.none,
+        ),
         child: InkWell(
           onTap: onTap,
           borderRadius: borderRadius,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: padding, vertical: padding),
             child: Row(
-              spacing: 10,
+              spacing: 11,
               children: [
                 ?leading,
                 Expanded(

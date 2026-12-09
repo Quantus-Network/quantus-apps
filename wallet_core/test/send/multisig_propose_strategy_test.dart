@@ -487,13 +487,28 @@ void main() {
     const symbol = AppConstants.tokenSymbol;
     List<SendReviewRow> rowsWith(MultisigExpiryParts expiry) => [
       SendReviewAddress(l10n.multisigProposeProposerLabel, member.accountId, kind: SendReviewRowKind.signer),
-      SendReviewText(l10n.sendReviewAmount, '5 $symbol', kind: SendReviewRowKind.amount),
+      SendReviewText(
+        l10n.sendReviewAmount,
+        '5 $symbol',
+        kind: SendReviewRowKind.amount,
+        raw: BigInt.from(5) * oneToken,
+      ),
       SendReviewThreshold(l10n.multisigProposeThresholdLabel, threshold: 2, signers: 2),
       SendReviewExpiry(l10n.multisigProposeExpiresLabel, expiry),
-      SendReviewText(l10n.sendReviewNetworkFee, '1 $symbol', kind: SendReviewRowKind.fee),
-      SendReviewText(l10n.multisigProposalDepositLabel, '2 $symbol', kind: SendReviewRowKind.deposit),
-      SendReviewText(l10n.multisigProposeFeeRowLabel, '1 $symbol', kind: SendReviewRowKind.charge),
-      SendReviewText(l10n.multisigProposeMemberTotalLabel, '4 $symbol', kind: SendReviewRowKind.total),
+      SendReviewText(l10n.sendReviewNetworkFee, '1 $symbol', kind: SendReviewRowKind.fee, raw: oneToken),
+      SendReviewText(
+        l10n.multisigProposalDepositLabel,
+        '2 $symbol',
+        kind: SendReviewRowKind.deposit,
+        raw: BigInt.from(2) * oneToken,
+      ),
+      SendReviewText(l10n.multisigProposeFeeRowLabel, '1 $symbol', kind: SendReviewRowKind.charge, raw: oneToken),
+      SendReviewText(
+        l10n.multisigProposeMemberTotalLabel,
+        '4 $symbol',
+        kind: SendReviewRowKind.total,
+        raw: BigInt.from(4) * oneToken,
+      ),
     ];
     final block = l10n.multisigExpiresBlockOnly(1000);
 

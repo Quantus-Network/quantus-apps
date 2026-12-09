@@ -8,6 +8,7 @@ import 'package:quantus_desktop_wallet/ui/activity/open_proposals_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
+import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
@@ -191,7 +192,7 @@ void main() {
     final sheet = find.byType(ShellSheetView);
     final available = find.descendant(
       of: sheet,
-      matching: find.ancestor(of: find.text('Available'), matching: find.byType(Row)),
+      matching: find.ancestor(of: find.text('AVAILABLE'), matching: find.byType(SendFigure)),
     );
     expect(find.descendant(of: available.first, matching: find.text('1 QTC')), findsOneWidget);
     expect(find.descendant(of: sheet, matching: find.text(hiddenAmountText)), findsNothing);

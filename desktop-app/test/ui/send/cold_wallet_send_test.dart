@@ -25,6 +25,8 @@ import 'package:wallet_core/send/send_fee_notifier.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../../../tool/support.dart';
+import '../components/expect_sheet_frame.dart';
 
 /// [tokens] in the chain's smallest unit.
 BigInt _qtc(num tokens) => BigInt.from((tokens * 10000).round()) * oneToken ~/ BigInt.from(10000);
@@ -51,6 +53,18 @@ void _expectAddressOverCheckphrase(WidgetTester tester, String address) {
   expect(phraseRect.top, greaterThanOrEqualTo(addressRect.bottom));
   expect(phraseRect.top - addressRect.bottom, lessThan(8));
   expect(phraseRect.left, addressRect.left);
+}
+
+/// That [address] stands in the sheet whole, then a CHECKPHRASE label, then
+/// its checkphrase, all from the same edge, as the receipt draws it.
+void _expectAddressThenCheckphrase(WidgetTester tester, String address) {
+  final addressRect = tester.getRect(_inSheet(find.text(address)));
+  final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+  final phrase = tester.getRect(_inSheet(find.text('Phrase-$address')));
+  expect(label.top, greaterThan(addressRect.bottom));
+  expect(phrase.top, greaterThan(label.bottom));
+  expect(label.left, addressRect.left);
+  expect(phrase.left, addressRect.left);
 }
 
 class _Harness {
@@ -131,6 +145,11 @@ Future<void> _readSignature(WidgetTester tester, FakeScanSource camera, {int tot
 }
 
 void main() {
+  // Whether the camera's messages fit their box is measured in the fonts the
+  // app ships with: the test font draws every letter a full square, far
+  // wider than Geist. Fonts once loaded stay for the whole file.
+  setUpAll(loadRealFonts);
+
   group('opening Send on a cold wallet', () {
     test('a transparent account whose key is on a cold wallet sends', () {
       expect(
@@ -168,6 +187,19 @@ void main() {
   });
 
   group('show', () {
+    testOnMac('the signing steps are built on the shared sheet frame', (tester) async {
+      await _openSend(tester);
+      await _toShow(tester);
+
+      expectSheetFrame(tester);
+    });
+
+    testOnMac('the scanning step is built on the shared sheet frame', (tester) async {
+      await _openSend(tester);
+      await _toScan(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('the request QR code appears once it is built, the strip on its first step', (tester) async {
       final harness = await _openSend(tester);
       final held = Completer<UnsignedTransactionData>();
@@ -289,7 +321,7 @@ void main() {
       final harness = await _openSend(tester);
       await tester.enterText(_editable(SendSheet.addressFieldKey), 'qzPayee');
       await tester.pump();
-      await tester.tap(find.descendant(of: find.byKey(SendSheet.maxKey), matching: find.byType(Checkbox)));
+      await tester.tap(find.byKey(SendSheet.maxKey));
       await tester.pump();
       await tester.pump(SendFeeNotifier.debounce);
       await tester.pumpAndSettle();
@@ -611,7 +643,7 @@ void main() {
 
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
       expect(_inSheet(find.text('250 QTC sent')), findsOneWidget);
-      _expectAddressOverCheckphrase(tester, 'qzPayee');
+      _expectAddressThenCheckphrase(tester, 'qzPayee');
       expect(harness.camera.isDisposed, isTrue);
 
       await _tap(tester, SendSheet.explorerKey);

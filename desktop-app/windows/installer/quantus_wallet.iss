@@ -1,6 +1,8 @@
-﻿; The Windows installer of Quantus Wallet, for Inno Setup 6. It installs for
-; the person who runs it, without an administrator prompt; a newer version
-; installs over an older one and keeps the wallet.
+﻿; The Windows installer of Quantus Wallet, for Inno Setup 6. It asks whether
+; to install for all users (recommended: then only an administrator can change
+; the app's files) or only for the person who runs it, without an
+; administrator prompt; a newer version installs over an older one the same
+; way and keeps the wallet.
 ;
 ; Built by desktop-app/build_windows_installer.sh, which defines AppVersion,
 ; BuildDir (Flutter's Release folder), RuntimeDir (the folder holding the
@@ -39,8 +41,10 @@ AppPublisher=Quantus Labs
 AppPublisherURL=https://quantus.com
 AppCopyright=Copyright © 2026 Quantus Labs. All rights reserved.
 VersionInfoVersion={#AppVersion}
-PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\{#AppName}
+PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
+; Program Files for all users, the person's own Programs folder for only me.
+DefaultDirName={autopf}\{#AppName}
 DisableProgramGroupPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -57,6 +61,10 @@ SolidCompression=yes
 OutputDir={#OutputDir}
 OutputBaseFilename=Quantus-Wallet-{#AppVersion}-Setup
 
+[Messages]
+; Inno Setup's text, and why all users is the recommended choice.
+PrivilegesRequiredOverrideText1=%1 can be installed for all users (requires administrative privileges), or for you only. For all users, only an administrator can change the app's files, which keeps other programs from tampering with your wallet.
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
@@ -71,18 +79,23 @@ Source: "{#RuntimeDir}\vcruntime140_1.dll"; DestDir: "{app}"; Flags: ignoreversi
 [Icons]
 ; Windows files the app's notifications under the shortcut's app ID, and a
 ; click on one while the app is closed goes to its activator.
-Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; AppUserModelID: "{#AppUserModelId}"; AppUserModelToastActivatorCLSID: "{#ActivatorGuid}"
-Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; AppUserModelID: "{#AppUserModelId}"; AppUserModelToastActivatorCLSID: "{#ActivatorGuid}"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExeName}"; AppUserModelID: "{#AppUserModelId}"; AppUserModelToastActivatorCLSID: "{#ActivatorGuid}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; AppUserModelID: "{#AppUserModelId}"; AppUserModelToastActivatorCLSID: "{#ActivatorGuid}"; Tasks: desktopicon
 
 [Registry]
+; HKA: the machine's keys when installed for all users, the person's own when
+; installed only for them.
+;
 ; The activator's server: a click on a notification while the app is closed
 ; starts it.
-Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#ActivatorGuid}}"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\CLSID\{{{#ActivatorGuid}}\LocalServer32"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"""
+Root: HKA; Subkey: "Software\Classes\CLSID\{{{#ActivatorGuid}}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\CLSID\{{{#ActivatorGuid}}\LocalServer32"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"""
 ; Written by the notifications plugin when the app starts; removed with the
-; app, never made here.
-Root: HKCU; Subkey: "Software\Classes\AppUserModelId\{#AppUserModelId}"; Flags: uninsdeletekey dontcreatekey
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\PushNotifications\Backup\{#AppUserModelId}"; Flags: uninsdeletekey dontcreatekey
+; app, never made here. The plugin writes them in the registry of the person
+; running the app, so after an uninstall for all users they stay there,
+; unused.
+Root: HKA; Subkey: "Software\Classes\AppUserModelId\{#AppUserModelId}"; Flags: uninsdeletekey dontcreatekey
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\PushNotifications\Backup\{#AppUserModelId}"; Flags: uninsdeletekey dontcreatekey
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

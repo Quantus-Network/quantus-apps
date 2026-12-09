@@ -14,6 +14,7 @@ import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/qr_camera_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
@@ -342,63 +343,62 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
   Widget build(BuildContext context) {
     final l10n = ref.watch(l10nProvider);
     final isMismatch = _stage == _Stage.mismatch;
+    final header = ShellSheetHeader(
+      title: isMismatch ? l10n.keystoneVerifyMismatch : l10n.keystoneSignScreenTitle,
+      account: widget.account,
+      parent: (title: widget.parentTitle, onBack: _back),
+    );
     return PopScope(
       canPop: !_isSubmitting,
       child: SheetBackShortcut(
         onBack: _isSubmitting ? null : _back,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ShellSheetHeader(
-              title: isMismatch ? l10n.keystoneVerifyMismatch : l10n.keystoneSignScreenTitle,
-              account: widget.account,
-              parent: (title: widget.parentTitle, onBack: _back),
-            ),
-            ...switch (_stage) {
-              _Stage.show => _show(context, l10n),
-              _Stage.checkAndScan => _checkAndScan(context, l10n),
-              _Stage.mismatch => _mismatch(context, l10n),
-            },
-          ],
-        ),
+        child: switch (_stage) {
+          _Stage.show => _show(context, l10n, header),
+          _Stage.checkAndScan => _checkAndScan(context, l10n, header),
+          _Stage.mismatch => _mismatch(context, l10n, header),
+        },
       ),
     );
   }
 
-  List<Widget> _show(BuildContext context, AppLocalizations l10n) => [
-    const SizedBox(height: 16),
-    _StepStrip(current: 1, names: [l10n.desktopKeystoneStepShow, l10n.desktopKeystoneStepCheckAndScan]),
-    const SizedBox(height: 20),
-    Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  SheetScaffold _show(BuildContext context, AppLocalizations l10n, Widget header) => SheetScaffold(
+    header: header,
+    body: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox.square(dimension: _qrSize, child: _request(context, l10n)),
-        const SizedBox(width: 28),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _DeviceSteps(
-                heading: l10n.desktopKeystoneOnColdWallet,
-                steps: [
-                  l10n.desktopKeystoneShowStepScan,
-                  l10n.desktopKeystoneShowStepHold,
-                  l10n.desktopKeystoneShowStepContinue,
+        _StepStrip(current: 1, names: [l10n.desktopKeystoneStepShow, l10n.desktopKeystoneStepCheckAndScan]),
+        const SizedBox(height: 20),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox.square(dimension: _qrSize, child: _request(context, l10n)),
+            const SizedBox(width: 28),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DeviceSteps(
+                    heading: l10n.desktopKeystoneOnColdWallet,
+                    steps: [
+                      l10n.desktopKeystoneShowStepScan,
+                      l10n.desktopKeystoneShowStepHold,
+                      l10n.desktopKeystoneShowStepContinue,
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  for (final (index, detail) in _details(context, l10n).indexed) ...[
+                    if (index > 0) const SizedBox(height: 14),
+                    detail,
+                  ],
                 ],
               ),
-              const SizedBox(height: 18),
-              for (final (index, detail) in _details(context, l10n).indexed) ...[
-                if (index > 0) const SizedBox(height: 14),
-                detail,
-              ],
-            ],
-          ),
+            ),
+          ],
         ),
       ],
     ),
-    const SizedBox(height: 22),
-    _Buttons(
+    footer: SheetFooter(
       buttons: [
         SheetButton(
           key: KeystoneSigningView.cancelKey,
@@ -414,7 +414,7 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
         ),
       ],
     ),
-  ];
+  );
 
   Widget _request(BuildContext context, AppLocalizations l10n) {
     if (_prepareFailed) {
@@ -460,62 +460,67 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
     ];
   }
 
-  List<Widget> _checkAndScan(BuildContext context, AppLocalizations l10n) {
+  SheetScaffold _checkAndScan(BuildContext context, AppLocalizations l10n, Widget header) {
     final colors = context.colorsV3;
-    return [
-      const SizedBox(height: 16),
-      _StepStrip(current: 2, names: [l10n.desktopKeystoneStepShow, l10n.desktopKeystoneStepCheckAndScan]),
-      const SizedBox(height: 20),
-      CapsText(l10n.desktopKeystoneCheckTitle, style: context.sendCaps(spacing: 2)),
-      const SizedBox(height: 8),
-      Text(l10n.desktopKeystoneCheckBody, style: context.sendBody()),
-      const SizedBox(height: 14),
-      Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: colors.bgVoid, borderRadius: context.radiusV3.mdBorder),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final (index, detail) in _details(context, l10n).indexed)
-              if (index == 0)
-                // Words, such as a whole balance, get the room to stay on a line or two.
-                SizedBox(width: widget.session.primaryIsAmount ? 110 : 200, child: detail)
-              else
-                Expanded(child: detail),
-          ],
-        ),
-      ),
-      const SizedBox(height: 18),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return SheetScaffold(
+      header: header,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: _DeviceSteps(
-              heading: l10n.desktopKeystoneThen,
-              steps: [l10n.desktopKeystoneScanStepHold, l10n.desktopKeystoneScanStepKeep],
-            ),
-          ),
-          const SizedBox(width: 24),
-          SizedBox(
-            width: _cameraWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          _StepStrip(current: 2, names: [l10n.desktopKeystoneStepShow, l10n.desktopKeystoneStepCheckAndScan]),
+          const SizedBox(height: 20),
+          CapsText(l10n.desktopKeystoneCheckTitle, style: context.sendCaps(spacing: 2)),
+          const SizedBox(height: 8),
+          Text(l10n.desktopKeystoneCheckBody, style: context.sendBody()),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: colors.bgVoid, borderRadius: context.radiusV3.mdBorder),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                QrCameraBox(
-                  preview: _preview,
-                  width: _cameraWidth,
-                  failure: _cameraFailure,
-                  onTryAgain: () => unawaited(_startCamera()),
-                ),
-                const SizedBox(height: 14),
-                ConstrainedBox(constraints: const BoxConstraints(minHeight: 20), child: _scanStatus(context, l10n)),
+                for (final (index, detail) in _details(context, l10n).indexed)
+                  if (index == 0)
+                    // Words, such as a whole balance, get the room to stay on a line or two.
+                    SizedBox(width: widget.session.primaryIsAmount ? 110 : 200, child: detail)
+                  else
+                    Expanded(child: detail),
               ],
             ),
           ),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _DeviceSteps(
+                  heading: l10n.desktopKeystoneThen,
+                  steps: [l10n.desktopKeystoneScanStepHold, l10n.desktopKeystoneScanStepKeep],
+                ),
+              ),
+              const SizedBox(width: 24),
+              SizedBox(
+                width: _cameraWidth,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    QrCameraBox(
+                      preview: _preview,
+                      width: _cameraWidth,
+                      failure: _cameraFailure,
+                      onTryAgain: () => unawaited(_startCamera()),
+                    ),
+                    const SizedBox(height: 14),
+                    ConstrainedBox(constraints: const BoxConstraints(minHeight: 20), child: _scanStatus(context, l10n)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
       ),
-      const SizedBox(height: 8),
-      _Buttons(
+      footer: SheetFooter(
         leading: [
           SheetButton(
             key: KeystoneSigningView.mismatchKey,
@@ -542,7 +547,7 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
           ),
         ],
       ),
-    ];
+    );
   }
 
   Widget _scanStatus(BuildContext context, AppLocalizations l10n) {
@@ -566,7 +571,7 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
     );
   }
 
-  List<Widget> _mismatch(BuildContext context, AppLocalizations l10n) {
+  SheetScaffold _mismatch(BuildContext context, AppLocalizations l10n, Widget header) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final steps = [
@@ -574,56 +579,61 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
       (l10n.desktopKeystoneRejectStep2Title, l10n.desktopKeystoneRejectStep2Body),
       (l10n.keystoneRejectStep3Title, l10n.desktopKeystoneRejectStep3Body),
     ];
-    return [
-      const SizedBox(height: 18),
-      Text(l10n.keystoneRejectTitle, style: text.titleScreen.copyWith(color: colors.semanticEmber)),
-      const SizedBox(height: 14),
-      NoticeBox(
-        tone: colors.semanticEmber,
-        symbol: CupertinoIcons.exclamationmark_triangle_fill,
-        child: Text(l10n.keystoneVerifyWarning, style: text.body.copyWith(color: colors.textContent)),
-      ),
-      const SizedBox(height: 18),
-      for (final (index, (title, body)) in steps.indexed)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 30,
-                child: Text('0${index + 1}', style: text.dataAddressLarge.copyWith(color: colors.accentFlare)),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: text.bodyEmphasis.copyWith(color: colors.textContent)),
-                    const SizedBox(height: 3),
-                    Text(body, style: context.sendBody()),
-                  ],
-                ),
-              ),
-            ],
+    return SheetScaffold(
+      header: header,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.keystoneRejectTitle, style: text.titleScreen.copyWith(color: colors.semanticEmber)),
+          const SizedBox(height: 14),
+          NoticeBox(
+            tone: colors.semanticEmber,
+            symbol: CupertinoIcons.exclamationmark_triangle_fill,
+            child: Text(l10n.keystoneVerifyWarning, style: text.body.copyWith(color: colors.textContent)),
           ),
-        ),
-      const SizedBox(height: 14),
-      Text(l10n.commonSupportScamWarning, style: text.caption.copyWith(color: colors.textMuted2)),
-      const SizedBox(height: 8),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: ToolbarAction.symbol(
-          key: KeystoneSigningView.supportKey,
-          symbol: CupertinoIcons.chat_bubble_2,
-          label: l10n.commonContactSupport,
-          onPressed: () => unawaited(ref.read(openExternalUrlProvider)(Uri.parse(AppConstants.discordSupportUrl))),
-        ),
+          const SizedBox(height: 18),
+          for (final (index, (title, body)) in steps.indexed)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 30,
+                    child: Text('0${index + 1}', style: text.dataAddressLarge.copyWith(color: colors.accentFlare)),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: text.bodyEmphasis.copyWith(color: colors.textContent)),
+                        const SizedBox(height: 3),
+                        Text(body, style: context.sendBody()),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 14),
+          Text(l10n.commonSupportScamWarning, style: text.caption.copyWith(color: colors.textMuted2)),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ToolbarAction.symbol(
+              key: KeystoneSigningView.supportKey,
+              symbol: CupertinoIcons.chat_bubble_2,
+              label: l10n.commonContactSupport,
+              onPressed: () => unawaited(ref.read(openExternalUrlProvider)(Uri.parse(AppConstants.discordSupportUrl))),
+            ),
+          ),
+        ],
       ),
-      const SizedBox(height: 16),
-      _Buttons(
+      footer: SheetFooter(
         buttons: [SheetButton(key: KeystoneSigningView.rejectedKey, label: l10n.keystoneRejectConfirm, onTap: _leave)],
       ),
-    ];
+    );
   }
 }
 
@@ -720,24 +730,6 @@ class _Detail extends StatelessWidget {
       CapsText(label, style: context.sendCaps()),
       const SizedBox(height: 8),
       child,
-    ],
-  );
-}
-
-/// The sheet's buttons: [leading] at the left, [buttons] at the right, the
-/// default one last.
-class _Buttons extends StatelessWidget {
-  const _Buttons({required this.buttons, this.leading = const []});
-
-  final List<Widget> buttons;
-  final List<Widget> leading;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      ...leading,
-      const Spacer(),
-      for (final (index, button) in buttons.indexed) ...[if (index > 0) const SizedBox(width: 10), button],
     ],
   );
 }

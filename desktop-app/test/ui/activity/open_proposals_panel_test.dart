@@ -24,6 +24,7 @@ import 'package:wallet_core/providers/pending_multisig_proposals_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 final _now = DateTime.now();
@@ -73,6 +74,12 @@ List<BigInt> _openAmounts(WidgetTester tester) => [
 ];
 
 void main() {
+  testOnMac('Open proposals fades the edges of its list', (tester) async {
+    await _openTeam(tester, FakeSendChain()..openProposals = [_proposal(id: 1, tokens: 100, changed: Duration.zero)]);
+
+    expectScrollingFades(tester, find.byType(OpenProposalsPanel));
+  });
+
   testOnMac('a multisig\'s open proposals are a panel above Activity: being proposed first, then the latest changed', (
     tester,
   ) async {

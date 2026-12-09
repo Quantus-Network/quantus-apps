@@ -14,12 +14,14 @@ import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_slots_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shortcut_bindings_provider.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_presence_provider.dart';
 import 'package:quantus_desktop_wallet/services/app_updates.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/background_mode.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/account_menu_entries.dart';
-import 'package:quantus_desktop_wallet/ui/approval/login_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/approval/wallet_password_dialog.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_dialog.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel_resize_handle.dart';
 import 'package:quantus_desktop_wallet/ui/onboarding/boot_intro.dart';
@@ -36,6 +38,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_header.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/wallet_locked_page.dart';
+import 'package:quantus_desktop_wallet/ui/shell/wallet_password_locked_page.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
@@ -141,13 +144,13 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     });
   }
 
-  /// Asks for the login password in a dialog over the window, and over the
+  /// Asks for the wallet password in a dialog over the window, and over the
   /// sheet that asked.
   Future<void> _askForPassword(PasswordPromptRequest request) async {
     final prompt = ref.read(passwordPromptProvider.notifier);
     final bool approved;
     try {
-      approved = await showLoginPasswordDialog(context, request);
+      approved = await showWalletPasswordDialog(context, request);
     } catch (error, stackTrace) {
       prompt.fail(error, stackTrace);
       return;
@@ -219,7 +222,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           return;
         case MissingPhraseChoice.removeWallet:
           if (!mounted) return;
-          final confirmed = await showQuantusDialog(
+          final confirmed = await showDesktopDialog(
             context,
             title: l10n.walletInitErrorRemoveTitle,
             body: l10n.walletInitErrorRemoveBody,
@@ -237,15 +240,39 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     }
   }
 
+  /// Whether [password] is the wallet password; if so the wallet opens, as a
+  /// start with its phrase in reach does.
+  Future<bool> _unlockWithPassword(String password) async {
+    if (!await ref.read(walletPasswordSealProvider).unlock(password)) return false;
+    await ref.read(walletPresenceProvider.notifier).checkAgain();
+    return true;
+  }
+
+  /// Forgot the password?: the wallet is wiped only once its removal is
+  /// confirmed, then Welcome offers to import it again.
+  Future<void> _offerToRemoveLockedWallet() async {
+    final l10n = ref.read(l10nProvider);
+    final confirmed = await showDesktopDialog(
+      context,
+      title: l10n.desktopWalletPasswordRemoveTitle,
+      body: l10n.desktopWalletPasswordRemoveBody,
+      actionLabel: l10n.walletInitErrorRemoveWallet,
+      cancelLabel: l10n.commonCancel,
+      isDestructive: true,
+      barrierDismissible: false,
+    );
+    if (confirmed && mounted) await ref.read(walletPresenceProvider.notifier).wipeWallet();
+  }
+
   /// Says an account could not be made the active account, and why.
   Future<void> _reportSwitchFailure(AccountSwitchFailure failure) async {
     final l10n = ref.read(l10nProvider);
-    await showQuantusDialog(
+    await showDesktopDialog(
       context,
       title: l10n.desktopAccountSwitchFailedTitle,
       body: l10n.desktopAccountSwitchFailedMessage(failure.account.account.name, '${failure.error}'),
       actionLabel: l10n.commonClose,
-      showCancel: false,
+      barrierDismissible: true,
     );
     if (mounted) ref.read(accountSwitchFailureProvider.notifier).clear();
   }
@@ -254,7 +281,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// quit. Only the two answers close the question.
   Future<void> _askAboutQuitting() async {
     final l10n = ref.read(l10nProvider);
-    final finishFirst = await showQuantusDialog(
+    final finishFirst = await showDesktopDialog(
       context,
       title: l10n.desktopQuitPendingTitle,
       body: l10n.desktopQuitPendingBody,
@@ -321,6 +348,12 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           AsyncValue(value: WalletPresence.present) => LiveDataScope(
             child: NetworkReveal(child: _wallet(isSidebarVisible)),
           ),
+          AsyncValue(value: WalletPresence.locked) when defaultTargetPlatform == TargetPlatform.linux =>
+            WalletPasswordLockedPage(
+              onUnlock: _unlockWithPassword,
+              onQuit: () => ref.read(backgroundModeProvider).quitNow(),
+              onForgot: _offerToRemoveLockedWallet,
+            ),
           AsyncValue(value: WalletPresence.locked) => WalletLockedPage(
             onUnlock: () => ref.read(walletPresenceProvider.notifier).checkAgain(),
             onQuit: () => ref.read(backgroundModeProvider).quitNow(),
@@ -343,6 +376,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                       onScanFailed: onScanFailed,
                       inWalletQueue: ref.read(walletSlotsProvider).run,
                     ),
+                    checkPhrase: (mnemonic) async => (await checkRecoveryPhraseToImport(ref, mnemonic)).phrase,
                     onFinished: () => ref.read(walletPresenceProvider.notifier).walletAdded(),
                   ),
           ),
@@ -449,32 +483,51 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
           key: _topBar,
           child: const ShellTopBar(key: DesktopShell.topBarKey),
         ),
+        const MenuDivider(),
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Panel.gap),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (isSidebarVisible) ...[
-                  SizedBox(
-                    width: sidebarWidth,
-                    child: Sidebar(onNewWallet: _createWallet),
+          child: Stack(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (isSidebarVisible) ...[
+                    SizedBox(
+                      width: sidebarWidth,
+                      child: Sidebar(onNewWallet: _createWallet),
+                    ),
+                    VerticalDivider(width: sidebarEdge, thickness: sidebarEdge, color: context.colorsV3.borderHairline),
+                  ],
+                  const Expanded(
+                    child: Padding(padding: Panel.paneInsets, child: AccountPane()),
                   ),
-                  PanelResizeHandle(
+                ],
+              ),
+              // Over the sidebar's edge, reaching a little to either side of
+              // the hairline so it can be caught.
+              if (isSidebarVisible)
+                Positioned(
+                  left: sidebarWidth + sidebarEdge / 2 - _sidebarHandleWidth / 2,
+                  width: _sidebarHandleWidth,
+                  top: 0,
+                  bottom: 0,
+                  child: PanelResizeHandle(
                     width: sidebarWidth,
+                    thickness: _sidebarHandleWidth,
                     onResize: sidebar.resizeTo,
                     onResizeEnd: () => unawaited(sidebar.save()),
                   ),
-                ],
-                const Expanded(child: AccountPane()),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
+        const MenuDivider(),
         const ShellFooter(),
       ],
     );
   }
+
+  /// How wide the sidebar's edge can be caught to resize it.
+  static const double _sidebarHandleWidth = 9;
 }
 
 /// Where a sheet goes: hanging from the bottom of the top bar, [top] down
@@ -492,12 +545,12 @@ class _SheetPlacement extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final panelsLeft = ref.watch(sidebarVisibleProvider)
-        ? Panel.gap + shownSidebarWidthOf(context, ref) + Panel.gap
-        : Panel.gap;
+    final panelsLeft =
+        (ref.watch(sidebarVisibleProvider) ? shownSidebarWidthOf(context, ref) + sidebarEdge : 0) +
+        Panel.paneInsets.left;
 
     return Padding(
-      padding: EdgeInsets.only(left: panelsLeft, right: Panel.gap, top: top),
+      padding: EdgeInsets.only(left: panelsLeft, right: Panel.paneInsets.right, top: top),
       // Clipped at the bar, so the sheet comes out from under it.
       child: ClipRect(
         child: Align(

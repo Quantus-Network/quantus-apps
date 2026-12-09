@@ -23,6 +23,9 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 
 import '../../fakes.dart';
 import '../../services/fake_network_settings.dart';
+import '../../../tool/support.dart';
+import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _local = CustomNetwork(rpcUrl: 'http://127.0.0.1:9944', indexerUrl: 'http://127.0.0.1:4350/v1/graphql');
 
@@ -148,6 +151,18 @@ void main() {
   });
 
   group('the Network step', () {
+    testOnMac('fades the edges of what scrolls', (tester) async {
+      await _App(_mainnetRevealed).openStep(tester);
+
+      expectScrollingFades(tester, find.byType(NetworkStep));
+    });
+
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _App(_mainnetRevealed).openStep(tester);
+
+      expectSheetFrame(tester);
+    });
+
     testOnMac('opens on the network in use: both nodes and the indexer listed, "in use", nothing to relaunch to', (
       tester,
     ) async {
@@ -664,6 +679,10 @@ void main() {
   });
 
   group('the smallest window, 960 by 640', () {
+    // Whether it fits is measured in the fonts the app ships with: the test
+    // font draws every letter a full square, far wider than Geist.
+    setUpAll(loadRealFonts);
+
     Future<void> shrink(WidgetTester tester) async {
       tester.view.physicalSize = const Size(960, 640);
       await tester.pumpAndSettle();

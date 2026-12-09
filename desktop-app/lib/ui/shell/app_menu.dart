@@ -86,7 +86,7 @@ List<PlatformMenu> buildAppMenus({
       canOpenSheet && isEnabled ? () => onOpenSheet(sheet) : null;
 
   SingleActivator? shortcutOf(AccountActionKind action) => switch (action) {
-    AccountActionKind.receive => keysOf(AppCommand.receive),
+    AccountActionKind.receive => throw ArgumentError.value(action, 'action', 'Receive is on Home, not an action'),
     AccountActionKind.send => keysOf(AppCommand.send),
     AccountActionKind.propose => keysOf(AppCommand.propose),
     AccountActionKind.swap => keysOf(AppCommand.swap),

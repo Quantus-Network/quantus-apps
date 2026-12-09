@@ -35,7 +35,7 @@ void main() {
 
   Future<void> pumpGuard(
     WidgetTester tester, {
-    WalletStatus status = WalletStatus.locked,
+    WalletStatus status = WalletStatus.unlocked,
     NetworkStatus network0 = NetworkStatus.online,
     List<ConnectivityResult> results = const [ConnectivityResult.wifi],
   }) async {
@@ -78,7 +78,7 @@ void main() {
   });
 
   testWidgets('blocks with the in-app copy once a key exists', (tester) async {
-    await pumpGuard(tester, status: WalletStatus.locked);
+    await pumpGuard(tester, status: WalletStatus.unlocked);
 
     expect(find.text('Waiting for you to go offline'), findsOneWidget);
     expect(find.text("A signer can't unlock while it's connected."), findsOneWidget);

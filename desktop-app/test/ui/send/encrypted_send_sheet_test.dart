@@ -9,8 +9,8 @@ import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/own_activity_notifications.dart';
 import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
-import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_sheet.dart';
@@ -18,6 +18,7 @@ import 'package:quantus_desktop_wallet/ui/send/send_summary.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
@@ -26,6 +27,9 @@ import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
 import '../../services/fake_notification_plugin.dart';
+import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
+import 'expect_send_checkphrase_info.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 const _colors = AppColorsV3.dark();
@@ -76,6 +80,17 @@ Future<void> _fill(WidgetTester tester, {String recipient = 'qzPayee', String am
   await tester.pumpAndSettle();
 }
 
+/// The whole [address] who is paid, then its checkphrase under a label.
+void _expectAddressThenCheckphrase(WidgetTester tester, String address) {
+  final addressRect = tester.getRect(_inSheet(find.text(address)));
+  final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
+  final phrase = tester.getRect(_inSheet(find.text('Phrase-$address')));
+  expect(label.top, greaterThan(addressRect.bottom));
+  expect(phrase.top, greaterThan(label.bottom));
+  expect(label.left, addressRect.left);
+  expect(phrase.left, addressRect.left);
+}
+
 TerminalLine _line(WidgetTester tester, int step) => tester.widget<TerminalLine>(find.byKey(SendSheet.stepKey(step)));
 
 ClaimProgressItem _progress(int step, int completed, int total) =>
@@ -110,6 +125,7 @@ Future<FakeEncryptedSendController> _openSend(
   bool reduceMotion = true,
   FakeSendChain? chain,
   FakeNotificationPlugin? notifications,
+  FakeSwapService? swaps,
 }) async {
   final proving = FakeEncryptedSendController();
   _opened.clear();
@@ -129,6 +145,7 @@ Future<FakeEncryptedSendController> _openSend(
         approval: approval,
         proving: proving,
         chain: chain,
+        swaps: swaps,
       ),
       openExternalUrlProvider.overrideWithValue((url) async => _opened.add(url)),
       shareTextProvider.overrideWithValue((text, {origin}) async => _shared.add((text, origin))),
@@ -153,6 +170,7 @@ Future<FakeEncryptedSendController> _startSend(
   bool reduceMotion = true,
   FakeSendChain? chain,
   FakeNotificationPlugin? notifications,
+  FakeSwapService? swaps,
 }) async {
   final proving = await _openSend(
     tester,
@@ -160,6 +178,7 @@ Future<FakeEncryptedSendController> _startSend(
     reduceMotion: reduceMotion,
     chain: chain,
     notifications: notifications,
+    swaps: swaps,
   );
   await _fill(tester);
   await _tap(tester, SendSheet.reviewKey);
@@ -187,6 +206,27 @@ Future<void> _report(WidgetTester tester, FakeEncryptedSendController proving, E
 }
 
 void main() {
+  testOnMac('proving is built on the shared sheet frame', (tester) async {
+    await _startSend(tester);
+
+    expectSheetFrame(tester);
+  });
+
+  testOnMac('what ended it is built on the shared sheet frame', (tester) async {
+    final proving = await _startSend(tester);
+
+    await _report(tester, proving, _partWay(EncryptedSendPhase.failed, errorMessage: 'The network refused it'));
+
+    expectSheetFrame(tester);
+  });
+
+  testOnMac('a send of several transactions is built on the shared sheet frame', (tester) async {
+    final proving = await _startSend(tester);
+
+    await _report(tester, proving, _partWay(EncryptedSendPhase.succeeded, txHashes: const ['0xa', '0xb', '0xc']));
+
+    expectSheetFrame(tester);
+  });
   group('its notification', () {
     testOnMac('still comes once the chain has the send, after the sheet was closed', (tester) async {
       final chain = FakeSendChain();
@@ -391,8 +431,8 @@ void main() {
       await _openSend(tester);
       await _fill(tester);
 
-      expect(_inSheet(find.text('Transaction fee')), findsOneWidget);
-      expect(_inSheet(find.text('Network fee')), findsNothing);
+      expect(_inSheet(find.text('TRANSACTION FEE')), findsOneWidget);
+      expect(_inSheet(find.text('NETWORK FEE')), findsNothing);
       expect(_inSheet(find.text('0.5 QTC')), findsOneWidget);
       expect(_canPress(tester, SendSheet.reviewKey), isTrue);
     });
@@ -442,10 +482,9 @@ void main() {
       await _openSend(tester);
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
 
-      await tester.tap(find.descendant(of: find.byKey(SendSheet.maxKey), matching: find.byType(Checkbox)));
+      await tester.tap(find.byKey(SendSheet.maxKey));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<DesktopCheckbox>(find.byKey(SendSheet.maxKey)).value, isTrue);
       expect(_typed(tester, SendSheet.amountFieldKey), '1249.5');
       expect(_canPress(tester, SendSheet.reviewKey), isTrue);
     });
@@ -453,13 +492,15 @@ void main() {
 
   group('the review', () {
     testOnMac('the row with the lock badge is as tall as the rows without', (tester) async {
-      await _openSend(tester);
+      // No price, so the fee's row is a plain line, with no worth under it.
+      await _openSend(tester, swaps: FakeSwapService()..listedQuantus = null);
       await _fill(tester);
       await _tap(tester, SendSheet.reviewKey);
 
-      final from = tester.getCenter(_inSheet(find.text('From'))).dy;
-      final fee = tester.getCenter(_inSheet(find.text('Transaction fee'))).dy;
-      expect(fee - from, moreOrLessEquals(34, epsilon: 0.5));
+      Rect row(String label) =>
+          tester.getRect(find.ancestor(of: _inSheet(find.text(label)), matching: find.byType(SummaryRow)).first);
+      expect(row('From').height, SummaryRow.height);
+      expect(row('Transaction fee').height, SummaryRow.height);
     });
 
     testOnMac('names the Encrypted account by its lock and its name', (tester) async {
@@ -471,7 +512,7 @@ void main() {
       final from = find.descendant(of: find.byType(SendSummary), matching: find.byType(AccountLabel));
       expect(from, findsOneWidget);
       expect(find.descendant(of: from, matching: find.text('Encrypted Account')), findsOneWidget);
-      expect(find.descendant(of: from, matching: find.byType(EncryptedLockBadge)), findsOneWidget);
+      expect(find.descendant(of: from, matching: find.byType(EncryptedRingBadge)), findsOneWidget);
       expect(find.descendant(of: from, matching: find.byType(AccountBadge)), findsNothing);
     });
 
@@ -526,15 +567,43 @@ void main() {
   });
 
   group('the progress', () {
-    testOnMac('names the send: the amount, and the whole address over its checkphrase', (tester) async {
+    testOnMac('names the send: the amount, and the whole address over its checkphrase under a label', (tester) async {
       await _startSend(tester);
 
       expect(_inSheet(find.text('SENDING PRIVATELY')), findsOneWidget);
       expect(_inSheet(find.text('250')), findsOneWidget);
-      final address = tester.getRect(_inSheet(find.text('qzPayee')));
-      final phrase = tester.getRect(_inSheet(find.text('Phrase-qzPayee')));
-      expect(phrase.top, greaterThanOrEqualTo(address.bottom));
-      expect(phrase.left, address.left);
+      _expectAddressThenCheckphrase(tester, 'qzPayee');
+    });
+
+    testOnMac('says what the amount is worth under it', (tester) async {
+      await _startSend(tester);
+
+      final hero = tester.getRect(_inSheet(find.text('250')));
+      final worth = tester.getRect(_inSheet(find.text(r'≈ $104.70')));
+      expect(worth.top, greaterThan(hero.bottom));
+      expect(worth.left, hero.left);
+    });
+
+    for (final (ending, state) in [
+      ('cancelled', _partWay(EncryptedSendPhase.cancelled)),
+      ('failed', _partWay(EncryptedSendPhase.failed, errorMessage: 'The network refused it')),
+    ]) {
+      testOnMac('a send that $ending still says what the amount is worth and labels the checkphrase', (tester) async {
+        final proving = await _startSend(tester);
+
+        await _report(tester, proving, state);
+
+        final hero = tester.getRect(_inSheet(find.text('250')));
+        expect(tester.getRect(_inSheet(find.text(r'≈ $104.70'))).top, greaterThan(hero.bottom));
+        _expectAddressThenCheckphrase(tester, 'qzPayee');
+      });
+    }
+
+    testOnMac('with no price for QTC, the progress says nothing of worth', (tester) async {
+      await _startSend(tester, swaps: FakeSwapService()..listedQuantus = null);
+
+      expect(_inSheet(find.text('250')), findsOneWidget);
+      expect(_inSheet(find.textContaining('≈')), findsNothing);
     });
 
     testOnMac('each step is a line: done ones say OK, the running one its count, later ones wait dimmed', (
@@ -651,6 +720,16 @@ void main() {
       expect(tester.getRect(find.byKey(SendSheet.stepKey(5))).right, lessThanOrEqualTo(sheet.right));
     });
 
+    testOnMac('in the smallest window, the info button beside CHECKPHRASE explains the phrase in Send\'s wording', (
+      tester,
+    ) async {
+      final proving = await _startSend(tester, window: const Size(960, 640));
+
+      await _report(tester, proving, _partWay(EncryptedSendPhase.running));
+
+      await expectSendCheckphraseInfo(tester, 'Phrase-qzPayee');
+    });
+
     testOnMac('the proving is kept alive while the sheet shows it', (tester) async {
       final proving = await _startSend(tester);
 
@@ -725,6 +804,14 @@ void main() {
       expect(find.byKey(SendSheet.closeKey), findsOneWidget);
     });
 
+    testOnMac('what ended it fades its edges', (tester) async {
+      final proving = await _startSend(tester);
+
+      await _report(tester, proving, _partWay(EncryptedSendPhase.failed, errorMessage: 'The network refused it'));
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
+
     testOnMac('failed: the line it failed at says so, with what went wrong and no way to try again', (tester) async {
       final proving = await _startSend(tester);
 
@@ -785,6 +872,7 @@ void main() {
 
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
       expect(_inSheet(find.text('250 QTC sent')), findsOneWidget);
+      expect(_inSheet(find.text(r'≈ $104.70 · On its way')), findsOneWidget);
       expect(_inSheet(find.text('qzPayee')), findsOneWidget);
       expect(_inSheet(find.text('Transaction fee')), findsOneWidget);
       expect(_inSheet(find.text('0.5 QTC')), findsOneWidget);
@@ -811,6 +899,14 @@ void main() {
 
       expect(_opened, [Uri.parse(_wormholePage('0xproof'))]);
       expect(_shared, [(_wormholePage('0xproof'), share)]);
+    });
+
+    testOnMac('the list of its transactions fades its edges', (tester) async {
+      final proving = await _startSend(tester);
+
+      await _report(tester, proving, _partWay(EncryptedSendPhase.succeeded, txHashes: const ['0xa', '0xb', '0xc']));
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
     });
 
     testOnMac('a send that took several transactions lists each with its own page, and shares them all', (

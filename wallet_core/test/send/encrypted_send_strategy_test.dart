@@ -98,9 +98,19 @@ void main() {
     const symbol = AppConstants.tokenSymbol;
     expect(read(), [
       SendReviewText(l10n.sendReviewTo, recipient.accountId, kind: SendReviewRowKind.recipient),
-      SendReviewText(l10n.sendReviewAmount, '10 $symbol', kind: SendReviewRowKind.amount),
-      SendReviewText(l10n.encryptedSendFeeLabel, '0.01 $symbol', kind: SendReviewRowKind.fee),
-      SendReviewText(l10n.sendReviewYouPay, '10.01 $symbol', kind: SendReviewRowKind.total),
+      SendReviewText(l10n.sendReviewAmount, '10 $symbol', kind: SendReviewRowKind.amount, raw: tenTokens),
+      SendReviewText(
+        l10n.encryptedSendFeeLabel,
+        '0.01 $symbol',
+        kind: SendReviewRowKind.fee,
+        raw: EncryptedFee(plan: plan).displayFee,
+      ),
+      SendReviewText(
+        l10n.sendReviewYouPay,
+        '10.01 $symbol',
+        kind: SendReviewRowKind.total,
+        raw: tenTokens + EncryptedFee(plan: plan).displayFee,
+      ),
     ]);
   });
 }

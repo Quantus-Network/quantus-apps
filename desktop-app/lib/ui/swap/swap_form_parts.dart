@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/swap_token_mark.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
@@ -26,6 +27,10 @@ class SwapSideBox extends StatelessWidget {
   final String usd;
   final Widget token;
   final bool isActive;
+
+  /// The line of the amount and the token: room for the amount's large
+  /// figures, taller than the token's button.
+  static const double amountHeight = 40;
 
   @override
   Widget build(BuildContext context) {
@@ -58,7 +63,7 @@ class SwapSideBox extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           SizedBox(
-            height: SwapTokenButton.height,
+            height: amountHeight,
             child: Row(
               children: [
                 Expanded(child: amount),
@@ -354,21 +359,23 @@ class _TokenListState extends State<_TokenList> {
               Flexible(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: _listHeight),
-                  child: ListView.builder(
-                    key: widget.listKey,
-                    shrinkWrap: true,
-                    padding: EdgeInsets.zero,
-                    itemExtent: _TokenRow.height,
-                    itemCount: matches.length,
-                    itemBuilder: (context, index) {
-                      final token = matches[index];
-                      return _TokenRow(
-                        key: widget.rowKey(token),
-                        token: token,
-                        isCurrent: token == widget.current,
-                        onPressed: () => Navigator.of(context).pop(token),
-                      );
-                    },
+                  child: ScrollEdgeFade(
+                    child: ListView.builder(
+                      key: widget.listKey,
+                      shrinkWrap: true,
+                      padding: EdgeInsets.zero,
+                      itemExtent: _TokenRow.height,
+                      itemCount: matches.length,
+                      itemBuilder: (context, index) {
+                        final token = matches[index];
+                        return _TokenRow(
+                          key: widget.rowKey(token),
+                          token: token,
+                          isCurrent: token == widget.current,
+                          onPressed: () => Navigator.of(context).pop(token),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
@@ -435,6 +442,110 @@ class _TokenRowState extends State<_TokenRow> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A side of a swap as a figure, under its [label] in capitals: the [figure]
+/// large and light with its [symbol] smaller after it, and a [line] under
+/// them, if any, saying where the figure came from.
+class SwapFigure extends StatelessWidget {
+  const SwapFigure({super.key, required this.label, required this.figure, required this.symbol, this.line});
+
+  final String label;
+  final String figure;
+  final String symbol;
+  final String? line;
+
+  static const double _symbolGap = 8;
+
+  TextStyle _figureStyle(BuildContext context) => context.themeTextV3.amountHero;
+
+  TextStyle _symbolStyle(BuildContext context) => context.themeTextV3.amountRow;
+
+  /// How wide the figure and its symbol stand on one line.
+  double widthOn(BuildContext context) {
+    double widthOf(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    return widthOf(figure, _figureStyle(context)) + _symbolGap + widthOf(symbol, _symbolStyle(context));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorsV3;
+    final line = this.line;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CapsText(label, style: context.sendCaps()),
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Flexible(
+              child: Text(figure, style: _figureStyle(context).copyWith(color: colors.textContent)),
+            ),
+            const SizedBox(width: _symbolGap),
+            Text(symbol, style: _symbolStyle(context).copyWith(color: colors.textMuted)),
+          ],
+        ),
+        if (line != null) ...[
+          const SizedBox(height: 10),
+          Text(line, style: context.themeTextV3.body.copyWith(color: context.colorsV3.textMuted2)),
+        ],
+      ],
+    );
+  }
+}
+
+/// What a swap pays and what it receives: side by side, in halves [gap]
+/// apart, while each figure fits its half on one line; otherwise what is
+/// received stands under what is paid, so no digit is ever cut.
+class SwapFigurePair extends StatelessWidget {
+  const SwapFigurePair({super.key, required this.pay, required this.receive, required this.gap});
+
+  final SwapFigure pay;
+  final SwapFigure receive;
+  final double gap;
+
+  static const double _stackedGap = 20;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final half = (constraints.maxWidth - gap) / 2;
+        if (pay.widthOn(context) <= half && receive.widthOn(context) <= half) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: pay),
+              SizedBox(width: gap),
+              Expanded(child: receive),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            pay,
+            const SizedBox(height: _stackedGap),
+            receive,
+          ],
+        );
+      },
     );
   }
 }

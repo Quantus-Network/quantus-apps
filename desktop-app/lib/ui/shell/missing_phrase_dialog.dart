@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -27,7 +28,7 @@ class MissingPhraseDialog extends StatelessWidget {
 
   final AppLocalizations l10n;
 
-  static const double width = 540;
+  static const double width = 470;
 
   @override
   Widget build(BuildContext context) {
@@ -42,47 +43,25 @@ class MissingPhraseDialog extends StatelessWidget {
         actions: {DismissIntent: DoNothingAction(consumesKey: true)},
         child: Focus(
           autofocus: true,
-          child: Material(
-            type: MaterialType.transparency,
-            child: Container(
-              width: width,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: colors.bgSurface,
-                borderRadius: context.radiusV3.lgBorder,
-                border: Border.all(color: colors.borderEmphasis),
-                boxShadow: [
-                  BoxShadow(color: colors.bgVoid.useOpacity(0.7), blurRadius: 48, offset: const Offset(0, 18)),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(l10n.walletInitErrorTitle, style: text.titleScreen.copyWith(color: colors.textContent)),
-                  const SizedBox(height: 6),
-                  Text(l10n.walletInitErrorMessage, style: text.body.copyWith(height: 1.5, color: colors.textMuted)),
-                  const SizedBox(height: 22),
-                  Row(
-                    children: [
-                      SheetButton(
-                        label: l10n.desktopWalletInitErrorRemoveWallet,
-                        kind: SheetButtonKind.destructive,
-                        onTap: () => choose(MissingPhraseChoice.removeWallet),
-                      ),
-                      const Spacer(),
-                      SheetButton(
-                        label: l10n.desktopSystemQuit,
-                        kind: SheetButtonKind.secondary,
-                        onTap: () => choose(MissingPhraseChoice.quit),
-                      ),
-                      const SizedBox(width: 10),
-                      SheetButton(label: l10n.commonTryAgain, onTap: () => choose(MissingPhraseChoice.tryAgain)),
-                    ],
-                  ),
-                ],
-              ),
+          child: DialogFrame(
+            title: l10n.walletInitErrorTitle,
+            width: width,
+            leading: SheetButton(
+              label: l10n.desktopWalletInitErrorRemoveWallet,
+              kind: SheetButtonKind.destructive,
+              onTap: () => choose(MissingPhraseChoice.removeWallet),
             ),
+            buttons: [
+              SheetButton(
+                label: l10n.desktopSystemQuit,
+                kind: SheetButtonKind.secondary,
+                onTap: () => choose(MissingPhraseChoice.quit),
+              ),
+              SheetButton(label: l10n.commonTryAgain, onTap: () => choose(MissingPhraseChoice.tryAgain)),
+            ],
+            children: [
+              Text(l10n.walletInitErrorMessage, style: text.body.copyWith(height: 1.5, color: colors.textMuted)),
+            ],
           ),
         ),
       ),

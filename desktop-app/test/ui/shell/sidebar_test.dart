@@ -1,11 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show Rect, Size;
+import 'package:flutter/widgets.dart' show FontWeight, Rect, Scrollable, Size, Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/providers/account_marks_providers.dart';
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_pane.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
@@ -26,6 +27,58 @@ bool _isSelected(WidgetTester tester, String title) => tester.widget<SidebarRow>
 const _allAccounts = [tradingAccount, vaultAccount, savingsAccount, mainAccount, encryptedAccount];
 
 void main() {
+  testOnMac('the sidebar fades the edges of its list of accounts', (tester) async {
+    await pumpShell(
+      tester,
+      overrides: shellOverrides(
+        accounts: _allAccounts,
+        settings: FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
+        balances: oneTokenEach,
+      ),
+    );
+
+    final list = find.descendant(of: find.byType(Sidebar), matching: find.byType(Scrollable));
+    expect(find.ancestor(of: list, matching: find.byType(ScrollEdgeFade)), findsOne);
+  });
+
+  testOnMac('an account row as the Figma draws it: a 28 badge 22 in, initials in Geist Medium 10.5, the name at 61', (
+    tester,
+  ) async {
+    await pumpShell(
+      tester,
+      overrides: shellOverrides(
+        accounts: const [mainAccount, savingsAccount],
+        settings: FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
+        balances: oneTokenEach,
+      ),
+    );
+
+    final badge = find.descendant(of: _row('Savings'), matching: find.byType(DesktopAccountBadge));
+    final sidebar = tester.getRect(find.byType(Sidebar));
+    expect(tester.getSize(badge), const Size(28, 28));
+    expect(tester.getTopLeft(badge).dx - sidebar.left, 22);
+    expect(tester.getTopLeft(_inSidebar(find.text('Savings'))).dx - sidebar.left, 61);
+    final initials = tester.widget<Text>(find.descendant(of: badge, matching: find.byType(Text))).style!;
+    expect(initials.fontFamily, AppTextThemeV3.fontFamily);
+    expect(initials.fontWeight, FontWeight.w500);
+    expect(initials.fontSize, 10.5);
+  });
+
+  testOnMac('the sidebar is headed "Accounts" in Geist SemiBold 14.5', (tester) async {
+    await pumpShell(
+      tester,
+      overrides: shellOverrides(
+        accounts: const [mainAccount],
+        settings: FakeSettingsService(activeAccount: const RegularAccount(mainAccount)),
+        balances: oneTokenEach,
+      ),
+    );
+
+    final style = tester.widget<Text>(_inSidebar(find.text('Accounts'))).style!;
+    expect(style.fontSize, 14.5);
+    expect(style.fontWeight, FontWeight.w600);
+  });
+
   testOnMac('wallets are listed software-first by index, then Keystone, each with its accounts beneath', (
     tester,
   ) async {
@@ -262,14 +315,14 @@ void main() {
     for (final name in ['Main', 'Vault', 'Team']) {
       final badge = find.descendant(of: _row(name), matching: find.byType(AccountBadge));
       expect(tester.widget<AccountBadge>(badge).name, name);
-      expect(find.descendant(of: _row(name), matching: find.byType(EncryptedLockBadge)), findsNothing);
+      expect(find.descendant(of: _row(name), matching: find.byType(EncryptedRingBadge)), findsNothing);
     }
     expect(find.descendant(of: _row('Encrypted Account'), matching: find.byType(AccountBadge)), findsNothing);
-    expect(find.descendant(of: _row('Encrypted Account'), matching: find.byType(EncryptedLockBadge)), findsOneWidget);
+    expect(find.descendant(of: _row('Encrypted Account'), matching: find.byType(EncryptedRingBadge)), findsOneWidget);
 
     for (final name in ['Main', 'Vault', 'Team', 'Encrypted Account']) {
       final badge = find.descendant(of: _row(name), matching: find.byType(DesktopAccountBadge));
-      expect(tester.getSize(badge), const Size.square(32), reason: name);
+      expect(tester.getSize(badge), const Size.square(28), reason: name);
     }
 
     // The names line up whichever badge a row has.
@@ -305,9 +358,9 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(Sidebar)));
     final formatted = container.read(numberFormattingServiceProvider).formatBalance(balance);
     final row = _row('Encrypted Account');
-    expect(find.descendant(of: row, matching: find.byType(EncryptedLockBadge)), findsOneWidget);
+    expect(find.descendant(of: row, matching: find.byType(EncryptedRingBadge)), findsOneWidget);
     expect(find.descendant(of: row, matching: find.text('$formatted ${AppConstants.tokenSymbol}')), findsOneWidget);
-    expect(find.descendant(of: _row('Main'), matching: find.byType(EncryptedLockBadge)), findsNothing);
+    expect(find.descendant(of: _row('Main'), matching: find.byType(EncryptedRingBadge)), findsNothing);
   });
 
   testOnMac('the list holds only the accounts: no Mining Rewards row, and Settings and Add Account follow', (

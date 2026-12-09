@@ -41,15 +41,23 @@ class FigureRow extends StatelessWidget {
     required this.label,
     required String this.value,
     this.isStrong = false,
+    this.isQuiet = false,
     this.updating = false,
-  });
+  }) : assert(!(isStrong && isQuiet), 'A line is strong or quiet, not both.');
 
   /// The line of a figure not known yet, turning where it will stand.
-  const FigureRow.loading({super.key, required this.label, this.isStrong = false}) : value = null, updating = false;
+  const FigureRow.loading({super.key, required this.label, this.isStrong = false})
+    : value = null,
+      isQuiet = false,
+      updating = false;
 
   final String label;
   final String? value;
   final bool isStrong;
+
+  /// A term under what matters more, drawn a step quieter: its label and
+  /// figure both in a dimmer tone.
+  final bool isQuiet;
 
   /// The figure is the one before, standing while the new one is worked
   /// out: it turns beside it.
@@ -61,12 +69,16 @@ class FigureRow extends StatelessWidget {
       label: Text(
         label,
         style: context.themeTextV3.body.copyWith(
-          color: isStrong ? context.colorsV3.textContent : context.colorsV3.textMuted,
+          color: isStrong
+              ? context.colorsV3.textContent
+              : isQuiet
+              ? context.colorsV3.textMuted2
+              : context.colorsV3.textMuted,
         ),
       ),
       value: switch (value) {
-        final value? when updating => UpdatingFigure(value, isStrong: isStrong),
-        final value? => FigureText(value, isStrong: isStrong),
+        final value? when updating => UpdatingFigure(value, isStrong: isStrong, isQuiet: isQuiet),
+        final value? => FigureText(value, isStrong: isStrong, isQuiet: isQuiet),
         null => const FigureLoader(),
       },
     );
@@ -84,10 +96,11 @@ class FigureLoader extends StatelessWidget {
 
 /// A figure that stands while the new one is worked out, turning beside it.
 class UpdatingFigure extends StatelessWidget {
-  const UpdatingFigure(this.value, {super.key, this.isStrong = false});
+  const UpdatingFigure(this.value, {super.key, this.isStrong = false, this.isQuiet = false});
 
   final String value;
   final bool isStrong;
+  final bool isQuiet;
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +109,9 @@ class UpdatingFigure extends StatelessWidget {
       children: [
         const FigureLoader(),
         const SizedBox(width: 8),
-        Flexible(child: FigureText(value, isStrong: isStrong)),
+        Flexible(
+          child: FigureText(value, isStrong: isStrong, isQuiet: isQuiet),
+        ),
       ],
     );
   }
@@ -104,10 +119,13 @@ class UpdatingFigure extends StatelessWidget {
 
 /// A figure, or other short text, at the end of its line.
 class FigureText extends StatelessWidget {
-  const FigureText(this.value, {super.key, this.isStrong = false});
+  const FigureText(this.value, {super.key, this.isStrong = false, this.isQuiet = false});
 
   final String value;
   final bool isStrong;
+
+  /// Drawn a step dimmer, as a quiet term's figure is.
+  final bool isQuiet;
 
   @override
   Widget build(BuildContext context) {
@@ -118,7 +136,7 @@ class FigureText extends StatelessWidget {
       textAlign: TextAlign.end,
       overflow: TextOverflow.ellipsis,
       style: (isStrong ? text.bodyEmphasis : text.body).copyWith(
-        color: context.colorsV3.textContent,
+        color: isQuiet ? context.colorsV3.textMuted : context.colorsV3.textContent,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );

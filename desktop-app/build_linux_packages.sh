@@ -10,9 +10,8 @@
 ## Needs Flutter's Linux toolchain, dpkg-dev and rpm. The packages are
 ## build/linux/packages/quantus-wallet_<X.Y.Z+N>_amd64.deb and
 ## build/linux/packages/quantus-wallet-<X.Y.Z>-<N>.x86_64.rpm. Both install
-## the app in /opt/quantus-wallet, the command quantus-wallet, the launcher
-## entry and the PAM service that checks the login password
-## (linux/packaging/).
+## the app in /opt/quantus-wallet, the command quantus-wallet and the
+## launcher entry (linux/packaging/).
 
 set -euo pipefail
 
@@ -73,7 +72,6 @@ cp -a "$BUNDLE/." "$ROOT$PREFIX/"
 find "$ROOT$PREFIX/lib" -type f -name '*.so*' -exec chmod 755 {} +
 ln -s "$PREFIX/$BINARY" "$ROOT/usr/bin/$NAME"
 install -D -m 644 "linux/packaging/$APP_ID.desktop" "$ROOT/usr/share/applications/$APP_ID.desktop"
-install -D -m 644 "linux/packaging/pam.d/$NAME" "$ROOT/etc/pam.d/$NAME"
 for icon in "${ICONS[@]}"; do
   install -D -m 644 "linux/packaging/$icon" "$ROOT/usr/share/$icon"
 done
@@ -116,10 +114,8 @@ Homepage: $HOMEPAGE
 Description: $SUMMARY
  $DESCRIPTION
 EOF
-# The PAM service is the system's configuration: an update keeps a changed one.
-echo "/etc/pam.d/$NAME" > "$DEB_ROOT/DEBIAN/conffiles"
 chmod 755 "$DEB_ROOT/DEBIAN"
-chmod 644 "$DEB_ROOT/DEBIAN/control" "$DEB_ROOT/DEBIAN/conffiles"
+chmod 644 "$DEB_ROOT/DEBIAN/control"
 
 dpkg-deb --root-owner-group -Zxz --build "$DEB_ROOT" "$OUT/${NAME}_${VERSION}+${BUILD}_amd64.deb"
 
@@ -163,7 +159,6 @@ $PREFIX
 /usr/bin/$NAME
 /usr/share/applications/$APP_ID.desktop
 $(printf '/usr/share/%s\n' "${ICONS[@]}")
-%config(noreplace) /etc/pam.d/$NAME
 EOF
 
 rpmbuild -bb --target x86_64 \

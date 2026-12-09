@@ -28,6 +28,12 @@ BoxBorder? _border(WidgetTester tester) =>
 
 void main() {
   group('a panel', () {
+    testWidgets('its title stands 22 in from its edge, as the Figma draws it', (tester) async {
+      await _pump(tester, const Panel(title: 'Activity', child: SizedBox()));
+
+      expect(tester.getTopLeft(find.text('Activity')).dx - tester.getTopLeft(find.byType(Panel)).dx, 22);
+    });
+
     testWidgets('at rest has a hairline under its header', (tester) async {
       await _pump(tester, const Panel(title: 'Activity', child: SizedBox()));
 

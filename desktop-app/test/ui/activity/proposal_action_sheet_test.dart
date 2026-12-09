@@ -23,6 +23,8 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
 final _now = DateTime.now();
@@ -155,6 +157,17 @@ Future<void> _settle(WidgetTester tester, String hash, MultisigActionConfirmatio
 
 void main() {
   group('the review', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _open(tester, MultisigActionKind.approve, _proposal());
+
+      expectSheetFrame(tester);
+    });
+    testOnMac('its lines fade their edges', (tester) async {
+      await _open(tester, MultisigActionKind.approve, _proposal());
+
+      expectScrollingFades(tester, find.byType(ProposalActionSheet));
+    });
+
     testOnMac('approve: what it approves, to whom, who signs, how far it gets, and who pays the fee', (tester) async {
       await _open(tester, MultisigActionKind.approve, _proposal());
 
@@ -576,6 +589,19 @@ void main() {
   });
 
   group('the receipt follows what became of it', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _open(tester, MultisigActionKind.approve, _proposal());
+      await _confirm(tester);
+
+      expectSheetFrame(tester);
+    });
+    testOnMac('its lines fade their edges', (tester) async {
+      await _open(tester, MultisigActionKind.approve, _proposal());
+      await _confirm(tester);
+
+      expectScrollingFades(tester, find.byType(ProposalActionSheet));
+    });
+
     testOnMac('approve: Confirming, then Approved, and it can be executed', (tester) async {
       await _open(tester, MultisigActionKind.approve, _proposal());
       await _confirm(tester);

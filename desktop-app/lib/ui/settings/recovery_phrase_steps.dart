@@ -7,6 +7,7 @@ import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
 import 'package:quantus_desktop_wallet/ui/components/copy_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/recovery_phrase_grid.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
@@ -116,43 +117,39 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
     final l10n = ref.watch(l10nProvider);
     final onAlreadyBackedUp = widget.onAlreadyBackedUp;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsCaution(
-          eyebrow: l10n.desktopRecoveryPhraseEyebrow,
-          headline: l10n.createWalletCautionHeadline,
-          lines: [l10n.createWalletCautionBullet1, l10n.createWalletCautionBullet2, l10n.createWalletCautionBullet3],
-        ),
-        const SizedBox(height: 10),
-        SettingsStepFooter(
-          error: _error,
-          leading: [
-            if (onAlreadyBackedUp != null)
-              SheetButton(
-                key: SettingsSheet.alreadyBackedUpKey,
-                label: l10n.desktopRecoveryAlreadyBackedUp,
-                kind: SheetButtonKind.secondary,
-                onTap: () => _alreadyBackedUp(onAlreadyBackedUp),
-              ),
-          ],
-          buttons: [
+    return SheetScaffold(
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsCaution(
+            eyebrow: l10n.desktopRecoveryPhraseEyebrow,
+            headline: l10n.createWalletCautionHeadline,
+            lines: [l10n.createWalletCautionBullet1, l10n.createWalletCautionBullet2, l10n.createWalletCautionBullet3],
+          ),
+        ],
+      ),
+      footer: SheetFooter(
+        error: _error,
+        leading: [
+          if (onAlreadyBackedUp != null)
             SheetButton(
-              key: SettingsSheet.cancelKey,
-              label: l10n.commonCancel,
+              key: SettingsSheet.alreadyBackedUpKey,
+              label: l10n.desktopRecoveryAlreadyBackedUp,
               kind: SheetButtonKind.secondary,
-              onTap: widget.onCancel,
+              onTap: () => _alreadyBackedUp(onAlreadyBackedUp),
             ),
-            SheetButton(
-              key: SettingsSheet.continueKey,
-              label: l10n.commonContinue,
-              isLoading: _isBusy,
-              onTap: _continue,
-            ),
-          ],
-        ),
-      ],
+        ],
+        buttons: [
+          SheetButton(
+            key: SettingsSheet.cancelKey,
+            label: l10n.commonCancel,
+            kind: SheetButtonKind.secondary,
+            onTap: widget.onCancel,
+          ),
+          SheetButton(key: SettingsSheet.continueKey, label: l10n.commonContinue, isLoading: _isBusy, onTap: _continue),
+        ],
+      ),
     );
   }
 }
@@ -195,45 +192,46 @@ class _RecoveryPhraseWordsState extends ConsumerState<RecoveryPhraseWords> {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(l10n.recoveryPhraseBodyInstructions, style: context.themeTextV3.body.copyWith(color: colors.textMuted)),
-        const SizedBox(height: 20),
-        RecoveryPhraseGrid(key: SettingsSheet.phraseGridKey, words: widget.words, isRevealed: _isRevealed),
-        const SizedBox(height: 22),
-        SettingsStepFooter(
-          error: _error,
-          leading: [
-            ToolbarActionRow(
-              edge: ToolbarActionEdge.leading,
-              spacing: 6,
-              children: [
-                ToolbarAction.symbol(
-                  key: SettingsSheet.hideKey,
-                  symbol: _isRevealed ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
-                  label: _isRevealed ? l10n.desktopRecoveryPhraseHide : l10n.desktopRecoveryPhraseShow,
-                  onPressed: _toggleRevealed,
-                ),
-                CopyAction(
-                  actionKey: SettingsSheet.copyKey,
-                  text: widget.words.join(' '),
-                  copyLabel: l10n.receiveCopy,
-                  copiedLabel: l10n.desktopCopied,
-                  copy: _copy,
-                  onFailed: (e) {
-                    quantusPrint('Copying the recovery phrase failed: $e');
-                    // The sheet may have closed while the copy was made.
-                    if (mounted) setState(() => _error = l10n.desktopRecoveryPhraseCopyFailed);
-                  },
-                ),
-              ],
-            ),
-          ],
-          buttons: [SheetButton(key: SettingsSheet.doneKey, label: l10n.commonDone, onTap: widget.onDone)],
-        ),
-      ],
+    return SheetScaffold(
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.recoveryPhraseBodyInstructions, style: context.themeTextV3.body.copyWith(color: colors.textMuted)),
+          const SizedBox(height: 20),
+          RecoveryPhraseGrid(key: SettingsSheet.phraseGridKey, words: widget.words, isRevealed: _isRevealed),
+        ],
+      ),
+      footer: SheetFooter(
+        error: _error,
+        leading: [
+          ToolbarActionRow(
+            edge: ToolbarActionEdge.leading,
+            spacing: 6,
+            children: [
+              ToolbarAction.symbol(
+                key: SettingsSheet.hideKey,
+                symbol: _isRevealed ? CupertinoIcons.eye_slash : CupertinoIcons.eye,
+                label: _isRevealed ? l10n.desktopRecoveryPhraseHide : l10n.desktopRecoveryPhraseShow,
+                onPressed: _toggleRevealed,
+              ),
+              CopyAction(
+                actionKey: SettingsSheet.copyKey,
+                text: widget.words.join(' '),
+                copyLabel: l10n.receiveCopy,
+                copiedLabel: l10n.desktopCopied,
+                copy: _copy,
+                onFailed: (e) {
+                  quantusPrint('Copying the recovery phrase failed: $e');
+                  // The sheet may have closed while the copy was made.
+                  if (mounted) setState(() => _error = l10n.desktopRecoveryPhraseCopyFailed);
+                },
+              ),
+            ],
+          ),
+        ],
+        buttons: [SheetButton(key: SettingsSheet.doneKey, label: l10n.commonDone, onTap: widget.onDone)],
+      ),
     );
   }
 }

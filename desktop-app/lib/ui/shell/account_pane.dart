@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,23 +12,41 @@ import 'package:quantus_desktop_wallet/ui/activity/open_proposals_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/balance_card.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel_resize_handle.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/panel_widths.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/utils/account_actions.dart';
 
-/// The active account's panels: its balance; what of it is still under way
-/// and, for a multisig, its open proposals, each only as tall as it needs;
-/// then its activity; and, at the right, what is open of it, resizable from
-/// the gap beside it. Its actions are in the top bar.
+/// The active account's panels: its balance, with where it is paid; what of
+/// it is still under way and, for a multisig, its open proposals, each only
+/// as tall as it needs up to about five rows; then its activity, down to the
+/// window's foot; and, at the right, what is open of it, resizable from the
+/// gap beside it. Its actions are in the top bar. Where the window is too
+/// short for them all, the column scrolls rather than squeeze them.
 ///
 /// A click in the lists puts the keys there: ↑ and ↓ walk every row that
 /// opens, the lists as one, Tab moves the keys into the panel at the right,
 /// and Esc closes it. The panel the keys are in has the lighter border.
 class AccountPane extends ConsumerStatefulWidget {
   const AccountPane({super.key});
+
+  /// The column of panels, which scrolls where the window is too short.
+  static const columnKey = Key('account-pane-column');
+
+  /// The most In progress and Open proposals grow to before they scroll:
+  /// their header and about five rows.
+  static const double listCap = Panel.headerHeight + 1 + 16 + 5 * _rowHeight;
+
+  /// The least Activity is given: its header, a day's heading and about
+  /// five rows.
+  static const double activityLeast = Panel.headerHeight + 1 + 32 + 5 * _rowHeight + 8;
+
+  /// A row of the lists, about.
+  static const double _rowHeight = 56;
 
   @override
   ConsumerState<AccountPane> createState() => _AccountPaneState();
@@ -134,6 +153,12 @@ class _AccountPaneState extends ConsumerState<AccountPane> {
     return KeyEventResult.handled;
   }
 
+  /// [panel] in the column, [Panel.gap] under what is above it.
+  static Widget _spaced(Widget panel) => SliverPadding(
+    padding: const EdgeInsets.only(top: Panel.gap),
+    sliver: SliverToBoxAdapter(child: panel),
+  );
+
   Widget _content(DisplayAccount active) {
     // What was open and is no longer in the lists stays closed. A proposal
     // opened while it was being proposed is, once the network has created
@@ -190,47 +215,59 @@ class _AccountPaneState extends ConsumerState<AccountPane> {
       onKeyEvent: _onListsKey,
       child: Listener(
         onPointerDown: (_) => _lists.requestFocus(),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // What sits over Activity takes half the column at most, or a
-            // third each when both do.
-            final shares = (showsInProgress ? 1 : 0) + (multisig == null ? 0 : 1);
-            final limit = shares == 0 ? 0.0 : constraints.maxHeight / (shares == 1 ? 2 : 3);
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                BalanceCard(account: account),
-                if (backupWallet != null) ...[
-                  const SizedBox(height: Panel.gap),
-                  BackupReminder(walletIndex: backupWallet),
-                ],
-                if (showsInProgress) ...[
-                  const SizedBox(height: Panel.gap),
+        // In a short window the column scrolls rather than squeeze its
+        // panels: each keeps a height it can be read at.
+        child: ScrollEdgeFade(
+          child: CustomScrollView(
+            key: AccountPane.columnKey,
+            slivers: [
+              SliverToBoxAdapter(
+                child: BalanceCard(
+                  account: account,
+                  receives: accountActions(
+                    active,
+                    swapAvailable: false,
+                  ).any((action) => action.kind == AccountActionKind.receive),
+                ),
+              ),
+              if (backupWallet != null) _spaced(BackupReminder(walletIndex: backupWallet)),
+              if (showsInProgress)
+                _spaced(
                   InProgressPanel(
                     transactions: inProgress,
                     swaps: swaps,
-                    maxHeight: limit,
+                    maxHeight: AccountPane.listCap,
                     isFocused: holds(InProgressPanel),
                     rowsHaveKeys: listsHaveKeys,
                   ),
-                ],
-                if (multisig != null) ...[
-                  const SizedBox(height: Panel.gap),
+                ),
+              if (multisig != null)
+                _spaced(
                   OpenProposalsPanel(
                     multisig: multisig,
-                    maxHeight: limit,
+                    maxHeight: AccountPane.listCap,
                     isFocused: holds(OpenProposalsPanel),
                     rowsHaveKeys: listsHaveKeys,
                   ),
-                ],
-                const SizedBox(height: Panel.gap),
-                Expanded(
-                  child: ActivityPanel(isFocused: holds(ActivityPanel), rowsHaveKeys: listsHaveKeys),
                 ),
-              ],
-            );
-          },
+              // Activity takes the rest of the window, and never less than
+              // [AccountPane.activityLeast].
+              SliverLayoutBuilder(
+                builder: (context, constraints) => SliverPadding(
+                  padding: const EdgeInsets.only(top: Panel.gap),
+                  sliver: SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: math.max(
+                        constraints.viewportMainAxisExtent - constraints.precedingScrollExtent - Panel.gap,
+                        AccountPane.activityLeast,
+                      ),
+                      child: ActivityPanel(isFocused: holds(ActivityPanel), rowsHaveKeys: listsHaveKeys),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

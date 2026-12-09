@@ -15,12 +15,12 @@ const owner = 'qzmNaLjPU7hcvkjHpGmrVDPD9y12vdAFimCSrP1GkhVFJMaUq';
 
 class _UnlockedController extends WalletController {
   @override
-  WalletState build() => const WalletState(status: WalletStatus.unlocked, mnemonic: 'unused in these tests');
+  WalletState build() => const WalletState(status: WalletStatus.unlocked);
 }
 
-class _LockedController extends WalletController {
+class _KeyLostController extends WalletController {
   @override
-  WalletState build() => const WalletState(status: WalletStatus.locked);
+  WalletState build() => const WalletState(status: WalletStatus.keyLost);
 }
 
 NearTransaction _tx({
@@ -272,10 +272,10 @@ void main() {
     expect(find.widgetWithText(QuantusButton, 'Approve and Sign'), findsNothing);
   });
 
-  testWidgets('a locked wallet is told to unlock, not shown a review', (tester) async {
-    await pump(tester, _tx(actions: [_transfer(_near)]), controller: _LockedController.new);
+  testWidgets('a wallet whose key was removed is told to restore, not shown a review', (tester) async {
+    await pump(tester, _tx(actions: [_transfer(_near)]), controller: _KeyLostController.new);
 
-    expect(find.text('Wallet is locked'), findsOneWidget);
+    expect(find.text('Signing key removed'), findsOneWidget);
     expect(find.widgetWithText(QuantusButton, 'Approve and Sign'), findsNothing);
   });
 

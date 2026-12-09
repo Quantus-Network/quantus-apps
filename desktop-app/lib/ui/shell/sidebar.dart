@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantus_desktop_wallet/providers/account_marks_providers.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/account_balance.dart';
 import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
+import 'package:quantus_desktop_wallet/providers/account_marks_providers.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/providers/sidebar_order_provider.dart';
@@ -18,6 +18,7 @@ import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_account_badge.dart';
 import 'package:quantus_desktop_wallet/ui/components/inline_name_field.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/utils/sidebar_order.dart';
@@ -33,7 +34,7 @@ import 'package:wallet_core/utils/account_menu.dart';
 import 'package:wallet_core/utils/accounts_grouping.dart';
 import 'package:wallet_core/utils/hidden_amount.dart';
 
-/// The Accounts panel: the accounts grouped by wallet, then the multisigs
+/// The sidebar, flush with the window: the accounts grouped by wallet, then the multisigs
 /// under a heading of their own, and Settings and Add Account at the foot. Choosing an account
 /// makes it the active account. The shell sets its width
 /// ([sidebarWidthProvider]).
@@ -53,48 +54,74 @@ class Sidebar extends ConsumerWidget {
   /// The size of the icon before a row that is not an account.
   static const double _iconSize = 15;
 
+  /// The space between the sidebar's sides and its rows.
+  static const double _inset = 14;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
 
-    return Panel(
-      title: l10n.accountsSheetTitle,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: Panel.headerHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _inset + SidebarRow.padding),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  l10n.accountsSheetTitle,
+                  style: context.themeTextV3.headingRow.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: colors.textContent,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: _inset),
+          child: MenuDivider(),
+        ),
+        Expanded(
+          child: ScrollEdgeFade(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+              padding: const EdgeInsets.fromLTRB(_inset, 6, _inset, 12),
               children: [..._accounts(context, ref, l10n)],
             ),
           ),
-          const MenuDivider(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 2,
-              children: [
-                SidebarRow(
-                  title: l10n.settingsTitle,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(_inset, 6, _inset, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 2,
+            children: [
+              SidebarRow(
+                title: l10n.settingsTitle,
+                isSecondary: true,
+                leading: Icon(CupertinoIcons.gear, size: _iconSize, color: colors.textMuted),
+                onTap: () => ref.read(shellSheetProvider.notifier).open(ShellSheet.settings),
+              ),
+              Builder(
+                builder: (row) => SidebarRow(
+                  title: l10n.accountsSheetAddAccount,
                   isSecondary: true,
-                  leading: Icon(CupertinoIcons.gear, size: _iconSize, color: colors.textMuted),
-                  onTap: () => ref.read(shellSheetProvider.notifier).open(ShellSheet.settings),
+                  leading: const QuantusIcon(QuantusIcons.plus, size: _iconSize),
+                  onTap: () => _openAddMenu(row, ref),
                 ),
-                Builder(
-                  builder: (row) => SidebarRow(
-                    title: l10n.accountsSheetAddAccount,
-                    isSecondary: true,
-                    leading: const QuantusIcon(QuantusIcons.plus, size: _iconSize),
-                    onTap: () => _openAddMenu(row, ref),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -316,7 +343,7 @@ class _DraggedHeading extends StatelessWidget {
       type: MaterialType.transparency,
       child: Container(
         width: width,
-        padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+        padding: const EdgeInsets.fromLTRB(SidebarRow.padding, 6, 8, 6),
         decoration: BoxDecoration(
           color: colors.bgSurface,
           borderRadius: context.radiusV3.smBorder,
@@ -431,7 +458,7 @@ class _WalletHeaderState extends ConsumerState<_WalletHeader> {
         title,
         if (error != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+            padding: const EdgeInsets.fromLTRB(SidebarRow.padding, 0, SidebarRow.padding, 6),
             child: Semantics(
               liveRegion: true,
               child: Text(error, style: text.caption.copyWith(color: colors.semanticEmber)),
@@ -559,7 +586,7 @@ class _GroupHeading extends StatelessWidget {
             onTap: isControl ? onToggle : null,
             borderRadius: radius,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 6, 8, 6),
+              padding: const EdgeInsets.fromLTRB(SidebarRow.padding, 6, 8, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -568,7 +595,7 @@ class _GroupHeading extends StatelessWidget {
                       Expanded(
                         child: Text(
                           name.toUpperCase(),
-                          style: quiet.copyWith(fontWeight: FontWeight.w500, letterSpacing: 0.8),
+                          style: context.themeTextV3.labelChip.copyWith(color: colors.textMuted2, letterSpacing: 2),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -608,7 +635,7 @@ class _CreatingRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return SidebarRow(
       title: multisig.name,
-      leading: DesktopAccountBadge(account: multisig, size: _AccountRow._badgeSize),
+      leading: DesktopAccountBadge(account: multisig, size: _AccountRow._badgeSize, sansInitials: true),
       subtitle: TerminalBusyLine(label: ref.watch(l10nProvider).multisigCreateCreatingButton),
       onTap: null,
     );
@@ -621,7 +648,7 @@ class _AccountRow extends ConsumerWidget {
   final DisplayAccount display;
   final bool isSelected;
 
-  static const double _badgeSize = 32;
+  static const double _badgeSize = 28;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -634,7 +661,7 @@ class _AccountRow extends ConsumerWidget {
       if (mark.inProgress > 0) l10n.desktopMarksInProgress(mark.inProgress),
       if (mark.waitingForSignature > 0) l10n.desktopMarksWaitingForSignature(mark.waitingForSignature),
     ];
-    final badge = DesktopAccountBadge(account: account, size: _badgeSize, count: mark.count);
+    final badge = DesktopAccountBadge(account: account, size: _badgeSize, count: mark.count, sansInitials: true);
     final renaming = ref.watch(sidebarRenameProvider) == RenameAccount(account.accountId);
 
     final row = SidebarRow(

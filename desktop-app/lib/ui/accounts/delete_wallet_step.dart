@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:quantus_desktop_wallet/services/pam/pam_session.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -14,9 +14,12 @@ import 'package:wallet_core/services/user_approval.dart';
 /// approval where the computer can ask, going ahead where it cannot, as the
 /// phone does. A deletion that is refused or fails says why, and the step
 /// stays.
+///
+/// Under its sheet's [header], or, with none, under its parent's.
 class DeleteWalletStep extends ConsumerStatefulWidget {
   const DeleteWalletStep({
     super.key,
+    this.header,
     required this.wallet,
     required this.firstLine,
     required this.delete,
@@ -27,6 +30,8 @@ class DeleteWalletStep extends ConsumerStatefulWidget {
     required this.cancelKey,
     required this.deleteKey,
   });
+
+  final Widget? header;
 
   /// What the wallet is called.
   final String wallet;
@@ -65,8 +70,6 @@ class _DeleteWalletStepState extends ConsumerState<DeleteWalletStep> {
         ApprovalResult.approved || ApprovalResult.notSetUp => null,
         ApprovalResult.declined => l10n.desktopDisconnectWalletDeclined(wallet),
       };
-    } on PamUnexpectedPromptException {
-      return l10n.desktopApprovalLoginAsksMore;
     } catch (e) {
       return l10n.desktopApprovalFailed('$e');
     }
@@ -106,43 +109,45 @@ class _DeleteWalletStepState extends ConsumerState<DeleteWalletStep> {
     final l10n = widget.l10n;
     final wallet = widget.wallet;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsCaution(
-          eyebrow: l10n.desktopResetEyebrow,
-          headline: l10n.desktopDisconnectWalletHeadline(wallet),
-          lines: [widget.firstLine, l10n.desktopDisconnectWalletLine2(wallet), l10n.desktopDisconnectWalletLine3],
-        ),
-        const SizedBox(height: 6),
-        DesktopCheckbox(
-          key: widget.backedUpKey,
-          value: _isBackedUp,
-          label: l10n.desktopDisconnectWalletBackedUp(wallet),
-          onChanged: _isBusy ? (_) {} : (value) => setState(() => _isBackedUp = value),
-        ),
-        const SizedBox(height: 22),
-        SettingsStepFooter(
-          error: _error,
-          buttons: [
-            SheetButton(
-              key: widget.cancelKey,
-              label: l10n.commonCancel,
-              kind: SheetButtonKind.secondary,
-              onTap: widget.onCancel,
-            ),
-            SheetButton(
-              key: widget.deleteKey,
-              label: l10n.accountMenuDeleteWalletConfirm,
-              kind: SheetButtonKind.destructive,
-              isDisabled: !_isBackedUp,
-              isLoading: _isBusy,
-              onTap: _delete,
-            ),
-          ],
-        ),
-      ],
+    return SheetScaffold(
+      header: widget.header,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsCaution(
+            eyebrow: l10n.desktopResetEyebrow,
+            headline: l10n.desktopDisconnectWalletHeadline(wallet),
+            lines: [widget.firstLine, l10n.desktopDisconnectWalletLine2(wallet), l10n.desktopDisconnectWalletLine3],
+          ),
+          const SizedBox(height: 6),
+          DesktopCheckbox(
+            key: widget.backedUpKey,
+            value: _isBackedUp,
+            label: l10n.desktopDisconnectWalletBackedUp(wallet),
+            onChanged: _isBusy ? (_) {} : (value) => setState(() => _isBackedUp = value),
+          ),
+        ],
+      ),
+      footer: SheetFooter(
+        error: _error,
+        buttons: [
+          SheetButton(
+            key: widget.cancelKey,
+            label: l10n.commonCancel,
+            kind: SheetButtonKind.secondary,
+            onTap: widget.onCancel,
+          ),
+          SheetButton(
+            key: widget.deleteKey,
+            label: l10n.accountMenuDeleteWalletConfirm,
+            kind: SheetButtonKind.destructive,
+            isDisabled: !_isBackedUp,
+            isLoading: _isBusy,
+            onTap: _delete,
+          ),
+        ],
+      ),
     );
   }
 }

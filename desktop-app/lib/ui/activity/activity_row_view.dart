@@ -132,8 +132,13 @@ class _ActivityRowViewState extends State<ActivityRowView> {
   TextStyle _timeStyle(AppColorsV3 colors) =>
       context.themeTextV3.caption.copyWith(color: colors.textMuted, fontFeatures: const [FontFeature.tabularFigures()]);
 
-  Widget _label(AppColorsV3 colors) =>
-      Text(_row.label, style: context.themeTextV3.bodyEmphasis.copyWith(color: _accent(colors)));
+  /// One line, as the row's height is fixed.
+  Widget _label(AppColorsV3 colors) => Text(
+    _row.label,
+    style: context.themeTextV3.bodyEmphasis.copyWith(color: _accent(colors)),
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+  );
 
   Widget _amount(AppColorsV3 colors) {
     final text = context.themeTextV3.amountRow.copyWith(fontFeatures: const [FontFeature.tabularFigures()]);

@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
-import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 
+/// Shows [phrase], released after OS user presence. Masks immediately when the
+/// app goes inactive (before iOS App Switcher snapshots) and closes when hidden.
 class ShowSecretPhraseScreen extends ConsumerStatefulWidget {
-  const ShowSecretPhraseScreen({super.key});
+  final String phrase;
+
+  const ShowSecretPhraseScreen({super.key, required this.phrase});
 
   @override
   ConsumerState<ShowSecretPhraseScreen> createState() => _ShowSecretPhraseScreenState();
@@ -13,19 +16,35 @@ class ShowSecretPhraseScreen extends ConsumerStatefulWidget {
 
 class _ShowSecretPhraseScreenState extends ConsumerState<ShowSecretPhraseScreen> {
   bool _isRevealed = false;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onInactive: _hideOnInactive, onHide: _closeOnHide);
+  }
+
+  void _hideOnInactive() {
+    if (mounted && _isRevealed) setState(() => _isRevealed = false);
+  }
+
+  void _closeOnHide() {
+    if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
-
-    // Locking clears the mnemonic while the LockOverlay covers this route;
-    // re-hide so unlocking does not land on an exposed phrase.
-    ref.listen(walletControllerProvider.select((s) => s.mnemonic), (_, mnemonic) {
-      if (mnemonic == null && _isRevealed) setState(() => _isRevealed = false);
-    });
-    final mnemonic = ref.watch(walletControllerProvider.select((s) => s.mnemonic));
-    final words = mnemonic?.split(' ') ?? const <String>[];
+    final words = widget.phrase.trim().split(RegExp(r'\s+'));
 
     return ScaffoldBase(
       appBar: const V2AppBar(title: 'Secret phrase'),

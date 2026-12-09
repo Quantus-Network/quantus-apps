@@ -4,6 +4,7 @@ import 'package:quantus_desktop_wallet/providers/approval_providers.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_presence_provider.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
@@ -66,44 +67,49 @@ class _ResetWalletStepState extends ConsumerState<ResetWalletStep> {
   Widget build(BuildContext context) {
     final l10n = ref.watch(l10nProvider);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SettingsCaution(
-          eyebrow: l10n.desktopResetEyebrow,
-          // Mobile breaks the line for a phone's width; the sheet has room.
-          headline: l10n.settingsResetCautionHeadline.replaceAll('\n', ' '),
-          lines: [l10n.settingsResetCautionBullet1, l10n.settingsResetCautionBullet2, l10n.settingsResetCautionBullet3],
-        ),
-        const SizedBox(height: 6),
-        DesktopCheckbox(
-          key: SettingsSheet.backupCheckboxKey,
-          value: _isBackedUp,
-          label: l10n.settingsResetCautionCheckbox,
-          onChanged: _isBusy ? (_) {} : (value) => setState(() => _isBackedUp = value),
-        ),
-        const SizedBox(height: 22),
-        SettingsStepFooter(
-          error: _error,
-          buttons: [
-            SheetButton(
-              key: SettingsSheet.cancelKey,
-              label: l10n.commonCancel,
-              kind: SheetButtonKind.secondary,
-              onTap: widget.onCancel,
-            ),
-            SheetButton(
-              key: SettingsSheet.resetButtonKey,
-              label: l10n.settingsWalletReset,
-              kind: SheetButtonKind.destructive,
-              isDisabled: !_isBackedUp,
-              isLoading: _isBusy,
-              onTap: _reset,
-            ),
-          ],
-        ),
-      ],
+    return SheetScaffold(
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SettingsCaution(
+            eyebrow: l10n.desktopResetEyebrow,
+            // Mobile breaks the line for a phone's width; the sheet has room.
+            headline: l10n.settingsResetCautionHeadline.replaceAll('\n', ' '),
+            lines: [
+              l10n.settingsResetCautionBullet1,
+              l10n.settingsResetCautionBullet2,
+              l10n.settingsResetCautionBullet3,
+            ],
+          ),
+          const SizedBox(height: 6),
+          DesktopCheckbox(
+            key: SettingsSheet.backupCheckboxKey,
+            value: _isBackedUp,
+            label: l10n.settingsResetCautionCheckbox,
+            onChanged: _isBusy ? (_) {} : (value) => setState(() => _isBackedUp = value),
+          ),
+        ],
+      ),
+      footer: SheetFooter(
+        error: _error,
+        buttons: [
+          SheetButton(
+            key: SettingsSheet.cancelKey,
+            label: l10n.commonCancel,
+            kind: SheetButtonKind.secondary,
+            onTap: widget.onCancel,
+          ),
+          SheetButton(
+            key: SettingsSheet.resetButtonKey,
+            label: l10n.settingsWalletReset,
+            kind: SheetButtonKind.destructive,
+            isDisabled: !_isBackedUp,
+            isLoading: _isBusy,
+            onTap: _reset,
+          ),
+        ],
+      ),
     );
   }
 }

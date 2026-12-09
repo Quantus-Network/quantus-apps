@@ -10,33 +10,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fakes/wallet_fakes.dart';
 
-class _PresenceController extends WalletController {
-  _PresenceController({required this.confirms});
+class _RevealController extends WalletController {
+  _RevealController({required this.revealed});
 
-  final bool confirms;
-  int checks = 0;
-
-  @override
-  WalletState build() =>
-      const WalletState(status: WalletStatus.unlocked, mnemonic: testMnemonic, biometricEnabled: true);
+  final String? revealed;
+  int calls = 0;
 
   @override
-  Future<bool> confirmPresence() async {
-    checks++;
-    return confirms;
-  }
-}
+  WalletState build() => WalletState(status: WalletStatus.unlocked, accounts: testAccounts);
 
-/// The Argon2id unlock runs on the real event loop, which the fake-async test
-/// clock cannot drive (and the in-flight spinner never settles); poll with
-/// real waits until the expected widget appears.
-Future<void> _pumpUntilFound(WidgetTester tester, Finder finder) async {
-  for (var i = 0; i < 100; i++) {
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await tester.pump();
-    if (finder.evaluate().isNotEmpty) return;
+  @override
+  Future<String?> revealPhrase() async {
+    calls++;
+    return revealed;
   }
-  fail('not found: $finder');
 }
 
 void main() {
@@ -50,25 +37,28 @@ void main() {
         ),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
   }
 
-  testWidgets('the secret phrase is gated by a fresh device-key read and starts hidden', (tester) async {
+  testWidgets('the secret phrase is gated by a fresh sealed read and starts hidden', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
-    final container = ProviderContainer(overrides: [coldAuthServiceProvider.overrideWithValue(FakeColdAuth())]);
+    final keys = FakeColdKeys();
+    final container = ProviderContainer(overrides: [coldKeyServiceProvider.overrideWithValue(keys)]);
     addTearDown(container.dispose);
     await tester.runAsync(() async {
       await awaitInit(container);
       await container
           .read(walletControllerProvider.notifier)
-          .createWallet(mnemonic: testMnemonic, accounts: testAccounts, protected: true);
+          .createWallet(mnemonic: testMnemonic, accounts: testAccounts);
     });
+    keys.prompted.clear();
     await pumpSettings(tester, container);
 
     await tester.tap(find.text('Show secret phrase'));
-    await _pumpUntilFound(tester, find.byType(ShowSecretPhraseScreen));
     await tester.pumpAndSettle();
 
+    expect(keys.prompted, hasLength(1));
+    expect(find.byType(ShowSecretPhraseScreen), findsOneWidget);
     expect(find.text('Tap to reveal'), findsOneWidget);
     expect(find.text('abandon'), findsNothing);
 
@@ -88,7 +78,7 @@ void main() {
 
   testWidgets('a dismissed prompt keeps the phrase closed', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
-    final controller = _PresenceController(confirms: false);
+    final controller = _RevealController(revealed: null);
     final container = ProviderContainer(overrides: [walletControllerProvider.overrideWith(() => controller)]);
     addTearDown(container.dispose);
     await pumpSettings(tester, container);
@@ -96,36 +86,52 @@ void main() {
     await tester.tap(find.text('Show secret phrase'));
     await tester.pumpAndSettle();
 
-    expect(controller.checks, 1);
+    expect(controller.calls, 1);
     expect(find.byType(ShowSecretPhraseScreen), findsNothing);
     expect(find.text('Could not confirm it is you.'), findsOneWidget);
-    // Let the toast time out so no timer outlives the test.
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
   });
 
-  testWidgets('locking mid-view clears and re-hides the phrase', (tester) async {
+  testWidgets('going inactive masks the phrase and hiding pops the screen', (tester) async {
     FlutterSecureStorage.setMockInitialValues({});
-    final controller = _PresenceController(confirms: true);
-    final container = ProviderContainer(overrides: [walletControllerProvider.overrideWith(() => controller)]);
-    addTearDown(container.dispose);
-
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
+      ProviderScope(
         child: Builder(
-          builder: (context) => MaterialApp(theme: AppTheme.darkTheme(context), home: const ShowSecretPhraseScreen()),
+          builder: (context) => MaterialApp(
+            theme: AppTheme.darkTheme(context),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ShowSecretPhraseScreen(phrase: testMnemonic)),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tap to reveal'));
     await tester.pump();
     expect(find.text('abandon'), findsNWidgets(11));
 
-    controller.lock();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     expect(find.text('abandon'), findsNothing);
     expect(find.text('Tap to reveal'), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.byType(ShowSecretPhraseScreen), findsNothing);
   });
 }

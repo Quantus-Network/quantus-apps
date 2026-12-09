@@ -3457,11 +3457,11 @@
     },
     "desktopWalletLockedEyebrow": "Wallet locked",
     "@desktopWalletLockedEyebrow": {
-      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: small line above the headline, drawn in capitals"
+      "description": "Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): small line above the headline, drawn in capitals"
     },
     "desktopWalletLockedTitle": "Unlock your wallet.",
     "@desktopWalletLockedTitle": {
-      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: headline"
+      "description": "Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): headline"
     },
     "desktopWalletLockedBody": "Windows Hello keeps your recovery phrase sealed on this PC.",
     "@desktopWalletLockedBody": {
@@ -3469,7 +3469,116 @@
     },
     "desktopWalletLockedUnlock": "Unlock",
     "@desktopWalletLockedUnlock": {
-      "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: button that asks Windows Hello again"
+      "description": "Desktop at start, while the recovery phrase is sealed: button that asks Windows Hello again (Windows), or opens the phrase with the wallet password typed (Linux)"
+    },
+    "desktopWalletPasswordEyebrow": "Wallet password",
+    "@desktopWalletPasswordEyebrow": {
+      "description": "Desktop on Linux, choosing the wallet password: small line above the headline, drawn in capitals"
+    },
+    "desktopWalletPasswordChooseHeadline": "Seal your recovery phrase.",
+    "@desktopWalletPasswordChooseHeadline": {
+      "description": "Desktop on Linux, choosing the wallet password after Create New Wallet or the phrase on Import Wallet: headline"
+    },
+    "desktopWalletPasswordChooseLede": "On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.",
+    "@desktopWalletPasswordChooseLede": {
+      "description": "Desktop on Linux, choosing the wallet password: sentence under the headline, why the password is asked for"
+    },
+    "desktopWalletPasswordTipAsked": "Asked once each time the wallet opens, and for every send",
+    "@desktopWalletPasswordTipAsked": {
+      "description": "Desktop on Linux, choosing the wallet password: first tip, drawn in capitals"
+    },
+    "desktopWalletPasswordTipNoRecovery": "It cannot be recovered",
+    "@desktopWalletPasswordTipNoRecovery": {
+      "description": "Desktop on Linux, choosing the wallet password: second tip, drawn in capitals"
+    },
+    "desktopWalletPasswordTipForgot": "Forgot it? Remove the wallet, then import its recovery phrase",
+    "@desktopWalletPasswordTipForgot": {
+      "description": "Desktop on Linux, choosing the wallet password: third tip, what to do if the password is forgotten, drawn in capitals"
+    },
+    "desktopWalletPasswordLabel": "Password",
+    "@desktopWalletPasswordLabel": {
+      "description": "Desktop on Linux, choosing the wallet password: label over the first field, drawn in capitals"
+    },
+    "desktopWalletPasswordRepeatLabel": "Type it again",
+    "@desktopWalletPasswordRepeatLabel": {
+      "description": "Desktop on Linux, choosing the wallet password: label over the second field, where the password is typed again, drawn in capitals"
+    },
+    "desktopWalletPasswordSuggestion": "Use at least 8 characters.",
+    "@desktopWalletPasswordSuggestion": {
+      "description": "Desktop on Linux, choosing the wallet password: suggestion under the first field (a suggestion only: shorter passwords are accepted)"
+    },
+    "desktopWalletPasswordMismatch": "The two passwords are not the same.",
+    "@desktopWalletPasswordMismatch": {
+      "description": "Desktop on Linux, choosing the wallet password: shown under the second field while it differs from the first"
+    },
+    "desktopWalletPasswordCreateWallet": "Create Wallet",
+    "@desktopWalletPasswordCreateWallet": {
+      "description": "Desktop on Linux, choosing the wallet password after Create New Wallet: button that creates the wallet"
+    },
+    "desktopWalletPasswordUnlockBody": "Type the wallet password to open your recovery phrase.",
+    "@desktopWalletPasswordUnlockBody": {
+      "description": "Desktop on Linux, at start: sentence under the headline of the locked page, which asks for the wallet password"
+    },
+    "desktopWalletPasswordHint": "Wallet password",
+    "@desktopWalletPasswordHint": {
+      "description": "Desktop on Linux: hint inside the field where the wallet password is typed, at start and in the approval prompt"
+    },
+    "desktopWalletPasswordWrong": "That is not the wallet password.",
+    "@desktopWalletPasswordWrong": {
+      "description": "Desktop on Linux: shown under the field after a wrong wallet password, at start and in the approval prompt"
+    },
+    "desktopWalletPasswordForgot": "Forgot the password?",
+    "@desktopWalletPasswordForgot": {
+      "description": "Desktop on Linux, at start: link under Unlock that offers to remove the wallet, whose password cannot be recovered"
+    },
+    "desktopWalletPasswordRemoveTitle": "Remove This Wallet?",
+    "@desktopWalletPasswordRemoveTitle": {
+      "description": "Desktop on Linux, after Forgot the password?: title of the dialog that confirms removing the wallet"
+    },
+    "desktopWalletPasswordRemoveBody": "The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.",
+    "@desktopWalletPasswordRemoveBody": {
+      "description": "Desktop on Linux, after Forgot the password?: text of the dialog that confirms removing the wallet"
+    },
+    "desktopWalletPasswordPromptTitle": "Wallet Password",
+    "@desktopWalletPasswordPromptTitle": {
+      "description": "Desktop on Linux: title of the prompt that asks for the wallet password to approve an action"
+    },
+    "desktopWalletPasswordX11Notice": "This desktop session uses X11, where any app can see what you type. Log in with a Wayland session to keep your typing to this app.",
+    "@desktopWalletPasswordX11Notice": {
+      "description": "Desktop on Linux in an X11 session: boxed notice above the wallet password fields"
+    },
+    "desktopWalletPasswordChangeTitle": "Wallet Password",
+    "@desktopWalletPasswordChangeTitle": {
+      "description": "Desktop on Linux, Settings: title of the row, and of the step it opens, that changes the wallet password"
+    },
+    "desktopWalletPasswordChangeSubtitle": "Change the password that seals the recovery phrase",
+    "@desktopWalletPasswordChangeSubtitle": {
+      "description": "Desktop on Linux, Settings: line under the Wallet Password row"
+    },
+    "desktopWalletPasswordCurrentLabel": "Current password",
+    "@desktopWalletPasswordCurrentLabel": {
+      "description": "Desktop on Linux, Settings › Wallet Password: label above the field for the password in use, shown in capitals"
+    },
+    "desktopWalletPasswordNewLabel": "New password",
+    "@desktopWalletPasswordNewLabel": {
+      "description": "Desktop on Linux, Settings › Wallet Password: label above the field for the new password, shown in capitals"
+    },
+    "desktopWalletPasswordChangeButton": "Change Password",
+    "@desktopWalletPasswordChangeButton": {
+      "description": "Desktop on Linux, Settings › Wallet Password: button that changes the wallet password"
+    },
+    "desktopWalletPasswordChanged": "Wallet password changed.",
+    "@desktopWalletPasswordChanged": {
+      "description": "Desktop on Linux, Settings: line under the Wallet group after the wallet password was changed"
+    },
+    "desktopWalletPasswordChangeFailed": "The password was not changed: {error}. The current one still works.",
+    "@desktopWalletPasswordChangeFailed": {
+      "description": "Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed",
+      "placeholders": {
+        "error": {
+          "type": "String"
+        }
+      }
     },
     "desktopBalanceLabel": "Balance",
     "@desktopBalanceLabel": {
@@ -3510,15 +3619,31 @@
     },
     "desktopReceiveDepositAddressLabel": "Deposit address",
     "@desktopReceiveDepositAddressLabel": {
-      "description": "Desktop Receive sheet: label above the encrypted account's next unused deposit address, shown in capitals"
+      "description": "Desktop Home's receive details: label above the encrypted account's next unused deposit address, shown in capitals"
     },
     "desktopReceiveEncryptedNotice": "A new address once this one has been paid, so your deposits can’t be linked to each other.",
     "@desktopReceiveEncryptedNotice": {
-      "description": "Desktop Receive sheet: notice on the encrypted account, why its deposit address changes"
+      "description": "Desktop Home's receive details: notice on the encrypted account, why its deposit address changes"
     },
     "desktopCopied": "Copied",
     "@desktopCopied": {
       "description": "Desktop: what a Copy action says for a moment after it has copied"
+    },
+    "desktopCheckphraseInfoTitle": "What is a checkphrase?",
+    "@desktopCheckphraseInfoTitle": {
+      "description": "Desktop: title of the short explainer the info icon beside a checkphrase opens; also that icon's tooltip"
+    },
+    "desktopCheckphraseInfoBody": "Five words generated from your address. The same address always gives the same words.",
+    "@desktopCheckphraseInfoBody": {
+      "description": "Desktop checkphrase explainer: what a checkphrase is, above the phrase itself"
+    },
+    "desktopCheckphraseInfoAdvice": "Read them to whoever is paying you. If their screen shows different words, the address they have is not yours.",
+    "@desktopCheckphraseInfoAdvice": {
+      "description": "Desktop checkphrase explainer on Home's receive details: what to do with the words, under the phrase"
+    },
+    "desktopCheckphraseInfoDone": "Got it",
+    "@desktopCheckphraseInfoDone": {
+      "description": "Desktop checkphrase explainer: the button that closes it"
     },
     "desktopApprovalNeedsMacPassword": "Set up a login password for this Mac to use this.",
     "@desktopApprovalNeedsMacPassword": {
@@ -3528,29 +3653,9 @@
     "@desktopApprovalNeedsWindowsHello": {
       "description": "Desktop Settings: under Recovery Phrase and Reset Wallet on a Windows PC without Windows Hello"
     },
-    "desktopApprovalNeedsLinuxService": "Install Quantus Wallet’s PAM service (/etc/pam.d/quantus-wallet) to use this.",
-    "@desktopApprovalNeedsLinuxService": {
-      "description": "Desktop Settings: under Recovery Phrase and Reset Wallet on a Linux system where the file that lets the app check the login password is not installed"
-    },
-    "desktopApprovalLoginAsksMore": "This computer’s login asks for more than a password, which Quantus Wallet can’t answer yet.",
-    "@desktopApprovalLoginAsksMore": {
-      "description": "Desktop, Linux: the system's login asked for something besides the password, such as a one-time code, so approval could not be given"
-    },
-    "desktopPasswordPromptTitle": "Enter your login password",
-    "@desktopPasswordPromptTitle": {
-      "description": "Desktop, Linux: title of the dialog that asks for the computer's login password to approve an action"
-    },
-    "desktopPasswordPromptHint": "Password",
-    "@desktopPasswordPromptHint": {
-      "description": "Desktop, Linux: placeholder and screen reader name of the login password field"
-    },
     "desktopPasswordPromptConfirm": "Confirm",
     "@desktopPasswordPromptConfirm": {
       "description": "Desktop, Linux: the button that submits the login password"
-    },
-    "desktopPasswordPromptWrong": "That password is not right. Try again.",
-    "@desktopPasswordPromptWrong": {
-      "description": "Desktop, Linux: under the login password field after the system refused the password"
     },
     "desktopApprovalFailed": "Couldn’t ask for approval: {error}",
     "@desktopApprovalFailed": {
@@ -3610,9 +3715,72 @@
         }
       }
     },
-    "desktopSendMaximum": "Send the maximum amount",
-    "@desktopSendMaximum": {
-      "description": "Desktop Send: checkbox under the amount field. While ticked the amount is everything the fee leaves of the balance"
+    "desktopSendAmountIn": "Amount in",
+    "@desktopSendAmountIn": {
+      "description": "Desktop Send: what a screen reader calls the switch at the end of the AMOUNT label that chooses whether the amount is typed in QTC or in the chosen fiat currency"
+    },
+    "desktopSendShare": "{percent}%",
+    "@desktopSendShare": {
+      "description": "Desktop Send: one of the buttons under the amount that fill in that share of the available balance, e.g. 25%",
+      "placeholders": {
+        "percent": {
+          "type": "int"
+        }
+      }
+    },
+    "desktopSendWorth": "≈ {worth}",
+    "@desktopSendWorth": {
+      "description": "Desktop Send: what an amount is worth in the other unit, under or beside it, e.g. ≈ $104.70 or ≈ 250 QTC",
+      "placeholders": {
+        "worth": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSendWorthBelow": "< {smallest}",
+    "@desktopSendWorthBelow": {
+      "description": "Desktop Send: the worth of an amount too small to reach the fiat currency's smallest unit, e.g. < $0.01",
+      "placeholders": {
+        "smallest": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSendWorthThen": "{worth} · {line}",
+    "@desktopSendWorthThen": {
+      "description": "Desktop Send receipt: the line under the headline, led by what the amount sent was worth, e.g. ≈ $104.70 · On its way",
+      "placeholders": {
+        "worth": {
+          "type": "String"
+        },
+        "line": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSendWithWorth": "{text} ({worth})",
+    "@desktopSendWithWorth": {
+      "description": "Desktop Send: an amount problem said while the amount is typed in fiat, with the fiat worth of its QTC figure after it, e.g. Minimum is 0.01 QTC (< $0.01)",
+      "placeholders": {
+        "text": {
+          "type": "String"
+        },
+        "worth": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSendCheckphrase": "Checkphrase",
+    "@desktopSendCheckphrase": {
+      "description": "Desktop Send: the label over the checkphrase of the address being paid, drawn in capitals"
+    },
+    "desktopSendCheckphraseInfoBody": "Five words generated from this address. The same address always gives the same words.",
+    "@desktopSendCheckphraseInfoBody": {
+      "description": "Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what a checkphrase is, above the phrase of the address being paid"
+    },
+    "desktopSendCheckphraseInfoAdvice": "Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.",
+    "@desktopSendCheckphraseInfoAdvice": {
+      "description": "Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what to do with the words, under the phrase"
     },
     "desktopSendTransactionFee": "Transaction fee",
     "@desktopSendTransactionFee": {
@@ -3810,18 +3978,9 @@
     "@desktopProposeCost": {
       "description": "Desktop Propose: the label, under the amount, of what proposing costs the member in all (network fee, deposit and proposal fee)"
     },
-    "desktopProposeCostPaidBy": "{cost}, paid by",
-    "@desktopProposeCostPaidBy": {
-      "description": "Desktop Propose: what proposing costs, followed by the badge and name of the member's account that pays it",
-      "placeholders": {
-        "cost": {
-          "type": "String"
-        }
-      }
-    },
     "desktopProposePaidBy": "Paid by",
     "@desktopProposePaidBy": {
-      "description": "Desktop Propose: what a screen reader calls the pop-up choosing which of this wallet's signers of the multisig signs the proposal and pays its cost"
+      "description": "Desktop Propose: under the proposal cost, before the badge and name of the member's account that pays it (a pop-up to choose it when this wallet holds several signers of the multisig); also what a screen reader calls that pop-up"
     },
     "desktopProposeCostNotCovered": "{account} does not hold enough to pay the proposal cost.",
     "@desktopProposeCostNotCovered": {
@@ -3831,10 +3990,6 @@
           "type": "String"
         }
       }
-    },
-    "desktopProposeMaximum": "Propose the maximum amount",
-    "@desktopProposeMaximum": {
-      "description": "Desktop Propose: the checkbox under the amount that proposes the multisig's whole balance"
     },
     "desktopProposeProposing": "Proposing",
     "@desktopProposeProposing": {
@@ -4149,6 +4304,10 @@
     "desktopActivityLoadFailed": "Couldn't load the activity",
     "@desktopActivityLoadFailed": {
       "description": "Desktop: shown in the Activity panel when the account's history could not be loaded, above the error"
+    },
+    "desktopActivityEmptyReceive": "Receive QTC to this account and it will show up here.",
+    "@desktopActivityEmptyReceive": {
+      "description": "Desktop: the sentence under \"No transactions yet\" in an empty Activity panel, above a Receive button"
     },
     "desktopActivityRefreshFailed": "Couldn't refresh the activity",
     "@desktopActivityRefreshFailed": {
@@ -4853,10 +5012,6 @@
     "@desktopCreateMultisigAddress": {
       "description": "Desktop Create Multisig review: label of the address the new multisig will have"
     },
-    "desktopCreateMultisigPaidBy": "Paid by",
-    "@desktopCreateMultisigPaidBy": {
-      "description": "Desktop Create Multisig review: label of the account that signs and pays for the creation"
-    },
     "desktopCreateMultisigCreationFee": "Creation fee",
     "@desktopCreateMultisigCreationFee": {
       "description": "Desktop Create Multisig review: label of the chain's fixed fee for creating a multisig"
@@ -5069,18 +5224,6 @@
         }
       }
     },
-    "desktopSwapForAmountOnNetwork": "for {amount} on {network}",
-    "@desktopSwapForAmountOnNetwork": {
-      "description": "Desktop swap panel: what the amount in the headline is swapped for; amount includes the token symbol",
-      "placeholders": {
-        "amount": {
-          "type": "String"
-        },
-        "network": {
-          "type": "String"
-        }
-      }
-    },
     "desktopSwapRecipientOn": "Recipient on {network}",
     "@desktopSwapRecipientOn": {
       "description": "Desktop swap panel: heading over the address a swap pays out at",
@@ -5151,9 +5294,55 @@
         }
       }
     },
-    "desktopSwapMaximum": "Swap the maximum amount",
-    "@desktopSwapMaximum": {
-      "description": "Desktop swap sheet: checkbox that puts in the most QTC the account can swap"
+    "desktopSwapSwappedPlusFee": "{swapped} swapped plus {fee} network fee",
+    "@desktopSwapSwappedPlusFee": {
+      "description": "Desktop swap review: the line under what is paid, for a swap out of QTC; swapped and fee are plain figures without a symbol",
+      "placeholders": {
+        "swapped": {
+          "type": "String"
+        },
+        "fee": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapSwappedPlusTheFee": "{swapped} swapped plus the network fee",
+    "@desktopSwapSwappedPlusTheFee": {
+      "description": "Desktop swap review: the line under what is paid while the network fee is not known; swapped is a plain figure without a symbol",
+      "placeholders": {
+        "swapped": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapSentByYouOn": "Sent by you on {network}, its fee paid there",
+    "@desktopSwapSentByYouOn": {
+      "description": "Desktop swap review: the line under what is paid, for a swap into QTC, whose deposit the user sends on the other chain",
+      "placeholders": {
+        "network": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapAtLeastAfterSlippage": "At least {amount} after {percent}% slippage",
+    "@desktopSwapAtLeastAfterSlippage": {
+      "description": "Desktop swap review: the line under what is received; amount is a number without the token symbol (the symbol sits beside the figure), percent is a number such as 1",
+      "placeholders": {
+        "amount": {
+          "type": "String"
+        },
+        "percent": {
+          "type": "String"
+        }
+      }
+    },
+    "desktopSwapExactAmount": "Exact amount, slippage is on what you pay",
+    "@desktopSwapExactAmount": {
+      "description": "Desktop swap review: the line under what is received when the user asked for an exact amount out"
+    },
+    "desktopSwapRefundFeeIfFails": "Refund fee if the swap fails",
+    "@desktopSwapRefundFeeIfFails": {
+      "description": "Desktop swap review: label of the fee taken from a refund if the swap fails"
     },
     "desktopSwapAccountAvailable": "{account} · {amount} available",
     "@desktopSwapAccountAvailable": {

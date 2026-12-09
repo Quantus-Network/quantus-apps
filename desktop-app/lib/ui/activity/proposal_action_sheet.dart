@@ -15,7 +15,9 @@ import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
@@ -228,13 +230,9 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
       // Not while it is being sent; once it has gone out, the receipt closes
       // as any sheet does.
       canPop: hash != null || !confirm.submitting,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+      child: signing != null
           // The signing has its own headers: it has steps of its own.
-          if (signing != null)
-            KeystoneSigningView(
+          ? KeystoneSigningView(
               session: signing,
               account: _signer,
               parentTitle: title,
@@ -242,13 +240,9 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
               onSubmitting: _onColdWalletSubmitting,
               onSigned: _onColdWalletSigned,
             )
-          else ...[
-            ShellSheetHeader(title: title, account: _account),
-            const SizedBox(height: 26),
-            ...(hash == null ? _review(l10n, confirm) : _receipt(l10n, confirm, hash)),
-          ],
-        ],
-      ),
+          : hash == null
+          ? _review(l10n, confirm, ShellSheetHeader(title: title, account: _account))
+          : _receipt(l10n, confirm, hash, ShellSheetHeader(title: title, account: _account)),
     );
   }
 
@@ -374,7 +368,7 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
     );
   }
 
-  List<Widget> _review(AppLocalizations l10n, MultisigActionConfirmState confirm) {
+  SheetScaffold _review(AppLocalizations l10n, MultisigActionConfirmState confirm, Widget header) {
     final colors = context.colorsV3;
     final call = _call(confirm);
     final isCancel = _kind == MultisigActionKind.cancel;
@@ -401,70 +395,72 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
     final problem = approvalNote ?? error;
     final canConfirm = confirm.canConfirm && approvalNote == null;
 
-    return [
-      CapsText(switch (_kind) {
-        MultisigActionKind.approve => l10n.desktopProposalApproving,
-        MultisigActionKind.execute => l10n.desktopProposalExecuting,
-        MultisigActionKind.cancel => l10n.desktopProposalCancelling,
-      }, style: isCancel ? context.sendCaps(color: colors.semanticEmber, spacing: 2.4) : context.sendCaps()),
-      const SizedBox(height: 12),
-      // The lines scroll where the window is too low for them all; what is
-      // paid and the buttons stay under them in the sheet.
-      Flexible(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ..._subject(call),
-              if (confirm.callUnavailable) ...[
-                const SizedBox(height: 14),
-                Text(l10n.multisigProposalCallUnavailable, style: context.sendBody(color: colors.semanticEmber)),
-              ],
-              const SizedBox(height: 18),
-              const MenuDivider(),
-              const SizedBox(height: 4),
-              if (isCancel)
-                Padding(
-                  padding: SummaryRow.padding,
-                  child: Text(l10n.multisigCancelConfirmBody, style: context.sendBody(color: colors.textContent)),
-                ),
-              _signsAs(l10n, choosing: true),
-              switch (_kind) {
-                MultisigActionKind.approve => _approvals(
-                  count: _proposal.approvalCount,
-                  after: _proposal.approvalCount + 1,
-                ),
-                MultisigActionKind.execute => _approvals(count: _proposal.approvalCount),
-                MultisigActionKind.cancel => FigureRow(
-                  label: l10n.desktopProposalDepositRefunded,
-                  value: _money(_proposal.deposit),
-                ),
-              },
-              if (fee != null)
-                FigureRow(label: l10n.swapReviewNetworkFee, value: _money(fee), updating: confirm.loadingFee)
-              else if (confirm.loadingFee)
-                FigureRow.loading(label: l10n.swapReviewNetworkFee),
-              if (confirm.feeUnavailable)
-                Padding(
-                  padding: SummaryRow.padding,
-                  child: Text(l10n.multisigFeeEstimateUnavailable, style: context.sendBody()),
-                ),
-            ],
-          ),
-        ),
-      ),
-      _total(l10n, fee, paid: false, loading: confirm.loadingFee),
-      const SizedBox(height: 22),
-      Row(
+    return SheetScaffold(
+      header: header,
+      bodyScrolls: false,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: problem == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(right: 16),
-                    child: Text(problem, style: context.sendBody(color: colors.semanticEmber)),
-                  ),
+          CapsText(switch (_kind) {
+            MultisigActionKind.approve => l10n.desktopProposalApproving,
+            MultisigActionKind.execute => l10n.desktopProposalExecuting,
+            MultisigActionKind.cancel => l10n.desktopProposalCancelling,
+          }, style: isCancel ? context.sendCaps(color: colors.semanticEmber, spacing: 2.4) : context.sendCaps()),
+          const SizedBox(height: 12),
+          // The lines scroll where the window is too low for them all; what is
+          // paid and the buttons stay under them in the sheet.
+          Flexible(
+            child: ScrollEdgeFade(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ..._subject(call),
+                    if (confirm.callUnavailable) ...[
+                      const SizedBox(height: 14),
+                      Text(l10n.multisigProposalCallUnavailable, style: context.sendBody(color: colors.semanticEmber)),
+                    ],
+                    const SizedBox(height: 18),
+                    const MenuDivider(),
+                    const SizedBox(height: 4),
+                    if (isCancel)
+                      Padding(
+                        padding: SummaryRow.padding,
+                        child: Text(l10n.multisigCancelConfirmBody, style: context.sendBody(color: colors.textContent)),
+                      ),
+                    _signsAs(l10n, choosing: true),
+                    switch (_kind) {
+                      MultisigActionKind.approve => _approvals(
+                        count: _proposal.approvalCount,
+                        after: _proposal.approvalCount + 1,
+                      ),
+                      MultisigActionKind.execute => _approvals(count: _proposal.approvalCount),
+                      MultisigActionKind.cancel => FigureRow(
+                        label: l10n.desktopProposalDepositRefunded,
+                        value: _money(_proposal.deposit),
+                      ),
+                    },
+                    if (fee != null)
+                      FigureRow(label: l10n.swapReviewNetworkFee, value: _money(fee), updating: confirm.loadingFee)
+                    else if (confirm.loadingFee)
+                      FigureRow.loading(label: l10n.swapReviewNetworkFee),
+                    if (confirm.feeUnavailable)
+                      Padding(
+                        padding: SummaryRow.padding,
+                        child: Text(l10n.multisigFeeEstimateUnavailable, style: context.sendBody()),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ),
+          _total(l10n, fee, paid: false, loading: confirm.loadingFee),
+        ],
+      ),
+      footer: SheetFooter(
+        note: problem == null ? null : Text(problem, style: context.sendBody(color: colors.semanticEmber)),
+        buttons: [
           SheetButton(
             key: ProposalActionSheet.dismissKey,
             label: isCancel ? l10n.multisigCancelConfirmKeep : l10n.commonCancel,
@@ -472,7 +468,6 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
             isDisabled: confirm.submitting,
             onTap: () => Navigator.of(context).maybePop(),
           ),
-          const SizedBox(width: 10),
           SheetButton(
             key: ProposalActionSheet.confirmKey,
             label: switch (_kind) {
@@ -487,7 +482,7 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
           ),
         ],
       ),
-    ];
+    );
   }
 
   /// The line over the receipt: what became of the action, as far as known.
@@ -535,7 +530,7 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
     );
   }
 
-  List<Widget> _receipt(AppLocalizations l10n, MultisigActionConfirmState confirm, String hash) {
+  SheetScaffold _receipt(AppLocalizations l10n, MultisigActionConfirmState confirm, String hash, Widget header) {
     final colors = context.colorsV3;
     final outcome = ref.watch(multisigActionConfirmationProvider(hash));
     final call = _call(confirm);
@@ -591,53 +586,63 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
     final page = explorerUrl('multisig-proposals/${_proposal.explorerProposalId}');
     final fee = confirm.fee;
 
-    return [
-      _status(l10n, outcome),
-      const SizedBox(height: 14),
-      Text(
-        title,
-        style: context.themeTextV3.titleHero.copyWith(
-          fontSize: 26,
-          height: 1.05,
-          letterSpacing: -0.65,
-          color: colors.textWhite,
-        ),
-      ),
-      const SizedBox(height: 10),
-      Text(body, style: context.sendBody(color: bodyColor)),
-      const SizedBox(height: 22),
-      Flexible(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (call != null && call.summary is TransferSummary) ...[
-                // Who it pays, without the amount the headline already says.
-                ..._subject(call).skip(2),
-                const SizedBox(height: 18),
-              ],
-              const MenuDivider(),
-              const SizedBox(height: 4),
-              _signsAs(l10n, choosing: false),
-              if (_kind == MultisigActionKind.approve) _approvals(count: settled ? after : _proposal.approvalCount),
-              if (fee != null) FigureRow(label: l10n.swapReviewNetworkFee, value: _money(fee)),
-            ],
-          ),
-        ),
-      ),
-      _total(
-        l10n,
-        fee,
-        paid: switch (outcome) {
-          MultisigActionConfirmation.confirmed ||
-          MultisigActionConfirmation.executedByAnother ||
-          MultisigActionConfirmation.callFailed => true,
-          MultisigActionConfirmation.pending || MultisigActionConfirmation.unconfirmed => false,
-        },
-      ),
-      const SizedBox(height: 22),
-      Row(
+    return SheetScaffold(
+      header: header,
+      bodyScrolls: false,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _status(l10n, outcome),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: context.themeTextV3.titleHero.copyWith(
+              fontSize: 26,
+              height: 1.05,
+              letterSpacing: -0.65,
+              color: colors.textWhite,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(body, style: context.sendBody(color: bodyColor)),
+          const SizedBox(height: 22),
+          Flexible(
+            child: ScrollEdgeFade(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (call != null && call.summary is TransferSummary) ...[
+                      // Who it pays, without the amount the headline already says.
+                      ..._subject(call).skip(2),
+                      const SizedBox(height: 18),
+                    ],
+                    const MenuDivider(),
+                    const SizedBox(height: 4),
+                    _signsAs(l10n, choosing: false),
+                    if (_kind == MultisigActionKind.approve)
+                      _approvals(count: settled ? after : _proposal.approvalCount),
+                    if (fee != null) FigureRow(label: l10n.swapReviewNetworkFee, value: _money(fee)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _total(
+            l10n,
+            fee,
+            paid: switch (outcome) {
+              MultisigActionConfirmation.confirmed ||
+              MultisigActionConfirmation.executedByAnother ||
+              MultisigActionConfirmation.callFailed => true,
+              MultisigActionConfirmation.pending || MultisigActionConfirmation.unconfirmed => false,
+            },
+          ),
+        ],
+      ),
+      footer: SheetFooter(
+        leading: [
           ToolbarActionRow(
             edge: ToolbarActionEdge.leading,
             children: [
@@ -649,7 +654,8 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
               ),
             ],
           ),
-          const Spacer(),
+        ],
+        buttons: [
           SheetButton(
             key: ProposalActionSheet.doneKey,
             label: l10n.commonDone,
@@ -657,6 +663,6 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
           ),
         ],
       ),
-    ];
+    );
   }
 }

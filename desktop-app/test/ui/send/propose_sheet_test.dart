@@ -9,9 +9,9 @@ import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/services/share_service.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
-import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/keystone/keystone_signing_view.dart';
@@ -28,6 +28,9 @@ import 'package:wallet_core/send/send_strategy.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
+import 'expect_send_checkphrase_info.dart';
 
 /// A multisig of three signers that needs two of them, of which Main, an
 /// account of this wallet, is one.
@@ -87,6 +90,7 @@ List<Override> _overrides({
   num mainHolds = 1250,
   Account member = mainAccount,
   List<Account> extra = const [],
+  FakeSwapService? swaps,
 }) {
   _mainHolds = _qtc(mainHolds);
   final others = {
@@ -103,6 +107,7 @@ List<Override> _overrides({
           accountId == 'qzMain' ? _mainHolds : others[accountId] ?? (throw StateError('no balance set for $accountId')),
       approval: approval,
       chain: chain,
+      swaps: swaps,
     ),
     openExternalUrlProvider.overrideWithValue((url) async => _opened.add(url)),
     shareTextProvider.overrideWithValue((text, {origin}) async => _shared.add(text)),
@@ -128,6 +133,7 @@ Future<FakeSendChain> _openPropose(
   MultisigAccount? multisig,
   Account member = mainAccount,
   List<Account> extra = const [],
+  FakeSwapService? swaps,
 }) async {
   _opened.clear();
   _shared.clear();
@@ -142,6 +148,7 @@ Future<FakeSendChain> _openPropose(
       mainHolds: mainHolds,
       member: member,
       extra: extra,
+      swaps: swaps,
     ),
   );
   if (window != null) {
@@ -240,7 +247,7 @@ void main() {
       final chain = await _openPropose(tester, multisig: multisig);
 
       expect(find.byType(ShellSheetView), findsOneWidget);
-      expect(_accountBeside(tester, 'Proposal cost', 'Savings'), findsOneWidget);
+      expect(_accountBeside(tester, 'Paid by', 'Savings'), findsOneWidget);
       expect(_inSheet(find.byKey(SendSheet.proposerKey)), findsNothing);
       await _toReceipt(tester);
       expect(chain.proposals.single.signer, 'qzSavings');
@@ -271,7 +278,7 @@ void main() {
     testOnMac('with one signer here, the cost names it with nothing to choose', (tester) async {
       await _openPropose(tester);
 
-      expect(_accountBeside(tester, 'Proposal cost', 'Main'), findsOneWidget);
+      expect(_accountBeside(tester, 'Paid by', 'Main'), findsOneWidget);
       expect(_inSheet(find.byKey(SendSheet.proposerKey)), findsNothing);
     });
 
@@ -281,7 +288,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _openPropose(tester, multisig: shared);
 
-      expect(_inSheet(find.text('0.6012 QTC, paid by')), findsOneWidget);
+      expect(_inSheet(find.text('0.6012 QTC')), findsOneWidget);
       expect(proposer(tester).items.map((item) => item.label), ['Main', 'Savings', 'Vault']);
       expect(proposer(tester).value, 'qzMain');
       final data = tester.getSemantics(_inSheet(find.byKey(SendSheet.proposerKey))).getSemanticsData();
@@ -383,14 +390,20 @@ void main() {
   });
 
   group('the form', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openPropose(tester);
+
+      expectSheetFrame(tester);
+    });
     testOnMac('opens titled Propose on the multisig, with what the multisig holds to give', (tester) async {
       await _openPropose(tester);
 
       expect(_inSheet(find.text('Propose')), findsOneWidget);
       expect(find.descendant(of: find.byType(ShellSheetHeader), matching: find.text('Team')), findsOneWidget);
-      expect(_inSheet(find.text('Available')), findsOneWidget);
+      expect(_inSheet(find.text('AVAILABLE')), findsOneWidget);
       expect(_inSheet(find.text('4,800 QTC')), findsOneWidget);
-      expect(_inSheet(find.text('Propose the maximum amount')), findsOneWidget);
+      expect(_inSheet(find.text('Propose the maximum amount')), findsNothing);
+      expect(_inSheet(find.byKey(SendSheet.maxKey)), findsOneWidget);
       expect(_canPress(tester, SendSheet.reviewKey), isFalse);
     });
 
@@ -399,11 +412,32 @@ void main() {
     ) async {
       final chain = await _openPropose(tester);
 
-      expect(_inSheet(find.text('Proposal cost')), findsOneWidget);
-      expect(_inSheet(find.text('0.6012 QTC, paid by')), findsOneWidget);
-      expect(_accountBeside(tester, 'Proposal cost', 'Main'), findsOneWidget);
+      expect(_inSheet(find.text('PROPOSAL COST')), findsOneWidget);
+      expect(_inSheet(find.text('0.6012 QTC')), findsOneWidget);
+      expect(_accountBeside(tester, 'Paid by', 'Main'), findsOneWidget);
       // Priced to the multisig itself until there is a recipient.
       expect(chain.proposalQuotes, ['qzTeam']);
+    });
+
+    testOnMac('the cost stands at the end of the AVAILABLE line on two lines: its figure and worth, then who pays it '
+        'under them', (tester) async {
+      await _openPropose(tester);
+
+      final available = tester.getRect(_inSheet(find.text('AVAILABLE')));
+      final label = tester.getRect(_inSheet(find.text('PROPOSAL COST')));
+      final cost = tester.getRect(_inSheet(find.text('0.6012 QTC')));
+      final worth = tester.getRect(_inSheet(find.text(r'≈ $0.25')));
+      final paidBy = tester.getRect(_inSheet(find.text('Paid by')));
+      final payer = tester.getRect(_accountBeside(tester, 'Paid by', 'Main'));
+      expect(label.top, moreOrLessEquals(available.top, epsilon: 0.5));
+      expect(label.left, greaterThan(available.right));
+      expect(cost.top, greaterThan(label.bottom));
+      expect(worth.left, greaterThan(cost.right));
+      expect(paidBy.top, greaterThan(cost.bottom));
+      expect(payer.left, greaterThan(paidBy.right));
+      // One edge at the end for the label, the worth and the payer.
+      expect(worth.right, moreOrLessEquals(label.right, epsilon: 0.5));
+      expect(payer.right, moreOrLessEquals(label.right, epsilon: 0.5));
     });
 
     testOnMac('the account that pays the cost shows its address on hover; the header names the multisig plainly', (
@@ -427,7 +461,7 @@ void main() {
       await _fill(tester);
 
       expect(chain.proposalQuotes.last, 'qzPayee');
-      expect(_inSheet(find.text('0.6012 QTC, paid by')), findsOneWidget);
+      expect(_inSheet(find.text('0.6012 QTC')), findsOneWidget);
       expect(_canPress(tester, SendSheet.reviewKey), isTrue);
     });
 
@@ -441,7 +475,7 @@ void main() {
       chain.proposalCost = () async => FakeSendChain.usualProposalCost;
       await _tap(tester, SendSheet.retryFeeKey);
 
-      expect(_inSheet(find.text('0.6012 QTC, paid by')), findsOneWidget);
+      expect(_inSheet(find.text('0.6012 QTC')), findsOneWidget);
     });
 
     testOnMac('when the member\'s account cannot pay the cost, it says so by name and Review is unavailable', (
@@ -456,7 +490,7 @@ void main() {
       // Under the cost, and not the amount's to answer for.
       expect(
         tester.getRect(problem).top,
-        greaterThanOrEqualTo(tester.getRect(_inSheet(find.text('Proposal cost'))).bottom),
+        greaterThanOrEqualTo(tester.getRect(_inSheet(find.text('PROPOSAL COST'))).bottom),
       );
       expect(
         find.descendant(of: find.byKey(SendSheet.amountFieldKey), matching: find.textContaining('does not hold')),
@@ -474,19 +508,28 @@ void main() {
       expect(_canPress(tester, SendSheet.reviewKey), isFalse);
     });
 
-    testOnMac('the maximum is all the multisig holds, since its cost is paid elsewhere, and locks the amount', (
+    testOnMac('MAX is all the multisig holds, since its cost is paid elsewhere, and the field stays open', (
       tester,
     ) async {
       await _openPropose(tester);
       await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
 
-      await tester.tap(find.descendant(of: find.byKey(SendSheet.maxKey), matching: find.byType(Checkbox)));
+      await tester.tap(find.byKey(SendSheet.maxKey));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<DesktopCheckbox>(find.byKey(SendSheet.maxKey)).value, isTrue);
       expect(_typed(tester, SendSheet.amountFieldKey), '4800');
-      expect(tester.widget<EditableText>(_editable(SendSheet.amountFieldKey)).readOnly, isTrue);
+      expect(tester.widget<EditableText>(_editable(SendSheet.amountFieldKey)).readOnly, isFalse);
       expect(_canPress(tester, SendSheet.reviewKey), isTrue);
+    });
+
+    testOnMac('the shares are of what the multisig holds', (tester) async {
+      await _openPropose(tester);
+      await _type(tester, SendSheet.addressFieldKey, 'qzPayee');
+
+      await tester.tap(find.byKey(SendSheet.percentKey(50)));
+      await tester.pumpAndSettle();
+
+      expect(_typed(tester, SendSheet.amountFieldKey), '2400');
     });
 
     testOnMac('the multisig itself is refused as its own', (tester) async {
@@ -523,6 +566,42 @@ void main() {
       expect(labels.map((label) => label.revealsAddress), everyElement(isTrue));
     });
 
+    testOnMac('says what the amount and each cost are worth, under its figure', (tester) async {
+      await _openPropose(tester);
+
+      await _toReview(tester);
+
+      final hero = tester.getRect(_inSheet(find.text('250')));
+      final heroWorth = tester.getRect(_inSheet(find.text(r'≈ $104.70')));
+      expect(heroWorth.top, greaterThan(hero.bottom));
+      expect(heroWorth.left, hero.left);
+      for (final (figure, worth) in [
+        ('0.0012 QTC', r'< $0.01'),
+        ('0.5 QTC', r'≈ $0.21'),
+        ('0.1 QTC', r'≈ $0.04'),
+        ('0.6012 QTC', r'≈ $0.25'),
+      ]) {
+        final figureRect = tester.getRect(_inSheet(find.text(figure)));
+        final worthRect = tester.getRect(_inSheet(find.text(worth)));
+        expect(worthRect.top, greaterThan(figureRect.bottom), reason: figure);
+        expect(worthRect.right, figureRect.right, reason: figure);
+      }
+    });
+
+    testOnMac('each cost\'s worth stands clear of the next cost\'s figure, by the padding of both lines', (
+      tester,
+    ) async {
+      await _openPropose(tester);
+
+      await _toReview(tester);
+
+      for (final (worth, next) in [(r'< $0.01', '0.5 QTC'), (r'≈ $0.21', '0.1 QTC')]) {
+        final worthRect = tester.getRect(_inSheet(find.text(worth)));
+        final nextRect = tester.getRect(_inSheet(find.text(next)));
+        expect(nextRect.top - worthRect.bottom, greaterThanOrEqualTo(SummaryRow.padding.vertical), reason: worth);
+      }
+    });
+
     testOnMac('shows the way back, the amount and who is paid in full', (tester) async {
       await _openPropose(tester);
 
@@ -533,9 +612,19 @@ void main() {
       expect(_inSheet(find.text('PROPOSING')), findsOneWidget);
       expect(_inSheet(find.text('250')), findsOneWidget);
       final address = tester.getRect(_inSheet(find.text('qzPayee')));
+      final label = tester.getRect(_inSheet(find.text('CHECKPHRASE')));
       final phrase = tester.getRect(_inSheet(find.text('Phrase-qzPayee')));
-      expect(phrase.top, greaterThanOrEqualTo(address.bottom));
+      expect(label.top, greaterThan(address.bottom));
+      expect(phrase.top, greaterThan(label.bottom));
       expect(phrase.left, address.left);
+    });
+
+    testOnMac('the info button beside CHECKPHRASE explains the phrase in Send\'s wording', (tester) async {
+      await _openPropose(tester);
+
+      await _toReview(tester);
+
+      await expectSendCheckphraseInfo(tester, 'Phrase-qzPayee');
     });
 
     testOnMac('names the multisig the transfer leaves and the member who proposes, each by badge and name', (
@@ -550,7 +639,8 @@ void main() {
     });
 
     testOnMac('its rows step down evenly, those with a badge as those without', (tester) async {
-      await _openPropose(tester);
+      // No price, so the costs' rows are plain lines, with no worth under them.
+      await _openPropose(tester, swaps: FakeSwapService()..listedQuantus = null);
 
       await _toReview(tester);
 
@@ -787,6 +877,19 @@ void main() {
   });
 
   group('the receipt', () {
+    testOnMac('is built on the shared sheet frame', (tester) async {
+      await _openPropose(tester);
+      await _toReceipt(tester);
+
+      expectSheetFrame(tester);
+    });
+    testOnMac('its lines fade their edges', (tester) async {
+      await _openPropose(tester);
+      await _toReceipt(tester);
+
+      expectScrollingFades(tester, find.byType(ShellSheetView));
+    });
+
     testOnMac('until the network has created the proposal it says it is waiting, counts no approval and says '
         'nothing was paid', (tester) async {
       await _openPropose(tester);
@@ -878,7 +981,10 @@ void main() {
 
       expect(_inSheet(find.text('SUBMITTED')), findsOneWidget);
       expect(_inSheet(find.text('250 QTC proposed')), findsOneWidget);
-      expect(_inSheet(find.text('Co-signers must approve before the transfer can execute.')), findsOneWidget);
+      expect(
+        _inSheet(find.text(r'≈ $104.70 · Co-signers must approve before the transfer can execute.')),
+        findsOneWidget,
+      );
       expect(_inSheet(find.text('CONFIRMING')), findsNothing);
       expect(_inSheet(find.text('qzPayee')), findsOneWidget);
       expect(_inSheet(find.text('Phrase-qzPayee')), findsOneWidget);
@@ -1024,7 +1130,7 @@ void main() {
       await _fill(tester);
 
       expect(tester.takeException(), isNull, reason: 'the form');
-      expectInSheet(tester, _inSheet(find.text('0.6012 QTC, paid by')), 'the cost on the form');
+      expectInSheet(tester, _inSheet(find.text('0.6012 QTC')), 'the cost on the form');
       expectInSheet(tester, _inSheet(find.text(name)), 'the name on the form');
 
       await _tap(tester, SendSheet.reviewKey);
@@ -1062,9 +1168,12 @@ void main() {
       await _fill(tester);
 
       expect(tester.takeException(), isNull, reason: 'the form');
-      expectInSheet(tester, _inSheet(find.text('0.6012 QTC, paid by')), 'the cost on the form');
+      expectInSheet(tester, _inSheet(find.text('0.6012 QTC')), 'the cost on the form');
       expectInSheet(tester, _inSheet(find.byKey(SendSheet.proposerKey)), 'the picker on the form');
 
+      // The form scrolls in the smallest window: the picker is under the fold.
+      await tester.ensureVisible(find.byKey(SendSheet.proposerKey));
+      await tester.pumpAndSettle();
       await _tap(tester, SendSheet.proposerKey);
 
       expect(tester.takeException(), isNull, reason: 'the open menu');
@@ -1092,6 +1201,9 @@ void main() {
       );
       await _fill(tester);
 
+      // The form scrolls in the smallest window: the picker is under the fold.
+      await tester.ensureVisible(find.byKey(SendSheet.proposerKey));
+      await tester.pumpAndSettle();
       await _tap(tester, SendSheet.proposerKey);
 
       expect(tester.takeException(), isNull, reason: 'the open menu');

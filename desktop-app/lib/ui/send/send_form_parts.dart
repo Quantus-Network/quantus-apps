@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
+import 'package:quantus_desktop_wallet/ui/components/checkphrase_info.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/providers/l10n_provider.dart';
 
 /// A field's label in capitals, with the field's [actions] at the end of the
 /// label's line.
@@ -28,10 +31,11 @@ class SendFieldLabel extends StatelessWidget {
   }
 }
 
-/// A field of the Send form at desktop size: 36 high, dark inside. What is
-/// wrong with what it holds, if anything, is said under it as [error]. One
-/// that is not [enabled] shows what it holds at half strength, and neither
-/// the mouse nor the keyboard can reach it.
+/// A field of the Send form at desktop size: 36 high unless [fieldHeight]
+/// says otherwise, dark inside. What is wrong with what it holds, if
+/// anything, is said under it as [error]. One that is not [enabled] shows
+/// what it holds at half strength, and neither the mouse nor the keyboard can
+/// reach it.
 class SendField extends StatelessWidget {
   const SendField({
     super.key,
@@ -46,6 +50,8 @@ class SendField extends StatelessWidget {
     this.inputFormatters,
     this.onChanged,
     this.onSubmitted,
+    this.fieldHeight = height,
+    this.inset = _padding,
   });
 
   final TextEditingController controller;
@@ -61,6 +67,12 @@ class SendField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
+
+  /// How high the field is.
+  final double fieldHeight;
+
+  /// How far in from the field's edges its text and its unit stand.
+  final double inset;
 
   static const double height = 36;
   static const double _suffixWidth = 44;
@@ -90,8 +102,8 @@ class SendField extends StatelessWidget {
         textInputAction: TextInputAction.done,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
-        height: height,
-        padding: const EdgeInsets.symmetric(horizontal: _padding),
+        height: fieldHeight,
+        padding: EdgeInsets.symmetric(horizontal: inset),
         textStyle: style,
         fillColor: colors.bgVoid,
         borderRadius: context.radiusV3.smBorder,
@@ -99,11 +111,11 @@ class SendField extends StatelessWidget {
         trailing: suffix == null
             ? null
             // The field keeps 4 clear beyond it; with this the unit ends where
-            // the text begins on the other side, 12 in.
+            // the text begins on the other side, [inset] in.
             : Container(
                 width: _suffixWidth,
                 alignment: Alignment.centerRight,
-                padding: const EdgeInsets.only(right: 8),
+                padding: EdgeInsets.only(right: inset - 4),
                 child: Text(suffix, style: context.sendMono(colors.textMuted)),
               ),
       ),
@@ -111,14 +123,30 @@ class SendField extends StatelessWidget {
   }
 }
 
-/// One address used before: the whole address over its checkphrase. A press
+/// One address used before: the first letter of its checkphrase in a ringed
+/// circle, then the whole address over its checkphrase, and the [name] of
+/// the wallet's own account it is, if it is one, at the row's end. A press
 /// picks it. It has a soft backing under the cursor, stronger while
 /// pressed, and a ring when it has the keyboard's focus.
 class SendRecentRow extends StatefulWidget {
-  const SendRecentRow({super.key, required this.address, required this.onPressed, this.showsCheckphrase = true});
+  const SendRecentRow({
+    super.key,
+    required this.address,
+    required this.onPressed,
+    this.name,
+    this.showsCheckphrase = true,
+  });
 
   final String address;
   final VoidCallback onPressed;
+
+  /// The name of the wallet's own account at [address].
+  final String? name;
+
+  static const initialKey = Key('send-recent-initial');
+
+  /// How wide the circle of the checkphrase's first letter is.
+  static const double initialSize = 24;
 
   /// Whether the address has a checkphrase to show under it: one on another
   /// chain has none.
@@ -170,12 +198,185 @@ class _SendRecentRowState extends State<SendRecentRow> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(color: colors.textContent.useOpacity(backing), borderRadius: radius),
               child: widget.showsCheckphrase
-                  ? DesktopAddressCheckphrase(address: widget.address)
+                  ? LayoutBuilder(
+                      builder: (context, constraints) => Row(
+                        children: [
+                          _initial(context),
+                          const SizedBox(width: 12),
+                          Expanded(child: DesktopAddressCheckphrase(address: widget.address)),
+                          if (widget.name case final name?) ...[
+                            const SizedBox(width: 12),
+                            // A long name is cut short at a third of the
+                            // row, so the address keeps room to be read.
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: constraints.maxWidth / 3),
+                              child: Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.sendBody(),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    )
                   : Text(widget.address, style: context.sendMono(colors.textWhite)),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// The checkphrase's first letter in a ringed circle.
+  Widget _initial(BuildContext context) {
+    final colors = context.colorsV3;
+    return DecoratedBox(
+      key: SendRecentRow.initialKey,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: colors.textMuted2.useOpacity(0.6)),
+      ),
+      child: SizedBox.square(
+        dimension: SendRecentRow.initialSize,
+        child: Center(
+          child: CheckphraseText(
+            widget.address,
+            transform: (phrase) => phrase.isEmpty ? '' : phrase[0].toUpperCase(),
+            style: context.themeTextV3.caption.copyWith(color: colors.textMuted, fontSize: 11),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A figure of the form under its [label] in capitals: the [figure], then
+/// what it is worth, from the line's start, or from its [end].
+class SendFigure extends StatelessWidget {
+  const SendFigure({super.key, required this.label, required this.figure, this.end = false, this.under});
+
+  final String label;
+  final List<Widget> figure;
+  final bool end;
+
+  /// A line under the figure, e.g. who pays it.
+  final Widget? under;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        CapsText(label, style: context.sendCaps()),
+        const SizedBox(height: 8),
+        Row(mainAxisSize: MainAxisSize.min, children: figure),
+        if (under case final under?) ...[const SizedBox(height: 6), under],
+      ],
+    );
+  }
+}
+
+/// The label over the checkphrase of an address being paid, in capitals,
+/// with the checkphrase explainer's info button after it once [phrase] is
+/// known. The line is as tall as that button whether it shows or not, the
+/// label in its middle, so the button's coming moves nothing; the gaps
+/// around it are 8 less than around the bare label's line.
+class SendCheckphraseLabel extends ConsumerWidget {
+  const SendCheckphraseLabel({super.key, required this.label, required this.phrase});
+
+  final String label;
+
+  /// The phrase the explainer shows; null while it is not known.
+  final String? phrase;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = ref.watch(l10nProvider);
+    return SizedBox(
+      height: ToolbarAction.height,
+      child: Row(
+        children: [
+          CapsText(label, style: context.sendCaps()),
+          if (phrase case final phrase?)
+            CheckphraseInfoButton(
+              phrase: phrase,
+              body: l10n.desktopSendCheckphraseInfoBody,
+              advice: l10n.desktopSendCheckphraseInfoAdvice,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The checkphrase of an address being paid, under its
+/// [SendCheckphraseLabel], whose info button comes once the phrase is found.
+class SendCheckphrase extends StatefulWidget {
+  const SendCheckphrase({super.key, required this.address, required this.label, this.maxLines, this.overflow});
+
+  final String address;
+  final String label;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  State<SendCheckphrase> createState() => _SendCheckphraseState();
+}
+
+class _SendCheckphraseState extends State<SendCheckphrase> {
+  /// The phrase found for the address shown; null until it is.
+  String? _phrase;
+
+  @override
+  void didUpdateWidget(SendCheckphrase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.address != widget.address) _phrase = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final address = widget.address;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SendCheckphraseLabel(label: widget.label, phrase: _phrase),
+        CheckphraseText(
+          address,
+          key: ValueKey(address),
+          style: context.sendMono(context.colorsV3.semanticLilac),
+          maxLines: widget.maxLines,
+          overflow: widget.overflow,
+          onResolved: (phrase) {
+            // Not a phrase for an address no longer shown.
+            if (mounted && address == widget.address) setState(() => _phrase = phrase);
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// An address being paid, whole, then its [SendCheckphrase].
+class SendRecipient extends StatelessWidget {
+  const SendRecipient({super.key, required this.address, required this.checkphraseLabel});
+
+  final String address;
+  final String checkphraseLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorsV3;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(address, style: context.sendMono(colors.textWhite)),
+        const SizedBox(height: 8),
+        SendCheckphrase(address: address, label: checkphraseLabel),
+      ],
     );
   }
 }

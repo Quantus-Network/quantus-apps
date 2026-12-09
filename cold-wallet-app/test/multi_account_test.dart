@@ -39,50 +39,54 @@ Future<void> pumpFor(WidgetTester tester, String signer, {required Map<String, C
 
 void main() {
   CheckphraseText.resolveOverride = (_) async => 'check phrase';
-  group('the vault stays openable across a session', () {
+  group('the sealed wallet persists accounts across restarts', () {
     late ProviderContainer container;
     late WalletController controller;
+    late FakeColdKeys keys;
 
     setUp(() async {
       FlutterSecureStorage.setMockInitialValues({});
-      container = ProviderContainer(overrides: [coldAuthServiceProvider.overrideWithValue(FakeColdAuth())]);
+      keys = FakeColdKeys();
+      container = ProviderContainer(overrides: [coldKeyServiceProvider.overrideWithValue(keys)]);
       addTearDown(container.dispose);
       controller = container.read(walletControllerProvider.notifier);
       await awaitInit(container);
     });
 
-    test('moving a password vault to the device key then adding an account leaves the vault openable', () async {
+    test('migrating a password vault then adding an account persists both accounts', () async {
       await VaultService().createVault(
         mnemonic: mnemonic,
         password: 'alpha',
         accounts: [ColdAccount(label: 'One', index: 0, scheme: DilithiumScheme.mlDsa87)],
       );
-      final migrated = ProviderContainer(overrides: [coldAuthServiceProvider.overrideWithValue(FakeColdAuth())]);
+      final migrated = ProviderContainer(overrides: [coldKeyServiceProvider.overrideWithValue(keys)]);
       addTearDown(migrated.dispose);
       final legacy = migrated.read(walletControllerProvider.notifier);
       await awaitInit(migrated);
 
-      expect(await legacy.migrateLegacy('alpha', protected: true), isTrue);
+      expect(await legacy.migrateLegacy('alpha'), isTrue);
       await legacy.addAccount(ColdAccount(label: 'Two', index: 1, scheme: DilithiumScheme.mlDsa87));
 
-      final reopened = await VaultService().unlockWithBiometricKey();
-      expect(reopened.mnemonic, mnemonic);
-      expect(reopened.accounts, hasLength(2));
+      final reloaded = ProviderContainer(overrides: [coldKeyServiceProvider.overrideWithValue(keys)]);
+      addTearDown(reloaded.dispose);
+      await awaitInit(reloaded);
+      expect(reloaded.read(accountsProvider), hasLength(2));
+      expect(await VaultService().hasWallet(), isFalse);
     });
 
-    test('an account can be added after a device-key unlock', () async {
+    test('an account can be added and reloaded across restarts', () async {
       await controller.createWallet(
         mnemonic: mnemonic,
         accounts: [ColdAccount(label: 'One', index: 0, scheme: DilithiumScheme.mlDsa87)],
-        protected: true,
       );
-      controller.lock();
-
-      expect(await controller.unlockWithBiometric(), isTrue);
       await controller.addAccount(ColdAccount(label: 'Two', index: 1, scheme: DilithiumScheme.mlDsa87));
 
       expect(container.read(accountsProvider), hasLength(2));
-      expect((await VaultService().unlockWithBiometricKey()).accounts, hasLength(2));
+
+      final reloaded = ProviderContainer(overrides: [coldKeyServiceProvider.overrideWithValue(keys)]);
+      addTearDown(reloaded.dispose);
+      await awaitInit(reloaded);
+      expect(reloaded.read(accountsProvider), hasLength(2));
     });
   });
 

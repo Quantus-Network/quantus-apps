@@ -17,6 +17,7 @@ import 'package:quantus_desktop_wallet/ui/accounts/connect_cold_wallet_sheet.dar
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/menu_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
+import 'package:quantus_desktop_wallet/ui/receive/receive_details.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
@@ -26,6 +27,7 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/utils/account_actions.dart';
 
 import '../../fakes.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _cold = 'qzColdAddress';
 const _other = 'qzOtherAddress';
@@ -482,6 +484,20 @@ void main() {
   });
 
   group('connecting', () {
+    testWidgets('the camera step is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _open(tester);
+
+      expectSheetFrame(tester);
+    });
+
+    testWidgets('the confirm step is built on the shared sheet frame', (tester) async {
+      final harness = await _pump(tester);
+      await _open(tester);
+      await _readThreeTimes(tester, harness.source);
+
+      expectSheetFrame(tester);
+    });
     testWidgets('Connect adds a new cold wallet, makes it active and closes', (tester) async {
       final harness = await _pump(tester);
       await _open(tester);
@@ -532,7 +548,8 @@ void main() {
       final actions = container.read(activeAccountActionsProvider);
       bool isEnabled(AccountActionKind kind) => actions.where((a) => a.kind == kind && a.isEnabled).isNotEmpty;
 
-      expect(isEnabled(AccountActionKind.receive), isTrue);
+      // Receive is not an action: Home shows the account's receive details.
+      expect(find.byType(ReceiveDetails, skipOffstage: false), findsOne);
       expect(isEnabled(AccountActionKind.send), isTrue);
       expect(isEnabled(AccountActionKind.swap), isFalse);
       expect(container.read(multisigCreatorProvider)?.accountId, _cold);

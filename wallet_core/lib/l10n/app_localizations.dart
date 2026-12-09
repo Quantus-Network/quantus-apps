@@ -4442,13 +4442,13 @@ abstract class AppLocalizations {
   /// **'Windows Hello was cancelled, so the wallet was not saved.'**
   String get desktopWindowsHelloCancelledNotSaved;
 
-  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: small line above the headline, drawn in capitals
+  /// Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): small line above the headline, drawn in capitals
   ///
   /// In en, this message translates to:
   /// **'Wallet locked'**
   String get desktopWalletLockedEyebrow;
 
-  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: headline
+  /// Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): headline
   ///
   /// In en, this message translates to:
   /// **'Unlock your wallet.'**
@@ -4460,11 +4460,167 @@ abstract class AppLocalizations {
   /// **'Windows Hello keeps your recovery phrase sealed on this PC.'**
   String get desktopWalletLockedBody;
 
-  /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: button that asks Windows Hello again
+  /// Desktop at start, while the recovery phrase is sealed: button that asks Windows Hello again (Windows), or opens the phrase with the wallet password typed (Linux)
   ///
   /// In en, this message translates to:
   /// **'Unlock'**
   String get desktopWalletLockedUnlock;
+
+  /// Desktop on Linux, choosing the wallet password: small line above the headline, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet password'**
+  String get desktopWalletPasswordEyebrow;
+
+  /// Desktop on Linux, choosing the wallet password after Create New Wallet or the phrase on Import Wallet: headline
+  ///
+  /// In en, this message translates to:
+  /// **'Seal your recovery phrase.'**
+  String get desktopWalletPasswordChooseHeadline;
+
+  /// Desktop on Linux, choosing the wallet password: sentence under the headline, why the password is asked for
+  ///
+  /// In en, this message translates to:
+  /// **'On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.'**
+  String get desktopWalletPasswordChooseLede;
+
+  /// Desktop on Linux, choosing the wallet password: first tip, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Asked once each time the wallet opens, and for every send'**
+  String get desktopWalletPasswordTipAsked;
+
+  /// Desktop on Linux, choosing the wallet password: second tip, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot be recovered'**
+  String get desktopWalletPasswordTipNoRecovery;
+
+  /// Desktop on Linux, choosing the wallet password: third tip, what to do if the password is forgotten, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot it? Remove the wallet, then import its recovery phrase'**
+  String get desktopWalletPasswordTipForgot;
+
+  /// Desktop on Linux, choosing the wallet password: label over the first field, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get desktopWalletPasswordLabel;
+
+  /// Desktop on Linux, choosing the wallet password: label over the second field, where the password is typed again, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Type it again'**
+  String get desktopWalletPasswordRepeatLabel;
+
+  /// Desktop on Linux, choosing the wallet password: suggestion under the first field (a suggestion only: shorter passwords are accepted)
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 8 characters.'**
+  String get desktopWalletPasswordSuggestion;
+
+  /// Desktop on Linux, choosing the wallet password: shown under the second field while it differs from the first
+  ///
+  /// In en, this message translates to:
+  /// **'The two passwords are not the same.'**
+  String get desktopWalletPasswordMismatch;
+
+  /// Desktop on Linux, choosing the wallet password after Create New Wallet: button that creates the wallet
+  ///
+  /// In en, this message translates to:
+  /// **'Create Wallet'**
+  String get desktopWalletPasswordCreateWallet;
+
+  /// Desktop on Linux, at start: sentence under the headline of the locked page, which asks for the wallet password
+  ///
+  /// In en, this message translates to:
+  /// **'Type the wallet password to open your recovery phrase.'**
+  String get desktopWalletPasswordUnlockBody;
+
+  /// Desktop on Linux: hint inside the field where the wallet password is typed, at start and in the approval prompt
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet password'**
+  String get desktopWalletPasswordHint;
+
+  /// Desktop on Linux: shown under the field after a wrong wallet password, at start and in the approval prompt
+  ///
+  /// In en, this message translates to:
+  /// **'That is not the wallet password.'**
+  String get desktopWalletPasswordWrong;
+
+  /// Desktop on Linux, at start: link under Unlock that offers to remove the wallet, whose password cannot be recovered
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot the password?'**
+  String get desktopWalletPasswordForgot;
+
+  /// Desktop on Linux, after Forgot the password?: title of the dialog that confirms removing the wallet
+  ///
+  /// In en, this message translates to:
+  /// **'Remove This Wallet?'**
+  String get desktopWalletPasswordRemoveTitle;
+
+  /// Desktop on Linux, after Forgot the password?: text of the dialog that confirms removing the wallet
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.'**
+  String get desktopWalletPasswordRemoveBody;
+
+  /// Desktop on Linux: title of the prompt that asks for the wallet password to approve an action
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet Password'**
+  String get desktopWalletPasswordPromptTitle;
+
+  /// Desktop on Linux in an X11 session: boxed notice above the wallet password fields
+  ///
+  /// In en, this message translates to:
+  /// **'This desktop session uses X11, where any app can see what you type. Log in with a Wayland session to keep your typing to this app.'**
+  String get desktopWalletPasswordX11Notice;
+
+  /// Desktop on Linux, Settings: title of the row, and of the step it opens, that changes the wallet password
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet Password'**
+  String get desktopWalletPasswordChangeTitle;
+
+  /// Desktop on Linux, Settings: line under the Wallet Password row
+  ///
+  /// In en, this message translates to:
+  /// **'Change the password that seals the recovery phrase'**
+  String get desktopWalletPasswordChangeSubtitle;
+
+  /// Desktop on Linux, Settings › Wallet Password: label above the field for the password in use, shown in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Current password'**
+  String get desktopWalletPasswordCurrentLabel;
+
+  /// Desktop on Linux, Settings › Wallet Password: label above the field for the new password, shown in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'New password'**
+  String get desktopWalletPasswordNewLabel;
+
+  /// Desktop on Linux, Settings › Wallet Password: button that changes the wallet password
+  ///
+  /// In en, this message translates to:
+  /// **'Change Password'**
+  String get desktopWalletPasswordChangeButton;
+
+  /// Desktop on Linux, Settings: line under the Wallet group after the wallet password was changed
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet password changed.'**
+  String get desktopWalletPasswordChanged;
+
+  /// Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed
+  ///
+  /// In en, this message translates to:
+  /// **'The password was not changed: {error}. The current one still works.'**
+  String desktopWalletPasswordChangeFailed(String error);
 
   /// Desktop account panel: label over the account's balance, shown in capitals
   ///
@@ -4514,13 +4670,13 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 word} other{{count} words}}'**
   String desktopImportWordCount(int count);
 
-  /// Desktop Receive sheet: label above the encrypted account's next unused deposit address, shown in capitals
+  /// Desktop Home's receive details: label above the encrypted account's next unused deposit address, shown in capitals
   ///
   /// In en, this message translates to:
   /// **'Deposit address'**
   String get desktopReceiveDepositAddressLabel;
 
-  /// Desktop Receive sheet: notice on the encrypted account, why its deposit address changes
+  /// Desktop Home's receive details: notice on the encrypted account, why its deposit address changes
   ///
   /// In en, this message translates to:
   /// **'A new address once this one has been paid, so your deposits can’t be linked to each other.'**
@@ -4531,6 +4687,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copied'**
   String get desktopCopied;
+
+  /// Desktop: title of the short explainer the info icon beside a checkphrase opens; also that icon's tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'What is a checkphrase?'**
+  String get desktopCheckphraseInfoTitle;
+
+  /// Desktop checkphrase explainer: what a checkphrase is, above the phrase itself
+  ///
+  /// In en, this message translates to:
+  /// **'Five words generated from your address. The same address always gives the same words.'**
+  String get desktopCheckphraseInfoBody;
+
+  /// Desktop checkphrase explainer on Home's receive details: what to do with the words, under the phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Read them to whoever is paying you. If their screen shows different words, the address they have is not yours.'**
+  String get desktopCheckphraseInfoAdvice;
+
+  /// Desktop checkphrase explainer: the button that closes it
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get desktopCheckphraseInfoDone;
 
   /// Desktop Settings: under Recovery Phrase and Reset Wallet on a Mac with no login password to approve with
   ///
@@ -4544,41 +4724,11 @@ abstract class AppLocalizations {
   /// **'Set up Windows Hello to use this.'**
   String get desktopApprovalNeedsWindowsHello;
 
-  /// Desktop Settings: under Recovery Phrase and Reset Wallet on a Linux system where the file that lets the app check the login password is not installed
-  ///
-  /// In en, this message translates to:
-  /// **'Install Quantus Wallet’s PAM service (/etc/pam.d/quantus-wallet) to use this.'**
-  String get desktopApprovalNeedsLinuxService;
-
-  /// Desktop, Linux: the system's login asked for something besides the password, such as a one-time code, so approval could not be given
-  ///
-  /// In en, this message translates to:
-  /// **'This computer’s login asks for more than a password, which Quantus Wallet can’t answer yet.'**
-  String get desktopApprovalLoginAsksMore;
-
-  /// Desktop, Linux: title of the dialog that asks for the computer's login password to approve an action
-  ///
-  /// In en, this message translates to:
-  /// **'Enter your login password'**
-  String get desktopPasswordPromptTitle;
-
-  /// Desktop, Linux: placeholder and screen reader name of the login password field
-  ///
-  /// In en, this message translates to:
-  /// **'Password'**
-  String get desktopPasswordPromptHint;
-
   /// Desktop, Linux: the button that submits the login password
   ///
   /// In en, this message translates to:
   /// **'Confirm'**
   String get desktopPasswordPromptConfirm;
-
-  /// Desktop, Linux: under the login password field after the system refused the password
-  ///
-  /// In en, this message translates to:
-  /// **'That password is not right. Try again.'**
-  String get desktopPasswordPromptWrong;
 
   /// Desktop Settings: the system's approval prompt itself failed
   ///
@@ -4652,11 +4802,59 @@ abstract class AppLocalizations {
   /// **'More than the {amount} you can send.'**
   String desktopSendAmountTooMuch(String amount);
 
-  /// Desktop Send: checkbox under the amount field. While ticked the amount is everything the fee leaves of the balance
+  /// Desktop Send: what a screen reader calls the switch at the end of the AMOUNT label that chooses whether the amount is typed in QTC or in the chosen fiat currency
   ///
   /// In en, this message translates to:
-  /// **'Send the maximum amount'**
-  String get desktopSendMaximum;
+  /// **'Amount in'**
+  String get desktopSendAmountIn;
+
+  /// Desktop Send: one of the buttons under the amount that fill in that share of the available balance, e.g. 25%
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String desktopSendShare(int percent);
+
+  /// Desktop Send: what an amount is worth in the other unit, under or beside it, e.g. ≈ $104.70 or ≈ 250 QTC
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {worth}'**
+  String desktopSendWorth(String worth);
+
+  /// Desktop Send: the worth of an amount too small to reach the fiat currency's smallest unit, e.g. < $0.01
+  ///
+  /// In en, this message translates to:
+  /// **'< {smallest}'**
+  String desktopSendWorthBelow(String smallest);
+
+  /// Desktop Send receipt: the line under the headline, led by what the amount sent was worth, e.g. ≈ $104.70 · On its way
+  ///
+  /// In en, this message translates to:
+  /// **'{worth} · {line}'**
+  String desktopSendWorthThen(String worth, String line);
+
+  /// Desktop Send: an amount problem said while the amount is typed in fiat, with the fiat worth of its QTC figure after it, e.g. Minimum is 0.01 QTC (< $0.01)
+  ///
+  /// In en, this message translates to:
+  /// **'{text} ({worth})'**
+  String desktopSendWithWorth(String text, String worth);
+
+  /// Desktop Send: the label over the checkphrase of the address being paid, drawn in capitals
+  ///
+  /// In en, this message translates to:
+  /// **'Checkphrase'**
+  String get desktopSendCheckphrase;
+
+  /// Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what a checkphrase is, above the phrase of the address being paid
+  ///
+  /// In en, this message translates to:
+  /// **'Five words generated from this address. The same address always gives the same words.'**
+  String get desktopSendCheckphraseInfoBody;
+
+  /// Desktop checkphrase explainer opened from Send (and encrypted send, Propose): what to do with the words, under the phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Check them with whoever you are paying. If their screen shows different words, the address you have is not theirs.'**
+  String get desktopSendCheckphraseInfoAdvice;
 
   /// Desktop Send: label of what a private send from the Encrypted account costs, on the form, the review and the receipt
   ///
@@ -4898,13 +5096,7 @@ abstract class AppLocalizations {
   /// **'Proposal cost'**
   String get desktopProposeCost;
 
-  /// Desktop Propose: what proposing costs, followed by the badge and name of the member's account that pays it
-  ///
-  /// In en, this message translates to:
-  /// **'{cost}, paid by'**
-  String desktopProposeCostPaidBy(String cost);
-
-  /// Desktop Propose: what a screen reader calls the pop-up choosing which of this wallet's signers of the multisig signs the proposal and pays its cost
+  /// Desktop Propose: under the proposal cost, before the badge and name of the member's account that pays it (a pop-up to choose it when this wallet holds several signers of the multisig); also what a screen reader calls that pop-up
   ///
   /// In en, this message translates to:
   /// **'Paid by'**
@@ -4915,12 +5107,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{account} does not hold enough to pay the proposal cost.'**
   String desktopProposeCostNotCovered(String account);
-
-  /// Desktop Propose: the checkbox under the amount that proposes the multisig's whole balance
-  ///
-  /// In en, this message translates to:
-  /// **'Propose the maximum amount'**
-  String get desktopProposeMaximum;
 
   /// Desktop Propose review: the small label over the amount; drawn in capitals
   ///
@@ -5263,6 +5449,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the activity'**
   String get desktopActivityLoadFailed;
+
+  /// Desktop: the sentence under "No transactions yet" in an empty Activity panel, above a Receive button
+  ///
+  /// In en, this message translates to:
+  /// **'Receive QTC to this account and it will show up here.'**
+  String get desktopActivityEmptyReceive;
 
   /// Desktop: a note at the top of the Activity panel when a refresh failed; the rows already shown stay under it, with Try Again beside it
   ///
@@ -5960,12 +6152,6 @@ abstract class AppLocalizations {
   /// **'Address'**
   String get desktopCreateMultisigAddress;
 
-  /// Desktop Create Multisig review: label of the account that signs and pays for the creation
-  ///
-  /// In en, this message translates to:
-  /// **'Paid by'**
-  String get desktopCreateMultisigPaidBy;
-
   /// Desktop Create Multisig review: label of the chain's fixed fee for creating a multisig
   ///
   /// In en, this message translates to:
@@ -6230,12 +6416,6 @@ abstract class AppLocalizations {
   /// **'{amount} on {network}'**
   String desktopSwapAmountOnNetwork(String amount, String network);
 
-  /// Desktop swap panel: what the amount in the headline is swapped for; amount includes the token symbol
-  ///
-  /// In en, this message translates to:
-  /// **'for {amount} on {network}'**
-  String desktopSwapForAmountOnNetwork(String amount, String network);
-
   /// Desktop swap panel: heading over the address a swap pays out at
   ///
   /// In en, this message translates to:
@@ -6296,11 +6476,41 @@ abstract class AppLocalizations {
   /// **'Refund address on {network}'**
   String desktopSwapRefundAddressOn(String network);
 
-  /// Desktop swap sheet: checkbox that puts in the most QTC the account can swap
+  /// Desktop swap review: the line under what is paid, for a swap out of QTC; swapped and fee are plain figures without a symbol
   ///
   /// In en, this message translates to:
-  /// **'Swap the maximum amount'**
-  String get desktopSwapMaximum;
+  /// **'{swapped} swapped plus {fee} network fee'**
+  String desktopSwapSwappedPlusFee(String swapped, String fee);
+
+  /// Desktop swap review: the line under what is paid while the network fee is not known; swapped is a plain figure without a symbol
+  ///
+  /// In en, this message translates to:
+  /// **'{swapped} swapped plus the network fee'**
+  String desktopSwapSwappedPlusTheFee(String swapped);
+
+  /// Desktop swap review: the line under what is paid, for a swap into QTC, whose deposit the user sends on the other chain
+  ///
+  /// In en, this message translates to:
+  /// **'Sent by you on {network}, its fee paid there'**
+  String desktopSwapSentByYouOn(String network);
+
+  /// Desktop swap review: the line under what is received; amount is a number without the token symbol (the symbol sits beside the figure), percent is a number such as 1
+  ///
+  /// In en, this message translates to:
+  /// **'At least {amount} after {percent}% slippage'**
+  String desktopSwapAtLeastAfterSlippage(String amount, String percent);
+
+  /// Desktop swap review: the line under what is received when the user asked for an exact amount out
+  ///
+  /// In en, this message translates to:
+  /// **'Exact amount, slippage is on what you pay'**
+  String get desktopSwapExactAmount;
+
+  /// Desktop swap review: label of the fee taken from a refund if the swap fails
+  ///
+  /// In en, this message translates to:
+  /// **'Refund fee if the swap fails'**
+  String get desktopSwapRefundFeeIfFails;
 
   /// Desktop swap sheet: who pays and the most they can put in; amount includes the token symbol
   ///

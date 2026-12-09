@@ -11,13 +11,16 @@ import 'package:quantus_desktop_wallet/providers/shell_providers.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
 import 'package:quantus_desktop_wallet/ui/accounts/create_multisig_sheet.dart';
 import 'package:quantus_desktop_wallet/ui/activity/in_progress_panel.dart';
+import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase.dart';
 import 'package:quantus_desktop_wallet/ui/components/menu_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
+import 'package:quantus_desktop_wallet/ui/send/send_summary.dart';
 import 'package:quantus_desktop_wallet/ui/shell/desktop_shell.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
@@ -27,10 +30,13 @@ import 'package:wallet_core/models/pending_multisig_creation_record.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/pending_multisig_creations_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/multisig_creation_polling_service.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 import '../../fakes.dart';
+import '../components/expect_scrolling_fades.dart';
+import '../components/expect_sheet_frame.dart';
 
 const _other = 'qzOtherSigner';
 const _third = 'qzThirdSigner';
@@ -175,8 +181,69 @@ Future<void> _create(WidgetTester tester) async {
 
 bool _isOnReview() => find.byKey(CreateMultisigSheet.createKey).evaluate().isNotEmpty;
 
+/// Where the caption [caps] stands, in capitals as it shows.
+Rect _caption(WidgetTester tester, String caps) => tester.getRect(_inSheet(find.text(caps)));
+
+Rect _rectOf(WidgetTester tester, Key key) => tester.getRect(find.byKey(key));
+
+/// Where the whole address of [address] and its checkphrase stand.
+Rect _addressOf(WidgetTester tester, String address) => tester.getRect(
+  _inSheet(find.byWidgetPredicate((widget) => widget is DesktopAddressCheckphrase && widget.address == address)),
+);
+
+/// The You signer's first line: its name and badge.
+Rect _youLine(WidgetTester tester) {
+  final badge = tester.getRect(_inSheet(find.byType(QuantusBadge)));
+  final name = tester.getRect(_inSheet(find.widgetWithText(AccountLabel, mainAccount.name)).first);
+  return badge.expandToInclude(name);
+}
+
+/// That [caption] stands above [content], on the same left edge.
+void _expectAbove(Rect caption, Rect content, String what) {
+  expect(caption.bottom, lessThanOrEqualTo(content.top), reason: '$what caption above its content');
+  expect(caption.left, moreOrLessEquals(content.left, epsilon: 0.5), reason: '$what caption on its content\'s edge');
+}
+
+/// That each signer, in [order], starts at least 24 under the checkphrase of
+/// the one before.
+void _expectSignersApart(WidgetTester tester, List<String> order) {
+  for (var i = 1; i < order.length; i++) {
+    final gap = _addressOf(tester, order[i]).top - _addressOf(tester, order[i - 1]).bottom;
+    expect(gap, greaterThanOrEqualTo(24), reason: '${order[i - 1]} to ${order[i]}');
+  }
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('scrolling', () {
+    testOnMac('the form is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _openSheet(tester);
+
+      expectSheetFrame(tester);
+    });
+
+    testOnMac('the review is built on the shared sheet frame', (tester) async {
+      await _pump(tester);
+      await _toReview(tester);
+
+      expectSheetFrame(tester);
+    });
+    testOnMac('the form fades its edges', (tester) async {
+      await _pump(tester);
+      await _openSheet(tester);
+
+      expectScrollingFades(tester, _sheet);
+    });
+
+    testOnMac('the review fades its edges', (tester) async {
+      await _pump(tester);
+      await _toReview(tester);
+
+      expectScrollingFades(tester, _sheet);
+    });
+  });
 
   group('where it is offered', () {
     testOnMac('the Add Account menu has it just above Manage Multisigs', (tester) async {
@@ -391,6 +458,36 @@ void main() {
       }
     });
 
+    testOnMac('each caption stands above what it names, on the same left edge', (tester) async {
+      await _pump(tester);
+      await _openSheet(tester);
+
+      _expectAbove(_caption(tester, 'NAME'), _rectOf(tester, CreateMultisigSheet.nameFieldKey), 'Name');
+      _expectAbove(_caption(tester, 'SIGNERS'), _youLine(tester), 'Signers');
+      _expectAbove(
+        _caption(tester, 'APPROVALS NEEDED'),
+        _rectOf(tester, CreateMultisigSheet.approvalsKey),
+        'Approvals',
+      );
+    });
+
+    testOnMac('the signers stand as far under their caption as the name field under its', (tester) async {
+      await _pump(tester);
+      await _openSheet(tester);
+
+      final nameGap = _rectOf(tester, CreateMultisigSheet.nameFieldKey).top - _caption(tester, 'NAME').bottom;
+      final signersGap = _youLine(tester).top - _caption(tester, 'SIGNERS').bottom;
+
+      expect(signersGap, moreOrLessEquals(nameGap, epsilon: 1));
+    });
+
+    testOnMac('the signers stand well apart', (tester) async {
+      await _pump(tester);
+      await _openFilled(tester);
+
+      _expectSignersApart(tester, [mainAccount.accountId, _other, _third]);
+    });
+
     testOnMac('Review is unavailable with only You or a blank name', (tester) async {
       await _pump(tester);
       await _openSheet(tester);
@@ -504,11 +601,67 @@ void main() {
       for (final address in [mainAccount.accountId, _other, _third]) {
         expect(_inSheet(find.text(address)), findsOneWidget);
       }
-      expect(_inSheet(find.text('Paid by')), findsOneWidget);
       expect(_inSheet(find.text('Creation fee')), findsOneWidget);
       expect(_inSheet(find.text('Network fee')), findsOneWidget);
-      expect(_inSheet(find.text('You pay')), findsOneWidget);
+      expect(_inSheet(find.text('Paid by')), findsNothing);
+      expect(_inSheet(find.text('You pay')), findsNothing);
+      final total = _inSheet(find.byType(SendTotal));
+      final cost = MultisigCreationEvent.palletConstants.multisigFee + FakeSendChain.usualFee;
+      final figure = _container(tester).read(numberFormattingServiceProvider).formatBalance(cost, smartDecimals: 5);
+      expect(find.descendant(of: total, matching: find.text('Main')), findsOneWidget);
+      expect(find.descendant(of: total, matching: find.text('pays')), findsOneWidget);
+      expect(find.descendant(of: total, matching: find.text('$figure ${AppConstants.tokenSymbol}')), findsOneWidget);
       expect(_inSheet(find.byType(PopUpButton<Account>)), findsNothing);
+    });
+
+    testOnMac('each caption stands above what it names, on the same left edge, the name large', (tester) async {
+      await _pump(tester);
+      await _openFilled(tester);
+      await tester.enterText(_editable(CreateMultisigSheet.nameFieldKey), 'Family');
+      await tester.pump();
+
+      await _pressReview(tester);
+
+      final name = _inSheet(find.text('Family'));
+      _expectAbove(_caption(tester, 'NAME'), tester.getRect(name), 'Name');
+      _expectAbove(_caption(tester, 'ADDRESS'), _addressOf(tester, _threeSigners), 'Address');
+      _expectAbove(_caption(tester, 'SIGNERS'), _youLine(tester), 'Signers');
+      final titleScreen = tester.element(_sheet).themeTextV3.titleScreen;
+      final style = tester.widget<Text>(name).style!;
+      expect(style.fontSize, titleScreen.fontSize);
+      expect(style.fontWeight, titleScreen.fontWeight);
+    });
+
+    testOnMac('under a hairline after the signers, the figures stand at the right edge, one a line', (tester) async {
+      await _pump(tester);
+      await _toReview(tester);
+
+      final lastSigner = _addressOf(tester, _third);
+      final labels = ['Approvals', 'Creation fee', 'Network fee'];
+      final lines = [for (final label in labels) _inSheet(find.widgetWithText(FigureRow, label))];
+      final firstTop = tester.getRect(lines.first).top;
+      final dividers = _inSheet(find.byType(MenuDivider));
+      final hairlines = [
+        for (var i = 0; i < dividers.evaluate().length; i++)
+          if (tester.getRect(dividers.at(i)) case final rect
+              when rect.top >= lastSigner.bottom && rect.bottom <= firstTop)
+            rect,
+      ];
+      expect(hairlines, hasLength(1), reason: 'one hairline between the signers and the figures');
+      final edge = hairlines.single.right;
+      for (var i = 0; i < lines.length; i++) {
+        final line = tester.getRect(lines[i]);
+        if (i > 0) expect(line.top, greaterThanOrEqualTo(tester.getRect(lines[i - 1]).bottom), reason: labels[i]);
+        final figure = tester.getRect(find.descendant(of: lines[i], matching: find.byType(FigureText)));
+        expect(figure.right, moreOrLessEquals(edge, epsilon: 0.5), reason: labels[i]);
+      }
+    });
+
+    testOnMac('the signers stand as well apart as on the form', (tester) async {
+      await _pump(tester);
+      await _toReview(tester);
+
+      _expectSignersApart(tester, [mainAccount.accountId, _other, _third]);
     });
 
     testOnMac('a multisig already on chain says so and stays on the form', (tester) async {

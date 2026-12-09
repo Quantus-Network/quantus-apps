@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:quantus_desktop_wallet/providers/password_prompt_provider.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
 /// Approval through the system's own prompt: Touch ID or the login password
@@ -41,27 +41,27 @@ class LocalAuthApproval implements UserApproval {
   }
 }
 
-/// Shows the app's own prompt for the login password, telling the person
+/// Shows the app's own prompt for the wallet password, telling the person
 /// [reason], and answers whether a password they typed passed [check]: false
 /// if they gave up.
-typedef PasswordPrompt = Future<bool> Function({required String reason, required LoginPasswordCheck check});
+typedef PasswordPrompt = Future<bool> Function({required String reason, required WalletPasswordCheck check});
 
-/// Approval through the login password, asked for in the app's own prompt
-/// and checked by the system: Linux, which has no prompt of its own to ask
-/// with.
+/// Approval through the wallet password, asked for in the app's own prompt
+/// and checked by [_check]: Linux, which has no prompt of its own to ask with.
+/// The wallet password is there whenever a wallet is, so it is always
+/// available.
 class PasswordApproval implements UserApproval {
-  const PasswordApproval(this._loginPassword, this._prompt);
+  const PasswordApproval(this._check, this._prompt);
 
-  final LoginPassword _loginPassword;
+  final WalletPasswordCheck _check;
   final PasswordPrompt _prompt;
 
   @override
-  Future<ApprovalAvailability> availability() async =>
-      await _loginPassword.isSetUp() ? ApprovalAvailability.available : ApprovalAvailability.notSetUp;
+  Future<ApprovalAvailability> availability() async => ApprovalAvailability.available;
 
   @override
   Future<ApprovalResult> approve({required String reason}) async =>
-      await _prompt(reason: reason, check: _loginPassword.check) ? ApprovalResult.approved : ApprovalResult.declined;
+      await _prompt(reason: reason, check: _check) ? ApprovalResult.approved : ApprovalResult.declined;
 }
 
 /// How this computer asks for approval, which the app binds wallet_core's
@@ -71,7 +71,7 @@ final systemApprovalProvider = Provider<UserApproval>(
   (ref) => switch (defaultTargetPlatform) {
     TargetPlatform.macOS || TargetPlatform.windows => LocalAuthApproval(LocalAuthentication()),
     TargetPlatform.linux => PasswordApproval(
-      ref.watch(loginPasswordProvider),
+      ref.watch(walletPasswordCheckProvider),
       ref.watch(passwordPromptProvider.notifier).ask,
     ),
     final platform => throw UnsupportedError('The desktop app does not run on ${platform.name}.'),

@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -20,13 +18,6 @@ class _SetupController extends WalletController {
   WalletState build() => const WalletState(status: WalletStatus.needsSetup);
 }
 
-/// Key derivation runs in Rust, which a widget test cannot load.
-class _FakeHdWallet extends HdWalletService {
-  @override
-  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) =>
-      Keypair(publicKey: Uint8List(0), secretKey: Uint8List(0), scheme: scheme);
-}
-
 /// Create New Key cannot skip the recovery phrase; Import Key never shows it.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -37,8 +28,7 @@ void main() {
       ProviderScope(
         overrides: [
           walletControllerProvider.overrideWith(_SetupController.new),
-          coldAuthServiceProvider.overrideWithValue(FakeColdAuth(biometrics: true)),
-          hdWalletServiceProvider.overrideWithValue(_FakeHdWallet()),
+          coldKeyServiceProvider.overrideWithValue(FakeColdKeys(available: true)),
           isOnlineProvider.overrideWithValue(false),
         ],
         child: Builder(
@@ -75,7 +65,7 @@ void main() {
     final unlock = tester.widget<UnlockMethodScreen>(find.byType(UnlockMethodScreen));
     expect(unlock.mnemonic.split(' '), shown, reason: 'the phrase that was shown is the one the key is made from');
     expect(unlock.accounts.single.label, 'Main key');
-    expect(find.text('Unlock with Face ID'), findsOneWidget);
+    expect(find.text('Confirm every signature'), findsOneWidget);
   });
 
   testWidgets('Import Key never shows the phrase screen', (tester) async {

@@ -6,6 +6,7 @@
 
 #include <memory>
 
+#include "app_launcher.h"
 #include "sensitive_clipboard.h"
 #include "win32_window.h"
 #include "window_focus.h"
@@ -40,6 +41,9 @@ class FlutterWindow : public Win32Window {
 
   // The Windows Hello keys that seal the recovery phrase, for the app.
   std::unique_ptr<WindowsHello> windows_hello_;
+
+  // Starts programs for the app with the usual rules.
+  std::unique_ptr<AppLauncher> app_launcher_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

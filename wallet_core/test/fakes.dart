@@ -6,11 +6,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:quantus_sdk/generated/bell/pallets/balances.dart' as balances_pallet;
 import 'package:quantus_sdk/generated/bell/types/sp_runtime/multiaddress/multi_address.dart' as multi_address;
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/wallet_core_overrides.dart';
 import 'package:wallet_core/services/wallet_session.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
@@ -294,13 +297,63 @@ class FakeAccountDiscoveryService extends Fake implements AccountDiscoveryServic
 
 class FakeTelemetry implements Telemetry {
   final List<String> events = [];
+
+  /// The parameters of each event in [events], in the same order.
+  final List<Map<String, String>?> parameters = [];
   final List<String> errors = [];
 
   @override
-  void sendEvent(String eventName, {Map<String, String>? parameters}) => events.add(eventName);
+  void sendEvent(String eventName, {Map<String, String>? parameters}) {
+    events.add(eventName);
+    this.parameters.add(parameters);
+  }
 
   @override
   void sendError(String errorName, {required Object error}) => errors.add(errorName);
+}
+
+class FakeTelemetryIdentity implements TelemetryIdentity {
+  FakeTelemetryIdentity({this.app = 'test-app', this.clientUser = _clientUser, this.testMode = true, this.error});
+
+  static const _clientUser = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+  @override
+  final String app;
+  final String clientUser;
+  final bool testMode;
+
+  /// When set, reading the user fails with it.
+  final Object? error;
+
+  @override
+  Future<TelemetryUser> read() async {
+    if (error case final error?) throw error;
+    return (clientUser: clientUser, testMode: testMode);
+  }
+}
+
+/// Senoti, through the app's client, answering [answer] to every request
+/// and keeping each request; while [hold] is set, answering only once it
+/// completes.
+class FakeSenoti {
+  final requests = <http.Request>[];
+  int answer = 202;
+  Completer<void>? hold;
+
+  late final client = SenotiAuthClient(
+    'https://senoti.test/api',
+    client: MockClient((request) async {
+      requests.add(request);
+      await hold?.future;
+      return http.Response('', answer);
+    }),
+  );
+
+  /// The bodies of the swap outcome registrations asked for, in order.
+  List<Map<String, dynamic>> get swapOutcomes => [
+    for (final r in requests)
+      if (r.url.path.endsWith('/swap-outcomes')) jsonDecode(r.body) as Map<String, dynamic>,
+  ];
 }
 
 class FakePushRegistration implements PushRegistration {
@@ -417,6 +470,8 @@ class WalletTestBed {
   late final accounts = FakeAccountsService(settings);
   final hdWallet = FakeHdWalletService();
   final telemetry = FakeTelemetry();
+  final telemetryIdentity = FakeTelemetryIdentity();
+  final senoti = FakeSenoti();
   final pushRegistration = FakePushRegistration();
   final localNotifications = FakeLocalNotifications();
   final userApproval = FakeUserApproval();
@@ -434,10 +489,12 @@ class WalletTestBed {
     walletSessionProvider.overrideWithValue(walletSession),
     ...walletCoreOverrides(
       telemetry: (_) => telemetry,
+      telemetryIdentity: (_) => telemetryIdentity,
       pushRegistration: (_) => pushRegistration,
       localNotifications: (_) => localNotifications,
       userApproval: (_) => userApproval,
     ),
+    senotiClientProvider.overrideWithValue(senoti.client),
     settingsServiceProvider.overrideWithValue(storage ?? settings),
     accountsServiceProvider.overrideWithValue(accounts),
     hdWalletServiceProvider.overrideWithValue(hdWallet),

@@ -146,7 +146,7 @@ class MultisigProposeStrategy extends SendStrategy {
 
     return [
       SendReviewAddress(l10n.multisigProposeProposerLabel, proposerId, kind: SendReviewRowKind.signer),
-      SendReviewText(l10n.sendReviewAmount, amt(amount), kind: SendReviewRowKind.amount),
+      SendReviewText(l10n.sendReviewAmount, amt(amount), kind: SendReviewRowKind.amount, raw: amount),
       SendReviewThreshold(l10n.multisigProposeThresholdLabel, threshold: msig.threshold, signers: msig.signers.length),
       SendReviewExpiry(
         l10n.multisigProposeExpiresLabel,
@@ -157,10 +157,30 @@ class MultisigProposeStrategy extends SendStrategy {
           currentBlock: currentBlock,
         ),
       ),
-      SendReviewText(l10n.sendReviewNetworkFee, amt(breakdown.networkFee), kind: SendReviewRowKind.fee),
-      SendReviewText(l10n.multisigProposalDepositLabel, amt(breakdown.deposit), kind: SendReviewRowKind.deposit),
-      SendReviewText(l10n.multisigProposeFeeRowLabel, amt(breakdown.creationFee), kind: SendReviewRowKind.charge),
-      SendReviewText(l10n.multisigProposeMemberTotalLabel, amt(breakdown.memberCost), kind: SendReviewRowKind.total),
+      SendReviewText(
+        l10n.sendReviewNetworkFee,
+        amt(breakdown.networkFee),
+        kind: SendReviewRowKind.fee,
+        raw: breakdown.networkFee,
+      ),
+      SendReviewText(
+        l10n.multisigProposalDepositLabel,
+        amt(breakdown.deposit),
+        kind: SendReviewRowKind.deposit,
+        raw: breakdown.deposit,
+      ),
+      SendReviewText(
+        l10n.multisigProposeFeeRowLabel,
+        amt(breakdown.creationFee),
+        kind: SendReviewRowKind.charge,
+        raw: breakdown.creationFee,
+      ),
+      SendReviewText(
+        l10n.multisigProposeMemberTotalLabel,
+        amt(breakdown.memberCost),
+        kind: SendReviewRowKind.total,
+        raw: breakdown.memberCost,
+      ),
     ];
   }
 

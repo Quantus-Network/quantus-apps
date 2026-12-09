@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
 import 'package:quantus_desktop_wallet/ui/activity/inspector_parts.dart';
 import 'package:quantus_desktop_wallet/ui/activity/proposal_detail.dart';
+import 'package:quantus_desktop_wallet/ui/activity/wormhole_batches.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
 import 'package:quantus_desktop_wallet/ui/components/copy_action.dart';
 import 'package:quantus_desktop_wallet/ui/components/panel.dart';
-import 'package:quantus_desktop_wallet/ui/activity/wormhole_batches.dart';
+import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
@@ -53,16 +54,18 @@ class ActivityInspector extends ConsumerWidget {
         iconOnly: true,
         onPressed: () => ref.read(openedActivityProvider.notifier).close(),
       ),
-      child: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          switch (opened) {
-            OpenedTransaction(:final tx) => _TransactionDetail(tx: tx),
-            OpenedProposal(:final proposal) => ProposalDetail(proposal: proposal),
-            // Its own state for each swap: a question asked of one is not asked of the next.
-            OpenedSwap(:final swapId) => SwapDetail(key: ValueKey(swapId), swapId: swapId),
-          },
-        ],
+      child: ScrollEdgeFade(
+        child: ListView(
+          padding: const EdgeInsets.all(18),
+          children: [
+            switch (opened) {
+              OpenedTransaction(:final tx) => _TransactionDetail(tx: tx),
+              OpenedProposal(:final proposal) => ProposalDetail(proposal: proposal),
+              // Its own state for each swap: a question asked of one is not asked of the next.
+              OpenedSwap(:final swapId) => SwapDetail(key: ValueKey(swapId), swapId: swapId),
+            },
+          ],
+        ),
       ),
     );
   }

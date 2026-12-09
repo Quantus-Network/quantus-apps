@@ -3,24 +3,29 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
+import 'package:cryptography/cryptography.dart' show Sha256;
 import 'package:desktop_qr_camera/desktop_qr_camera.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:quantus_desktop_wallet/services/app_updates.dart';
 import 'package:quantus_desktop_wallet/bootstrap/app_bootstrap.dart';
 import 'package:quantus_desktop_wallet/providers/boot_intro_provider.dart';
 import 'package:quantus_desktop_wallet/providers/keystone_signing_providers.dart';
 import 'package:quantus_desktop_wallet/services/background_window.dart';
 import 'package:quantus_desktop_wallet/providers/open_wallets_provider.dart';
-import 'package:quantus_desktop_wallet/services/login_password.dart';
+import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/services/mac_push.dart';
 import 'package:quantus_desktop_wallet/services/notification_plugin.dart';
 import 'package:quantus_desktop_wallet/services/qr_scan_source.dart';
 import 'package:quantus_desktop_wallet/services/desktop_telemetry.dart';
 import 'package:quantus_desktop_wallet/services/sensitive_clipboard.dart';
+import 'package:quantus_desktop_wallet/services/session_type.dart';
 import 'package:quantus_desktop_wallet/services/user_approval.dart';
+import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/services/window_chrome.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_sdk/generated/bell/pallets/balances.dart' as balances_pallet;
@@ -35,6 +40,7 @@ import 'package:wallet_core/providers/keystone_sign_cache.dart';
 import 'package:wallet_core/providers/one_click_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/exchange_rate_service.dart';
@@ -208,11 +214,17 @@ class FakeSettingsService extends Fake implements SettingsService {
   @override
   Future<void> clearSelectedAppLocale() async => locale = null;
 
-  @override
-  String? getSelectedFiatCurrency() => null;
+  /// The code of the fiat currency chosen, if one is.
+  String? fiatCurrency;
 
   @override
-  Future<void> clearSelectedFiatCurrency() async {}
+  String? getSelectedFiatCurrency() => fiatCurrency;
+
+  @override
+  Future<void> setSelectedFiatCurrency(String code) async => fiatCurrency = code;
+
+  @override
+  Future<void> clearSelectedFiatCurrency() async => fiatCurrency = null;
 }
 
 class FakeAccountsService extends Fake implements AccountsService {
@@ -298,12 +310,40 @@ class FakeWalletStorage extends FakeSettingsService {
   /// When set, reading a recovery phrase fails with this.
   Object? mnemonicReadError;
 
+  /// The seal the phrases are kept under, as the app's settings keep them on
+  /// Linux and Windows; null keeps them as they are.
+  RecoveryPhraseSeal? phraseSeal;
+
   @override
   Future<String?> getMnemonic(int walletIndex) async {
     mnemonicReads++;
     if (mnemonicGate case final gate?) await gate;
     if (mnemonicReadError case final error?) throw error;
-    return super.getMnemonic(walletIndex);
+    final stored = await super.getMnemonic(walletIndex);
+    final seal = phraseSeal;
+    if (stored == null || seal == null) return stored;
+    return seal.open(stored);
+  }
+
+  /// When set, re-sealing the recovery phrases waits for this first.
+  Future<void>? resealGate;
+
+  /// When set, re-sealing the recovery phrases fails with this, with
+  /// nothing written.
+  Object? resealError;
+
+  /// As the app's settings do: every stored phrase, opened with [phraseSeal]
+  /// and sealed by [sealAgain].
+  @override
+  Future<void> resealPhrases(Future<String> Function(String phrase) sealAgain) async {
+    final seal = phraseSeal;
+    if (seal == null) throw StateError('No recovery phrase seal is in use.');
+    if (resealGate case final gate?) await gate;
+    if (resealError case final error?) throw error;
+    final resealed = {
+      for (final MapEntry(:key, :value) in mnemonics.entries) key: await sealAgain(await seal.open(value)),
+    };
+    mnemonics.addAll(resealed);
   }
 
   /// How many times the device was asked whether it has a wallet.
@@ -367,7 +407,8 @@ class FakeWalletStorage extends FakeSettingsService {
   @override
   Future<void> setMnemonic(String mnemonic, int walletIndex) async {
     if (mnemonicWriteError case final error?) throw error;
-    mnemonics[walletIndex] = mnemonic;
+    final seal = phraseSeal;
+    mnemonics[walletIndex] = seal == null ? mnemonic : await seal.seal(mnemonic);
   }
 
   @override
@@ -391,8 +432,14 @@ class FakeWalletStorage extends FakeSettingsService {
     }
   }
 
+  /// When set, recording the mainnet migration as done fails with this: the
+  /// last step of an import, after the wallet is saved.
+  Object? mainnetMigrationError;
+
   @override
-  Future<void> setMainnetMigrationDone() async {}
+  Future<void> setMainnetMigrationDone() async {
+    if (mainnetMigrationError case final error?) throw error;
+  }
 
   @override
   void setReferralCheckCompleted() {}
@@ -603,12 +650,20 @@ class _StoredAccountsService extends Fake implements AccountsService {
 /// Key derivation without the Rust library: the "key" is its own address,
 /// `qz(<first word of the phrase>)`.
 class _FakeHdWalletService extends Fake implements HdWalletService {
+  _FakeHdWalletService([this.device]);
+
+  /// The device whose [FakeWalletDevice.keyError] making keys fails with.
+  final FakeWalletDevice? device;
+
   @override
-  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) => Keypair(
-    publicKey: Uint8List.fromList(utf8.encode('qz(${mnemonic.split(' ').first})')),
-    secretKey: Uint8List(0),
-    scheme: scheme,
-  );
+  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) {
+    if (device?.keyError case final error?) throw error;
+    return Keypair(
+      publicKey: Uint8List.fromList(utf8.encode('qz(${mnemonic.split(' ').first})')),
+      secretKey: Uint8List(0),
+      scheme: scheme,
+    );
+  }
 
   @override
   String addressOf(Keypair keypair) => utf8.decode(keypair.publicKey);
@@ -1512,6 +1567,8 @@ class _WipingLogoutService extends Fake implements LogoutService {
   Future<void> logout() async {
     if (device.logoutError case final error?) throw error;
     device.logouts++;
+    // As the app's settings do: the seal forgets its key first.
+    await device.walletPassword.forget();
     device._wipeStorage();
   }
 }
@@ -1542,6 +1599,10 @@ class FakeWalletDevice {
   /// What generating a recovery phrase answers.
   Future<String> Function() generateMnemonic = () async => 'created wallet recovery phrase';
 
+  /// When set, making keys from any recovery phrase fails with this, as a
+  /// phrase with a word outside the word list or a bad checksum does.
+  Object? keyError;
+
   /// What the chain scan for a wallet's accounts answers.
   Future<List<Account>> Function() scan = () async => [];
 
@@ -1563,6 +1624,25 @@ class FakeWalletDevice {
     ..strings.clear()
     ..activeAccount = null;
 
+  /// The wallet password seal, with a key derivation quick enough for a test.
+  final walletPassword = WalletPasswordSeal(derive: fakeWalletKey);
+
+  /// Keeps recovery phrases under the wallet password from now on, as the
+  /// app does on Linux.
+  void useWalletPassword() => storage.phraseSeal = walletPassword;
+
+  /// Seals the stored recovery phrases with [password] and keeps the ones
+  /// stored after under it, as on Linux; then forgets it, as the app does
+  /// when it quits, so the wallet starts locked.
+  Future<void> lockWithPassword(String password) async {
+    await walletPassword.choose(password);
+    for (final MapEntry(:key, :value) in storage.mnemonics.entries.toList()) {
+      storage.mnemonics[key] = await walletPassword.seal(value);
+    }
+    await walletPassword.forget();
+    useWalletPassword();
+  }
+
   /// Puts a software wallet with [accounts] on the device.
   void store(List<Account> accounts, {String? mnemonic = 'a stored recovery phrase'}) {
     storage.accounts.addAll(accounts);
@@ -1572,11 +1652,12 @@ class FakeWalletDevice {
 
   List<Override> get overrides => [
     settingsServiceProvider.overrideWithValue(storage),
+    walletPasswordSealProvider.overrideWithValue(walletPassword),
     swapServiceProvider.overrideWithValue(swaps),
     // No logo is fetched: the marks are their letters.
     swapTokenIconServiceProvider.overrideWithValue(FakeSwapTokenIcons()),
     accountsServiceProvider.overrideWithValue(_StoredAccountsService(storage)),
-    hdWalletServiceProvider.overrideWithValue(_FakeHdWalletService()),
+    hdWalletServiceProvider.overrideWithValue(_FakeHdWalletService(this)),
     substrateServiceProvider.overrideWithValue(_FakeSubstrateService(chain, device: this)),
     ...chain.overrides(substrate: false),
     accountDiscoveryServiceProvider.overrideWithValue(_FakeAccountDiscoveryService(this)),
@@ -1706,6 +1787,19 @@ class FakeUserApproval implements UserApproval {
 }
 
 /// The app's analytics, kept here instead of sent.
+/// The user the app's signals are sent as, without reading this computer's
+/// telemetry user file.
+class FakeTelemetryIdentity implements TelemetryIdentity {
+  const FakeTelemetryIdentity();
+
+  @override
+  String get app => 'desktop';
+
+  @override
+  Future<TelemetryUser> read() async =>
+      (clientUser: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef', testMode: true);
+}
+
 class RecordingTelemetry implements Telemetry {
   /// Every event sent, in order, with its parameters.
   final events = <({String name, Map<String, String>? parameters})>[];
@@ -1723,21 +1817,14 @@ class RecordingTelemetry implements Telemetry {
   void sendError(String errorName, {required Object error}) => errors.add(errorName);
 }
 
-/// The system's check of the login password, answering as a test says.
-class FakeLoginPassword implements LoginPassword {
-  bool isSetUpAnswer = true;
-
-  /// When set, asking whether the check is set up fails with this.
-  Object? isSetUpError;
-
-  /// The login password.
+/// The check of the wallet password, answering as a test says. Pass [check]
+/// where a [WalletPasswordCheck] is wanted.
+class FakeWalletPasswordCheck {
+  /// The wallet password.
   String password = 'correct horse';
 
   /// Every password that was checked.
   final checked = <String>[];
-
-  /// What the system says during a check.
-  List<String> messages = [];
 
   /// When set, a check fails with this.
   Object? error;
@@ -1745,19 +1832,11 @@ class FakeLoginPassword implements LoginPassword {
   /// When set, a check answers (or fails) only once this completes.
   Completer<void>? held;
 
-  @override
-  Future<bool> isSetUp() async {
-    if (isSetUpError case final error?) throw error;
-    return isSetUpAnswer;
-  }
-
-  @override
-  Future<LoginPasswordResult> check(String password, {required void Function(String message) onMessage}) async {
+  Future<bool> check(String password) async {
     checked.add(password);
-    messages.forEach(onMessage);
     if (held case final held?) await held.future;
     if (error case final error?) throw error;
-    return password == this.password ? LoginPasswordResult.accepted : LoginPasswordResult.refused;
+    return password == this.password;
   }
 }
 
@@ -1878,10 +1957,18 @@ List<Override> shellOverrides({
     oneClickServiceProvider.overrideWithValue(oneClick ?? FakeOneClickService()),
     if (proving != null) encryptedSendControllerProvider.overrideWith(() => proving),
     if (encryptedStates.isNotEmpty)
+      // A read held by [holdEncryptedState] answers what the map holds once
+      // the hold is let go.
       encryptedStateProvider.overrideWith((ref, walletIndex) {
-        final state = encryptedStates[walletIndex];
-        if (state == null) throw StateError('no encrypted state set for wallet $walletIndex');
-        return state;
+        EncryptedAccountState read() {
+          final state = encryptedStates[walletIndex];
+          if (state == null) throw StateError('no encrypted state set for wallet $walletIndex');
+          return state;
+        }
+
+        final held = holdEncryptedState?.call();
+        if (held == null) return read();
+        return held.future.then((_) => read());
       })
     else
       // Read for the Encrypted account's activity: it has none. A read waits
@@ -2047,7 +2134,13 @@ const swapQuantusDepositAddress = 'qzSwapDeposit';
 /// A dry quote for [request] at listed prices, nothing taken by fees: its
 /// deposit goes within twenty minutes to [swapQuantusDepositAddress] when QTC
 /// is paid, else to [swapDepositAddress] on the other chain.
-SwapQuote fakeQuoteFor(SwapQuoteRequest request, {BigInt? withdrawFee, int feeBps = 0, DateTime? deadline}) {
+SwapQuote fakeQuoteFor(
+  SwapQuoteRequest request, {
+  BigInt? withdrawFee,
+  int feeBps = 0,
+  BigInt? refundFee,
+  DateTime? deadline,
+}) {
   final exactOutput = request.swapType == SwapType.exactOutput;
   final amountIn = exactOutput ? swapEstimateOut(request.amount, request.to, request.from) : request.amount;
   final amountOut = exactOutput ? request.amount : swapEstimateOut(request.amount, request.from, request.to);
@@ -2073,6 +2166,7 @@ SwapQuote fakeQuoteFor(SwapQuoteRequest request, {BigInt? withdrawFee, int feeBp
     depositAddress: request.from.isQuantus ? swapQuantusDepositAddress : swapDepositAddress,
     withdrawFee: withdrawFee,
     feeBps: feeBps,
+    refundFee: refundFee,
   );
 }
 
@@ -2129,12 +2223,14 @@ SwapQuote fakeSwapQuote({
   DateTime? deadline,
   String depositAddress = swapDepositAddress,
   String? depositMemo,
+  BigInt? amountIn,
+  BigInt? amountOut,
 }) => SwapQuote(
   fromToken: swapOut ? listedQtc : usdcOnArbitrum,
   toToken: swapOut ? usdcOnArbitrum : listedQtc,
-  amountIn: swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000),
-  minAmountIn: swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000),
-  amountOut: swapOut ? BigInt.from(104370000) : oneToken * BigInt.from(2369) ~/ BigInt.from(10),
+  amountIn: amountIn ?? (swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000)),
+  minAmountIn: amountIn ?? (swapOut ? oneToken * BigInt.from(250) : BigInt.from(100000000)),
+  amountOut: amountOut ?? (swapOut ? BigInt.from(104370000) : oneToken * BigInt.from(2369) ~/ BigInt.from(10)),
   minAmountOut: swapOut ? BigInt.from(103330000) : oneToken * BigInt.from(2345) ~/ BigInt.from(10),
   amountInUsd: 104.7,
   amountOutUsd: 104.37,
@@ -2152,7 +2248,8 @@ SwapQuote fakeSwapQuote({
 /// A swap as it is followed, started [age] ago from [account]: the app sent
 /// a swap out's deposit, a swap in waits for one made by hand, [depositSent]
 /// once that was marked sent. Swaps followed together each need a
-/// [depositAddress] of their own: it is what tells them apart.
+/// [depositAddress] of their own: it is what tells them apart. [amountIn]
+/// and [quotedOut] replace the quote's usual amounts, for a large swap.
 ActiveSwap fakeActiveSwap({
   bool swapOut = true,
   SwapStatus status = SwapStatus.knownDepositTx,
@@ -2163,6 +2260,8 @@ ActiveSwap fakeActiveSwap({
   String? depositMemo,
   bool depositSent = false,
   BigInt? amountOut,
+  BigInt? amountIn,
+  BigInt? quotedOut,
   String? refundReason,
   String? pollError,
 }) {
@@ -2175,6 +2274,8 @@ ActiveSwap fakeActiveSwap({
         deadline: deadline,
         depositAddress: depositAddress,
         depositMemo: depositMemo,
+        amountIn: amountIn,
+        amountOut: quotedOut,
       ),
       status: status,
       amountOut: amountOut,
@@ -2337,7 +2438,7 @@ class FakeEncryptedSendController extends EncryptedSendController {
 Future<void> pumpShell(
   WidgetTester tester, {
   required List<Override> overrides,
-  FakeLoginPassword? loginPassword,
+  WalletPasswordCheck? walletPasswordCheck,
   FakeHistoryPollingManager? polling,
   bool realPolling = false,
   FakeNetwork? network,
@@ -2346,6 +2447,7 @@ Future<void> pumpShell(
   FakeAppUpdates? appUpdates,
   RecordingTelemetry? telemetry,
   FakeWindowsHello? windowsHello,
+  bool x11Session = false,
   bool settle = true,
   bool reduceMotion = true,
 }) async {
@@ -2360,9 +2462,9 @@ Future<void> pumpShell(
     buildApp(
       overrides: [
         ...overrides,
-        // Never the computer's own PAM, which a test run as Linux would
-        // otherwise reach.
-        loginPasswordProvider.overrideWithValue(loginPassword ?? FakeLoginPassword()),
+        // Never the app's own wallet password seal, which a test run as Linux
+        // would otherwise reach.
+        walletPasswordCheckProvider.overrideWithValue(walletPasswordCheck ?? FakeWalletPasswordCheck().check),
         ...liveDataOverrides(polling: polling, network: network, realPolling: realPolling),
         notificationPluginProvider.overrideWithValue(notifications ?? FakeNotificationPlugin()),
         // Never the Mac's own push service: a build not signed to receive
@@ -2373,9 +2475,16 @@ Future<void> pumpShell(
         appUpdatesProvider.overrideWithValue(appUpdates ?? FakeAppUpdates()),
         // Never TelemetryDeck.
         desktopTelemetryProvider.overrideWithValue(telemetry ?? RecordingTelemetry()),
+        // Never this computer's telemetry user file, nor Senoti.
+        desktopTelemetryIdentityProvider.overrideWithValue(const FakeTelemetryIdentity()),
+        senotiClientProvider.overrideWithValue(
+          SenotiAuthClient('https://senoti.test/api', client: MockClient((_) async => http.Response('', 202))),
+        ),
         // Never the PC's own Windows Hello: one that is set up, unless a test
         // gives one.
         windowsHelloKeysProvider.overrideWithValue(windowsHello ?? FakeWindowsHello()),
+        // Never the session the tests run in.
+        isX11SessionProvider.overrideWithValue(x11Session),
       ],
     ),
   );
@@ -2396,6 +2505,16 @@ void testOnMac(String description, WidgetTesterCallback body) {
 void testOnWindows(String description, WidgetTesterCallback body) {
   testWidgets(description, body, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
+
+/// A widget test run as the Linux app.
+void testOnLinux(String description, WidgetTesterCallback body) {
+  testWidgets(description, body, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+}
+
+/// Stands in for the wallet password's Argon2id, which takes a second per
+/// call in a test: as deterministic, and quick.
+Future<List<int>> fakeWalletKey(String password, List<int> salt) async =>
+    (await Sha256().hash([...utf8.encode(password), ...salt])).bytes;
 
 /// A widget test run once as the Windows app and once as the Linux app.
 void testOnWindowsAndLinux(String description, WidgetTesterCallback body) {

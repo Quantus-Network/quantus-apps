@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +58,20 @@ void main() {
     expect(telemetry.salt, 'QDay');
     expect(telemetry.isTestMode, kDebugMode);
     expect(container.read(telemetryProvider), same(container.read(desktopTelemetryProvider)));
+  });
+
+  test('buildApp tells Senoti the desktop telemetry user, salted as the phone\'s, test signals in debug', () async {
+    final scope = buildApp() as ProviderScope;
+    final container = ProviderContainer(overrides: [...scope.overrides, ..._telemetryOverrides]);
+    addTearDown(container.dispose);
+
+    final identity = container.read(telemetryIdentityProvider);
+    final user = await identity.read();
+
+    expect(identity, same(container.read(desktopTelemetryIdentityProvider)));
+    expect(identity.app, 'desktop');
+    expect(user.clientUser, sha256.convert(utf8.encode('ABCQDay')).toString());
+    expect(user.testMode, kDebugMode);
   });
 
   test('buildApp registers a Mac for pushes, and nothing on Windows or Linux', () {

@@ -15,6 +15,14 @@ class _Telemetry implements Telemetry {
   void sendError(String errorName, {required Object error}) {}
 }
 
+class _TelemetryIdentity implements TelemetryIdentity {
+  @override
+  String get app => 'test-app';
+
+  @override
+  Future<TelemetryUser> read() async => (clientUser: 'user', testMode: true);
+}
+
 class _PushRegistration implements PushRegistration {
   @override
   Future<void> registerDevice() async {}
@@ -59,12 +67,14 @@ String _readFailure(void Function() read) {
 void main() {
   test('walletCoreOverrides binds each provider to what the app passed', () {
     final telemetry = _Telemetry();
+    final telemetryIdentity = _TelemetryIdentity();
     final pushRegistration = _PushRegistration();
     final localNotifications = _LocalNotifications();
     final userApproval = _UserApproval();
     final container = ProviderContainer(
       overrides: walletCoreOverrides(
         telemetry: (_) => telemetry,
+        telemetryIdentity: (_) => telemetryIdentity,
         pushRegistration: (_) => pushRegistration,
         localNotifications: (_) => localNotifications,
         userApproval: (_) => userApproval,
@@ -73,6 +83,7 @@ void main() {
     addTearDown(container.dispose);
 
     expect(container.read(telemetryProvider), same(telemetry));
+    expect(container.read(telemetryIdentityProvider), same(telemetryIdentity));
     expect(container.read(pushRegistrationProvider), same(pushRegistration));
     expect(container.read(localNotificationsProvider), same(localNotifications));
     expect(container.read(userApprovalProvider), same(userApproval));
@@ -84,6 +95,7 @@ void main() {
 
     final failures = {
       'telemetryProvider': _readFailure(() => container.read(telemetryProvider)),
+      'telemetryIdentityProvider': _readFailure(() => container.read(telemetryIdentityProvider)),
       'pushRegistrationProvider': _readFailure(() => container.read(pushRegistrationProvider)),
       'localNotificationsProvider': _readFailure(() => container.read(localNotificationsProvider)),
       'userApprovalProvider': _readFailure(() => container.read(userApprovalProvider)),
