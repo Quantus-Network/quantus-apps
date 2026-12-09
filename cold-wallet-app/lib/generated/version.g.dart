@@ -1,2 +1,2 @@
-const appVersion = '1.2.0';
-const appBuildNumber = '20';
+const appVersion = '1.3.0';
+const appBuildNumber = '22';
