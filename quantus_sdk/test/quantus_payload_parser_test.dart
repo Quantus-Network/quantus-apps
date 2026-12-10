@@ -29,7 +29,7 @@ const oldNetworkReversible =
     '0d04007416854906f03a9dff66e3270a736c44e15970ac03a638471523a03069f276ca0040b0464f010000000000000000000001e093040000000000d5010c00007400000002000000826beefbe2be72645ff376f18de745ac196dc77637436090de4174180706118efeebb9b31159a679a1e49ccc34d363b5d4a00b836ad4f85cbba8c6274ac2566800';
 
 Uint8List extSuffix({
-  List<int> era = const [0x00],
+  List<int> era = const [0x55, 0x01],
   int nonce = 0,
   BigInt? tip,
   String genesisHex = planckGenesisHex,
@@ -51,7 +51,7 @@ Uint8List extSuffix({
 
 Uint8List payloadWithSuffix(
   String callHex, {
-  List<int> era = const [0x00],
+  List<int> era = const [0x55, 0x01],
   int nonce = 0,
   BigInt? tip,
   int specVersion = AppConstants.bundledSpecVersion,
@@ -108,14 +108,27 @@ void main() {
       expect(parsed.raw, payload);
     });
 
-    test('parses transfer with immortal era', () {
-      final payload = payloadWithSuffix(transferCall2);
-      final parsed = QuantusPayloadParser.parsePayload(payload, policy: const FullCallPolicy());
+    test('refuses a transfer with an immortal era', () {
+      expect(
+        () => QuantusPayloadParser.parsePayload(
+          payloadWithSuffix(transferCall2, era: const [0x00]),
+          policy: const FullCallPolicy(),
+        ),
+        throwsA(isA<ImmortalEraException>()),
+      );
+    });
 
-      expect(valueField(parsed.call, 'Destination').value, 'qzn5St24cMsjE4JKYdXLBctusWj5zom67dnrW22SweAahLGeG');
-      expect(amountField(parsed.call, 'Amount').token, BigInt.from(100000000000));
-      expect(parsed.extensions.era, const Era.immortal());
-      expect(parsed.extensions.era.toString(), 'Immortal');
+    test('an era is long once it outlives the longest a wallet asks for', () {
+      ParsedPayload parse(List<int> era) =>
+          QuantusPayloadParser.parsePayload(payloadWithSuffix(transferCall2, era: era), policy: const FullCallPolicy());
+
+      final longestExpected = parse(const [0x07, 0x00]);
+      expect(longestExpected.extensions.era, const Era.mortal(256, 0));
+      expect(longestExpected.eraIsLong, isFalse);
+
+      final longer = parse(const [0x08, 0x00]);
+      expect(longer.extensions.era, const Era.mortal(512, 0));
+      expect(longer.eraIsLong, isTrue);
     });
 
     test('refuses a transfer carrying a tip', () {
@@ -279,7 +292,7 @@ void main() {
 
       test('rejects metadata mode mismatch', () {
         final suffix = extSuffix();
-        suffix[3] = 1; // mode: enabled, but metadata hash stays None
+        suffix[4] = 1; // mode: enabled, but metadata hash stays None
         final payload = Uint8List.fromList([...hex.decode(transferCall1), ...suffix]);
         expect(
           () => QuantusPayloadParser.parsePayload(payload, policy: const FullCallPolicy()),

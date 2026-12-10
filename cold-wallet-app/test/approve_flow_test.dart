@@ -149,6 +149,41 @@ void main() {
     expect(find.text('SEND'), findsNothing);
   });
 
+  Future<void> pumpEra(WidgetTester tester, List<int> era) => pumpFromHome(
+    tester,
+    () => SignTransactionScreen(
+      request: SigningRequest(
+        signer: signerAddress,
+        payload: DebugPayloads.payloadForCall(transfer.encode(), era: era),
+      ),
+    ),
+  );
+
+  testWidgets('a send that never expires is refused', (tester) async {
+    await pumpEra(tester, const [0x00]);
+
+    expect(find.text('Transaction never expires'), findsOneWidget);
+    expect(find.text('Nothing was signed.'), findsOneWidget);
+    expect(find.text('Approve and Sign'), findsNothing);
+    expect(find.text('SEND'), findsNothing);
+  });
+
+  testWidgets('a send valid for the 256 blocks quantus-cli asks for carries no warning', (tester) async {
+    await pumpEra(tester, const [0x07, 0x00]);
+
+    expect(find.text('Valid for a long time'), findsNothing);
+    expect(find.text('Approve and Sign'), findsOneWidget);
+  });
+
+  testWidgets('a send valid for longer than any wallet asks for carries a warning', (tester) async {
+    await pumpEra(tester, const [0x08, 0x00]);
+
+    expect(find.text('Valid for a long time'), findsOneWidget);
+    expect(find.textContaining('in the next 512 blocks (01h:42m:24s)'), findsOneWidget);
+    expect(find.text('SEND'), findsOneWidget);
+    expect(find.text('Approve and Sign'), findsOneWidget);
+  });
+
   testWidgets('the signature QR has only Done, which ends signing at home', (tester) async {
     await pumpFromHome(tester, () => SignatureQrView(signed: Uint8List.fromList([1, 2, 3])));
 

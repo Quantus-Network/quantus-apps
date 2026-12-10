@@ -99,6 +99,10 @@ class AppConstants {
   /// era. A power of two; 64 blocks ≈ 12.8 minutes at 12s blocks.
   static const int coldWalletTxMortalEraPeriodBlocks = 64;
 
+  /// The longest mortal era a wallet asks a cold wallet to sign (quantus-cli's);
+  /// the cold wallet warns about a longer one.
+  static const int coldWalletLongestExpectedEraPeriodBlocks = 256;
+
   // Digits of precision
   static const int decimals = 12;
 
