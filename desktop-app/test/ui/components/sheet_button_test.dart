@@ -41,4 +41,37 @@ void main() {
 
     expect(_width(tester), 400);
   });
+
+  testWidgets('keeps its place and size while busy, and the button beside it does not move', (tester) async {
+    const backKey = Key('back');
+    Future<void> footer({required bool busy}) => tester.pumpWidget(
+      Builder(
+        builder: (context) => MaterialApp(
+          theme: AppTheme.darkTheme(context, text: const AppTextThemeV3.desktop()),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topRight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SheetButton(key: backKey, label: 'Back', kind: SheetButtonKind.secondary, onTap: () {}),
+                  const SizedBox(width: 12),
+                  SheetButton(key: _buttonKey, label: 'Submit Proposal', onTap: () {}, isLoading: busy),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await footer(busy: false);
+    final back = tester.getRect(find.byKey(backKey));
+    final submit = tester.getRect(find.byKey(_buttonKey));
+
+    await footer(busy: true);
+
+    expect(tester.getRect(find.byKey(_buttonKey)), submit);
+    expect(tester.getRect(find.byKey(backKey)), back);
+  });
 }

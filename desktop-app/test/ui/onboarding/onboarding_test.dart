@@ -626,6 +626,7 @@ void main() {
     });
 
     testOnMac('while the wallet is created, Create New Wallet is busy and Import Wallet is disabled', (tester) async {
+      final semantics = tester.ensureSemantics();
       final generated = Completer<String>();
       final device = FakeWalletDevice()..generateMnemonic = () => generated.future;
       await pumpShell(tester, overrides: device.overrides);
@@ -634,13 +635,15 @@ void main() {
       await tester.pump();
 
       expect(_busyButton, findsOneWidget);
-      expect(find.text('Create New Wallet'), findsNothing);
+      // Its label keeps its room, unseen and unread.
+      expect(find.descendant(of: _busyButton, matching: find.bySemanticsLabel('Create New Wallet')), findsNothing);
       expect(_isEnabled(tester, 'Import Wallet'), isFalse);
 
       generated.complete(_twelveWords);
       await tester.pumpAndSettle();
 
       expect(_selectedRow('Account 1'), findsOneWidget);
+      semantics.dispose();
     });
 
     testOnMac('a created wallet opens at once, on its account, with its Encrypted account listed', (tester) async {
@@ -971,6 +974,7 @@ void main() {
     });
 
     testOnMac('a valid phrase is busy while its accounts are looked up, then opens the wallet', (tester) async {
+      final semantics = tester.ensureSemantics();
       final scanned = Completer<List<Account>>();
       final device = FakeWalletDevice()..scan = () => scanned.future;
       await pumpShell(tester, overrides: device.overrides);
@@ -981,7 +985,9 @@ void main() {
       await tester.pump();
 
       expect(_busyButton, findsOneWidget);
-      expect(find.text('Import Wallet'), findsNothing);
+      // Its label keeps its room, unseen and unread; the page's heading says
+      // the same words.
+      expect(find.descendant(of: _busyButton, matching: find.bySemanticsLabel('Import Wallet')), findsNothing);
       expect(find.byType(Sidebar), findsNothing);
 
       scanned.complete([]);
@@ -991,6 +997,7 @@ void main() {
       expect(find.byType(ImportWalletPage), findsNothing);
       expect(_selectedRow('Account 1'), findsOneWidget);
       expect(_inSidebar('Account 1'), findsOneWidget);
+      semantics.dispose();
     });
 
     testOnMac('the wallet opens without waiting for its encrypted account, which is listed once restored', (

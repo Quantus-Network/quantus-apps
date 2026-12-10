@@ -158,12 +158,32 @@ class QuantusButton extends StatelessWidget {
   }
 
   Widget _buildContent(BuildContext context, {required Color textColor}) {
-    final defaultTextStyle = context.themeTextV3.headingRow;
+    final label = _buildLabel(context, textColor: textColor);
+    if (!isLoading) return label;
 
-    if (isLoading) {
-      final size = (_textStyle?.fontSize ?? defaultTextStyle.fontSize!) + 6;
-      return Center(child: Loader(size: size));
-    }
+    // Busy, the label keeps its room, unseen, so the button keeps its size;
+    // the spinner turns over it, taking no room of its own.
+    final size = (_textStyle?.fontSize ?? context.themeTextV3.headingRow.fontSize!) + 6;
+    return Stack(
+      alignment: Alignment.center,
+      clipBehavior: Clip.none,
+      children: [
+        Visibility(visible: false, maintainState: true, maintainAnimation: true, maintainSize: true, child: label),
+        Positioned.fill(
+          child: OverflowBox(
+            minWidth: 0,
+            minHeight: 0,
+            maxWidth: size,
+            maxHeight: size,
+            child: Loader(size: size),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLabel(BuildContext context, {required Color textColor}) {
+    final defaultTextStyle = context.themeTextV3.headingRow;
 
     if (child != null) return child!;
 

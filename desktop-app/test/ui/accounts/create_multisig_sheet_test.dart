@@ -17,6 +17,7 @@ import 'package:quantus_desktop_wallet/ui/components/desktop_address_checkphrase
 import 'package:quantus_desktop_wallet/ui/components/menu_panel.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/sidebar_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
@@ -655,6 +656,28 @@ void main() {
         final figure = tester.getRect(find.descendant(of: lines[i], matching: find.byType(FigureText)));
         expect(figure.right, moreOrLessEquals(edge, epsilon: 0.5), reason: labels[i]);
       }
+    });
+
+    testOnMac('what the creator pays stands as far below the last fee as the buttons\' hairline below it', (
+      tester,
+    ) async {
+      await _pump(tester);
+      // Tall enough that nothing scrolls.
+      tester.view.physicalSize = const Size(1200, 1300);
+      await tester.pumpAndSettle();
+      await _toReview(tester);
+
+      // A line's first line is as tall as a row's badge, its text centred on it.
+      double firstLineBottom(Finder text) => tester.getCenter(text).dy + SummaryRow.firstLine / 2;
+      final total = find.byType(SendTotal);
+      final lastFee = firstLineBottom(
+        find.descendant(of: _inSheet(find.widgetWithText(FigureRow, 'Network fee')), matching: find.byType(FigureText)),
+      );
+      final totalRule = tester.getRect(find.descendant(of: total, matching: find.byType(MenuDivider)));
+      final totalLine = firstLineBottom(find.descendant(of: total, matching: find.text('pays')));
+      final footerRule = tester.getRect(find.byKey(SheetScaffold.footerRuleKey));
+      expect(totalRule.top - lastFee, moreOrLessEquals(SheetScaffold.footerGap, epsilon: 0.5));
+      expect(footerRule.top - totalLine, moreOrLessEquals(SheetScaffold.footerGap, epsilon: 0.5));
     });
 
     testOnMac('the signers stand as well apart as on the form', (tester) async {
