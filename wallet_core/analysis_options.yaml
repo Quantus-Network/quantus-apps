@@ -1,7 +1,11 @@
 include: package:flutter_lints/flutter.yaml
 
 plugins:
-  riverpod_lint: ^3.1.3
+  riverpod_lint:
+    version: ^3.1.3
+    # A rule that first runs under the Flutter 3.50 analyzer.
+    diagnostics:
+      avoid_public_notifier_properties: false
 
 formatter:
   page_width: 120
@@ -22,6 +26,9 @@ analyzer:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
   errors:
+    # Flutter 3.50 deprecates package:flutter/material.dart and cupertino.dart;
+    # ignored until the imports move to material_ui and cupertino_ui.
+    deprecated_member_use: ignore
     avoid_print: ignore # print is the most reliable way to debug the app
     missing_required_param: error
     missing_return: error

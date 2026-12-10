@@ -24,6 +24,9 @@ linter:
 
 analyzer:
   errors:
+    # Flutter 3.50 deprecates package:flutter/material.dart and cupertino.dart;
+    # ignored until the imports move to material_ui and cupertino_ui.
+    deprecated_member_use: ignore
     avoid_print: ignore
     missing_required_param: error
     missing_return: error
