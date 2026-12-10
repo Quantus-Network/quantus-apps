@@ -131,6 +131,24 @@ void main() {
     expect(find.byType(RejectedScreen), findsOneWidget);
   });
 
+  testWidgets('a send carrying a tip is refused, naming the tip and not the send', (tester) async {
+    await pumpFromHome(
+      tester,
+      () => SignTransactionScreen(
+        request: SigningRequest(
+          signer: signerAddress,
+          payload: DebugPayloads.payloadForCall(transfer.encode(), tip: BigInt.from(1000000000000)),
+        ),
+      ),
+    );
+
+    expect(find.text('Tip not allowed'), findsOneWidget);
+    expect(find.text('Tip: 1 ${AppConstants.tokenSymbol}'), findsOneWidget);
+    expect(find.text('Nothing was signed.'), findsOneWidget);
+    expect(find.text('Approve and Sign'), findsNothing);
+    expect(find.text('SEND'), findsNothing);
+  });
+
   testWidgets('the signature QR has only Done, which ends signing at home', (tester) async {
     await pumpFromHome(tester, () => SignatureQrView(signed: Uint8List.fromList([1, 2, 3])));
 

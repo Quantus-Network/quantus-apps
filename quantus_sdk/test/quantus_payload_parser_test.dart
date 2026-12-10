@@ -108,16 +108,25 @@ void main() {
       expect(parsed.raw, payload);
     });
 
-    test('parses transfer with tip and immortal era', () {
-      final tip = BigInt.from(1500000000000);
-      final payload = payloadWithSuffix(transferCall2, tip: tip);
+    test('parses transfer with immortal era', () {
+      final payload = payloadWithSuffix(transferCall2);
       final parsed = QuantusPayloadParser.parsePayload(payload, policy: const FullCallPolicy());
 
       expect(valueField(parsed.call, 'Destination').value, 'qzn5St24cMsjE4JKYdXLBctusWj5zom67dnrW22SweAahLGeG');
       expect(amountField(parsed.call, 'Amount').token, BigInt.from(100000000000));
       expect(parsed.extensions.era, const Era.immortal());
       expect(parsed.extensions.era.toString(), 'Immortal');
-      expect(parsed.extensions.tip, tip);
+    });
+
+    test('refuses a transfer carrying a tip', () {
+      final tip = BigInt.from(1500000000000);
+      expect(
+        () => QuantusPayloadParser.parsePayload(
+          payloadWithSuffix(transferCall2, tip: tip),
+          policy: const FullCallPolicy(),
+        ),
+        throwsA(isA<TipNotAllowedException>().having((e) => e.tip, 'tip', tip)),
+      );
     });
 
     test('parses reversible transfer with delay', () {

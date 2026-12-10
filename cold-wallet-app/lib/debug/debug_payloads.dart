@@ -309,12 +309,16 @@ class DebugPayloads {
   /// Appends the signed extensions the runtime expects, by default with the spec
   /// and transaction versions this build's metadata was generated from — so
   /// these payloads do not show the runtime note.
-  static Uint8List payloadForCall(List<int> callBytes, {int specVersion = AppConstants.bundledSpecVersion}) {
+  static Uint8List payloadForCall(
+    List<int> callBytes, {
+    int specVersion = AppConstants.bundledSpecVersion,
+    BigInt? tip,
+  }) {
     final out = ByteOutput();
     out.write(callBytes);
     out.write(const [0x55, 0x01]); // mortal era: period 64, phase 21
     CompactCodec.codec.encodeTo(0, out); // nonce
-    CompactBigIntCodec.codec.encodeTo(BigInt.zero, out); // tip
+    CompactBigIntCodec.codec.encodeTo(tip ?? BigInt.zero, out);
     out.pushByte(0); // CheckMetadataHash mode: disabled
     U32Codec.codec.encodeTo(specVersion, out);
     U32Codec.codec.encodeTo(AppConstants.bundledTransactionVersion, out);
