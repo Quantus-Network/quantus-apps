@@ -406,6 +406,21 @@ void main() {
       expect(device.storage.names[2], 'Trading desk');
     });
 
+    testOnMac('a wallet name typed is kept, and its field closes, when another account is chosen from the menu bar', (
+      tester,
+    ) async {
+      final device = await _pump(tester);
+      await _renameFromMenu(tester, _inSidebar('WALLET 2'));
+      await tester.enterText(_sidebarField, 'Trading desk');
+
+      _accountMenuItems(tester).singleWhere((item) => item.label == 'Savings').onSelected!();
+      await tester.pumpAndSettle();
+
+      expect(_activeId(tester), 'qzSavings');
+      expect(_sidebarField, findsNothing);
+      expect(device.storage.names[2], 'Trading desk');
+    });
+
     testOnMac('Escape, then hiding the sidebar, still writes nothing', (tester) async {
       final device = await _pump(tester);
       device.storage.writeError = StateError('nothing should be written');

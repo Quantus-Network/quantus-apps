@@ -122,11 +122,24 @@ final class RenameWallet extends RenameTarget {
 
 /// The name being typed over in the sidebar, if any. One at a time: starting
 /// another ends the first, which keeps what was typed as it loses the focus.
+/// Switching to another account ends it too, as a click elsewhere does.
 final sidebarRenameProvider = NotifierProvider<SidebarRenameNotifier, RenameTarget?>(SidebarRenameNotifier.new);
 
 class SidebarRenameNotifier extends Notifier<RenameTarget?> {
+  /// The active account last known; none while it loads, which is no switch.
+  String? _activeId;
+
   @override
-  RenameTarget? build() => null;
+  RenameTarget? build() {
+    // A switch from the menu bar or a shortcut leaves the focus in the field,
+    // so it would stay open on an account no longer shown (finding 75).
+    ref.listen(activeAccountProvider.select((active) => active.value?.account.accountId), (_, id) {
+      if (id == null) return;
+      if (_activeId != null && id != _activeId) state = null;
+      _activeId = id;
+    }, fireImmediately: true);
+    return null;
+  }
 
   void start(RenameTarget target) => state = target;
 
