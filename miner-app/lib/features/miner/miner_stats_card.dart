@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_miner/src/services/mining_stats_service.dart';
 import 'package:quantus_miner/src/shared/miner_app_constants.dart';
 import 'package:quantus_miner/src/utils/hashrate_formatter.dart';

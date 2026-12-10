@@ -98,7 +98,7 @@ void main() {
     await silentRefreshActiveAccount(ref);
     await refreshActiveAccountOnSwitch(ref);
 
-    expect(container.exists(filteredPaginationControllerProviderFamily(paramsFor(encrypted))), isFalse);
+    expect(container.read(filteredPaginationControllerProviderFamily(paramsFor(encrypted)).exists), isFalse);
   });
 
   group('activeBalanceProvider', () {

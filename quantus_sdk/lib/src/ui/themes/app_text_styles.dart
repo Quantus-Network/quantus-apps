@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Quantus App v3 text styles, mapped 1:1 from Figma SYSTEM / Text Styles.
 ///

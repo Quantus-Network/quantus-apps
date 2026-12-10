@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_miner/features/miner/miner_balance_card.dart';
 import 'package:quantus_miner/features/miner/miner_app_bar.dart';
 import 'package:quantus_miner/features/miner/miner_stats_card.dart';
