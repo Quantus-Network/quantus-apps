@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// A note set apart from what is around it: a box tinted and edged in

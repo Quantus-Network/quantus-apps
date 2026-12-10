@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wallet_core/services/logout_service.dart';
 import 'package:resonance_network_wallet/v2/screens/welcome/welcome_screen.dart';

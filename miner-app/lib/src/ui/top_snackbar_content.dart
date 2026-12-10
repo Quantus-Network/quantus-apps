@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_miner/src/shared/extensions/theme_extensions.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
