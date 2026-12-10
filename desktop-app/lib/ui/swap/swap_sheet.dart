@@ -174,6 +174,12 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
   SwapConfirmation? _confirmation;
   bool _confirming = false;
 
+  /// What the account could spend when the swap under confirmation was
+  /// pressed. The wallet holds its deposit back from the account before it
+  /// is broadcast, so until the confirmation ends the review checks against
+  /// this, not against an account that reads as too short for it.
+  BigInt? _spendableAtConfirm;
+
   /// Why the last confirmation started nothing; a caution when the terms
   /// only changed.
   String? _notice;
@@ -553,6 +559,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     if (confirmation == null) throw StateError('A swap was confirmed with no review open.');
     setState(() {
       _confirming = true;
+      _spendableAtConfirm = ref.read(effectiveBalanceProviderFamily(_account.accountId)).value;
       _notice = null;
     });
     try {
@@ -588,7 +595,12 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           _say(l10n.sendReviewSubmitFailed);
       }
     } finally {
-      if (mounted) setState(() => _confirming = false);
+      if (mounted) {
+        setState(() {
+          _confirming = false;
+          _spendableAtConfirm = null;
+        });
+      }
     }
   }
 
@@ -1274,7 +1286,8 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final sendsDeposit = swapOut && ref.watch(swapPreflightProvider) == null;
     final feeKey = (_account, quote.amountIn);
     final fee = sendsDeposit ? ref.watch(swapDepositFeeProvider(feeKey)) : null;
-    final spendable = sendsDeposit ? ref.watch(effectiveBalanceProviderFamily(_account.accountId)).value : null;
+    final liveSpendable = sendsDeposit ? ref.watch(effectiveBalanceProviderFamily(_account.accountId)).value : null;
+    final spendable = sendsDeposit ? _spendableAtConfirm ?? liveSpendable : null;
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
     final address = review.rows.whereType<SwapRowAddress>().single;
     String figure(BigInt value, SwapToken token) => fmt.formatAmount(value, decimals: token.decimals);

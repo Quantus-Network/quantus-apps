@@ -25,6 +25,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/models/swap_preflight.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
+import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
@@ -197,6 +198,25 @@ void _putOnClipboard(WidgetTester tester, String text) {
 
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
+
+/// The pending send [_holdBackDeposit] lists.
+const _heldBackId = 'pending-deposit';
+
+/// Lists a deposit of all Main holds as pending, as the wallet does before
+/// it broadcasts one: what Main can spend drops to nothing.
+void _holdBackDeposit(WidgetTester tester) => _container(tester)
+    .read(pendingTransactionsProvider.notifier)
+    .add(
+      PendingTransactionEvent(
+        tempId: _heldBackId,
+        from: mainAccount.accountId,
+        to: swapQuantusDepositAddress,
+        amount: _held - FakeSendChain.usualFee,
+        fee: FakeSendChain.usualFee,
+        timestamp: DateTime(2026),
+        blockNumber: 0,
+      ),
+    );
 
 /// [count] swaps under way from Main, each with a deposit address of its own.
 List<ActiveSwap> _running(int count) => [
@@ -1653,6 +1673,65 @@ void main() {
       expect(swaps.created, hasLength(1));
       expect(settings.activeSwap?.depositTxHash, '0xhash');
       expect(find.byType(SwapRowView), findsOneWidget);
+    });
+
+    // The wallet lists a deposit as pending before it is broadcast, so what
+    // the account can spend drops below a swap of all of it while it goes out.
+    testOnMac('MAX: while the deposit goes out, the review does not say the balance is short', (tester) async {
+      final landing = Completer<String>();
+      final chain = FakeSendChain();
+      chain.submit = () {
+        _holdBackDeposit(tester);
+        return landing.future;
+      };
+      final settings = FakeSettingsService(activeAccount: const RegularAccount(mainAccount));
+      final swaps = await _openSheet(tester, chain: chain, settings: settings);
+      await _press(tester, SwapSheet.maxKey);
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      await _press(tester, SwapSheet.reviewKey);
+      expect(_key(SwapSheet.noticeKey), findsNothing);
+
+      await tester.tap(_key(SwapSheet.confirmKey));
+      // Approved, and handed to the chain, which has not answered.
+      await tester.pump();
+      await tester.pump();
+
+      expect(_button(tester, SwapSheet.confirmKey).isLoading, isTrue);
+      expect(_key(SwapSheet.noticeKey), findsNothing);
+
+      landing.complete('0xhash');
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SwapSheet), findsNothing);
+      expect(swaps.created, hasLength(1));
+      expect(settings.activeSwap?.depositTxHash, '0xhash');
+    });
+
+    testOnMac('MAX: a deposit the chain refuses says it failed, not that the balance is short', (tester) async {
+      final refusal = Completer<String>();
+      final chain = FakeSendChain();
+      chain.submit = () {
+        _holdBackDeposit(tester);
+        return refusal.future;
+      };
+      await _openSheet(tester, chain: chain);
+      await _press(tester, SwapSheet.maxKey);
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      await _press(tester, SwapSheet.reviewKey);
+      await tester.tap(_key(SwapSheet.confirmKey));
+      await tester.pump();
+      await tester.pump();
+
+      // As the wallet does: a refused deposit is no longer held back.
+      _container(tester).read(pendingTransactionsProvider.notifier).remove(_heldBackId);
+      refusal.completeError(StateError('refused'));
+      await tester.pumpAndSettle();
+
+      expect(_text(tester, SwapSheet.noticeKey), _l10n.sendReviewSubmitFailed);
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isFalse);
+      expect(_button(tester, SwapSheet.confirmKey).isLoading, isFalse);
     });
   });
 

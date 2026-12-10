@@ -33,6 +33,12 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
   late final _confirmation = SwapConfirmation(account: widget.account);
   bool _confirming = false;
 
+  /// What the account could spend when the swap under confirmation was
+  /// pressed. The wallet holds its deposit back from the account before it
+  /// is broadcast, so until the confirmation ends the review checks against
+  /// this, not against an account that reads as too short for it.
+  BigInt? _spendableAtConfirm;
+
   bool get _swapOut => _quote.fromToken.isQuantus;
 
   bool _sendsDeposit(SwapPreflight? preflight) => _swapOut && preflight == null;
@@ -44,7 +50,10 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
   /// shown, and what stopped it otherwise is said.
   Future<void> _confirm() async {
     final l10n = ref.read(l10nProvider);
-    setState(() => _confirming = true);
+    setState(() {
+      _confirming = true;
+      _spendableAtConfirm = ref.read(effectiveBalanceProviderFamily(widget.account.accountId)).value;
+    });
     try {
       final outcome = await _confirmation.confirm(ref, _quote, isActive: () => mounted);
       if (!mounted) return;
@@ -74,7 +83,12 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
           context.showErrorToaster(message: l10n.sendReviewSubmitFailed);
       }
     } finally {
-      if (mounted) setState(() => _confirming = false);
+      if (mounted) {
+        setState(() {
+          _confirming = false;
+          _spendableAtConfirm = null;
+        });
+      }
     }
   }
 
@@ -89,7 +103,10 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
     final from = quote.fromToken;
     final sendsDeposit = _sendsDeposit(ref.watch(swapPreflightProvider));
     final fee = sendsDeposit ? ref.watch(swapDepositFeeProvider(_feeKey)) : null;
-    final spendable = sendsDeposit ? ref.watch(effectiveBalanceProviderFamily(widget.account.accountId)).value : null;
+    final liveSpendable = sendsDeposit
+        ? ref.watch(effectiveBalanceProviderFamily(widget.account.accountId)).value
+        : null;
+    final spendable = sendsDeposit ? _spendableAtConfirm ?? liveSpendable : null;
     final available = ref.watch(remoteConfigProvider.select((c) => c.swapAvailable));
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
 
