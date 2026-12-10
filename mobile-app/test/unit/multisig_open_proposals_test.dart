@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -23,10 +25,16 @@ import '../fakes.dart';
 
 /// The proposals the indexer holds for the multisig.
 class _FakeMultisigService extends Fake implements MultisigService {
-  _FakeMultisigService({this.open = const [], this.past = const []});
+  _FakeMultisigService({this.open = const [], this.past = const [], this.currentBlock});
 
   final List<MultisigProposal> open;
   final List<MultisigProposal> past;
+
+  /// The chain's best block; while null it is never known.
+  final int? currentBlock;
+
+  @override
+  Future<int> currentBlockNumber() => currentBlock == null ? Completer<int>().future : Future.value(currentBlock);
 
   @override
   Future<List<MultisigProposal>> getOpenProposals(MultisigAccount msig) async => open;
@@ -81,8 +89,12 @@ void main() {
     signerCount: msig.signers.length,
   );
 
-  List<Override> overrides({List<MultisigProposal> open = const [], List<MultisigProposal> past = const []}) => [
-    multisigServiceProvider.overrideWithValue(_FakeMultisigService(open: open, past: past)),
+  List<Override> overrides({
+    List<MultisigProposal> open = const [],
+    List<MultisigProposal> past = const [],
+    int? currentBlock,
+  }) => [
+    multisigServiceProvider.overrideWithValue(_FakeMultisigService(open: open, past: past, currentBlock: currentBlock)),
     accountsProvider.overrideWith((ref) => AccountsNotifier(AccountsService(), initialAccounts: [me, alsoMe])),
     txAmountDisplayProvider.overrideWithValue((
       BigInt amount, {
@@ -103,19 +115,21 @@ void main() {
       ProviderScope.containerOf(tester.element(find.byType(widget)));
 
   group('what an open proposal row says it waits for', () {
-    /// Shows [shown]'s row, as the devices [localSignerIds] see it, with
-    /// what [inFlight] puts on its way to the chain.
+    /// Shows [shown]'s row, as the devices [localSignerIds] see it at
+    /// [currentBlock] (never known while null), with what [inFlight] puts
+    /// on its way to the chain.
     Future<void> pumpRow(
       WidgetTester tester,
       MultisigProposal shown, {
       List<String>? localSignerIds,
+      int? currentBlock,
       void Function(ProviderContainer container)? inFlight,
     }) async {
       await tester.pumpApp(
         Material(
           child: ProposalRow(proposal: shown, localSignerIds: localSignerIds ?? [me.accountId]),
         ),
-        overrides: overrides(),
+        overrides: overrides(currentBlock: currentBlock),
       );
       inFlight?.call(containerOf(tester, ProposalRow));
       await tester.pump();
@@ -164,6 +178,7 @@ void main() {
       l10n.multisigStatusProposed,
       l10n.multisigStatusApproved,
       l10n.multisigStatusExecuted,
+      l10n.multisigStatusExpired,
       l10n.activityTxApproving,
       l10n.activityTxExecuting,
       l10n.activityTxCancelling,
@@ -243,6 +258,42 @@ void main() {
     testWidgets('a closed proposal shows how it ended', (tester) async {
       await pumpRow(tester, proposal(approvals: [me.accountId, them], status: MultisigProposalStatus.executed));
       expectShows([l10n.multisigStatusExecuted]);
+    });
+
+    group('past its expiry block (1000)', () {
+      testWidgets('open, not yet signed by this device: expired', (tester) async {
+        await pumpRow(tester, proposal(), currentBlock: 1000);
+        expectShows(['0/2', l10n.multisigStatusExpired]);
+      });
+
+      testWidgets('open, signed by this device: expired', (tester) async {
+        await pumpRow(tester, proposal(approvals: [me.accountId]), currentBlock: 1200);
+        expectShows(['1/2', l10n.multisigStatusExpired]);
+      });
+
+      testWidgets("this device's approval on its way: the approval is named", (tester) async {
+        await pumpRow(
+          tester,
+          proposal(),
+          currentBlock: 1000,
+          inFlight: (container) => approving(container, me.accountId),
+        );
+        expectShows([l10n.activityTxApproving]);
+      });
+
+      testWidgets('a closed proposal still shows how it ended', (tester) async {
+        await pumpRow(
+          tester,
+          proposal(approvals: [me.accountId, them], status: MultisigProposalStatus.executed),
+          currentBlock: 1000,
+        );
+        expectShows([l10n.multisigStatusExecuted]);
+      });
+    });
+
+    testWidgets('one block before its expiry: still proposed', (tester) async {
+      await pumpRow(tester, proposal(), currentBlock: 999);
+      expectShows(['0/2', l10n.multisigStatusProposed]);
     });
   });
 
