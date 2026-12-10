@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:resonance_network_wallet/services/secure_clipboard_service.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';

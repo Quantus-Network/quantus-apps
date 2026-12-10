@@ -2,7 +2,7 @@ name: resonance_network_wallet
 description: A Flutter wallet for the Quantus blockchain.
 publish_to: "none"
 
-version: 1.7.8+179
+version: 1.8.0+180
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
@@ -12,6 +12,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
   quantus_sdk:
   wallet_core:
 

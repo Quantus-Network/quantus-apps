@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:desktop_qr_camera/desktop_qr_camera.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';

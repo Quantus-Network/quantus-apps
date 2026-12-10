@@ -348,6 +348,44 @@ void main() {
     expect((outcome as SendSubmitted).terminal.amountText, '0.0000001 QTC');
   });
 
+  testWidgets('a Keystone member signs a proposal of 0.0100001 QTC with its amount to every digit, '
+      'as the cold wallet shows it', (tester) async {
+    final keystoneMember = makeAccount(1, accountType: AccountType.keystone);
+    final ref = await pumpRef(
+      tester,
+      overrides: [
+        ...bed.overrides,
+        accountsProvider.overrideWith((ref) => AccountsNotifier(bed.accounts, initialAccounts: [keystoneMember])),
+        multisigServiceProvider.overrideWithValue(_FakeMultisigService()),
+        transactionSubmissionServiceProvider.overrideWithValue(submission),
+      ],
+    );
+
+    final outcome = await MultisigProposeStrategy(msig: msig).submit(
+      ref,
+      recipientAddress: recipient.accountId,
+      amount: _hundredthAndAHundredMillionth,
+      fee: fee,
+      isPayMode: false,
+    );
+
+    expect((outcome as SendNeedsHardwareSignature).session.primaryDetail, '0.0100001 QTC');
+  });
+
+  testWidgets('a proposed 0.0100001 QTC is said to every digit when the proposal is done', (tester) async {
+    final ref = await pumpRef(tester, overrides: overrides());
+
+    final outcome = await MultisigProposeStrategy(msig: msig).submit(
+      ref,
+      recipientAddress: recipient.accountId,
+      amount: _hundredthAndAHundredMillionth,
+      fee: fee,
+      isPayMode: false,
+    );
+
+    expect((outcome as SendSubmitted).terminal.amountText, '0.0100001 QTC');
+  });
+
   group('a wallet reset', () {
     final keystoneMember = makeAccount(1, accountType: AccountType.keystone);
 
@@ -530,3 +568,6 @@ void main() {
 
 /// 0.0000001 QTC: past the six decimals a balance is cut to.
 final _tenMillionth = BigInt.from(100000);
+
+/// 0.0100001 QTC: a digit past the four decimals an amount is usually cut to.
+final _hundredthAndAHundredMillionth = BigInt.from(10000100000);
