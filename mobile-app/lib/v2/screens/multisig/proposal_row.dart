@@ -4,6 +4,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/activity/multisig_activity.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
+import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_cancellations_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_executions_provider.dart';
@@ -40,6 +41,8 @@ class ProposalRow extends ConsumerWidget {
       ProposalWait.signed || ProposalWait.proposed || ProposalWait.closed => null,
     };
     final isSigned = wait == ProposalWait.signed;
+    final currentBlock = ref.watch(multisigCurrentBlockProvider).value;
+    final isExpired = currentBlock != null && proposal.expired(currentBlock);
 
     return ProposalListTile(
       amount: proposal.amount,
@@ -57,10 +60,13 @@ class ProposalRow extends ConsumerWidget {
             _statusChip(l10n, colors, text),
           if (isSigned || wait == ProposalWait.proposed) ...[
             const SizedBox(height: 6),
-            QuantusBadge(
-              label: isSigned ? l10n.multisigStatusApproved : l10n.multisigStatusProposed,
-              tone: isSigned ? BadgeTone.sage : BadgeTone.glacier,
-            ),
+            if (isExpired)
+              QuantusBadge(label: l10n.multisigStatusExpired, tone: BadgeTone.sand)
+            else
+              QuantusBadge(
+                label: isSigned ? l10n.multisigStatusApproved : l10n.multisigStatusProposed,
+                tone: isSigned ? BadgeTone.sage : BadgeTone.glacier,
+              ),
           ],
         ],
       ),
