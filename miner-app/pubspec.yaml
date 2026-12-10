@@ -11,6 +11,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.13.0
 
   # quantus_sdk re-exports polkadart, bip39_mnemonic, ss58 etc.
   # so miner-app doesn't list them directly.

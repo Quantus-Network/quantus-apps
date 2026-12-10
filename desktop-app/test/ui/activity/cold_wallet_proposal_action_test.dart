@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -216,6 +216,24 @@ void main() {
         expect(_inSheet(find.text('0 QTC')), findsNothing);
       });
     }
+
+    testOnMac('approve, 0.0100001 of a token: the amount to every digit, as the cold wallet shows it', (tester) async {
+      // A digit past the four decimals an amount is usually cut to.
+      final bytes = const balances_pallet.Txs()
+          .transferAllowDeath(
+            dest: const multi_address.$MultiAddress().id(List<int>.filled(32, 7)),
+            value: BigInt.from(10000100000),
+          )
+          .encode();
+      final chain = FakeSendChain()..proposalCall = (_) async => bytes;
+      await _open(tester, MultisigActionKind.approve, _proposal(callRaw: bytes), chain: chain);
+
+      await _toScan(tester);
+
+      final signing = find.byType(KeystoneSigningView);
+      expect(find.descendant(of: signing, matching: find.text('0.0100001 QTC')), findsOne);
+      expect(find.descendant(of: signing, matching: find.text('0.01 QTC')), findsNothing);
+    });
 
     testOnMac('cancel: the cold wallet must show the action and the multisig, not an amount', (tester) async {
       await _open(tester, MultisigActionKind.cancel, _proposal(proposer: 'qzVault'));

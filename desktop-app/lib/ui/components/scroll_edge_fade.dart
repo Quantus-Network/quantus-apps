@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Fades the edges of the vertical scrolling list in [child] where there is
 /// more of it out of sight: the bottom while there is more below, the top once
