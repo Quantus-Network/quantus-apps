@@ -89,6 +89,14 @@ class SignedExtensions {
   });
 }
 
+/// A payload carrying a tip: signed and paid to the block's miner, yet no part of
+/// what a signer compares against the requesting device, so it is refused.
+class TipNotAllowedException extends FormatException {
+  final BigInt tip;
+
+  TipNotAllowedException(this.tip) : super('Tip not allowed: $tip');
+}
+
 /// A fully decoded signing payload: the call plus every signed-extension field, with no
 /// bytes left over. Everything that gets signed is either displayed or validated.
 class ParsedPayload {
@@ -116,7 +124,8 @@ class ParsedPayload {
 class QuantusPayloadParser {
   /// Decodes a full signing payload. Throws [FormatException] on any rejection:
   /// unknown pallet/call index, an inner call that does not decode exactly,
-  /// malformed extensions, trailing bytes, or metadata-mode inconsistency.
+  /// malformed extensions, trailing bytes, metadata-mode inconsistency, or a
+  /// non-zero tip ([TipNotAllowedException]).
   /// The genesis hash is never validated; any chain is accepted.
   static ParsedPayload parsePayload(Uint8List payload, {required CallPolicy policy}) {
     if (payload.length > maxPayloadBytes) {
@@ -138,6 +147,7 @@ class QuantusPayloadParser {
     if (!modeConsistent) {
       throw FormatException('Metadata hash mode ${extensions.metadataMode} inconsistent with metadata hash presence');
     }
+    if (extensions.tip != BigInt.zero) throw TipNotAllowedException(extensions.tip);
 
     return ParsedPayload(
       call: call,

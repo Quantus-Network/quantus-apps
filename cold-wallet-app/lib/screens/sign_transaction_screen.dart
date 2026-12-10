@@ -85,6 +85,14 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
         message: 'This transaction nests calls deeper than this wallet can show in full.',
         detail: Text(error.message, style: muted, textAlign: TextAlign.center),
       ),
+      TipNotAllowedException(:final tip) => _errorView(
+        context,
+        title: 'Tip not allowed',
+        message:
+            "This transaction would pay a tip to the block's miner on top of what it sends. This wallet only signs "
+            'transactions without a tip.',
+        detail: Text(_tipLine(tip), style: muted, textAlign: TextAlign.center),
+      ),
       _ => _errorView(
         context,
         title: 'Could not read transaction',
@@ -233,13 +241,15 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
       'Runtime: spec ${ext.specVersion}, tx version ${ext.transactionVersion}',
       'Nonce: ${ext.nonce}',
       'Era: ${ext.era}',
-      'Tip: ${NumberFormattingService().formatAmount(ext.tip)} ${AppConstants.tokenSymbol}',
+      _tipLine(ext.tip),
       'Genesis hash: 0x${hex.encode(ext.genesisHash)}',
       'Block hash: 0x${hex.encode(ext.blockHash)}',
       'Metadata hash: ${ext.metadataHash == null ? 'none (check disabled)' : '0x${hex.encode(ext.metadataHash!)}'}',
       'Raw payload (${parsed.raw.length} bytes): 0x${hex.encode(parsed.raw)}',
     ];
   }
+
+  String _tipLine(BigInt tip) => 'Tip: ${NumberFormattingService().formatAmount(tip)} ${AppConstants.tokenSymbol}';
 
   String _runtimeNote(SignedExtensions ext) =>
       'Runtime spec ${ext.specVersion} / tx ${ext.transactionVersion}; this wallet knows spec '
