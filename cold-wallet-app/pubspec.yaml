@@ -2,7 +2,7 @@ name: quantus_cold_wallet
 description: "Quantus Cold Wallet - air-gapped ML-DSA transaction signer"
 publish_to: "none"
 
-version: 1.3.0+22
+version: 1.3.0+23
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
