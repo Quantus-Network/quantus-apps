@@ -76,17 +76,14 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -7003,6 +7000,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom · {host}'**
   String desktopNetworkFooterCustom(String host);
+
+  /// Title shown when the device has no OS passcode or screen lock required to seal the signing key
+  ///
+  /// In en, this message translates to:
+  /// **'Set a screen lock first'**
+  String get sealedKeyLockRequiredTitle;
+
+  /// Explanation shown when the device has no OS passcode or screen lock
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on a passcode or screen lock in your device settings, then come back. Your signing key is kept only behind your device lock.'**
+  String get sealedKeyLockRequiredBody;
+
+  /// Button to re-check device screen lock availability
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get sealedKeyCheckAgain;
+
+  /// Error shown when checking OS user-presence availability fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check device security right now. Tap Check again to try again.'**
+  String get sealedKeySecurityCheckError;
+
+  /// App bar title for the one-time migration into hardware-backed sealed signing keys
+  ///
+  /// In en, this message translates to:
+  /// **'Security Update'**
+  String get sealedKeyMigrateAppBarTitle;
+
+  /// Headline on the one-time migration screen
+  ///
+  /// In en, this message translates to:
+  /// **'Protect your signing key'**
+  String get sealedKeyMigrateTitle;
+
+  /// Body copy on the one-time migration screen
+  ///
+  /// In en, this message translates to:
+  /// **'This update moves your signing key into your device\'s hardware security so every signature asks to confirm it is you.'**
+  String get sealedKeyMigrateBody;
+
+  /// System biometric/passcode prompt shown to verify a newly sealed signing key
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm your signing key'**
+  String get sealedKeyMigrateConfirmPrompt;
+
+  /// Message when user cancels the read-back prompt during sealed-key migration
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled. Tap Continue to finish this update.'**
+  String get sealedKeyMigrateCancelled;
+
+  /// Message when sealed-key migration fails
+  ///
+  /// In en, this message translates to:
+  /// **'Could not finish updating your signing key. Tap Continue to try again.'**
+  String get sealedKeyMigrateFailed;
+
+  /// App bar title when the OS removed the sealed signing key
+  ///
+  /// In en, this message translates to:
+  /// **'Signing key removed'**
+  String get sealedKeyLostAppBarTitle;
+
+  /// Headline when the OS removed the sealed signing key
+  ///
+  /// In en, this message translates to:
+  /// **'Restore your key'**
+  String get sealedKeyLostTitle;
+
+  /// Body explaining why the sealed signing key is missing and how to restore it
+  ///
+  /// In en, this message translates to:
+  /// **'This device removed the signing key because the screen lock was turned off or device security changed. Your accounts and funds are untouched. Enter your recovery phrase to put the key back.'**
+  String get sealedKeyLostBody;
+
+  /// Primary button on the signing-key-removed screen
+  ///
+  /// In en, this message translates to:
+  /// **'Enter Recovery Phrase'**
+  String get sealedKeyLostEnterPhrase;
+
+  /// App bar title when restoring a wallet's removed sealed signing key
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Key'**
+  String get sealedKeyRestoreAppBarTitle;
+
+  /// Subtitle on the restore-key phrase entry screen
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the recovery phrase for this wallet to put its signing key back.'**
+  String get sealedKeyRestoreDescription;
+
+  /// Validation error when the entered recovery phrase does not match the existing wallet
+  ///
+  /// In en, this message translates to:
+  /// **'This recovery phrase belongs to a different wallet.'**
+  String get sealedKeyRestoreWrongWallet;
+
+  /// Submit button on the restore-key screen
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Key'**
+  String get sealedKeyRestoreButton;
+
+  /// Banner shown on Home when an encrypted account has uncached deposits awaiting a one-time biometric sync
+  ///
+  /// In en, this message translates to:
+  /// **'New private activity detected. Tap to sync balance.'**
+  String get homeEncryptedSyncBanner;
+
+  /// OS user-presence prompt when syncing encrypted account nullifiers
+  ///
+  /// In en, this message translates to:
+  /// **'Sync private balance'**
+  String get homeEncryptedSyncPrompt;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

@@ -6,9 +6,11 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:quantus_sdk/src/models/transaction_event.dart';
+import 'package:quantus_sdk/src/rust/api/cold_key.dart' show WormholeNullifierTarget;
 import 'package:quantus_sdk/src/services/account_discovery_service.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
 import 'package:quantus_sdk/src/services/network/active_network.dart';
+import 'package:quantus_sdk/src/services/sealed_wallet_key_store.dart';
 import 'package:quantus_sdk/src/services/substrate_service.dart' show getAccountId32;
 import 'package:quantus_sdk/src/services/wormhole_coin_selection.dart';
 import 'package:quantus_sdk/src/services/wormhole_history.dart';
@@ -44,6 +46,14 @@ class EncryptedAccountState {
   /// When the scan behind this snapshot finished.
   final DateTime loadedAt;
 
+  /// True when new uncached wormhole deposits or unseeded lookahead addresses
+  /// require a one-time user-presence sync to compute nullifiers or derive
+  /// additional public addresses.
+  final bool needsSync;
+
+  /// Number of incoming deposits awaiting nullifier computation via user sync.
+  final int uncachedDepositCount;
+
   EncryptedAccountState({
     required this.accountId,
     required this.ownAddresses,
@@ -54,6 +64,8 @@ class EncryptedAccountState {
     required this.nextIndex,
     required this.nextChangeIndex,
     DateTime? loadedAt,
+    this.needsSync = false,
+    this.uncachedDepositCount = 0,
   }) : loadedAt = loadedAt ?? DateTime.now();
 
   /// Whether every planned input is still among the spendable UTXOs.
@@ -99,9 +111,12 @@ class EncryptedAccountService {
   /// balance while the chain does not show it; after that it is taken to have
   /// failed and its inputs count as spendable again.
   static const Duration pendingSpendExpiry = Duration(hours: 1);
+  static const int defaultLookahead = 20;
 
   final int walletIndex;
   final MnemonicGetter _getMnemonic;
+  final SealedWalletKeyStore? _sealedKeyStore;
+  final String? _fallbackOwnerAddress;
   final HdWalletService _hdWalletService;
   final WormholeUtxoService _utxoService;
   final AccountDiscoveryService _discoveryService;
@@ -111,6 +126,7 @@ class EncryptedAccountService {
 
   /// The scan currently running, if any; see [load].
   Future<EncryptedAccountState>? _inFlightLoad;
+  bool _inFlightAllowPrompt = false;
 
   /// Change indices claimed by in-flight sends, so two overlapping sends can
   /// never allocate the same change address. Released when the send finishes
@@ -141,11 +157,15 @@ class EncryptedAccountService {
   EncryptedAccountService({
     required this.walletIndex,
     required MnemonicGetter getMnemonic,
+    SealedWalletKeyStore? sealedKeyStore,
+    String? fallbackOwnerAddress,
     HdWalletService? hdWalletService,
     WormholeUtxoService? utxoService,
     AccountDiscoveryService? discoveryService,
     WormholeSendService? sendService,
   }) : _getMnemonic = getMnemonic,
+       _sealedKeyStore = sealedKeyStore,
+       _fallbackOwnerAddress = fallbackOwnerAddress,
        _hdWalletService = hdWalletService ?? HdWalletService(),
        _utxoService = utxoService ?? WormholeUtxoService(),
        _discoveryService = discoveryService ?? AccountDiscoveryService(hdWalletService ?? HdWalletService()),
@@ -260,6 +280,117 @@ class EncryptedAccountService {
   Future<List<String>> _addressesUpTo(String mnemonic, int lastIndex, {required bool isChange}) =>
       _addressesAt(mnemonic, [for (var i = 0; i <= lastIndex; i++) i], isChange: isChange);
 
+  /// Pre-derives and persists [lookahead] public external and change wormhole
+  /// addresses from [mnemonic] (during creation, import, or legacy migration),
+  /// so subsequent background polls and Receive screens never need to prompt.
+  Future<void> seedLookaheadFromMnemonic(String mnemonic, {int lookahead = defaultLookahead}) async {
+    _checkNotDisposed();
+    await _bindToSeed(mnemonic);
+    final persisted = await _readStateLocked();
+    final externalTarget = persisted.nextIndex + lookahead;
+    final changeTarget = persisted.nextChangeIndex + lookahead;
+    await _addressesUpTo(mnemonic, externalTarget, isChange: false);
+    await _addressesUpTo(mnemonic, changeTarget, isChange: true);
+    await _persistAddressBook();
+  }
+
+  Future<void> _hydrateAddressBookFromDisk(_FileState persisted) async {
+    final owner = persisted.owner ?? _fallbackOwnerAddress;
+    if (owner != null && _addressBookOwner != null && _addressBookOwner != owner) {
+      _externalAddresses.clear();
+      _changeAddresses.clear();
+    }
+    if (owner != null) {
+      _addressBookOwner = owner;
+      _externalAddresses.putIfAbsent(0, () => owner);
+    }
+    _externalAddresses.addAll(persisted.externalAddresses);
+    _changeAddresses.addAll(persisted.changeAddresses);
+  }
+
+  Future<void> _persistAddressBook() => _mutateState(
+    (s) => s.withAddresses(
+      owner: _addressBookOwner ?? s.owner,
+      externalAddresses: {...s.externalAddresses, ..._externalAddresses},
+      changeAddresses: {...s.changeAddresses, ..._changeAddresses},
+    ),
+  );
+
+  /// Ensures external indices `0..externalUpTo` and change indices
+  /// `0..changeUpTo` are present in the cached public address book. When
+  /// [allowPrompt] is true, derives all missing indices in a single OS prompt
+  /// via [_sealedKeyStore] and persists them; returns whether any indices are
+  /// still missing.
+  Future<bool> _ensureSealedLookahead({
+    required int externalUpTo,
+    required int changeUpTo,
+    required bool allowPrompt,
+    required String prompt,
+  }) async {
+    final missingExternal = [
+      for (var i = 0; i <= externalUpTo; i++)
+        if (!_externalAddresses.containsKey(i)) i,
+    ];
+    final missingChange = [
+      for (var i = 0; i <= changeUpTo; i++)
+        if (!_changeAddresses.containsKey(i)) i,
+    ];
+    if (missingExternal.isEmpty && missingChange.isEmpty) return false;
+    if (!allowPrompt) return true;
+
+    final paths = [
+      for (final i in missingExternal) HdWalletService.wormholePath(index: i),
+      for (final i in missingChange) HdWalletService.wormholePath(index: i, isChange: true),
+    ];
+    final derived = await _sealedKeyStore!.deriveWormholeAddresses(walletIndex, paths, prompt: prompt);
+    var offset = 0;
+    for (final i in missingExternal) {
+      _externalAddresses[i] = derived[offset++];
+    }
+    for (final i in missingChange) {
+      _changeAddresses[i] = derived[offset++];
+    }
+    _addressBookOwner ??= _externalAddresses[0];
+    await _persistAddressBook();
+    return false;
+  }
+
+  /// The public wormhole address to show on the Receive screen: reads from the
+  /// cached public lookahead book when sealed (zero prompts). Falls back to
+  /// deriving via OS prompt only if the cache does not yet hold `nextIndex`.
+  Future<String> receiveAddress({bool allowPrompt = true, String prompt = 'Unlock encrypted address'}) async {
+    if (_sealedKeyStore == null) {
+      return (await receiveKeyPair()).address;
+    }
+    final persisted = await _readStateLocked();
+    await _hydrateAddressBookFromDisk(persisted);
+    final cached = _externalAddresses[persisted.nextIndex];
+    if (cached != null) return cached;
+    await _ensureSealedLookahead(
+      externalUpTo: persisted.nextIndex + defaultLookahead,
+      changeUpTo: persisted.nextChangeIndex + defaultLookahead,
+      allowPrompt: allowPrompt,
+      prompt: prompt,
+    );
+    final derived = _externalAddresses[persisted.nextIndex];
+    if (derived == null) {
+      throw StateError('Encrypted receive address ${persisted.nextIndex} is not cached yet');
+    }
+    return derived;
+  }
+
+  /// The mining-rewards inner hash (`first_hash`) of the current receive
+  /// address. When sealed, prompts OS user presence once and derives inside
+  /// Rust without exposing the wormhole secret to Dart.
+  Future<String> receiveInnerHash({String prompt = 'Show mining rewards inner hash'}) async {
+    if (_sealedKeyStore == null) {
+      return (await receiveKeyPair()).rewardsPreimageHex;
+    }
+    final persisted = await _readStateLocked();
+    final path = HdWalletService.wormholePath(index: persisted.nextIndex);
+    return _sealedKeyStore.deriveWormholeFirstHash(walletIndex, path, prompt: prompt);
+  }
+
   /// The address to show on the Receive screen: next unused index from the
   /// last persisted state (cheap — no network). [load] keeps it current.
   Future<WormholeKeyPair> receiveKeyPair() async {
@@ -273,6 +404,18 @@ class EncryptedAccountService {
   /// cover every address ever shown for receiving or allocated for change.
   /// Used to block self-sends from the encrypted account.
   Future<bool> ownsAddress(String address) async {
+    if (_sealedKeyStore != null) {
+      final persisted = await _readStateLocked();
+      await _hydrateAddressBookFromDisk(persisted);
+      if (address == _fallbackOwnerAddress) return true;
+      for (var i = 0; i <= persisted.nextIndex; i++) {
+        if (_externalAddresses[i] == address) return true;
+      }
+      for (var i = 0; i <= persisted.nextChangeIndex; i++) {
+        if (_changeAddresses[i] == address) return true;
+      }
+      return false;
+    }
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);
     final state = await _readStateLocked();
@@ -292,6 +435,19 @@ class EncryptedAccountService {
     // let it finish first (its outcome is the caller's concern, not ours).
     final inFlight = _inFlightLoad;
     if (inFlight != null) await inFlight.then<void>((_) {}, onError: (_) {});
+    if (_sealedKeyStore != null) {
+      final persisted = await _readStateLocked();
+      await _hydrateAddressBookFromDisk(persisted);
+      final addresses = <String>{
+        ..._externalAddresses.values,
+        ..._changeAddresses.values,
+        ?_fallbackOwnerAddress,
+      }.toList();
+      if (addresses.isNotEmpty) {
+        await WormholeUtxoService.clearCachesForAddresses(addresses);
+      }
+      return;
+    }
     // Every index that can have an on-disk cache.
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);
@@ -311,31 +467,262 @@ class EncryptedAccountService {
     IsCancelledCallback? isCancelled,
   }) async {
     await discardCachedState();
-    return load(onProgress: onProgress, isCancelled: isCancelled);
+    return _sealedKeyStore != null
+        ? syncWithPrompt(onProgress: onProgress, isCancelled: isCancelled)
+        : load(onProgress: onProgress, isCancelled: isCancelled);
   }
 
   /// Discovers used addresses, fetches their unspent UTXOs, reconciles
   /// pending-spend records and persists the refreshed state.
   ///
-  /// One scan at a time: a call made while another is in flight joins it and
-  /// receives the same result, so the poll, a provider rebuild and a send's
-  /// pre-flight check never run the discovery and indexer walk side by side
-  /// (or race each other writing the same cache files). Only the first
-  /// caller's [onProgress] / [isCancelled] are honoured.
-  Future<EncryptedAccountState> load({WormholeProgressCallback? onProgress, IsCancelledCallback? isCancelled}) async {
+  /// When [_sealedKeyStore] is installed, never pops an OS biometric prompt;
+  /// use [syncWithPrompt] on explicit user sync or pull-to-refresh.
+  Future<EncryptedAccountState> load({WormholeProgressCallback? onProgress, IsCancelledCallback? isCancelled}) =>
+      _loadOrJoin(allowPrompt: false, prompt: 'Sync private balance', onProgress: onProgress, isCancelled: isCancelled);
+
+  /// User-initiated sync that may prompt for OS user presence when new
+  /// uncached wormhole deposits or lookahead addresses require derivation.
+  Future<EncryptedAccountState> syncWithPrompt({
+    String prompt = 'Sync private balance',
+    WormholeProgressCallback? onProgress,
+    IsCancelledCallback? isCancelled,
+  }) => _loadOrJoin(allowPrompt: true, prompt: prompt, onProgress: onProgress, isCancelled: isCancelled);
+
+  Future<EncryptedAccountState> _loadOrJoin({
+    required bool allowPrompt,
+    required String prompt,
+    WormholeProgressCallback? onProgress,
+    IsCancelledCallback? isCancelled,
+  }) async {
     _checkNotDisposed();
     final inFlight = _inFlightLoad;
     if (inFlight != null) {
-      _log('load: joining the scan already in flight');
-      return inFlight;
+      if (!allowPrompt || _inFlightAllowPrompt) {
+        _log('load: joining the scan already in flight');
+        return inFlight;
+      }
+      // A non-prompting background scan is running, but the caller explicitly
+      // asked for a prompting sync: wait for the background scan to settle
+      // first, then run the prompting sync.
+      await inFlight.then<void>((_) {}, onError: (_) {});
+      _checkNotDisposed();
     }
-    final run = _load(onProgress: onProgress, isCancelled: isCancelled);
+    final run = _sealedKeyStore != null
+        ? _loadSealed(allowPrompt: allowPrompt, prompt: prompt, onProgress: onProgress, isCancelled: isCancelled)
+        : _load(onProgress: onProgress, isCancelled: isCancelled);
     _inFlightLoad = run;
+    _inFlightAllowPrompt = allowPrompt;
     try {
       return await run;
     } finally {
-      if (identical(_inFlightLoad, run)) _inFlightLoad = null;
+      if (identical(_inFlightLoad, run)) {
+        _inFlightLoad = null;
+        _inFlightAllowPrompt = false;
+      }
     }
+  }
+
+  /// Minimum unused cached lookahead addresses before replenishing up to
+  /// [defaultLookahead] in a single prompt. Keeps normal deposits from
+  /// double-prompting (once for nullifiers, once to top up a single address).
+  static const int _lookaheadLowWater = 5;
+
+  bool _needsLookaheadReplenish({required int nextExternal, required int nextChange}) {
+    for (var i = 0; i < nextExternal + _lookaheadLowWater; i++) {
+      if (!_externalAddresses.containsKey(i)) return true;
+    }
+    for (var i = 0; i < nextChange + _lookaheadLowWater; i++) {
+      if (!_changeAddresses.containsKey(i)) return true;
+    }
+    return false;
+  }
+
+  Future<EncryptedAccountState> _loadSealed({
+    required bool allowPrompt,
+    required String prompt,
+    WormholeProgressCallback? onProgress,
+    IsCancelledCallback? isCancelled,
+  }) async {
+    final sw = Stopwatch()..start();
+    final persisted = await _readStateLocked();
+    await _hydrateAddressBookFromDisk(persisted);
+
+    var promptedInThisLoad = false;
+    var lookaheadMissing = false;
+    if (_needsLookaheadReplenish(nextExternal: persisted.nextIndex, nextChange: persisted.nextChangeIndex)) {
+      lookaheadMissing = await _ensureSealedLookahead(
+        externalUpTo: persisted.nextIndex + defaultLookahead,
+        changeUpTo: persisted.nextChangeIndex + defaultLookahead,
+        allowPrompt: allowPrompt,
+        prompt: prompt,
+      );
+      if (allowPrompt && !lookaheadMissing) promptedInThisLoad = true;
+    }
+
+    final ownerAddress = _externalAddresses[0] ?? _fallbackOwnerAddress ?? persisted.owner;
+    if (ownerAddress == null) {
+      return EncryptedAccountState(
+        accountId: '',
+        ownAddresses: const {},
+        received: const [],
+        spends: const {},
+        utxos: const [],
+        pendingChangeToken: BigInt.zero,
+        nextIndex: persisted.nextIndex,
+        nextChangeIndex: persisted.nextChangeIndex,
+        needsSync: true,
+      );
+    }
+
+    Future<List<String>> cachedAddressesAt(List<int> indices, {required bool isChange}) async {
+      final book = isChange ? _changeAddresses : _externalAddresses;
+      final out = <String>[];
+      for (final i in indices) {
+        final addr = book[i];
+        if (addr == null) {
+          lookaheadMissing = true;
+          break;
+        }
+        out.add(addr);
+      }
+      return out;
+    }
+
+    // Only scan indices currently covered by the cached public address book.
+    final maxExternalCached = _externalAddresses.isEmpty ? -1 : _externalAddresses.keys.reduce((a, b) => a > b ? a : b);
+    final maxChangeCached = _changeAddresses.isEmpty ? -1 : _changeAddresses.keys.reduce((a, b) => a > b ? a : b);
+
+    final usedIndices = maxExternalCached < 0
+        ? <int>{}
+        : await _discoveryService.discoverUsedIndicesBatched(
+            addressesAt: (indices) => cachedAddressesAt(indices, isChange: false),
+            knownLength: persisted.nextIndex.clamp(0, maxExternalCached + 1),
+          );
+    final usedChangeIndices = maxChangeCached < 0
+        ? <int>{}
+        : await _discoveryService.discoverUsedIndicesBatched(
+            addressesAt: (indices) => cachedAddressesAt(indices, isChange: true),
+            knownLength: persisted.nextChangeIndex.clamp(0, maxChangeCached + 1),
+          );
+    _log('Sealed discovery: used indices $usedIndices, used change indices $usedChangeIndices');
+
+    final allocatedChangeIndices = persisted.nextChangeIndex;
+    final scanIndices = {0, ...usedIndices}.where(_externalAddresses.containsKey).toList()..sort();
+    final changeScanIndices = {
+      ...usedChangeIndices,
+      for (var i = 0; i < allocatedChangeIndices; i++) i,
+    }.where(_changeAddresses.containsKey).toList()..sort();
+
+    final addresses = [
+      for (final i in scanIndices) WormholeAddressInfo(index: i, address: _externalAddresses[i]!, secretHex: ''),
+      for (final i in changeScanIndices)
+        WormholeAddressInfo(index: i, isChange: true, address: _changeAddresses[i]!, secretHex: ''),
+    ];
+    final infoByAddress = {for (final a in addresses) a.address: a};
+
+    final utxoResult = await _utxoService.getUnspentUtxos(
+      addresses: addresses,
+      computeMissingNullifiers: (missing) async {
+        if (!allowPrompt || missing.isEmpty) return const {};
+        final targets = [
+          for (final item in missing)
+            () {
+              final info = infoByAddress[item.address]!;
+              return WormholeNullifierTarget(
+                path: HdWalletService.wormholePath(index: info.index, isChange: info.isChange),
+                expectedAddress: item.address,
+                transferCount: item.transfer.transferCount,
+              );
+            }(),
+        ];
+        final computed = await _sealedKeyStore!.computeWormholeNullifiers(walletIndex, targets, prompt: prompt);
+        promptedInThisLoad = true;
+        return {for (var i = 0; i < missing.length; i++) missing[i].transfer.id: computed[i]};
+      },
+      onProgress: onProgress,
+      isCancelled: isCancelled,
+    );
+
+    final spends = utxoResult.spends;
+    final receivedAddresses = {for (final u in utxoResult.received) u.owner.address};
+    bool changeArrivedFor(PendingSpend record) =>
+        record.changeAddress == null || receivedAddresses.contains(record.changeAddress);
+
+    int nextAfter(Set<int> used) => used.isEmpty ? 0 : (used.reduce((a, b) => a > b ? a : b) + 1);
+    final discoveredNext = nextAfter(usedIndices);
+    final discoveredNextChange = nextAfter(usedChangeIndices);
+
+    // If discovery pushed nextIndex / nextChangeIndex near the end of our cached
+    // lookahead window, replenish up to defaultLookahead. Avoid showing a second
+    // OS prompt in the same sync unless we are completely out of the next address.
+    final updatedNext = persisted.nextIndex > discoveredNext ? persisted.nextIndex : discoveredNext;
+    final updatedNextChange = persisted.nextChangeIndex > discoveredNextChange
+        ? persisted.nextChangeIndex
+        : discoveredNextChange;
+    if (_needsLookaheadReplenish(nextExternal: updatedNext, nextChange: updatedNextChange)) {
+      final outOfNext =
+          !_externalAddresses.containsKey(updatedNext) || !_changeAddresses.containsKey(updatedNextChange);
+      if (await _ensureSealedLookahead(
+        externalUpTo: updatedNext + defaultLookahead,
+        changeUpTo: updatedNextChange + defaultLookahead,
+        allowPrompt: allowPrompt && (!promptedInThisLoad || outOfNext),
+        prompt: prompt,
+      )) {
+        lookaheadMissing = true;
+      }
+    }
+
+    final state = await _mutateState((s) {
+      final kept = <PendingSpend>[];
+      for (final record in s.pendingSpends) {
+        final allSpent = record.nullifiers.every(spends.containsKey);
+        final changeArrived = changeArrivedFor(record);
+        final age = DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(record.createdAtMs));
+        if (allSpent && changeArrived) {
+          _log('Pending spend confirmed on-chain, pruning (${record.nullifiers.length} nullifiers)');
+        } else if (age > pendingSpendExpiry) {
+          _log('ERROR: pending spend expired unconfirmed after $age, dropping: ${record.toJson()}');
+        } else {
+          kept.add(record);
+        }
+      }
+      return _FileState(
+        owner: s.owner ?? ownerAddress,
+        nextIndex: s.nextIndex > discoveredNext ? s.nextIndex : discoveredNext,
+        nextChangeIndex: s.nextChangeIndex > discoveredNextChange ? s.nextChangeIndex : discoveredNextChange,
+        pendingSpends: kept,
+        externalAddresses: {...s.externalAddresses, ..._externalAddresses},
+        changeAddresses: {...s.changeAddresses, ..._changeAddresses},
+      );
+    });
+
+    final pendingNullifiers = state.pendingSpends.expand((r) => r.nullifiers).toSet();
+    final spendable = utxoResult.utxos.where((u) => !pendingNullifiers.contains(u.nullifierHex)).toList();
+    final pendingChange = state.pendingSpends
+        .where((r) => !changeArrivedFor(r))
+        .fold(BigInt.zero, (sum, r) => sum + r.changeAmountToken);
+    final ownAddresses = {
+      for (final a in addresses) a.address,
+      for (var i = 0; i < state.nextChangeIndex; i++) ?_changeAddresses[i],
+    };
+    final needsSync = lookaheadMissing || utxoResult.uncachedNullifierCount > 0;
+    _log(
+      'loadSealed DONE: ${spendable.length} spendable UTXOs, pendingChange=$pendingChange, '
+      'nextIndex=${state.nextIndex}, nextChangeIndex=${state.nextChangeIndex}, '
+      'needsSync=$needsSync (${sw.elapsedMilliseconds}ms)',
+    );
+    return EncryptedAccountState(
+      accountId: ownerAddress,
+      ownAddresses: ownAddresses,
+      received: utxoResult.received,
+      spends: spends,
+      utxos: spendable,
+      pendingChangeToken: pendingChange,
+      nextIndex: state.nextIndex,
+      nextChangeIndex: state.nextChangeIndex,
+      needsSync: needsSync,
+      uncachedDepositCount: utxoResult.uncachedNullifierCount,
+    );
   }
 
   Future<EncryptedAccountState> _load({WormholeProgressCallback? onProgress, IsCancelledCallback? isCancelled}) async {
@@ -483,6 +870,18 @@ class EncryptedAccountService {
   }) async {
     _checkNotDisposed();
     if (isCancelled?.call() ?? false) throw const ClaimCancelled();
+    if (_sealedKeyStore != null) {
+      return _sendSealed(
+        plan: plan,
+        recipientAddress: recipientAddress,
+        circuitBinsDir: circuitBinsDir,
+        onProgress: onProgress,
+        signPrompt: SealedWalletKeyStore.currentPrompt('Confirm encrypted transfer'),
+        rpcUrl: rpcUrl,
+        isCancelled: isCancelled,
+        onTransactionSubmitted: onTransactionSubmitted,
+      );
+    }
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);
     final changeIndex = await _reserveChangeIndex();
@@ -566,7 +965,102 @@ class EncryptedAccountService {
     }
   }
 
-  Future<void> cancel() => _sendService.cancel();
+  Future<ClaimResult> _sendSealed({
+    required WormholeSpendPlan plan,
+    required String recipientAddress,
+    required String circuitBinsDir,
+    required ClaimProgressCallback onProgress,
+    required String signPrompt,
+    String? rpcUrl,
+    IsCancelledCallback? isCancelled,
+    void Function(String txHash)? onTransactionSubmitted,
+  }) async {
+    final persisted = await _readStateLocked();
+    await _hydrateAddressBookFromDisk(persisted);
+    final changeIndex = await _reserveChangeIndex();
+    try {
+      if (isCancelled?.call() ?? false) throw const ClaimCancelled();
+      final needsChange = plan.changeToken > BigInt.zero;
+      String? changeAddress;
+      if (needsChange) {
+        changeAddress = _changeAddresses[changeIndex];
+        if (changeAddress == null) {
+          await _ensureSealedLookahead(
+            externalUpTo: persisted.nextIndex + defaultLookahead,
+            changeUpTo: changeIndex + defaultLookahead,
+            allowPrompt: true,
+            prompt: signPrompt,
+          );
+          changeAddress = _changeAddresses[changeIndex];
+          if (changeAddress == null) throw StateError('Could not derive change address at index $changeIndex');
+        }
+      }
+      final recipientBytes = Uint8List.fromList(getAccountId32(recipientAddress));
+      final changeBytes = changeAddress == null ? null : Uint8List.fromList(getAccountId32(changeAddress));
+      _log(
+        'sendSealed: ${plan.inputCount} inputs in ${plan.batches.length} batches, '
+        'amount=${plan.amountToken}, change=${plan.changeToken} -> change index $changeIndex',
+      );
+
+      final batches = [
+        for (final batch in plan.batches)
+          [
+            for (final a in batch)
+              WormholeLeafSpend(
+                transfer: a.utxo.transfer,
+                secret: Uint8List(0),
+                derivationPath: HdWalletService.wormholePath(
+                  index: a.utxo.owner.index,
+                  isChange: a.utxo.owner.isChange,
+                ),
+                exitAccount1: recipientBytes,
+                outputAmount1: a.recipientScaled,
+                exitAccount2: a.changeScaled > 0 ? changeBytes : null,
+                outputAmount2: a.changeScaled,
+              ),
+          ],
+      ];
+
+      return await _sendService.sendSpends(
+        batches: batches,
+        circuitBinsDir: circuitBinsDir,
+        onProgress: onProgress,
+        rpcUrl: rpcUrl,
+        sealedProver: (inputs) => _sealedKeyStore!.generateWormholeProofs(walletIndex, inputs, prompt: signPrompt),
+        onTransactionSubmitted: onTransactionSubmitted,
+        onBatchSubmitted: (batchIndex, nullifiers) async {
+          final changeScaled = plan.batches[batchIndex].fold<int>(0, (sum, a) => sum + a.changeScaled);
+          final hasChange = changeScaled > 0;
+          await _mutateState(
+            (s) => _FileState(
+              owner: s.owner,
+              nextIndex: s.nextIndex,
+              nextChangeIndex: hasChange && changeIndex >= s.nextChangeIndex ? changeIndex + 1 : s.nextChangeIndex,
+              pendingSpends: [
+                ...s.pendingSpends,
+                PendingSpend(
+                  nullifiers: nullifiers,
+                  changeAddress: hasChange ? changeAddress : null,
+                  changeAmountToken: wormholeTokenFromScaled(changeScaled),
+                  createdAtMs: DateTime.now().millisecondsSinceEpoch,
+                ),
+              ],
+              externalAddresses: s.externalAddresses,
+              changeAddresses: s.changeAddresses,
+            ),
+          );
+          _log('Sealed batch $batchIndex recorded: ${nullifiers.length} nullifiers spent, change=$hasChange');
+        },
+      );
+    } finally {
+      _reservedChangeIndices.remove(changeIndex);
+    }
+  }
+
+  Future<void> cancel() {
+    _sealedKeyStore?.cancelWormholeProve();
+    return _sendService.cancel();
+  }
 
   // --- Persistent state ---
 
@@ -690,11 +1184,52 @@ class _FileState {
   final int nextIndex;
   final int nextChangeIndex;
   final List<PendingSpend> pendingSpends;
+  final Map<int, String> externalAddresses;
+  final Map<int, String> changeAddresses;
 
-  const _FileState({this.owner, required this.nextIndex, required this.nextChangeIndex, required this.pendingSpends});
+  const _FileState({
+    this.owner,
+    required this.nextIndex,
+    required this.nextChangeIndex,
+    required this.pendingSpends,
+    this.externalAddresses = const {},
+    this.changeAddresses = const {},
+  });
 
-  _FileState withOwner(String owner) =>
-      _FileState(owner: owner, nextIndex: nextIndex, nextChangeIndex: nextChangeIndex, pendingSpends: pendingSpends);
+  _FileState withOwner(String owner) => _FileState(
+    owner: owner,
+    nextIndex: nextIndex,
+    nextChangeIndex: nextChangeIndex,
+    pendingSpends: pendingSpends,
+    externalAddresses: externalAddresses,
+    changeAddresses: changeAddresses,
+  );
+
+  _FileState withAddresses({
+    String? owner,
+    required Map<int, String> externalAddresses,
+    required Map<int, String> changeAddresses,
+  }) => _FileState(
+    owner: owner ?? this.owner,
+    nextIndex: nextIndex,
+    nextChangeIndex: nextChangeIndex,
+    pendingSpends: pendingSpends,
+    externalAddresses: externalAddresses,
+    changeAddresses: changeAddresses,
+  );
+
+  static Map<int, String> _decodeAddressMap(Object? raw) {
+    if (raw is! Map) return const {};
+    return {
+      for (final entry in raw.entries)
+        if (int.tryParse(entry.key.toString()) != null && entry.value is String)
+          int.parse(entry.key.toString()): entry.value as String,
+    };
+  }
+
+  static Map<String, String> _encodeAddressMap(Map<int, String> map) => {
+    for (final entry in map.entries) entry.key.toString(): entry.value,
+  };
 
   factory _FileState.fromJson(Map<String, dynamic> json) => _FileState(
     owner: json['owner'] as String?,
@@ -706,6 +1241,8 @@ class _FileState {
     pendingSpends: (json['pendingSpends'] as List<dynamic>)
         .map((e) => PendingSpend.fromJson(e as Map<String, dynamic>))
         .toList(),
+    externalAddresses: _decodeAddressMap(json['externalAddresses']),
+    changeAddresses: _decodeAddressMap(json['changeAddresses']),
   );
 
   Map<String, dynamic> toJson() => {
@@ -713,5 +1250,7 @@ class _FileState {
     'nextIndex': nextIndex,
     'nextChangeIndex': nextChangeIndex,
     'pendingSpends': pendingSpends.map((e) => e.toJson()).toList(),
+    if (externalAddresses.isNotEmpty) 'externalAddresses': _encodeAddressMap(externalAddresses),
+    if (changeAddresses.isNotEmpty) 'changeAddresses': _encodeAddressMap(changeAddresses),
   };
 }

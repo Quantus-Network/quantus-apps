@@ -3942,4 +3942,70 @@ class AppLocalizationsId extends AppLocalizations {
   String desktopNetworkFooterCustom(String host) {
     return 'Kustom · $host';
   }
+
+  @override
+  String get sealedKeyLockRequiredTitle => 'Atur kunci layar terlebih dahulu';
+
+  @override
+  String get sealedKeyLockRequiredBody =>
+      'Aktifkan kode sandi atau kunci layar di pengaturan perangkat Anda, lalu kembali. Kunci penandatanganan hanya disimpan di balik kunci perangkat Anda.';
+
+  @override
+  String get sealedKeyCheckAgain => 'Periksa lagi';
+
+  @override
+  String get sealedKeySecurityCheckError =>
+      'Tidak dapat memeriksa keamanan perangkat saat ini. Ketuk Periksa lagi untuk mencoba lagi.';
+
+  @override
+  String get sealedKeyMigrateAppBarTitle => 'Pembaruan Keamanan';
+
+  @override
+  String get sealedKeyMigrateTitle => 'Lindungi kunci penandatanganan Anda';
+
+  @override
+  String get sealedKeyMigrateBody =>
+      'Pembaruan ini memindahkan kunci penandatanganan ke keamanan perangkat keras Anda sehingga setiap tanda tangan meminta konfirmasi bahwa itu Anda.';
+
+  @override
+  String get sealedKeyMigrateConfirmPrompt => 'Konfirmasi kunci penandatanganan Anda';
+
+  @override
+  String get sealedKeyMigrateCancelled => 'Dibatalkan. Ketuk Lanjutkan untuk menyelesaikan pembaruan ini.';
+
+  @override
+  String get sealedKeyMigrateFailed =>
+      'Tidak dapat menyelesaikan pembaruan kunci penandatanganan Anda. Ketuk Lanjutkan untuk mencoba lagi.';
+
+  @override
+  String get sealedKeyLostAppBarTitle => 'Kunci penandatanganan dihapus';
+
+  @override
+  String get sealedKeyLostTitle => 'Pulihkan kunci Anda';
+
+  @override
+  String get sealedKeyLostBody =>
+      'Perangkat ini menghapus kunci penandatanganan karena kunci layar dimatikan atau keamanan perangkat berubah. Akun dan dana Anda tetap aman. Masukkan frasa pemulihan Anda untuk mengembalikan kunci.';
+
+  @override
+  String get sealedKeyLostEnterPhrase => 'Masukkan Frasa Pemulihan';
+
+  @override
+  String get sealedKeyRestoreAppBarTitle => 'Pulihkan Kunci';
+
+  @override
+  String get sealedKeyRestoreDescription =>
+      'Masukkan frasa pemulihan untuk dompet ini agar kunci penandatanganan dikembalikan.';
+
+  @override
+  String get sealedKeyRestoreWrongWallet => 'Frasa pemulihan ini milik dompet yang berbeda.';
+
+  @override
+  String get sealedKeyRestoreButton => 'Pulihkan Kunci';
+
+  @override
+  String get homeEncryptedSyncBanner => 'Aktivitas privat baru terdeteksi. Ketuk untuk menyinkronkan saldo.';
+
+  @override
+  String get homeEncryptedSyncPrompt => 'Sinkronkan saldo privat';
 }

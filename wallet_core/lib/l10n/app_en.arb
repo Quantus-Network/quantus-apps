@@ -5795,5 +5795,85 @@
           "type": "String"
         }
       }
+    },
+    "sealedKeyLockRequiredTitle": "Set a screen lock first",
+    "@sealedKeyLockRequiredTitle": {
+      "description": "Title shown when the device has no OS passcode or screen lock required to seal the signing key"
+    },
+    "sealedKeyLockRequiredBody": "Turn on a passcode or screen lock in your device settings, then come back. Your signing key is kept only behind your device lock.",
+    "@sealedKeyLockRequiredBody": {
+      "description": "Explanation shown when the device has no OS passcode or screen lock"
+    },
+    "sealedKeyCheckAgain": "Check again",
+    "@sealedKeyCheckAgain": {
+      "description": "Button to re-check device screen lock availability"
+    },
+    "sealedKeySecurityCheckError": "Could not check device security right now. Tap Check again to try again.",
+    "@sealedKeySecurityCheckError": {
+      "description": "Error shown when checking OS user-presence availability fails"
+    },
+    "sealedKeyMigrateAppBarTitle": "Security Update",
+    "@sealedKeyMigrateAppBarTitle": {
+      "description": "App bar title for the one-time migration into hardware-backed sealed signing keys"
+    },
+    "sealedKeyMigrateTitle": "Protect your signing key",
+    "@sealedKeyMigrateTitle": {
+      "description": "Headline on the one-time migration screen"
+    },
+    "sealedKeyMigrateBody": "This update moves your signing key into your device's hardware security so every signature asks to confirm it is you.",
+    "@sealedKeyMigrateBody": {
+      "description": "Body copy on the one-time migration screen"
+    },
+    "sealedKeyMigrateConfirmPrompt": "Confirm your signing key",
+    "@sealedKeyMigrateConfirmPrompt": {
+      "description": "System biometric/passcode prompt shown to verify a newly sealed signing key"
+    },
+    "sealedKeyMigrateCancelled": "Cancelled. Tap Continue to finish this update.",
+    "@sealedKeyMigrateCancelled": {
+      "description": "Message when user cancels the read-back prompt during sealed-key migration"
+    },
+    "sealedKeyMigrateFailed": "Could not finish updating your signing key. Tap Continue to try again.",
+    "@sealedKeyMigrateFailed": {
+      "description": "Message when sealed-key migration fails"
+    },
+    "sealedKeyLostAppBarTitle": "Signing key removed",
+    "@sealedKeyLostAppBarTitle": {
+      "description": "App bar title when the OS removed the sealed signing key"
+    },
+    "sealedKeyLostTitle": "Restore your key",
+    "@sealedKeyLostTitle": {
+      "description": "Headline when the OS removed the sealed signing key"
+    },
+    "sealedKeyLostBody": "This device removed the signing key because the screen lock was turned off or device security changed. Your accounts and funds are untouched. Enter your recovery phrase to put the key back.",
+    "@sealedKeyLostBody": {
+      "description": "Body explaining why the sealed signing key is missing and how to restore it"
+    },
+    "sealedKeyLostEnterPhrase": "Enter Recovery Phrase",
+    "@sealedKeyLostEnterPhrase": {
+      "description": "Primary button on the signing-key-removed screen"
+    },
+    "sealedKeyRestoreAppBarTitle": "Restore Key",
+    "@sealedKeyRestoreAppBarTitle": {
+      "description": "App bar title when restoring a wallet's removed sealed signing key"
+    },
+    "sealedKeyRestoreDescription": "Enter the recovery phrase for this wallet to put its signing key back.",
+    "@sealedKeyRestoreDescription": {
+      "description": "Subtitle on the restore-key phrase entry screen"
+    },
+    "sealedKeyRestoreWrongWallet": "This recovery phrase belongs to a different wallet.",
+    "@sealedKeyRestoreWrongWallet": {
+      "description": "Validation error when the entered recovery phrase does not match the existing wallet"
+    },
+    "sealedKeyRestoreButton": "Restore Key",
+    "@sealedKeyRestoreButton": {
+      "description": "Submit button on the restore-key screen"
+    },
+    "homeEncryptedSyncBanner": "New private activity detected. Tap to sync balance.",
+    "@homeEncryptedSyncBanner": {
+      "description": "Banner shown on Home when an encrypted account has uncached deposits awaiting a one-time biometric sync"
+    },
+    "homeEncryptedSyncPrompt": "Sync private balance",
+    "@homeEncryptedSyncPrompt": {
+      "description": "OS user-presence prompt when syncing encrypted account nullifiers"
     }
 }

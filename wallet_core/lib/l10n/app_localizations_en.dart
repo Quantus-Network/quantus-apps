@@ -3937,4 +3937,67 @@ class AppLocalizationsEn extends AppLocalizations {
   String desktopNetworkFooterCustom(String host) {
     return 'Custom · $host';
   }
+
+  @override
+  String get sealedKeyLockRequiredTitle => 'Set a screen lock first';
+
+  @override
+  String get sealedKeyLockRequiredBody =>
+      'Turn on a passcode or screen lock in your device settings, then come back. Your signing key is kept only behind your device lock.';
+
+  @override
+  String get sealedKeyCheckAgain => 'Check again';
+
+  @override
+  String get sealedKeySecurityCheckError => 'Could not check device security right now. Tap Check again to try again.';
+
+  @override
+  String get sealedKeyMigrateAppBarTitle => 'Security Update';
+
+  @override
+  String get sealedKeyMigrateTitle => 'Protect your signing key';
+
+  @override
+  String get sealedKeyMigrateBody =>
+      'This update moves your signing key into your device\'s hardware security so every signature asks to confirm it is you.';
+
+  @override
+  String get sealedKeyMigrateConfirmPrompt => 'Confirm your signing key';
+
+  @override
+  String get sealedKeyMigrateCancelled => 'Cancelled. Tap Continue to finish this update.';
+
+  @override
+  String get sealedKeyMigrateFailed => 'Could not finish updating your signing key. Tap Continue to try again.';
+
+  @override
+  String get sealedKeyLostAppBarTitle => 'Signing key removed';
+
+  @override
+  String get sealedKeyLostTitle => 'Restore your key';
+
+  @override
+  String get sealedKeyLostBody =>
+      'This device removed the signing key because the screen lock was turned off or device security changed. Your accounts and funds are untouched. Enter your recovery phrase to put the key back.';
+
+  @override
+  String get sealedKeyLostEnterPhrase => 'Enter Recovery Phrase';
+
+  @override
+  String get sealedKeyRestoreAppBarTitle => 'Restore Key';
+
+  @override
+  String get sealedKeyRestoreDescription => 'Enter the recovery phrase for this wallet to put its signing key back.';
+
+  @override
+  String get sealedKeyRestoreWrongWallet => 'This recovery phrase belongs to a different wallet.';
+
+  @override
+  String get sealedKeyRestoreButton => 'Restore Key';
+
+  @override
+  String get homeEncryptedSyncBanner => 'New private activity detected. Tap to sync balance.';
+
+  @override
+  String get homeEncryptedSyncPrompt => 'Sync private balance';
 }

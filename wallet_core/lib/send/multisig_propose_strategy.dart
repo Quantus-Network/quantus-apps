@@ -313,16 +313,19 @@ class MultisigProposeStrategy extends SendStrategy {
     if (!_memberCoversCost(ref, fee)) return SendFailed(l10n.multisigProposeFeePayerInsufficient);
 
     try {
-      final hash = await ref
-          .read(transactionSubmissionServiceProvider)
-          .proposeTransfer(
-            msig: msig,
-            signer: signer,
-            recipient: recipient,
-            amount: amount,
-            expiryBlock: breakdown.expiryBlock,
-            feeBreakdown: breakdown,
-          );
+      final hash = await SealedWalletKeyStore.withPrompt(
+        l10n.multisigProposeAuthReason,
+        () => ref
+            .read(transactionSubmissionServiceProvider)
+            .proposeTransfer(
+              msig: msig,
+              signer: signer,
+              recipient: recipient,
+              amount: amount,
+              expiryBlock: breakdown.expiryBlock,
+              feeBreakdown: breakdown,
+            ),
+      );
       afterProposed();
       // Broadcast is not created: what the terminal says of the proposal
       // holds once the wallet has seen the transaction create it.
@@ -330,6 +333,12 @@ class MultisigProposeStrategy extends SendStrategy {
         terminal.copyWith(explorerUrl: multisigProposalExplorerUrl(hash)),
         confirmation: multisigProposalConfirmationProvider(hash),
       );
+    } on SealedKeyError catch (e) {
+      if (e.failure == SealedKeyFailure.cancelled || e.failure == SealedKeyFailure.notRecognised) {
+        return SendFailed(l10n.multisigProposeAuthRequired);
+      }
+      quantusPrint('Propose sealed key error: ${e.failure.name}: ${e.detail}');
+      return SendFailed(l10n.multisigProposeSubmitFailed);
     } catch (e, st) {
       quantusPrint('Propose submit error: $e $st');
       return SendFailed(l10n.multisigProposeSubmitFailed);

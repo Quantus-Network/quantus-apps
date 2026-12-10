@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:polkadart/scale_codec.dart' show ByteOutput, CompactCodec;
 import 'package:quantus_sdk/generated/bell/pallets/wormhole.dart' as wormhole_pallet;
+import 'package:quantus_sdk/src/rust/api/cold_key.dart' show SealedKeyError, SealedKeyFailure, SealedWormholeProofInput;
 import 'package:quantus_sdk/src/rust/api/wormhole.dart' as wormhole_ffi;
 import 'package:quantus_sdk/src/services/circuit_manager.dart';
 import 'package:quantus_sdk/src/services/network/redundant_endpoint.dart';
@@ -83,6 +84,10 @@ class WormholeOperation {
 class WormholeLeafSpend {
   final WormholeTransfer transfer;
   final Uint8List secret;
+
+  /// Optional BIP44 wormhole path for sealed Rust proving (when set, [secret]
+  /// is empty and the spend secret is derived and wiped strictly inside Rust).
+  final String? derivationPath;
   final Uint8List exitAccount1;
   final int outputAmount1;
   final Uint8List? exitAccount2;
@@ -91,6 +96,7 @@ class WormholeLeafSpend {
   const WormholeLeafSpend({
     required this.transfer,
     required this.secret,
+    this.derivationPath,
     required this.exitAccount1,
     required this.outputAmount1,
     this.exitAccount2,
@@ -177,6 +183,7 @@ class WormholeSendService {
     required List<List<WormholeLeafSpend>> batches,
     required String circuitBinsDir,
     required ClaimProgressCallback onProgress,
+    Future<List<wormhole_ffi.ProofOutput>> Function(List<SealedWormholeProofInput> inputs)? sealedProver,
     Future<void> Function(int batchIndex, List<String> nullifierHexes)? onBatchSubmitted,
     void Function(String txHash)? onTransactionSubmitted,
     String? rpcUrl,
@@ -194,6 +201,7 @@ class WormholeSendService {
         batches: batches,
         circuitBinsDir: circuitBinsDir,
         onProgress: onProgress,
+        sealedProver: sealedProver,
         onBatchSubmitted: onBatchSubmitted,
         onTransactionSubmitted: onTransactionSubmitted,
       );
@@ -313,6 +321,7 @@ class WormholeSendService {
     required List<List<WormholeLeafSpend>> batches,
     required String circuitBinsDir,
     required ClaimProgressCallback onProgress,
+    Future<List<wormhole_ffi.ProofOutput>> Function(List<SealedWormholeProofInput> inputs)? sealedProver,
     Future<void> Function(int batchIndex, List<String> nullifierHexes)? onBatchSubmitted,
     void Function(String txHash)? onTransactionSubmitted,
   }) async {
@@ -326,11 +335,13 @@ class WormholeSendService {
     final genSw = Stopwatch()..start();
 
     try {
-      for (int batchIndex = 0; batchIndex < totalBatches; batchIndex++) {
+      // When using the sealed Rust prover, gather all public Merkle proofs
+      // across every batch first so the entire send requires a single OS
+      // user-presence prompt and zero wormhole secrets ever enter Dart RAM.
+      List<List<wormhole_ffi.ProofOutput>>? preprovedBatches;
+      List<List<({int inputScaled, BigInt recipientToken})>>? preprovedMeta;
+      if (sealedProver != null) {
         op.checkCancelled();
-        final batch = batches[batchIndex];
-        final batchNum = batchIndex + 1;
-
         final blockHash = await _getBestBlockHash(op);
         final header = await _getBlockHeader(op, blockHash);
         final blockNumber = _hexToInt(header['number'] as String);
@@ -339,53 +350,150 @@ class WormholeSendService {
         final extrinsicsRoot = _hexBytes(header['extrinsicsRoot'] as String);
         final digest = _encodeDigest(header['digest'] as Map<String, dynamic>);
         final blockHashBytes = Uint8List.fromList(_hexBytes(blockHash));
-        _log('Batch $batchNum/$totalBatches proof block: #$blockNumber ($blockHash)');
+        _log('Sealed send proof block: #$blockNumber ($blockHash) across $totalBatches batch(es)');
 
-        final proofBytesList = List<Uint8List?>.filled(batch.length, null);
-        final nullifierHexes = List<String?>.filled(batch.length, null);
-        final futures = <Future<({int inputScaled, BigInt recipientToken})>>[];
-        for (int i = 0; i < batch.length; i++) {
-          final spend = batch[i];
-          futures.add(
-            _generateLeafProof(
-              op: op,
-              spend: spend,
-              blockHash: blockHash,
-              blockNumber: blockNumber,
-              parentHash: parentHash,
-              stateRoot: stateRoot,
-              extrinsicsRoot: extrinsicsRoot,
-              digest: digest,
-              blockHashBytes: blockHashBytes,
-              circuitBinsDir: circuitBinsDir,
-              proofBuffer: proofBytesList,
-              nullifierBuffer: nullifierHexes,
-              outputIndex: i,
-              onComplete: () {
-                proofsCompleted++;
-                quantusPrint(
-                  '[WormholeSend] Proof $proofsCompleted/$numTransfers '
-                  'leaf=${spend.transfer.leafIndex} (${genSw.elapsedMilliseconds}ms elapsed)',
-                );
-                _reportProgress(onProgress, 4, proofsCompleted, total: numTransfers);
-              },
-            ),
-          );
+        final allInputs = <SealedWormholeProofInput>[];
+        preprovedMeta = <List<({int inputScaled, BigInt recipientToken})>>[];
+        for (final batch in batches) {
+          final batchMeta = <({int inputScaled, BigInt recipientToken})>[];
+          for (final spend in batch) {
+            op.checkCancelled();
+            final path = spend.derivationPath;
+            if (path == null) throw StateError('Sealed wormhole proving requires derivationPath on every leaf');
+            final zkProof = await _getZkMerkleProof(op, spend.transfer.leafIndex, blockHash);
+            final leafData = _toBytes(zkProof['leaf_data']);
+            final leafHash = _toBytes(zkProof['leaf_hash']);
+            final zkRoot = _toBytes(zkProof['root']);
+            final depth = zkProof['depth'] as int;
+            final siblingsFlat = _flattenSiblings(zkProof['siblings'] as List<dynamic>);
+            final merkle = wormhole_ffi.computeMerklePositions(
+              unsortedSiblingsFlat: siblingsFlat,
+              leafHash: leafHash,
+              depth: depth,
+            );
+            final inputAmount = wormhole_ffi.decodeLeafAmount(leafData: leafData);
+            final wormholeAddressBytes = wormhole_ffi.decodeLeafToAccount(leafData: leafData);
+            allInputs.add(
+              SealedWormholeProofInput(
+                path: path,
+                transferCount: spend.transfer.transferCount,
+                wormholeAddress: wormholeAddressBytes,
+                inputAmount: inputAmount,
+                blockHash: blockHashBytes,
+                blockNumber: blockNumber,
+                parentHash: Uint8List.fromList(parentHash),
+                stateRoot: Uint8List.fromList(stateRoot),
+                extrinsicsRoot: Uint8List.fromList(extrinsicsRoot),
+                digest: Uint8List.fromList(digest),
+                zkTreeRoot: zkRoot,
+                sortedSiblingsFlat: merkle.sortedSiblingsFlat,
+                positions: merkle.positions,
+                exitAccount1: spend.exitAccount1,
+                outputAmount1: spend.outputAmount1,
+                exitAccount2: spend.exitAccount2 ?? Uint8List(32),
+                outputAmount2: spend.outputAmount2,
+                volumeFeeBps: wormholeVolumeFeeBps,
+                assetId: 0,
+              ),
+            );
+            batchMeta.add((inputScaled: inputAmount, recipientToken: wormholeTokenFromScaled(spend.outputAmount1)));
+          }
+          preprovedMeta.add(batchMeta);
         }
 
-        final outputs = await Future.wait(futures, eagerError: true);
-        _validateBatchOutputs(batch, outputs.map((output) => output.inputScaled));
-        for (final output in outputs) {
-          recipientTotal += output.recipientToken;
+        op.checkCancelled();
+        final List<wormhole_ffi.ProofOutput> allOutputs;
+        try {
+          allOutputs = await sealedProver(allInputs);
+        } on SealedKeyError catch (e) {
+          if (e.failure == SealedKeyFailure.cancelled) throw const ClaimCancelled();
+          rethrow;
+        }
+        if (allOutputs.length != allInputs.length) {
+          throw StateError('Sealed prover returned ${allOutputs.length} proofs for ${allInputs.length} inputs');
+        }
+        preprovedBatches = <List<wormhole_ffi.ProofOutput>>[];
+        var offset = 0;
+        for (final batch in batches) {
+          preprovedBatches.add(allOutputs.sublist(offset, offset + batch.length));
+          offset += batch.length;
+        }
+        proofsCompleted = numTransfers;
+        _reportProgress(onProgress, 4, proofsCompleted, total: numTransfers);
+      }
+
+      for (int batchIndex = 0; batchIndex < totalBatches; batchIndex++) {
+        op.checkCancelled();
+        final batch = batches[batchIndex];
+        final batchNum = batchIndex + 1;
+
+        final List<Uint8List> proofBytesList;
+        final List<String> nullifierHexes;
+        if (preprovedBatches != null && preprovedMeta != null) {
+          final batchProofs = preprovedBatches[batchIndex];
+          final batchMeta = preprovedMeta[batchIndex];
+          _validateBatchOutputs(batch, batchMeta.map((m) => m.inputScaled));
+          for (final output in batchMeta) {
+            recipientTotal += output.recipientToken;
+          }
+          proofBytesList = [for (final p in batchProofs) p.proofBytes];
+          nullifierHexes = [for (final p in batchProofs) '0x${hex.encode(p.nullifier)}'];
+        } else {
+          final blockHash = await _getBestBlockHash(op);
+          final header = await _getBlockHeader(op, blockHash);
+          final blockNumber = _hexToInt(header['number'] as String);
+          final parentHash = _hexBytes(header['parentHash'] as String);
+          final stateRoot = _hexBytes(header['stateRoot'] as String);
+          final extrinsicsRoot = _hexBytes(header['extrinsicsRoot'] as String);
+          final digest = _encodeDigest(header['digest'] as Map<String, dynamic>);
+          final blockHashBytes = Uint8List.fromList(_hexBytes(blockHash));
+          _log('Batch $batchNum/$totalBatches proof block: #$blockNumber ($blockHash)');
+
+          final proofBuffer = List<Uint8List?>.filled(batch.length, null);
+          final nullifierBuffer = List<String?>.filled(batch.length, null);
+          final futures = <Future<({int inputScaled, BigInt recipientToken})>>[];
+          for (int i = 0; i < batch.length; i++) {
+            final spend = batch[i];
+            futures.add(
+              _generateLeafProof(
+                op: op,
+                spend: spend,
+                blockHash: blockHash,
+                blockNumber: blockNumber,
+                parentHash: parentHash,
+                stateRoot: stateRoot,
+                extrinsicsRoot: extrinsicsRoot,
+                digest: digest,
+                blockHashBytes: blockHashBytes,
+                circuitBinsDir: circuitBinsDir,
+                proofBuffer: proofBuffer,
+                nullifierBuffer: nullifierBuffer,
+                outputIndex: i,
+                onComplete: () {
+                  proofsCompleted++;
+                  quantusPrint(
+                    '[WormholeSend] Proof $proofsCompleted/$numTransfers '
+                    'leaf=${spend.transfer.leafIndex} (${genSw.elapsedMilliseconds}ms elapsed)',
+                  );
+                  _reportProgress(onProgress, 4, proofsCompleted, total: numTransfers);
+                },
+              ),
+            );
+          }
+
+          final outputs = await Future.wait(futures, eagerError: true);
+          _validateBatchOutputs(batch, outputs.map((output) => output.inputScaled));
+          for (final output in outputs) {
+            recipientTotal += output.recipientToken;
+          }
+          proofBytesList = proofBuffer.cast<Uint8List>();
+          nullifierHexes = nullifierBuffer.cast<String>();
         }
         op.checkCancelled();
 
         _reportProgress(onProgress, 5, batchNum - 1, total: totalBatches);
         _log('Aggregating batch $batchNum/$totalBatches');
-        final aggregated = await wormhole_ffi.aggregateProofs(
-          proofBytesList: proofBytesList.cast<Uint8List>(),
-          binsDir: circuitBinsDir,
-        );
+        final aggregated = await wormhole_ffi.aggregateProofs(proofBytesList: proofBytesList, binsDir: circuitBinsDir);
         _log('Batch $batchNum aggregated (${aggregated.length} bytes)');
         _reportProgress(onProgress, 5, batchNum, total: totalBatches);
 
@@ -398,7 +506,7 @@ class WormholeSendService {
         txHashes.add(txHash);
         _log('Batch $batchNum accepted by pool: $txHash');
         onTransactionSubmitted?.call(txHash);
-        await onBatchSubmitted?.call(batchIndex, nullifierHexes.cast<String>());
+        await onBatchSubmitted?.call(batchIndex, nullifierHexes);
         _reportProgress(onProgress, 6, batchNum, total: totalBatches);
       }
     } on ClaimCancelled {

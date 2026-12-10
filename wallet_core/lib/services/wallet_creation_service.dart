@@ -82,6 +82,39 @@ class WalletCreationService {
   /// only logged, because an account must never outlive its secret.
   Future<void> _saveRoot({required String mnemonic, required Account root, required bool scanPending}) async {
     final walletIndex = root.walletIndex;
+    final sealed = _settings.sealedKeyStore;
+    if (sealed != null) {
+      if (!await sealed.isAvailable()) {
+        throw const SealedKeyError(
+          failure: SealedKeyFailure.unavailable,
+          detail: 'A device screen lock is required to protect the recovery phrase.',
+        );
+      }
+      await sealed.sealPhrase(walletIndex, mnemonic);
+      try {
+        final released = await sealed.deriveAccountKeys(walletIndex, [
+          AccountPath(path: root.effectiveDerivationPath, scheme: root.keyScheme),
+        ], prompt: 'Confirm your signing key');
+        if (released.single.address != root.accountId) {
+          throw StateError('The sealed phrase derives another key than the phrase entered');
+        }
+      } catch (_) {
+        await sealed.deletePhrase(walletIndex);
+        rethrow;
+      }
+      try {
+        if (scanPending) await _settings.setPendingAccountScan(walletIndex, root.accountId);
+        await _accounts.addAccount(root);
+      } on AccountNotActivatedException catch (e) {
+        quantusPrint('Wallet $walletIndex was stored but activating its root failed: ${e.cause}');
+      } catch (_) {
+        await sealed.deletePhrase(walletIndex);
+        if (scanPending) await _settings.setPendingAccountScan(walletIndex, null);
+        rethrow;
+      }
+      return;
+    }
+
     final previous = await _settings.getMnemonic(walletIndex);
     await _settings.setMnemonic(mnemonic, walletIndex);
     try {
@@ -166,6 +199,7 @@ class WalletCreationService {
   /// Finishes import scans that were skipped or interrupted. Called once at
   /// app start; returns whether any scan finished.
   Future<bool> resumePendingAccountScans() async {
+    if (_settings.sealedKeyStore != null) return false;
     var finished = false;
     final active = (await _settings.getActiveAccount())?.account;
     for (final walletIndex in (await _accounts.getAccounts()).map((a) => a.walletIndex).toSet()) {
@@ -220,7 +254,10 @@ Future<Account> createSoftwareWallet(WidgetRef ref) async {
   // wallet already exists at this point, and the accounts screen backfills a
   // missing one, so a failure here must not read as a failed creation.
   try {
-    await ensureEncryptedAccounts(ref);
+    await ensureEncryptedAccounts(ref, mnemonicByWallet: {walletIndex: mnemonic});
+    if (ref.read(sealedKeyStoreProvider) != null) {
+      await ref.read(encryptedAccountServiceProvider(walletIndex)).seedLookaheadFromMnemonic(mnemonic);
+    }
   } catch (e) {
     quantusPrint('Encrypted account backfill failed for wallet $walletIndex: $e');
   }
@@ -333,7 +370,14 @@ Future<Account> importSoftwareWallet(
       },
     );
     invalidateAccountProviders(ref);
-    unawaited(_restoreEncryptedAccount(ref, walletIndex, telemetry, inWalletQueue));
+    if (ref.read(sealedKeyStoreProvider) != null) {
+      try {
+        await ref.read(encryptedAccountServiceProvider(walletIndex)).seedLookaheadFromMnemonic(phrase);
+      } catch (e) {
+        quantusPrint('Seeding encrypted lookahead after import failed: $e');
+      }
+    }
+    unawaited(_restoreEncryptedAccount(ref, walletIndex, telemetry, inWalletQueue, mnemonic: phrase));
   }
   invalidateAccountProviders(ref);
   settings.setReferralCheckCompleted();
@@ -347,8 +391,28 @@ Future<Account> importSoftwareWallet(
 }
 
 /// Whether a wallet that has accounts holds [phrase], however it is spaced.
-/// Compares the phrases, not the first account, which may be disconnected.
+/// Compares the phrases when unsealed, or compares derived root addresses when
+/// sealed (zero prompts, zero secret reads).
 Future<bool> _isPhraseInAWallet(SettingsService settings, String phrase) async {
+  if (settings.sealedKeyStore != null) {
+    final accounts = await settings.getAccounts();
+    if (accounts.isEmpty) return false;
+    final hd = HdWalletService();
+    final candidateIds = <String>{};
+    try {
+      for (final scheme in DilithiumScheme.values) {
+        final path = HdWalletService.pathForIndex(0, scheme);
+        candidateIds.add(hd.addressOf(hd.keyPairAtPath(phrase, path, scheme)));
+      }
+      if (!HdWalletService.isDevAccount(phrase)) {
+        candidateIds.add(hd.deriveWormholeKeyPair(mnemonic: phrase).address);
+      }
+    } catch (e) {
+      quantusPrint('Deriving candidate addresses for duplicate phrase check failed: $e');
+      return false;
+    }
+    return accounts.any((a) => candidateIds.contains(a.accountId));
+  }
   final words = recoveryPhraseWords(phrase);
   for (final walletIndex in (await settings.getAccounts()).map((a) => a.walletIndex).toSet()) {
     final stored = await settings.getMnemonic(walletIndex);
@@ -364,11 +428,15 @@ Future<void> _restoreEncryptedAccount(
   WidgetRef ref,
   int walletIndex,
   Telemetry telemetry,
-  Future<bool> Function(Future<bool> Function() store)? inWalletQueue,
-) async {
-  Future<bool> store() async => ref.context.mounted && await ensureEncryptedAccounts(ref);
+  Future<bool> Function(Future<bool> Function() store)? inWalletQueue, {
+  String? mnemonic,
+}) async {
+  final mnemonics = mnemonic == null ? null : {walletIndex: mnemonic};
+  Future<bool> store() async => ref.context.mounted && await ensureEncryptedAccounts(ref, mnemonicByWallet: mnemonics);
   try {
-    final created = await (inWalletQueue == null ? ensureEncryptedAccounts(ref) : inWalletQueue(store));
+    final created = await (inWalletQueue == null
+        ? ensureEncryptedAccounts(ref, mnemonicByWallet: mnemonics)
+        : inWalletQueue(store));
     if (!created || !ref.context.mounted) return;
     ref.invalidate(accountsProvider);
     await ref.read(encryptedStateProvider(walletIndex).future);

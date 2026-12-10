@@ -357,6 +357,13 @@ class MultisigActionConfirmController extends Notifier<MultisigActionConfirmStat
       final hash = await _submit(signer);
       if (ref.mounted) _refreshProposals();
       return MultisigActionSubmitted(hash);
+    } on SealedKeyError catch (e) {
+      if (!ref.mounted) return const MultisigActionDropped();
+      if (e.failure == SealedKeyFailure.cancelled || e.failure == SealedKeyFailure.notRecognised) {
+        return _fail(MultisigActionError.approvalRequired);
+      }
+      quantusPrint('$_logPrefix sealed key error: ${e.failure.name}: ${e.detail}');
+      return _fail(MultisigActionError.submitFailed);
     } catch (e, st) {
       quantusPrint('$_logPrefix submit error: $e $st');
       if (!ref.mounted) return const MultisigActionFailed(MultisigActionError.submitFailed);
@@ -371,28 +378,32 @@ class MultisigActionConfirmController extends Notifier<MultisigActionConfirmStat
 
   Future<String> _submit(Account signer) {
     final submission = ref.read(transactionSubmissionServiceProvider);
-    return switch (request.kind) {
-      MultisigActionKind.approve => submission.approveProposal(
-        msig: _msig,
-        signer: signer,
-        proposal: _proposal,
-        callBytes: state.callBytes,
-        fee: state.fee,
-      ),
-      MultisigActionKind.execute => submission.executeProposal(
-        msig: _msig,
-        signer: signer,
-        proposal: _proposal,
-        callBytes: state.callBytes,
-        fee: state.fee,
-      ),
-      MultisigActionKind.cancel => submission.cancelProposal(
-        msig: _msig,
-        proposer: signer,
-        proposal: _proposal,
-        fee: state.fee,
-      ),
-    };
+    final signPrompt = _authReason(ref.read(l10nProvider));
+    return SealedWalletKeyStore.withPrompt(
+      signPrompt,
+      () => switch (request.kind) {
+        MultisigActionKind.approve => submission.approveProposal(
+          msig: _msig,
+          signer: signer,
+          proposal: _proposal,
+          callBytes: state.callBytes,
+          fee: state.fee,
+        ),
+        MultisigActionKind.execute => submission.executeProposal(
+          msig: _msig,
+          signer: signer,
+          proposal: _proposal,
+          callBytes: state.callBytes,
+          fee: state.fee,
+        ),
+        MultisigActionKind.cancel => submission.cancelProposal(
+          msig: _msig,
+          proposer: signer,
+          proposal: _proposal,
+          fee: state.fee,
+        ),
+      },
+    );
   }
 
   void _refreshProposals() {

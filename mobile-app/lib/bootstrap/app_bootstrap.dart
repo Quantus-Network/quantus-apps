@@ -14,10 +14,12 @@ import 'package:resonance_network_wallet/providers/local_auth_provider.dart';
 import 'package:resonance_network_wallet/services/firebase_messaging_service.dart';
 import 'package:resonance_network_wallet/services/local_auth_user_approval.dart';
 import 'package:resonance_network_wallet/services/local_notifications_service.dart';
+import 'package:resonance_network_wallet/services/sealed_key_user_approval.dart';
 import 'package:resonance_network_wallet/services/telemetry_identity.dart';
 import 'package:resonance_network_wallet/services/telemetry_service.dart';
 import 'package:telemetrydecksdk/telemetrydecksdk.dart';
 import 'package:wallet_core/providers/wallet_core_overrides.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 
 bool _initialized = false;
 
@@ -50,6 +52,7 @@ Future<void> bootstrap() async {
   // Unusable offline, so recover the online state fast.
   ConnectivityService.instanceRetryInterval = const Duration(seconds: 3);
   await QuantusSdk.init();
+  SettingsService().useSealedKeyStore(RustSealedWalletKeyStore());
 
   Telemetrydecksdk.start(mobileTelemetryConfiguration);
 
@@ -70,7 +73,11 @@ List<Override> mobileWalletCoreOverrides() => walletCoreOverrides(
   telemetryIdentity: (_) => const MobileTelemetryIdentity(testMode: mobileTelemetryTestMode),
   pushRegistration: (ref) => ref.watch(firebaseMessagingServiceProvider),
   localNotifications: (ref) => ref.watch(localNotificationsServiceProvider),
-  userApproval: (ref) => LocalAuthUserApproval(ref.watch(localAuthServiceProvider)),
+  userApproval: (ref) {
+    final sealed = ref.watch(sealedKeyStoreProvider);
+    if (sealed != null) return SealedKeyUserApproval(sealed);
+    return LocalAuthUserApproval(ref.watch(localAuthServiceProvider));
+  },
 );
 
 /// The root widget tree shared by production and tests.

@@ -39,6 +39,9 @@ class FakeSettingsService extends Fake implements SettingsService {
   FakeSettingsService({this.activeAccount, this.multisigs = const [], this.activeSwaps = const []});
 
   @override
+  SealedWalletKeyStore? get sealedKeyStore => null;
+
+  @override
   Future<bool> getHasWallet() async => hasWallet;
 
   @override
