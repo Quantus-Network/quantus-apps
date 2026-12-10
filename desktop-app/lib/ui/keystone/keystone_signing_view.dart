@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:desktop_qr_camera/desktop_qr_camera.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/keystone_signing_providers.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';

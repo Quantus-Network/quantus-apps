@@ -1,6 +1,6 @@
 import 'package:flash/flash.dart';
 import 'package:flash/flash_helper.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_miner/src/ui/top_snackbar_content.dart';
 
 // Helper function to show a custom top snackbar

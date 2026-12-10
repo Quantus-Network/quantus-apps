@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const RouteSettings transactionDetailSheetRouteSettings = RouteSettings(name: 'transaction_detail_sheet');
 const RouteSettings inputAmountScreenRouteSettings = RouteSettings(name: 'input_amount_screen');

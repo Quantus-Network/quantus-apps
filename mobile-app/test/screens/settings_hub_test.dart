@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resonance_network_wallet/v2/screens/settings/scanner_debug_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/settings/settings_screen.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/src/ui/components/toaster_helper.dart' as th;
 
 extension ToasterExtensions on BuildContext {
