@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// Shared v3 sheet shell: handle, title, content slot; presented via [BottomSheetContainer.show].

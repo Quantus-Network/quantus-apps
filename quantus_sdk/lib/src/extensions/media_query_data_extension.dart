@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 extension MediaQueryDataExtension on BuildContext {
   bool get isTablet => MediaQuery.of(this).size.width > 600;
