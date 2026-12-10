@@ -128,6 +128,36 @@ void main() {
 
       expect((outcome as SendNeedsHardwareSignature).session.primaryDetail, '0.0000001 QTC');
     });
+
+    for (final (exact, raw) in [('0.0100001', _hundredthAndAHundredMillionth), ('1,250.000000000001', _justOver1250)]) {
+      testWidgets('of $exact QTC says it to every digit, as the cold wallet shows it', (tester) async {
+        final ref = await pumpRef(tester, overrides: overrides());
+
+        final outcome = await RegularSendStrategy(account: makeAccount(3, accountType: AccountType.keystone)).submit(
+          ref,
+          recipientAddress: recipient.accountId,
+          amount: raw,
+          fee: RegularFee(networkFee: networkFee, amount: raw),
+          isPayMode: false,
+        );
+
+        expect((outcome as SendNeedsHardwareSignature).session.primaryDetail, '$exact QTC');
+      });
+    }
+  });
+
+  testWidgets('a sent 0.0100001 QTC is said to every digit when the send is done', (tester) async {
+    final ref = await pumpRef(tester, overrides: overrides());
+
+    final outcome = await RegularSendStrategy(account: sender).submit(
+      ref,
+      recipientAddress: recipient.accountId,
+      amount: _hundredthAndAHundredMillionth,
+      fee: RegularFee(networkFee: networkFee, amount: _hundredthAndAHundredMillionth),
+      isPayMode: false,
+    );
+
+    expect((outcome as SendSubmitted).terminal.headline, '0.0100001 QTC sent');
   });
 
   testWidgets('a sent amount smaller than a millionth is said to the digit when the send is done', (tester) async {
@@ -368,3 +398,9 @@ void main() {
 
 /// 0.0000001 QTC: past the six decimals a balance is cut to.
 final _tenMillionth = BigInt.from(100000);
+
+/// 0.0100001 QTC: a digit past the four decimals an amount is usually cut to.
+final _hundredthAndAHundredMillionth = BigInt.from(10000100000);
+
+/// 1,250.000000000001 QTC: the chain's smallest unit over a grouped whole.
+final _justOver1250 = BigInt.from(1250) * BigInt.from(10).pow(AppConstants.decimals) + BigInt.one;

@@ -12,6 +12,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
   quantus_sdk:
   wallet_core:
 

@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wallet_core/providers/route_intent_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/accounts_screen.dart';

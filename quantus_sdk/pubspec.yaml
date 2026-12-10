@@ -11,6 +11,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.13.0
 
   rust_lib_quantus_wallet:
     path: ./rust_builder
