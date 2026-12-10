@@ -80,8 +80,9 @@ class _Harness {
       ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
 }
 
-/// Opens the wallet on the cold wallet account Vault and presses Send.
-Future<_Harness> _openSend(WidgetTester tester, {FakeUserApproval? approval}) async {
+/// Opens the wallet on the cold wallet account Vault, holding [vault] (1,250
+/// QTC unless told), and presses Send.
+Future<_Harness> _openSend(WidgetTester tester, {FakeUserApproval? approval, BigInt? vault}) async {
   final chain = FakeSendChain();
   approval ??= FakeUserApproval();
   final camera = FakeScanSource();
@@ -94,7 +95,7 @@ Future<_Harness> _openSend(WidgetTester tester, {FakeUserApproval? approval}) as
       ...shellOverrides(
         accounts: const [mainAccount, vaultAccount],
         settings: FakeSettingsService(activeAccount: const RegularAccount(vaultAccount)),
-        balances: {'qzMain': oneToken, 'qzVault': _qtc(1250)},
+        balances: {'qzMain': oneToken, 'qzVault': vault ?? _qtc(1250)},
         approval: approval,
         chain: chain,
       ),
@@ -313,6 +314,32 @@ void main() {
       expect(_inSheet(find.text('2  CHECK AND SCAN BACK')), findsOneWidget);
       expect(find.byKey(const Key('camera-preview')), findsOneWidget);
       expect(harness.camera.isOn, isTrue);
+    });
+
+    testOnMac('1,250.000000000001 QTC stands whole on one line, above whom it pays', (tester) async {
+      await _openSend(tester, vault: _qtc(2000));
+      await tester.enterText(_editable(SendSheet.addressFieldKey), 'qzPayee');
+      await tester.pump();
+      await tester.enterText(_editable(SendSheet.amountFieldKey), '1250.000000000001');
+      await tester.pump();
+      await tester.pump(SendFeeNotifier.debounce);
+      await tester.pump();
+      await _tap(tester, SendSheet.reviewKey);
+      await _tap(tester, SendSheet.sendKey);
+
+      await _tap(tester, KeystoneSigningView.continueKey);
+
+      final signing = find.byType(KeystoneSigningView);
+      final amount = find.descendant(of: signing, matching: find.text('1,250.000000000001 QTC'));
+      expect(amount, findsOne);
+      final oneLine = TextPainter(
+        text: TextSpan(text: '1,250.000000000001 QTC', style: tester.widget<Text>(amount).style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      expect(tester.getSize(amount).height, oneLine.height, reason: 'on one line');
+      final to = tester.getRect(find.descendant(of: signing, matching: find.text('TO')));
+      expect(tester.getRect(amount).bottom, lessThanOrEqualTo(to.top));
+      expect(tester.getRect(amount).left, to.left);
     });
 
     testOnMac('a maximum send asks the cold wallet to show the entire transferable balance, and no amount', (
