@@ -901,6 +901,30 @@ void main() {
       expect(_shared, [(_wormholePage('0xproof'), share)]);
     });
 
+    testOnMac('what was paid stands as far below its hairline as above the list of transactions', (tester) async {
+      final proving = await _startSend(tester);
+
+      await _report(tester, proving, _partWay(EncryptedSendPhase.succeeded, txHashes: const ['0xa', '0xb', '0xc']));
+
+      final total = find.byType(SendTotal);
+      final totalRect = tester.getRect(total);
+      // A line's first line is as tall as a row's badge, its text centred on it.
+      final middle = tester.getCenter(find.descendant(of: total, matching: find.byType(FigureText))).dy;
+      final rules = [
+        for (final rule in _inSheet(find.byType(MenuDivider)).evaluate())
+          if (rule.renderObject case final RenderBox box) box.localToGlobal(Offset.zero) & box.size,
+      ];
+      final above = rules.singleWhere((rule) => rule.top >= totalRect.top && rule.bottom <= middle);
+      final below = rules.where((rule) => rule.top >= totalRect.bottom).reduce((a, b) => a.top < b.top ? a : b);
+      // What it is worth hangs under the figure.
+      final worth = tester.getRect(find.descendant(of: total, matching: find.textContaining(r'$')));
+      expect(worth.top, greaterThan(middle));
+      expect(
+        below.top - worth.bottom,
+        moreOrLessEquals(middle - SummaryRow.firstLine / 2 - above.bottom, epsilon: 0.5),
+      );
+    });
+
     testOnMac('the list of its transactions fades its edges', (tester) async {
       final proving = await _startSend(tester);
 

@@ -1015,9 +1015,17 @@ void main() {
     }
 
     testWidgets('Continue is busy while the address is kept, and pops the sheet once', (tester) async {
+      final semantics = tester.ensureSemantics();
       final oneClick = _OneClick(dryOut: BigInt.from(24860000))..holdSave = Completer<void>();
       await continueWithHeldSave(tester, oneClick);
-      expect(find.text(l10n.swapContinue), findsNothing);
+      // Its label keeps its room, unseen and unread.
+      expect(
+        find.descendant(
+          of: find.byWidgetPredicate((w) => w is QuantusButton && w.isLoading),
+          matching: find.bySemanticsLabel(l10n.swapContinue),
+        ),
+        findsNothing,
+      );
       expect(find.descendant(of: find.byType(BottomSheetContainer), matching: find.byType(Loader)), findsOneWidget);
 
       oneClick.holdSave!.complete();
@@ -1025,6 +1033,7 @@ void main() {
       expect(find.byType(BottomSheetContainer), findsNothing);
       expect(find.byType(ReviewSwapScreen), findsOneWidget);
       expect(find.byType(SwapScreen, skipOffstage: false), findsOneWidget);
+      semantics.dispose();
     });
 
     testWidgets('a sheet cancelled while its address is kept pops nothing when the save completes', (tester) async {

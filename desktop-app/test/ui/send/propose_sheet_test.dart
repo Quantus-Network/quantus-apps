@@ -11,6 +11,7 @@ import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
@@ -588,18 +589,77 @@ void main() {
       }
     });
 
-    testOnMac('each cost\'s worth stands clear of the next cost\'s figure, by the padding of both lines', (
+    testOnMac('each cost\'s worth leaves as much room before the next cost\'s line as any row before the next', (
       tester,
     ) async {
       await _openPropose(tester);
 
       await _toReview(tester);
 
+      // A row's first line stands as far below the row before as the room a
+      // row leaves above and below its first line.
+      const roomBetweenRows = SummaryRow.height - SummaryRow.firstLine;
       for (final (worth, next) in [(r'< $0.01', '0.5 QTC'), (r'≈ $0.21', '0.1 QTC')]) {
         final worthRect = tester.getRect(_inSheet(find.text(worth)));
-        final nextRect = tester.getRect(_inSheet(find.text(next)));
-        expect(nextRect.top - worthRect.bottom, greaterThanOrEqualTo(SummaryRow.padding.vertical), reason: worth);
+        final nextFirstLineTop = tester.getCenter(_inSheet(find.text(next))).dy - SummaryRow.firstLine / 2;
+        expect(nextFirstLineTop - worthRect.bottom, moreOrLessEquals(roomBetweenRows, epsilon: 0.5), reason: worth);
       }
+    });
+
+    testOnMac('each label stands level with its value\'s first line, the total\'s too', (tester) async {
+      await _openPropose(tester);
+
+      await _toReview(tester);
+
+      Finder inSummary(String text) => find.descendant(of: find.byType(SendSummary), matching: find.text(text)).first;
+      Finder inTotal(String text) => find.descendant(of: find.byType(SendTotal), matching: find.text(text));
+      double centre(Finder finder) => tester.getCenter(finder).dy;
+      for (final (label, value) in [
+        (inSummary('From'), inSummary('Team')),
+        (inSummary('Proposed by'), inSummary('Main')),
+        (inSummary('Approvals needed'), inSummary('2 of 3')),
+        (inSummary('Expires'), inSummary('~Nov 20, 2026 · 10:14 PM')),
+        (inSummary('Network fee'), inSummary('0.0012 QTC')),
+        (inSummary('Deposit'), inSummary('0.5 QTC')),
+        (_inSheet(find.byType(QuantusBadge)), inSummary('0.5 QTC')),
+        (inSummary('Proposal fee'), inSummary('0.1 QTC')),
+        (inTotal('pays'), inTotal('0.6012 QTC')),
+        (inTotal('Main'), inTotal('0.6012 QTC')),
+      ]) {
+        expect(centre(label), moreOrLessEquals(centre(value), epsilon: 0.5), reason: '$label');
+      }
+    });
+
+    testOnMac('the hairline before the costs has as much room above it as below', (tester) async {
+      await _openPropose(tester);
+
+      await _toReview(tester);
+
+      Rect row(String label) =>
+          tester.getRect(find.ancestor(of: _inSheet(find.text(label)), matching: find.byType(SummaryRow)).first);
+      final expires = row('Expires');
+      final fee = row('Network fee');
+      final rule = [
+        for (final rule in find.descendant(of: find.byType(SendSummary), matching: find.byType(MenuDivider)).evaluate())
+          if (rule.renderObject case final RenderBox box) box.localToGlobal(Offset.zero) & box.size,
+      ].singleWhere((rule) => rule.top >= expires.bottom && rule.bottom <= fee.top);
+      expect(rule.top - expires.bottom, moreOrLessEquals(fee.top - rule.bottom, epsilon: 0.5));
+    });
+
+    testOnMac('what the member pays stands as far below the last cost as the buttons\' hairline below it', (
+      tester,
+    ) async {
+      // Tall enough that no line scrolls under what is paid.
+      await _openPropose(tester, window: const Size(1200, 1100));
+
+      await _toReview(tester);
+
+      final lastWorth = tester.getRect(_inSheet(find.text(r'≈ $0.04')));
+      final totalRule = tester.getRect(find.descendant(of: find.byType(SendTotal), matching: find.byType(MenuDivider)));
+      final totalWorth = tester.getRect(_inSheet(find.text(r'≈ $0.25')));
+      final footerRule = tester.getRect(find.byKey(SheetScaffold.footerRuleKey));
+      expect(totalRule.top - lastWorth.bottom, moreOrLessEquals(SheetScaffold.footerGap, epsilon: 0.5));
+      expect(footerRule.top - totalWorth.bottom, moreOrLessEquals(SheetScaffold.footerGap, epsilon: 0.5));
     });
 
     testOnMac('shows the way back, the amount and who is paid in full', (tester) async {

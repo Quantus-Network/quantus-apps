@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:quantus_desktop_wallet/ui/components/account_label.dart';
 import 'package:quantus_desktop_wallet/ui/components/approval_marks.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
+import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_form_parts.dart';
 import 'package:quantus_desktop_wallet/ui/send/send_styles.dart';
@@ -68,21 +69,12 @@ class SendSummary extends StatelessWidget {
       row.kind == SendReviewRowKind.deposit ||
       row.kind == SendReviewRowKind.charge;
 
-  /// The figure of [row], with what it is [worth] under it where both are
+  /// What the figure of [row] is [worth], to stand under it, where both are
   /// known.
-  static Widget _figureWithWorth(BuildContext context, SendReviewRow row, FiatWorth? worth, {bool isStrong = false}) {
+  static Widget? _worthOf(BuildContext context, SendReviewRow row, FiatWorth? worth) {
     final raw = _raw(row);
-    final figure = FigureText(_figure(row), isStrong: isStrong);
-    if (raw == null || worth == null) return figure;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        figure,
-        const SizedBox(height: 2),
-        Text(worth(raw), style: context.themeTextV3.caption.copyWith(color: context.colorsV3.textMuted2)),
-      ],
-    );
+    if (raw == null || worth == null) return null;
+    return Text(worth(raw), style: context.themeTextV3.caption.copyWith(color: context.colorsV3.textMuted2));
   }
 
   /// The amount of [row] in planck, where it has one to be worth something.
@@ -155,19 +147,17 @@ class SendSummary extends StatelessWidget {
         return _costRow(context, feeLabel, row);
       case SendReviewRowKind.deposit:
         if (_isProposalReceipt) return null;
-        return _costLine(
-          row,
-          SummaryRow(
-            label: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(l10n.desktopProposeDeposit, style: context.sendBody()),
-                const SizedBox(width: 10),
-                QuantusBadge(label: l10n.multisigProposeDepositRefundableNote, tone: BadgeTone.sage),
-              ],
-            ),
-            value: _figureWithWorth(context, row, worth),
+        return SummaryRow(
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.desktopProposeDeposit, style: context.sendBody()),
+              const SizedBox(width: 10),
+              QuantusBadge(label: l10n.multisigProposeDepositRefundableNote, tone: BadgeTone.sage),
+            ],
           ),
+          value: FigureText(_figure(row)),
+          under: _worthOf(context, row, worth),
         );
       case SendReviewRowKind.charge:
         if (_isProposalReceipt) return null;
@@ -177,19 +167,13 @@ class SendSummary extends StatelessWidget {
     }
   }
 
-  /// A cost's line: its [label], and its figure with what it is worth.
-  Widget _costRow(BuildContext context, String label, SendReviewRow row) => _costLine(
-    row,
-    SummaryRow(
-      label: Text(label, style: context.themeTextV3.body.copyWith(color: context.colorsV3.textMuted)),
-      value: _figureWithWorth(context, row, worth),
-    ),
+  /// A cost's line: its [label], and its figure with what it is worth under
+  /// it.
+  Widget _costRow(BuildContext context, String label, SendReviewRow row) => SummaryRow(
+    label: Text(label, style: context.themeTextV3.body.copyWith(color: context.colorsV3.textMuted)),
+    value: FigureText(_figure(row)),
+    under: _worthOf(context, row, worth),
   );
-
-  /// A cost's [line], with room above its figure and below its worth where it
-  /// has one, so the worth does not touch the figure of the next cost.
-  Widget _costLine(SendReviewRow row, Widget line) =>
-      worth != null && _raw(row) != null ? Padding(padding: SummaryRow.padding, child: line) : line;
 
   @override
   Widget build(BuildContext context) {
@@ -211,7 +195,11 @@ class SendSummary extends StatelessWidget {
         ),
         for (final row in rows)
           if (_line(context, row) case final line?) ...[
-            if (identical(row, firstCost)) ...[const MenuDivider(), const SizedBox(height: 4)],
+            if (identical(row, firstCost)) ...[
+              const SizedBox(height: 4),
+              const MenuDivider(),
+              const SizedBox(height: 4),
+            ],
             line,
           ],
       ],
@@ -258,32 +246,37 @@ class SendTotal extends StatelessWidget {
         : [for (final row in rows.where((row) => row.kind == SendReviewRowKind.total)) row];
     if (totals.isEmpty) return const SizedBox.shrink();
 
+    // What is paid stands as far below the costs as the sheet's footer stands
+    // below it, so the room under it is the footer's.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SizedBox(height: SheetScaffold.footerGap - SummaryRow.room),
         const MenuDivider(),
         const SizedBox(height: 4),
         for (final total in totals)
           if (signer == null)
             switch (total) {
-              null => FigureRow.loading(label: label, isStrong: true),
+              null => FigureRow.loading(label: label, isStrong: true, padsBelow: false),
               _ when updating || worth == null => FigureRow(
                 label: label,
                 value: SendSummary._figure(total),
                 isStrong: true,
                 updating: updating,
+                padsBelow: false,
               ),
               _ => SummaryRow(
                 label: Text(label, style: text.body.copyWith(color: colors.textContent)),
-                value: SendSummary._figureWithWorth(context, total, worth, isStrong: true),
+                value: FigureText(SendSummary._figure(total), isStrong: true),
+                under: SendSummary._worthOf(context, total, worth),
+                padsBelow: false,
               ),
             }
           else
             // The figure is whole whatever the account is called: the name
             // takes what is left of the line, and is cut short there.
-            Padding(
-              padding: SummaryRow.padding,
-              child: Row(
+            SummaryRow.line(
+              line: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Flexible(
@@ -309,9 +302,11 @@ class SendTotal extends StatelessWidget {
                   else if (updating)
                     Flexible(child: UpdatingFigure(SendSummary._figure(total), isStrong: true))
                   else
-                    SendSummary._figureWithWorth(context, total, worth, isStrong: true),
+                    FigureText(SendSummary._figure(total), isStrong: true),
                 ],
               ),
+              under: total == null || updating ? null : SendSummary._worthOf(context, total, worth),
+              padsBelow: false,
             ),
       ],
     );
