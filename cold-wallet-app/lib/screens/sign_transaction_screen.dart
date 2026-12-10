@@ -93,6 +93,14 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
             'transactions without a tip.',
         detail: Text(_tipLine(tip), style: muted, textAlign: TextAlign.center),
       ),
+      ImmortalEraException() => _errorView(
+        context,
+        title: 'Transaction never expires',
+        message:
+            'This transaction could be sent at any time after you approve it. This wallet only signs transactions '
+            'that expire.',
+        detail: Text(error.message, style: muted, textAlign: TextAlign.center),
+      ),
       _ => _errorView(
         context,
         title: 'Could not read transaction',
@@ -121,6 +129,14 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
               title: "Check your phone's screen",
               subtitle: 'Before approving here, make sure your phone shows exactly this:',
             ),
+            if (parsed.eraIsLong) ...[
+              const SizedBox(height: 24),
+              QuantusBanner(
+                tone: BannerTone.ember,
+                label: 'Valid for a long time',
+                message: _longEraWarning(parsed.extensions.era),
+              ),
+            ],
             const SizedBox(height: 24),
             ReviewCard(
               child: Column(
@@ -250,6 +266,13 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
   }
 
   String _tipLine(BigInt tip) => 'Tip: ${NumberFormattingService().formatAmount(tip)} ${AppConstants.tokenSymbol}';
+
+  String _longEraWarning(Era era) {
+    final lifetime = Duration(seconds: era.period! * AppConstants.avgBlockTimeSeconds);
+    return 'This transaction can be sent at any time in the next $era '
+        '(${DatetimeFormattingService.formatDuration(lifetime).formatted}), longer than a wallet normally asks for. '
+        'Only sign it if you expect that.';
+  }
 
   String _runtimeNote(SignedExtensions ext) =>
       'Runtime spec ${ext.specVersion} / tx ${ext.transactionVersion}; this wallet knows spec '

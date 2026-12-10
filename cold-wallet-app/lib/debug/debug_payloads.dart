@@ -313,10 +313,11 @@ class DebugPayloads {
     List<int> callBytes, {
     int specVersion = AppConstants.bundledSpecVersion,
     BigInt? tip,
+    List<int> era = const [0x55, 0x01], // mortal: period 64, phase 21
   }) {
     final out = ByteOutput();
     out.write(callBytes);
-    out.write(const [0x55, 0x01]); // mortal era: period 64, phase 21
+    out.write(era);
     CompactCodec.codec.encodeTo(0, out); // nonce
     CompactBigIntCodec.codec.encodeTo(tip ?? BigInt.zero, out);
     out.pushByte(0); // CheckMetadataHash mode: disabled

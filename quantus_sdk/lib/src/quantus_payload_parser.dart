@@ -97,6 +97,12 @@ class TipNotAllowedException extends FormatException {
   TipNotAllowedException(this.tip) : super('Tip not allowed: $tip');
 }
 
+/// A payload whose signature would never expire, so it could be sent at any
+/// later time. No wallet asks for one, so it is refused.
+class ImmortalEraException extends FormatException {
+  ImmortalEraException() : super('Immortal era not allowed');
+}
+
 /// A fully decoded signing payload: the call plus every signed-extension field, with no
 /// bytes left over. Everything that gets signed is either displayed or validated.
 class ParsedPayload {
@@ -119,13 +125,17 @@ class ParsedPayload {
   /// call indices are never reassigned, so signers only note it.
   bool get specMatchesBundled =>
       AppConstants.compatibleRuntimes.contains((spec: extensions.specVersion, tx: extensions.transactionVersion));
+
+  /// Whether the signature stays valid for longer than any wallet asks for;
+  /// signers warn about it.
+  bool get eraIsLong => extensions.era.period! > AppConstants.coldWalletLongestExpectedEraPeriodBlocks;
 }
 
 class QuantusPayloadParser {
   /// Decodes a full signing payload. Throws [FormatException] on any rejection:
   /// unknown pallet/call index, an inner call that does not decode exactly,
-  /// malformed extensions, trailing bytes, metadata-mode inconsistency, or a
-  /// non-zero tip ([TipNotAllowedException]).
+  /// malformed extensions, trailing bytes, metadata-mode inconsistency, a
+  /// non-zero tip ([TipNotAllowedException]), or an immortal era ([ImmortalEraException]).
   /// The genesis hash is never validated; any chain is accepted.
   static ParsedPayload parsePayload(Uint8List payload, {required CallPolicy policy}) {
     if (payload.length > maxPayloadBytes) {
@@ -148,6 +158,7 @@ class QuantusPayloadParser {
       throw FormatException('Metadata hash mode ${extensions.metadataMode} inconsistent with metadata hash presence');
     }
     if (extensions.tip != BigInt.zero) throw TipNotAllowedException(extensions.tip);
+    if (extensions.era.isImmortal) throw ImmortalEraException();
 
     return ParsedPayload(
       call: call,
