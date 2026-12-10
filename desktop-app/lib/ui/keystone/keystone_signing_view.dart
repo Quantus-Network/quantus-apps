@@ -477,15 +477,15 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: colors.bgVoid, borderRadius: context.radiusV3.mdBorder),
-            child: Row(
+            // Stacked, as on the Show step: an amount to every digit gets the
+            // box's whole width.
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final (index, detail) in _details(context, l10n).indexed)
-                  if (index == 0)
-                    // Words, such as a whole balance, get the room to stay on a line or two.
-                    SizedBox(width: widget.session.primaryIsAmount ? 110 : 200, child: detail)
-                  else
-                    Expanded(child: detail),
+                for (final (index, detail) in _details(context, l10n).indexed) ...[
+                  if (index > 0) const SizedBox(height: 14),
+                  detail,
+                ],
               ],
             ),
           ),

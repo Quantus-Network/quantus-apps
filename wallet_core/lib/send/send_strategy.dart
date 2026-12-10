@@ -235,7 +235,7 @@ SendTerminalContent buildSentTerminalContent(
   required BigInt amount,
   required bool isPayMode,
 }) {
-  final n = fmt.formatAmount(amount);
+  final n = fmt.formatExactAmount(amount);
   return SendTerminalContent(
     title: isPayMode ? l10n.sendPayTitle : l10n.sendTitle,
     headline: isPayMode
