@@ -204,21 +204,14 @@ ProviderContainer _container(WidgetTester tester) =>
 /// The pending send [_holdBackDeposit] lists.
 const _heldBackId = 'pending-deposit';
 
-/// Lists a deposit of all Main holds as pending, as the wallet does before
-/// it broadcasts one: what Main can spend drops to nothing.
-void _holdBackDeposit(WidgetTester tester) => _container(tester)
-    .read(pendingTransactionsProvider.notifier)
-    .add(
-      PendingTransactionEvent(
-        tempId: _heldBackId,
-        from: mainAccount.accountId,
-        to: swapQuantusDepositAddress,
-        amount: _held - FakeSendChain.usualFee,
-        fee: FakeSendChain.usualFee,
-        timestamp: DateTime(2026),
-        blockNumber: 0,
-      ),
-    );
+/// Lists the deposit of a swap of all Main can swap as pending, as the
+/// wallet does before it broadcasts one: what MAX swaps, and its fee.
+void _holdBackDeposit(WidgetTester tester) => holdBackSend(
+  _container(tester),
+  id: _heldBackId,
+  from: mainAccount.accountId,
+  amount: swapMaxIn(_held, FakeSendChain.usualFee),
+);
 
 /// [count] swaps under way from Main, each with a deposit address of its own.
 List<ActiveSwap> _running(int count) => [
