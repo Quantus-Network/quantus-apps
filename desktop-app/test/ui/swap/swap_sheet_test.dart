@@ -1670,6 +1670,37 @@ void main() {
       expect(find.byType(SwapRowView), findsOneWidget);
     });
 
+    testOnMac('while approval is asked, a balance that really drops is said: the review says the balance is short', (
+      tester,
+    ) async {
+      final asked = Completer<ApprovalResult>();
+      final chain = FakeSendChain();
+      final approval = FakeUserApproval()..answer = () => asked.future;
+      await _openSheet(tester, chain: chain, approval: approval);
+      await _openReview(tester);
+
+      await tester.tap(_key(SwapSheet.confirmKey));
+      await tester.pump();
+      await tester.pump();
+      expect(approval.reasons, hasLength(1));
+      expect(_button(tester, SwapSheet.confirmKey).isLoading, isTrue);
+      expect(_key(SwapSheet.noticeKey), findsNothing);
+
+      // A send from elsewhere, not this swap's deposit, leaves Main less than
+      // the swap.
+      holdBackSend(_container(tester), from: mainAccount.accountId, amount: _qtc(1100));
+      await tester.pump();
+
+      expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewInsufficient('QTC'));
+
+      asked.complete(ApprovalResult.declined);
+      await tester.pumpAndSettle();
+
+      expect(chain.transfers, isEmpty);
+      expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewInsufficient('QTC'));
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
+    });
+
     // The wallet lists a deposit as pending before it is broadcast, so what
     // the account can spend drops below a swap of all of it while it goes out.
     testOnMac('MAX: while the deposit goes out, and while the sheet slides away once it went out, the review does '

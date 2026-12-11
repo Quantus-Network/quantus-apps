@@ -1841,6 +1841,41 @@ void main() {
       expect(button(tester, l10n.swapReviewConfirm).isDisabled, isTrue);
     });
 
+    testWidgets('while approval is asked, a balance that really drops is said: the review says the balance is short', (
+      tester,
+    ) async {
+      final toasts = _recordToasts();
+      final oneClick = _OneClick(dryOut: outQuote.amountOut);
+      final submission = FakeTransactionSubmissionService();
+      final spendable = StateProvider<BigInt>((ref) => _unit * BigInt.from(1000));
+      final asked = Completer<void>();
+      final container = await openReview(
+        tester,
+        overrides(oneClick.service(), spendable: spendable, submission: submission),
+        walletCore: testWalletCoreOverrides(userApproval: _Approval(ApprovalResult.declined, hold: asked)),
+      );
+
+      await tester.tap(find.text(l10n.swapReviewConfirm));
+      await settle(tester);
+      expect(find.byWidgetPredicate((w) => w is QuantusButton && w.isLoading), findsOneWidget);
+      expect(find.text(l10n.swapReviewInsufficient('QTC')), findsNothing);
+
+      // A send from elsewhere, not this swap's deposit, leaves the account
+      // less than the swap and its fee.
+      container.read(spendable.notifier).state = outQuote.amountIn;
+      await tester.pump();
+
+      expect(find.text(l10n.swapReviewInsufficient('QTC')), findsOneWidget);
+
+      asked.complete();
+      await settle(tester);
+
+      expect(toasts, [l10n.sendReviewAuthRequired]);
+      expect(submission.transfers, isEmpty);
+      expect(find.text(l10n.swapReviewInsufficient('QTC')), findsOneWidget);
+      expect(button(tester, l10n.swapReviewConfirm).isDisabled, isTrue);
+    });
+
     testWidgets('a swap of the whole spendable balance: while the deposit goes out, and while the progress screen '
         'slides in, the review does not say the balance is short', (tester) async {
       final oneClick = _OneClick(dryOut: outQuote.amountOut);

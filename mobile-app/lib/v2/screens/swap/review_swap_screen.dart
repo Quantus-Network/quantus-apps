@@ -33,12 +33,6 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
   late final _confirmation = SwapConfirmation(account: widget.account);
   bool _confirming = false;
 
-  /// What the account could spend when the swap under confirmation was
-  /// pressed. The wallet holds its deposit back from the account before it
-  /// is broadcast, so until the confirmation ends the review checks against
-  /// this, not against an account that reads as too short for it.
-  BigInt? _spendableAtConfirm;
-
   bool get _swapOut => _quote.fromToken.isQuantus;
 
   bool _sendsDeposit(SwapPreflight? preflight) => _swapOut && preflight == null;
@@ -50,10 +44,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
   /// shown, and what stopped it otherwise is said.
   Future<void> _confirm() async {
     final l10n = ref.read(l10nProvider);
-    setState(() {
-      _confirming = true;
-      _spendableAtConfirm = ref.read(effectiveBalanceProviderFamily(widget.account.accountId)).value;
-    });
+    setState(() => _confirming = true);
     // Once its swap is confirmed the review is on its way out, with the
     // deposit still held back: it stays as it is while it leaves.
     var leaving = false;
@@ -87,12 +78,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
           context.showErrorToaster(message: l10n.sendReviewSubmitFailed);
       }
     } finally {
-      if (mounted && !leaving) {
-        setState(() {
-          _confirming = false;
-          _spendableAtConfirm = null;
-        });
-      }
+      if (mounted && !leaving) setState(() => _confirming = false);
     }
   }
 
@@ -107,10 +93,14 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
     final from = quote.fromToken;
     final sendsDeposit = _sendsDeposit(ref.watch(swapPreflightProvider));
     final fee = sendsDeposit ? ref.watch(swapDepositFeeProvider(_feeKey)) : null;
-    final liveSpendable = sendsDeposit
-        ? ref.watch(effectiveBalanceProviderFamily(widget.account.accountId)).value
+    // The wallet holds this swap's deposit back from the account before it
+    // is broadcast: the account is not judged short for the swap because of
+    // it, while it goes out or once it has.
+    final spendable = sendsDeposit
+        ? _confirmation.spendableBesidesDeposit(
+            ref.watch(effectiveBalanceProviderFamily(widget.account.accountId)).value,
+          )
         : null;
-    final spendable = sendsDeposit ? _spendableAtConfirm ?? liveSpendable : null;
     final available = ref.watch(remoteConfigProvider.select((c) => c.swapAvailable));
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
 

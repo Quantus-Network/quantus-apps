@@ -174,12 +174,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
   SwapConfirmation? _confirmation;
   bool _confirming = false;
 
-  /// What the account could spend when the swap under confirmation was
-  /// pressed. The wallet holds its deposit back from the account before it
-  /// is broadcast, so until the confirmation ends the review checks against
-  /// this, not against an account that reads as too short for it.
-  BigInt? _spendableAtConfirm;
-
   /// Why the last confirmation started nothing; a caution when the terms
   /// only changed.
   String? _notice;
@@ -559,7 +553,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     if (confirmation == null) throw StateError('A swap was confirmed with no review open.');
     setState(() {
       _confirming = true;
-      _spendableAtConfirm = ref.read(effectiveBalanceProviderFamily(_account.accountId)).value;
       _notice = null;
     });
     // Once its swap is confirmed the review is on its way out, with the
@@ -599,12 +592,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           _say(l10n.sendReviewSubmitFailed);
       }
     } finally {
-      if (mounted && !leaving) {
-        setState(() {
-          _confirming = false;
-          _spendableAtConfirm = null;
-        });
-      }
+      if (mounted && !leaving) setState(() => _confirming = false);
     }
   }
 
@@ -1290,8 +1278,14 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final sendsDeposit = swapOut && ref.watch(swapPreflightProvider) == null;
     final feeKey = (_account, quote.amountIn);
     final fee = sendsDeposit ? ref.watch(swapDepositFeeProvider(feeKey)) : null;
-    final liveSpendable = sendsDeposit ? ref.watch(effectiveBalanceProviderFamily(_account.accountId)).value : null;
-    final spendable = sendsDeposit ? _spendableAtConfirm ?? liveSpendable : null;
+    final confirmation = _confirmation;
+    if (confirmation == null) throw StateError('The review step has no confirmation of its swap.');
+    // The wallet holds this swap's deposit back from the account before it
+    // is broadcast: the account is not judged short for the swap because of
+    // it, while it goes out or once it has.
+    final spendable = sendsDeposit
+        ? confirmation.spendableBesidesDeposit(ref.watch(effectiveBalanceProviderFamily(_account.accountId)).value)
+        : null;
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
     final address = review.rows.whereType<SwapRowAddress>().single;
     String figure(BigInt value, SwapToken token) => fmt.formatAmount(value, decimals: token.decimals);
