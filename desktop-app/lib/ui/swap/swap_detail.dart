@@ -19,6 +19,7 @@ import 'package:quantus_desktop_wallet/ui/components/swap_token_mark.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_form_parts.dart';
+import 'package:quantus_desktop_wallet/ui/swap/swap_support_dialog.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
@@ -257,6 +258,11 @@ class _SwapDetailState extends ConsumerState<SwapDetail> {
           children: [
             ?viewDeposit,
             ToolbarAction.symbol(
+              symbol: CupertinoIcons.chat_bubble,
+              label: l10n.swapSupportButton,
+              onPressed: () => unawaited(showSwapSupportDialog(context, swap: page.swap)),
+            ),
+            ToolbarAction.symbol(
               symbol: CupertinoIcons.xmark_circle,
               label: l10n.swapStopTracking,
               onPressed: () => setState(() => _asksToStop = true),
@@ -447,8 +453,8 @@ class _SwapDetailState extends ConsumerState<SwapDetail> {
           ),
         ToolbarAction.symbol(
           symbol: CupertinoIcons.chat_bubble,
-          label: l10n.commonContactSupport,
-          onPressed: () => unawaited(ref.read(openExternalUrlProvider)(Uri.parse(AppConstants.discordSupportUrl))),
+          label: l10n.swapSupportButton,
+          onPressed: () => unawaited(showSwapSupportDialog(context, swap: page.swap)),
         ),
       ], spacing: 14),
       const SizedBox(height: 10),

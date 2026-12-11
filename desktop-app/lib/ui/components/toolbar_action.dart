@@ -130,11 +130,15 @@ class _ToolbarActionState extends State<ToolbarAction> {
                         else
                           Icon(widget.symbol, size: _iconSize, color: iconColor),
                         if (!widget.iconOnly)
-                          Text(
-                            widget.label,
-                            style: context.themeTextV3.bodyEmphasis.copyWith(
-                              height: 1,
-                              color: colors.textWhite.useOpacity(0.8),
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.themeTextV3.bodyEmphasis.copyWith(
+                                height: 1,
+                                color: colors.textWhite.useOpacity(0.8),
+                              ),
                             ),
                           ),
                       ],

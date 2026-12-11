@@ -7000,6 +7000,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom · {host}'**
   String desktopNetworkFooterCustom(String host);
+
+  /// Button on a swap's progress, details or failed screen to open the pre-filled 1Click support flow
+  ///
+  /// In en, this message translates to:
+  /// **'Support with this swap'**
+  String get swapSupportButton;
+
+  /// Title of the sheet or dialog that prepares a 1Click swap support request
+  ///
+  /// In en, this message translates to:
+  /// **'Swap Support'**
+  String get swapSupportSheetTitle;
+
+  /// Explanation shown before continuing from the app to the pre-filled 1Click support form
+  ///
+  /// In en, this message translates to:
+  /// **'We’ll pre-fill the 1Click support form with this swap’s details and keep a receipt with Quantus support. Enter your email on the next screen so 1Click can reply.'**
+  String get swapSupportSheetIntro;
+
+  /// Label above the optional free-form note field in the swap support sheet
+  ///
+  /// In en, this message translates to:
+  /// **'What happened? (optional)'**
+  String get swapSupportNoteLabel;
+
+  /// Hint text inside the optional note field in the swap support sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Add any extra details about what went wrong'**
+  String get swapSupportNoteHint;
+
+  /// Heading above the summary of swap fields included in the support report
+  ///
+  /// In en, this message translates to:
+  /// **'Included details'**
+  String get swapSupportIncludedHeading;
+
+  /// Label for the deposit address acting as the 1Click swap identifier in the support summary
+  ///
+  /// In en, this message translates to:
+  /// **'1Click Swap ID'**
+  String get swapSupportSwapIdLabel;
+
+  /// Label for the 1Click quote correlation ID in the support summary
+  ///
+  /// In en, this message translates to:
+  /// **'Correlation ID'**
+  String get swapSupportCorrelationIdLabel;
+
+  /// Label for the swap's current 1Click status in the support summary
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get swapSupportStatusLabel;
+
+  /// Primary button that records the Quantus receipt and opens the pre-filled 1Click support form
+  ///
+  /// In en, this message translates to:
+  /// **'Open 1Click Support'**
+  String get swapSupportContinue;
+
+  /// Helper note explaining why a copy button is shown next to the 1Click Swap ID
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the 1Click Swap ID if you’d also like to paste it into the form’s Deposit address field.'**
+  String get swapSupportCopyDepositHint;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

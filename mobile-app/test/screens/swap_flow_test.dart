@@ -2119,7 +2119,13 @@ void main() {
     /// Opens the screen on [swap], with 1Click answering [oneClick]: a swap
     /// kept on the device, as a restart finds it, or one still waiting for its
     /// deposit, started as the review starts it, since a restart drops those.
-    Future<FakeSettingsService> pumpSwap(WidgetTester tester, ActiveSwap swap, {_OneClick? oneClick}) async {
+    Future<FakeSettingsService> pumpSwap(
+      WidgetTester tester,
+      ActiveSwap swap, {
+      _OneClick? oneClick,
+      SwapService? swapService,
+      FakeSenoti? senoti,
+    }) async {
       final restored = !swap.awaitingDeposit;
       final settings = restored ? settingsWith(swap) : FakeSettingsService(activeAccount: RegularAccount(account));
       final screen = SwapProgressScreen(swapId: swap.id, account: account);
@@ -2138,14 +2144,16 @@ void main() {
                         child: const Text('open'),
                       ),
               ),
-        overrides: overrides((oneClick ?? _OneClick(dryOut: BigInt.one)).service(), settings: settings),
+        overrides: overrides(swapService ?? (oneClick ?? _OneClick(dryOut: BigInt.one)).service(), settings: settings),
+        walletCore: senoti == null ? null : testWalletCoreOverrides(senoti: senoti.client),
       );
       if (!restored) await tester.tap(find.text('open'));
       await settle(tester);
       return settings;
     }
 
-    Future<void> pumpOrder(WidgetTester tester, SwapOrder order) => pumpSwap(tester, activeSwap(order));
+    Future<void> pumpOrder(WidgetTester tester, SwapOrder order, {SwapService? swapService, FakeSenoti? senoti}) =>
+        pumpSwap(tester, activeSwap(order), swapService: swapService, senoti: senoti);
 
     StepRowState stepState(WidgetTester tester, String label) =>
         tester.widget<QuantusStepRow>(find.widgetWithText(QuantusStepRow, label)).state;
@@ -2744,15 +2752,115 @@ void main() {
       expect(find.byType(SwapScreen), findsOneWidget);
     });
 
-    testWidgets('Contact Support on a failed swap opens Discord, with the warning against impostors', (tester) async {
+    testWidgets('Support with this swap on a failed swap sends a Senoti receipt and opens the pre-filled 1Click form', (
+      tester,
+    ) async {
       final opened = recordOpenedUrls();
-      await pumpOrder(tester, SwapOrder(quote: liveQuote, status: SwapStatus.failed));
+      final senoti = FakeSenoti();
+      await pumpOrder(
+        tester,
+        SwapOrder(quote: liveQuote, status: SwapStatus.failed),
+        senoti: senoti,
+      );
 
       expect(find.text(l10n.commonSupportScamWarning), findsOneWidget);
-      await tester.tap(find.text(l10n.commonContactSupport));
+      await tester.tap(find.text(l10n.swapSupportButton));
       await settle(tester);
 
-      expect(opened, ['https://discord.gg/Ba9nTGUdgF']);
+      expect(find.text(l10n.swapSupportSheetTitle), findsOneWidget);
+      await tester.ensureVisible(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'Funds stuck for 20 min');
+      await tester.ensureVisible(find.text(l10n.swapSupportContinue));
+      await tester.tap(find.text(l10n.swapSupportContinue));
+      await settle(tester);
+
+      expect(senoti.swapSupportReports, hasLength(1));
+      final receipt = senoti.swapSupportReports.single;
+      expect(receipt['app'], 'mobile');
+      expect(receipt['deposit_address'], _deposit);
+      expect(receipt['correlation_id'], liveQuote.correlationId);
+      expect(receipt['refund_address'], account.accountId);
+      expect(receipt['recipient_address'], _external);
+      expect(receipt['swap_status'], 'FAILED');
+      expect(receipt['user_note'], 'Funds stuck for 20 min');
+
+      expect(opened, hasLength(1));
+      final uri = Uri.parse(opened.single);
+      expect(uri.host, 'near.com');
+      expect(uri.path, '/support');
+      expect(uri.queryParameters['transactionLink'], 'https://explorer.near-intents.org/transactions/$_deposit');
+      expect(uri.queryParameters['description'], contains(_deposit));
+      expect(uri.queryParameters['description'], contains(_external));
+      expect(uri.queryParameters['description'], contains('Funds stuck for 20 min'));
+    });
+
+    testWidgets('Support with this swap is visible while in progress and still opens 1Click support if Senoti fails', (
+      tester,
+    ) async {
+      final opened = recordOpenedUrls();
+      final senoti = FakeSenoti()..answer = 500;
+      await pumpOrder(
+        tester,
+        SwapOrder(quote: liveQuote, status: SwapStatus.processing),
+        senoti: senoti,
+      );
+
+      await tester.tap(find.text(l10n.swapSupportButton));
+      await settle(tester);
+
+      await tester.ensureVisible(find.text(l10n.swapSupportContinue));
+      await tester.tap(find.text(l10n.swapSupportContinue));
+      await settle(tester);
+
+      expect(senoti.swapSupportReports, hasLength(1));
+      expect(opened, hasLength(1));
+      expect(Uri.parse(opened.single).path, '/support');
+    });
+
+    testWidgets('dismissing the support sheet during quote lookup or receipt upload cancels cleanly', (tester) async {
+      final opened = recordOpenedUrls();
+      final quoteHold = Completer<void>();
+      final senoti = FakeSenoti();
+      await pumpOrder(
+        tester,
+        SwapOrder(quote: liveQuote, status: SwapStatus.failed),
+        swapService: _HeldQuotesSwapService(quoteHold),
+        senoti: senoti,
+      );
+
+      await tester.tap(find.text(l10n.swapSupportButton));
+      await settle(tester);
+      await tester.ensureVisible(find.text(l10n.swapSupportContinue));
+      await tester.tap(find.text(l10n.swapSupportContinue));
+      await tester.pump();
+
+      // Dismiss while saved-quote lookup is still awaiting.
+      await tester.tap(find.byIcon(Icons.close));
+      await settle(tester);
+      quoteHold.complete();
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(senoti.swapSupportReports, isEmpty);
+      expect(opened, isEmpty);
+
+      // Now let quote lookup finish and dismiss via barrier tap while the Senoti upload is awaiting.
+      final uploadHold = Completer<void>();
+      senoti.hold = uploadHold;
+      await tester.tap(find.text(l10n.swapSupportButton));
+      await settle(tester);
+      await tester.ensureVisible(find.text(l10n.swapSupportContinue));
+      await tester.tap(find.text(l10n.swapSupportContinue));
+      await tester.pump();
+
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+      uploadHold.complete();
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(senoti.swapSupportReports, hasLength(1));
+      expect(opened, isEmpty);
     });
 
     testWidgets('shows the deposit address and exact amount while a swap in waits', (tester) async {
@@ -2820,4 +2928,16 @@ void main() {
       expect(find.text(l10n.swapDepositMemoNotice), findsOneWidget);
     });
   });
+}
+
+class _HeldQuotesSwapService extends SwapService {
+  _HeldQuotesSwapService(this._hold);
+
+  final Completer<void> _hold;
+
+  @override
+  Future<List<Map<String, dynamic>>> getSavedLiveQuotes() async {
+    await _hold.future;
+    return const [];
+  }
 }

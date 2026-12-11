@@ -1152,5 +1152,16 @@
   "desktopNetworkBusy": "Masih ada proses yang berjalan. Buka ulang setelah selesai.",
   "desktopNetworkSaveFailed": "Tidak dapat menyimpan jaringan: {error}",
   "desktopNetworkRelaunchFailed": "{network} sudah disimpan, tetapi Quantus tidak dapat membuka ulang sendiri. Keluar lalu buka kembali.",
-  "desktopNetworkFooterCustom": "Kustom · {host}"
+  "desktopNetworkFooterCustom": "Kustom · {host}",
+  "swapSupportButton": "Bantuan untuk swap ini",
+  "swapSupportSheetTitle": "Bantuan Swap",
+  "swapSupportSheetIntro": "Kami akan mengisi otomatis formulir dukungan 1Click dengan detail swap ini dan menyimpan salinannya di dukungan Quantus. Masukkan email Anda di layar berikutnya agar 1Click dapat membalas.",
+  "swapSupportNoteLabel": "Apa yang terjadi? (opsional)",
+  "swapSupportNoteHint": "Tambahkan detail tambahan tentang kendala yang dialami",
+  "swapSupportIncludedHeading": "Detail yang disertakan",
+  "swapSupportSwapIdLabel": "ID Swap 1Click",
+  "swapSupportCorrelationIdLabel": "ID Korelasi",
+  "swapSupportStatusLabel": "Status",
+  "swapSupportContinue": "Buka Dukungan 1Click",
+  "swapSupportCopyDepositHint": "Salin ID Swap 1Click jika Anda juga ingin menempelkannya ke kolom Deposit address di formulir."
 }

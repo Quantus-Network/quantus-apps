@@ -101,6 +101,19 @@ class SenotiAuthClient {
       throw Exception('register swap outcome failed: ${r.statusCode} ${r.body}');
     }
   }
+
+  /// Records a receipt of a swap support request initiated from a wallet, so
+  /// Quantus support keeps a copy alongside the user's 1Click support ticket.
+  Future<void> submitSwapSupportReport(Map<String, Object?> report) async {
+    final r = await _client.post(
+      Uri.parse('$senotiEndpointUrl/swap-support-reports'),
+      headers: getAuthHeaders(),
+      body: jsonEncode(report),
+    );
+    if (r.statusCode != 202) {
+      throw Exception('submit swap support report failed: ${r.statusCode} ${r.body}');
+    }
+  }
 }
 
 class SenotiService {
