@@ -562,6 +562,9 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
       _spendableAtConfirm = ref.read(effectiveBalanceProviderFamily(_account.accountId)).value;
       _notice = null;
     });
+    // Once its swap is confirmed the review is on its way out, with the
+    // deposit still held back: it stays as it is while it leaves.
+    var leaving = false;
     try {
       final outcome = await confirmation.confirm(
         ref,
@@ -571,6 +574,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
       if (!mounted) return;
       switch (outcome) {
         case SwapConfirmed(:final swap):
+          leaving = true;
           ref.read(openedActivityProvider.notifier).open(OpenedSwap(swap.id));
           Navigator.of(context).pop();
         case SwapConfirmDropped():
@@ -595,7 +599,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           _say(l10n.sendReviewSubmitFailed);
       }
     } finally {
-      if (mounted) {
+      if (mounted && !leaving) {
         setState(() {
           _confirming = false;
           _spendableAtConfirm = null;

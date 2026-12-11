@@ -1841,36 +1841,48 @@ void main() {
       expect(button(tester, l10n.swapReviewConfirm).isDisabled, isTrue);
     });
 
-    testWidgets('a swap of the whole spendable balance: while the deposit goes out, the review does not say the '
-        'balance is short', (tester) async {
+    testWidgets('a swap of the whole spendable balance: while the deposit goes out, and while the progress screen '
+        'slides in, the review does not say the balance is short', (tester) async {
       final oneClick = _OneClick(dryOut: outQuote.amountOut);
       // Exactly what MAX would swap: the amount, its fee and the chain's minimum.
       final spendable = StateProvider<BigInt>(
         (ref) => outQuote.amountIn + _unit ~/ BigInt.from(50) + balances.Constants().existentialDeposit,
       );
+      late final ProviderContainer container;
       final submission = _HoldingBackSubmission(
-        holdBack: (amount, fee) =>
-            ProviderScope.containerOf(tester.element(find.byType(ReviewSwapScreen))).read(spendable.notifier).state -=
-                amount + fee,
+        holdBack: (amount, fee) => container.read(spendable.notifier).state -= amount + fee,
       )..holdTransfer = Completer<void>();
-      await tester.pumpApp(
-        ReviewSwapScreen(account: account, quote: outQuote),
-        overrides: overrides(oneClick.service(), spendable: spendable, submission: submission),
-      );
-      await settle(tester);
-      expect(find.text(l10n.swapReviewInsufficient('QTC')), findsNothing);
+      // Over a page, as in the app: the review is removed once its swap is
+      // followed, and is drawn until the progress screen has come in.
+      container = await openReview(tester, overrides(oneClick.service(), spendable: spendable, submission: submission));
+      final short = find.text(l10n.swapReviewInsufficient('QTC'), skipOffstage: false);
+      expect(short, findsNothing);
 
       await tester.tap(find.text(l10n.swapReviewConfirm));
       await settle(tester);
 
       expect(find.byWidgetPredicate((w) => w is QuantusButton && w.isLoading), findsOneWidget);
-      expect(find.text(l10n.swapReviewInsufficient('QTC')), findsNothing);
+      expect(short, findsNothing);
 
+      // It went out, and stays held back until it is found in a block.
       submission.holdTransfer!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(SwapProgressScreen), findsOneWidget);
+      expect(
+        find.byType(ReviewSwapScreen, skipOffstage: false),
+        findsOneWidget,
+        reason: 'the review is still drawn under the progress screen coming in',
+      );
+      expect(short, findsNothing);
+
       await settle(tester);
 
-      expect(submission.transfers.single.$2, outQuote.amountIn);
+      expect(find.byType(ReviewSwapScreen, skipOffstage: false), findsNothing);
       expect(find.text(l10n.swapInProgressTitle), findsOneWidget);
+      expect(submission.transfers.single.$2, outQuote.amountIn);
     });
   });
 

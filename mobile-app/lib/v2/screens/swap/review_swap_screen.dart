@@ -54,11 +54,15 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
       _confirming = true;
       _spendableAtConfirm = ref.read(effectiveBalanceProviderFamily(widget.account.accountId)).value;
     });
+    // Once its swap is confirmed the review is on its way out, with the
+    // deposit still held back: it stays as it is while it leaves.
+    var leaving = false;
     try {
       final outcome = await _confirmation.confirm(ref, _quote, isActive: () => mounted);
       if (!mounted) return;
       switch (outcome) {
         case SwapConfirmed(:final swap):
+          leaving = true;
           Navigator.pushAndRemoveUntil(
             context,
             SwapProgressScreen.route(swap.id, account: widget.account),
@@ -83,7 +87,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
           context.showErrorToaster(message: l10n.sendReviewSubmitFailed);
       }
     } finally {
-      if (mounted) {
+      if (mounted && !leaving) {
         setState(() {
           _confirming = false;
           _spendableAtConfirm = null;

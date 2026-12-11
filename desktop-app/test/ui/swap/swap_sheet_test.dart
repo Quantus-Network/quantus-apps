@@ -80,10 +80,12 @@ Future<FakeSwapService> _openSheet(
   Size? window,
   bool settle = true,
   SwapPreflight? preflight,
+  bool reduceMotion = true,
 }) async {
   final service = swaps ?? FakeSwapService();
   await pumpShell(
     tester,
+    reduceMotion: reduceMotion,
     overrides: [
       if (preflight != null) swapPreflightProvider.overrideWithValue(preflight),
       ...shellOverrides(
@@ -1677,7 +1679,8 @@ void main() {
 
     // The wallet lists a deposit as pending before it is broadcast, so what
     // the account can spend drops below a swap of all of it while it goes out.
-    testOnMac('MAX: while the deposit goes out, the review does not say the balance is short', (tester) async {
+    testOnMac('MAX: while the deposit goes out, and while the sheet slides away once it went out, the review does '
+        'not say the balance is short', (tester) async {
       final landing = Completer<String>();
       final chain = FakeSendChain();
       chain.submit = () {
@@ -1685,7 +1688,8 @@ void main() {
         return landing.future;
       };
       final settings = FakeSettingsService(activeAccount: const RegularAccount(mainAccount));
-      final swaps = await _openSheet(tester, chain: chain, settings: settings);
+      // With motion: the sheet takes its time to slide away.
+      final swaps = await _openSheet(tester, chain: chain, settings: settings, reduceMotion: false);
       await _press(tester, SwapSheet.maxKey);
       await _typeAddress(tester, swapRecipient);
       await _rest(tester);
@@ -1700,12 +1704,26 @@ void main() {
       expect(_button(tester, SwapSheet.confirmKey).isLoading, isTrue);
       expect(_key(SwapSheet.noticeKey), findsNothing);
 
+      // It went out, and stays held back until it is found in a block: the
+      // sheet is on its way out, its review still drawn.
       landing.complete('0xhash');
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(settings.activeSwap?.depositTxHash, '0xhash');
+      expect(find.byType(SwapSheet), findsOneWidget, reason: 'the sheet is still sliding away');
+      expect(_key(SwapSheet.noticeKey), findsNothing);
+      expect(_button(tester, SwapSheet.confirmKey).isLoading, isTrue);
+
+      // Past the slide. The swap now followed turns without end, so nothing
+      // settles.
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
 
       expect(find.byType(SwapSheet), findsNothing);
       expect(swaps.created, hasLength(1));
-      expect(settings.activeSwap?.depositTxHash, '0xhash');
+      expect(find.byType(SwapRowView), findsOneWidget);
     });
 
     testOnMac('MAX: a deposit the chain refuses says it failed, not that the balance is short', (tester) async {
