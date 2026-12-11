@@ -41,19 +41,24 @@ class _SwapSupportSheetState extends ConsumerState<_SwapSupportSheet> {
   Future<void> _submit() async {
     if (_submitting) return;
     setState(() => _submitting = true);
+    final swapService = ref.read(swapServiceProvider);
+    final fmt = ref.read(numberFormattingServiceProvider);
+    final senoti = ref.read(senotiClientProvider);
+    final note = _noteController.text;
     try {
-      final swapService = ref.read(swapServiceProvider);
       final signedQuote = await findSignedQuoteForSwap(swapService, widget.swap);
+      if (!mounted) return;
       final report = buildSwapSupportReport(
         swap: widget.swap,
-        fmt: ref.read(numberFormattingServiceProvider),
+        fmt: fmt,
         app: 'mobile',
         appVersion: '$appVersion+$appBuildNumber',
         now: clock.now(),
-        userNote: _noteController.text,
+        userNote: note,
         signedQuote: signedQuote,
       );
-      await submitSwapSupportReceipt(senoti: ref.read(senotiClientProvider), swap: widget.swap, report: report);
+      await submitSwapSupportReceipt(senoti: senoti, swap: widget.swap, report: report);
+      if (!mounted) return;
       await openUrl(report.formUri.toString(), mode: LaunchMode.inAppBrowserView);
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context);
@@ -79,7 +84,7 @@ class _SwapSupportSheetState extends ConsumerState<_SwapSupportSheet> {
       title: l10n.swapSupportSheetTitle,
       trailing: QuantusIconButton.ghost(
         icon: Icons.close,
-        onTap: _submitting ? null : () => Navigator.pop(context),
+        onTap: () => Navigator.pop(context),
         size: IconButtonSize.small,
       ),
       child: Column(

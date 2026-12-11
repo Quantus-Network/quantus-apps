@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -681,6 +683,53 @@ void main() {
       expect(senoti.swapSupportReports, hasLength(1));
       expect(opened, hasLength(1));
       expect(opened.single.path, '/support');
+    });
+
+    testOnMac('dismissing the support dialog during quote lookup or receipt upload cancels cleanly', (tester) async {
+      final opened = <Uri>[];
+      final quoteHold = Completer<void>();
+      final swaps = FakeSwapService()..holdSavedLiveQuotes = quoteHold;
+      final senoti = FakeSenoti();
+      await _open(
+        tester,
+        swap: fakeActiveSwap(status: SwapStatus.failed),
+        swaps: swaps,
+        opened: opened,
+        senoti: senoti,
+      );
+      await _openSwap(tester);
+
+      await _press(tester, _inPanel(find.text(_l10n.swapSupportButton)));
+      await tester.tap(find.byKey(SwapSupportDialog.submitKey));
+      await tester.pump();
+
+      // Dismiss via barrier tap while quote lookup is still awaiting.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      quoteHold.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SwapSupportDialog), findsNothing);
+      expect(senoti.swapSupportReports, isEmpty);
+      expect(opened, isEmpty);
+
+      // Now let quote lookup finish and dismiss via barrier tap during Senoti receipt upload.
+      final uploadHold = Completer<void>();
+      senoti.hold = uploadHold;
+      await _press(tester, _inPanel(find.text(_l10n.swapSupportButton)));
+      await tester.tap(find.byKey(SwapSupportDialog.submitKey));
+      await tester.pump();
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      uploadHold.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SwapSupportDialog), findsNothing);
+      expect(senoti.swapSupportReports, hasLength(1));
+      expect(opened, isEmpty);
     });
 
     testOnMac('✕ and Esc close the panel and leave the swap followed, its row in place', (tester) async {

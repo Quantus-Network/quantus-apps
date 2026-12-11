@@ -157,6 +157,67 @@ void main() {
       expect(report.description.length, lessThanOrEqualTo(swapSupportMaxDescriptionLength));
       expect((report.senotiPayload['user_note'] as String).length, swapSupportMaxUserNoteLength);
     });
+
+    test('preserves Unicode surrogate pairs at truncation boundaries across all fields', () {
+      bool hasLoneSurrogate(String s) {
+        for (var i = 0; i < s.length; i++) {
+          final u = s.codeUnitAt(i);
+          if (u >= 0xD800 && u <= 0xDBFF) {
+            if (i + 1 >= s.length) return true;
+            final next = s.codeUnitAt(i + 1);
+            if (next < 0xDC00 || next > 0xDFFF) return true;
+            i++;
+          } else if (u >= 0xDC00 && u <= 0xDFFF) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // 1999 ASCII + 😀 (2 UTF-16 code units) would split at 2000 with naive substring.
+      final swap = sampleSwap(refundReason: '${'r' * 499}😀tail', pollError: '${'e' * 499}😀tail');
+      final report = buildSwapSupportReport(
+        swap: swap,
+        fmt: fmt,
+        app: 'mobile',
+        appVersion: '${'v' * 63}😀',
+        now: DateTime.utc(2026, 12, 11, 7, 5),
+        userNote: '${'a' * 1999}😀tail',
+      );
+
+      final userNote = report.senotiPayload['user_note'] as String;
+      final refundReason = report.senotiPayload['refund_reason'] as String;
+      final pollError = report.senotiPayload['poll_error'] as String;
+      final appVersion = report.senotiPayload['app_version'] as String;
+
+      expect(userNote, 'a' * 1999);
+      expect(refundReason, 'r' * 499);
+      expect(pollError, 'e' * 499);
+      expect(appVersion, 'v' * 63);
+      for (final value in [userNote, refundReason, pollError, appVersion, report.description]) {
+        expect(hasLoneSurrogate(value), isFalse);
+      }
+
+      // 1998 ASCII + 😀 fits cleanly inside 2000 UTF-16 code units.
+      final fits = buildSwapSupportReport(
+        swap: sampleSwap(),
+        fmt: fmt,
+        app: 'mobile',
+        now: DateTime.utc(2026, 12, 11, 7, 5),
+        userNote: '${'b' * 1998}😀',
+      );
+      expect(fits.senotiPayload['user_note'], '${'b' * 1998}😀');
+
+      // Description boundary with emoji straddling 5000 UTF-16 code units.
+      final descBoundary = sanitizeForOneClickForm('${'d' * 4999}😀tail');
+      expect(descBoundary, 'd' * 4999);
+      expect(hasLoneSurrogate(descBoundary), isFalse);
+
+      // Must round-trip cleanly as UTF-8 JSON with no unpaired surrogate escapes.
+      final encoded = jsonEncode(report.senotiPayload);
+      expect(utf8.encode(encoded), isNotEmpty);
+      expect(encoded, isNot(contains(r'\ud83d')));
+    });
   });
 
   group('findSignedQuoteForSwap', () {

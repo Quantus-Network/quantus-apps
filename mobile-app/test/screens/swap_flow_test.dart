@@ -2123,6 +2123,7 @@ void main() {
       WidgetTester tester,
       ActiveSwap swap, {
       _OneClick? oneClick,
+      SwapService? swapService,
       FakeSenoti? senoti,
     }) async {
       final restored = !swap.awaitingDeposit;
@@ -2143,7 +2144,7 @@ void main() {
                         child: const Text('open'),
                       ),
               ),
-        overrides: overrides((oneClick ?? _OneClick(dryOut: BigInt.one)).service(), settings: settings),
+        overrides: overrides(swapService ?? (oneClick ?? _OneClick(dryOut: BigInt.one)).service(), settings: settings),
         walletCore: senoti == null ? null : testWalletCoreOverrides(senoti: senoti.client),
       );
       if (!restored) await tester.tap(find.text('open'));
@@ -2151,8 +2152,8 @@ void main() {
       return settings;
     }
 
-    Future<void> pumpOrder(WidgetTester tester, SwapOrder order, {FakeSenoti? senoti}) =>
-        pumpSwap(tester, activeSwap(order), senoti: senoti);
+    Future<void> pumpOrder(WidgetTester tester, SwapOrder order, {SwapService? swapService, FakeSenoti? senoti}) =>
+        pumpSwap(tester, activeSwap(order), swapService: swapService, senoti: senoti);
 
     StepRowState stepState(WidgetTester tester, String label) =>
         tester.widget<QuantusStepRow>(find.widgetWithText(QuantusStepRow, label)).state;
@@ -2816,6 +2817,52 @@ void main() {
       expect(Uri.parse(opened.single).path, '/support');
     });
 
+    testWidgets('dismissing the support sheet during quote lookup or receipt upload cancels cleanly', (tester) async {
+      final opened = recordOpenedUrls();
+      final quoteHold = Completer<void>();
+      final senoti = FakeSenoti();
+      await pumpOrder(
+        tester,
+        SwapOrder(quote: liveQuote, status: SwapStatus.failed),
+        swapService: _HeldQuotesSwapService(quoteHold),
+        senoti: senoti,
+      );
+
+      await tester.tap(find.text(l10n.swapSupportButton));
+      await settle(tester);
+      await tester.ensureVisible(find.text(l10n.swapSupportContinue));
+      await tester.tap(find.text(l10n.swapSupportContinue));
+      await tester.pump();
+
+      // Dismiss while saved-quote lookup is still awaiting.
+      await tester.tap(find.byIcon(Icons.close));
+      await settle(tester);
+      quoteHold.complete();
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(senoti.swapSupportReports, isEmpty);
+      expect(opened, isEmpty);
+
+      // Now let quote lookup finish and dismiss via barrier tap while the Senoti upload is awaiting.
+      final uploadHold = Completer<void>();
+      senoti.hold = uploadHold;
+      await tester.tap(find.text(l10n.swapSupportButton));
+      await settle(tester);
+      await tester.ensureVisible(find.text(l10n.swapSupportContinue));
+      await tester.tap(find.text(l10n.swapSupportContinue));
+      await tester.pump();
+
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+      uploadHold.complete();
+      await settle(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(senoti.swapSupportReports, hasLength(1));
+      expect(opened, isEmpty);
+    });
+
     testWidgets('shows the deposit address and exact amount while a swap in waits', (tester) async {
       final inQuote = _quote(
         from: const SwapToken(assetId: 'nep141:btc', symbol: 'BTC', network: 'BTC', decimals: 8, usdPrice: 86000),
@@ -2881,4 +2928,16 @@ void main() {
       expect(find.text(l10n.swapDepositMemoNotice), findsOneWidget);
     });
   });
+}
+
+class _HeldQuotesSwapService extends SwapService {
+  _HeldQuotesSwapService(this._hold);
+
+  final Completer<void> _hold;
+
+  @override
+  Future<List<Map<String, dynamic>>> getSavedLiveQuotes() async {
+    await _hold.future;
+    return const [];
+  }
 }

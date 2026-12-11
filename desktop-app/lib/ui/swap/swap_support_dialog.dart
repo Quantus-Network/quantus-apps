@@ -62,20 +62,26 @@ class _SwapSupportDialogState extends ConsumerState<SwapSupportDialog> {
   Future<void> _submit() async {
     if (_submitting) return;
     setState(() => _submitting = true);
+    final swapService = ref.read(swapServiceProvider);
+    final fmt = ref.read(numberFormattingServiceProvider);
+    final senoti = ref.read(senotiClientProvider);
+    final openExternalUrl = ref.read(openExternalUrlProvider);
+    final note = _noteController.text;
     try {
-      final swapService = ref.read(swapServiceProvider);
       final signedQuote = await findSignedQuoteForSwap(swapService, widget.swap);
+      if (!mounted) return;
       final report = buildSwapSupportReport(
         swap: widget.swap,
-        fmt: ref.read(numberFormattingServiceProvider),
+        fmt: fmt,
         app: 'desktop',
         appVersion: appVersion,
         now: clock.now(),
-        userNote: _noteController.text,
+        userNote: note,
         signedQuote: signedQuote,
       );
-      await submitSwapSupportReceipt(senoti: ref.read(senotiClientProvider), swap: widget.swap, report: report);
-      await ref.read(openExternalUrlProvider)(report.formUri);
+      await submitSwapSupportReceipt(senoti: senoti, swap: widget.swap, report: report);
+      if (!mounted) return;
+      await openExternalUrl(report.formUri);
       if (mounted) Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -98,13 +104,12 @@ class _SwapSupportDialogState extends ConsumerState<SwapSupportDialog> {
     return DialogFrame(
       title: l10n.swapSupportSheetTitle,
       width: SwapSupportDialog.width,
-      onClose: _submitting ? () {} : () => Navigator.of(context).pop(),
+      onClose: () => Navigator.of(context).pop(),
       closeLabel: l10n.commonClose,
       buttons: [
         SheetButton(
           label: l10n.commonCancel,
           kind: SheetButtonKind.secondary,
-          isDisabled: _submitting,
           onTap: () => Navigator.of(context).pop(),
         ),
         SheetButton(

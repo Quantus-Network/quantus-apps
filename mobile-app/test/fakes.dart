@@ -447,11 +447,13 @@ void mockTelemetryUser(String clientUser) {
 class FakeSenoti {
   final requests = <http.Request>[];
   int answer = 202;
+  Completer<void>? hold;
 
   late final client = SenotiAuthClient(
     'https://senoti.test/api',
     client: MockClient((request) async {
       requests.add(request);
+      await hold?.future;
       return http.Response('', answer);
     }),
   );

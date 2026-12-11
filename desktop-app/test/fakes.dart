@@ -2037,6 +2037,17 @@ class FakeSwapService extends Fake implements SwapService {
   /// How often the status was asked for.
   int polls = 0;
 
+  /// Saved signed live quotes returned by [getSavedLiveQuotes], held while
+  /// [holdSavedLiveQuotes] is set.
+  List<Map<String, dynamic>> savedLiveQuotes = const [];
+  Completer<void>? holdSavedLiveQuotes;
+
+  @override
+  Future<List<Map<String, dynamic>>> getSavedLiveQuotes() async {
+    await holdSavedLiveQuotes?.future;
+    return savedLiveQuotes;
+  }
+
   @override
   Future<SwapOrder> getSwapStatus(SwapOrder order) {
     polls++;
@@ -2531,11 +2542,13 @@ void testOnMac(String description, WidgetTesterCallback body) {
 class FakeSenoti {
   final requests = <http.Request>[];
   int answer = 202;
+  Completer<void>? hold;
 
   late final client = SenotiAuthClient(
     'https://senoti.test/api',
     client: MockClient((request) async {
       requests.add(request);
+      await hold?.future;
       return http.Response('', answer);
     }),
   );

@@ -225,16 +225,44 @@ Future<bool> submitSwapSupportReceipt({
 
 String _stripDisallowedControlChars(String value) {
   final buffer = StringBuffer();
-  for (final codeUnit in value.codeUnits) {
-    final allowed = codeUnit == 0x09 || codeUnit == 0x0A || codeUnit == 0x0D || (codeUnit >= 0x20 && codeUnit != 0x7F);
-    if (allowed) buffer.writeCharCode(codeUnit);
+  for (final rune in value.runes) {
+    final isSurrogate = rune >= 0xD800 && rune <= 0xDFFF;
+    final allowed = !isSurrogate && (rune == 0x09 || rune == 0x0A || rune == 0x0D || (rune >= 0x20 && rune != 0x7F));
+    if (allowed) buffer.writeCharCode(rune);
   }
   return buffer.toString();
 }
 
+/// Truncates [value] at a valid Unicode scalar boundary so neither its UTF-16
+/// code-unit length (checked by near.com/support) nor its Unicode scalar count
+/// (checked by Senoti) exceeds [maxLength], never leaving a lone surrogate.
 String _truncate(String value, int maxLength) {
-  if (value.length <= maxLength) return value;
-  return value.substring(0, maxLength);
+  if (value.length <= maxLength && !_hasLoneSurrogate(value)) return value;
+  final buffer = StringBuffer();
+  var utf16Len = 0;
+  for (final rune in value.runes) {
+    if (rune >= 0xD800 && rune <= 0xDFFF) continue;
+    final units = rune > 0xFFFF ? 2 : 1;
+    if (utf16Len + units > maxLength) break;
+    buffer.writeCharCode(rune);
+    utf16Len += units;
+  }
+  return buffer.toString();
+}
+
+bool _hasLoneSurrogate(String value) {
+  for (var i = 0; i < value.length; i++) {
+    final unit = value.codeUnitAt(i);
+    if (unit >= 0xD800 && unit <= 0xDBFF) {
+      if (i + 1 >= value.length) return true;
+      final next = value.codeUnitAt(i + 1);
+      if (next < 0xDC00 || next > 0xDFFF) return true;
+      i++;
+    } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
+      return true;
+    }
+  }
+  return false;
 }
 
 String? _optionalText(String? value, {required int maxLength}) {
@@ -246,7 +274,7 @@ String? _optionalText(String? value, {required int maxLength}) {
 
 String? _optionalSingleLine(String? value, {required int maxLength}) {
   if (value == null) return null;
-  final cleaned = value.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), ' ').trim();
+  final cleaned = _stripDisallowedControlChars(value).replaceAll(RegExp(r'[\r\n\t]'), ' ').trim();
   if (cleaned.isEmpty) return null;
   return _truncate(cleaned, maxLength);
 }
