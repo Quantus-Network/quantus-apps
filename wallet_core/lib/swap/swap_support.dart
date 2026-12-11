@@ -223,11 +223,15 @@ Future<bool> submitSwapSupportReceipt({
   }
 }
 
+/// Removes Unicode General Category Cc control characters (`U+0000..U+001F` and
+/// `U+007F..U+009F`, matching Rust's `char::is_control` used by Senoti) except
+/// tab, LF and CR, as well as any lone UTF-16 surrogates.
 String _stripDisallowedControlChars(String value) {
   final buffer = StringBuffer();
   for (final rune in value.runes) {
     final isSurrogate = rune >= 0xD800 && rune <= 0xDFFF;
-    final allowed = !isSurrogate && (rune == 0x09 || rune == 0x0A || rune == 0x0D || (rune >= 0x20 && rune != 0x7F));
+    final isControl = rune <= 0x1F || (rune >= 0x7F && rune <= 0x9F);
+    final allowed = !isSurrogate && (!isControl || rune == 0x09 || rune == 0x0A || rune == 0x0D);
     if (allowed) buffer.writeCharCode(rune);
   }
   return buffer.toString();

@@ -218,6 +218,36 @@ void main() {
       expect(utf8.encode(encoded), isNotEmpty);
       expect(encoded, isNot(contains(r'\ud83d')));
     });
+
+    test('strips C0 and C1 control characters while preserving tab, CR and LF', () {
+      final swap = sampleSwap(refundReason: 'slip\u0085page\u009F\nreason', pollError: 'err\u0080or\u0007\tcode');
+      final report = buildSwapSupportReport(
+        swap: swap,
+        fmt: fmt,
+        app: 'mobile',
+        appVersion: '1.8.0\u0085+180\u009F',
+        now: DateTime.utc(2026, 12, 11, 7, 5),
+        userNote: 'line1\u0085line2\u0080\tkept\r\nline3\u009F',
+      );
+
+      final userNote = report.senotiPayload['user_note'] as String;
+      final refundReason = report.senotiPayload['refund_reason'] as String;
+      final pollError = report.senotiPayload['poll_error'] as String;
+      final appVersion = report.senotiPayload['app_version'] as String;
+
+      expect(userNote, 'line1line2\tkept\r\nline3');
+      expect(refundReason, 'slippage\nreason');
+      expect(pollError, 'error\tcode');
+      expect(appVersion, '1.8.0+180');
+
+      final c1Pattern = RegExp(r'[\u007F-\u009F]');
+      for (final field in [userNote, refundReason, pollError, appVersion, report.description]) {
+        expect(c1Pattern.hasMatch(field), isFalse);
+      }
+      expect(report.description, contains('line1line2\tkept\r\nline3'));
+      expect(report.description, contains('slippage\nreason'));
+      expect(report.description, contains('error\tcode'));
+    });
   });
 
   group('findSignedQuoteForSwap', () {
