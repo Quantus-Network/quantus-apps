@@ -1750,7 +1750,8 @@ void main() {
       expect(find.byType(SwapRowView), findsOneWidget);
     });
 
-    testOnMac('MAX: a deposit the chain refuses says it failed, not that the balance is short', (tester) async {
+    testOnMac('MAX: a deposit the chain refuses says it failed; from then on the review is judged against the '
+        'balance again', (tester) async {
       final refusal = Completer<String>();
       final chain = FakeSendChain();
       chain.submit = () {
@@ -1774,6 +1775,14 @@ void main() {
       expect(_text(tester, SwapSheet.noticeKey), _l10n.sendReviewSubmitFailed);
       expect(_button(tester, SwapSheet.confirmKey).isDisabled, isFalse);
       expect(_button(tester, SwapSheet.confirmKey).isLoading, isFalse);
+
+      // The refused deposit is added back no longer: a send from elsewhere
+      // leaves Main less than a swap of all it had.
+      holdBackSend(_container(tester), from: mainAccount.accountId, amount: _qtc(100));
+      await tester.pump();
+
+      expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewInsufficient('QTC'));
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
     });
   });
 
