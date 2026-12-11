@@ -12,6 +12,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:quantus_sdk/generated/bell/pallets/balances.dart' as balances;
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/models/swap_preflight.dart';
@@ -281,6 +282,28 @@ class _RefusingSubmission extends FakeTransactionSubmissionService {
   }) async => throw StateError('chain down');
 }
 
+/// The wallet as it sends a deposit: it holds what the transfer spends back
+/// from the account before broadcasting it, so what the account can spend
+/// drops while it goes out.
+class _HoldingBackSubmission extends FakeTransactionSubmissionService {
+  _HoldingBackSubmission({required this.holdBack});
+
+  /// Takes the transfer's amount and fee from what the account can spend.
+  final void Function(BigInt amount, BigInt fee) holdBack;
+
+  @override
+  Future<String> balanceTransfer(
+    Account account, {
+    required RuntimeCall call,
+    required String targetAddress,
+    required BigInt amount,
+    required BigInt fee,
+  }) {
+    holdBack(amount, fee);
+    return super.balanceTransfer(account, call: call, targetAddress: targetAddress, amount: amount, fee: fee);
+  }
+}
+
 /// The notices the screens raise from here on, in order. They are shown by a
 /// host the app mounts at its root; this stands in for it.
 List<String> _recordToasts() {
@@ -377,29 +400,41 @@ void main() {
       telemetry.map((c) => c.arguments as Map<Object?, Object?>).where((a) => a['signalType'] == type);
 
   /// [services] stands in for the remote config rebuilding the service.
+  /// What the account can spend is [balance], or [spendable] for a test to
+  /// change it; never both.
   List<Override> overrides(
     SwapService service, {
     BigInt? balance,
+    StateProvider<BigInt>? spendable,
     FakeTransactionSubmissionService? submission,
     StateProvider<SwapService>? services,
     _SwapConfig? config,
     SwapPreflight? preflight,
     FakeSettingsService? settings,
     Future<BigInt> Function()? depositFee,
-  }) => [
-    settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService(activeAccount: RegularAccount(account))),
-    isOnlineProvider.overrideWith((ref) => true),
-    l10nProvider.overrideWithValue(l10n),
-    remoteConfigProvider.overrideWith((ref) => config ?? _SwapConfig()),
-    swapPreflightProvider.overrideWithValue(preflight),
-    services == null
-        ? swapServiceProvider.overrideWithValue(service)
-        : swapServiceProvider.overrideWith((ref) => ref.watch(services)),
-    effectiveBalanceProviderFamily.overrideWith((ref, _) => AsyncValue.data(balance ?? _unit * BigInt.from(1000))),
-    swapDepositFeeProvider.overrideWith((ref, _) async => await depositFee?.call() ?? _unit ~/ BigInt.from(50)),
-    balancesServiceProvider.overrideWithValue(FakeBalancesService()),
-    transactionSubmissionServiceProvider.overrideWithValue(submission ?? FakeTransactionSubmissionService()),
-  ];
+  }) {
+    if (balance != null && spendable != null) {
+      throw ArgumentError('What the account can spend is given twice: as balance and as spendable.');
+    }
+    return [
+      settingsServiceProvider.overrideWithValue(
+        settings ?? FakeSettingsService(activeAccount: RegularAccount(account)),
+      ),
+      isOnlineProvider.overrideWith((ref) => true),
+      l10nProvider.overrideWithValue(l10n),
+      remoteConfigProvider.overrideWith((ref) => config ?? _SwapConfig()),
+      swapPreflightProvider.overrideWithValue(preflight),
+      services == null
+          ? swapServiceProvider.overrideWithValue(service)
+          : swapServiceProvider.overrideWith((ref) => ref.watch(services)),
+      effectiveBalanceProviderFamily.overrideWith(
+        (ref, _) => AsyncValue.data(spendable == null ? balance ?? _unit * BigInt.from(1000) : ref.watch(spendable)),
+      ),
+      swapDepositFeeProvider.overrideWith((ref, _) async => await depositFee?.call() ?? _unit ~/ BigInt.from(50)),
+      balancesServiceProvider.overrideWithValue(FakeBalancesService()),
+      transactionSubmissionServiceProvider.overrideWithValue(submission ?? FakeTransactionSubmissionService()),
+    ];
+  }
 
   /// [order] as the swap the app follows, started [age] ago; the app sent the
   /// deposit of a swap out of QTC, a swap in waits for one from elsewhere.
@@ -1811,6 +1846,85 @@ void main() {
 
       expect(find.text(l10n.swapReviewInsufficient('QTC')), findsOneWidget);
       expect(button(tester, l10n.swapReviewConfirm).isDisabled, isTrue);
+    });
+
+    testWidgets('while approval is asked, a balance that really drops is said: the review says the balance is short', (
+      tester,
+    ) async {
+      final toasts = _recordToasts();
+      final oneClick = _OneClick(dryOut: outQuote.amountOut);
+      final submission = FakeTransactionSubmissionService();
+      final spendable = StateProvider<BigInt>((ref) => _unit * BigInt.from(1000));
+      final asked = Completer<void>();
+      final container = await openReview(
+        tester,
+        overrides(oneClick.service(), spendable: spendable, submission: submission),
+        walletCore: testWalletCoreOverrides(userApproval: _Approval(ApprovalResult.declined, hold: asked)),
+      );
+
+      await tester.tap(find.text(l10n.swapReviewConfirm));
+      await settle(tester);
+      expect(find.byWidgetPredicate((w) => w is QuantusButton && w.isLoading), findsOneWidget);
+      expect(find.text(l10n.swapReviewInsufficient('QTC')), findsNothing);
+
+      // A send from elsewhere, not this swap's deposit, leaves the account
+      // less than the swap and its fee.
+      container.read(spendable.notifier).state = outQuote.amountIn;
+      await tester.pump();
+
+      expect(find.text(l10n.swapReviewInsufficient('QTC')), findsOneWidget);
+
+      asked.complete();
+      await settle(tester);
+
+      expect(toasts, [l10n.sendReviewAuthRequired]);
+      expect(submission.transfers, isEmpty);
+      expect(find.text(l10n.swapReviewInsufficient('QTC')), findsOneWidget);
+      expect(button(tester, l10n.swapReviewConfirm).isDisabled, isTrue);
+    });
+
+    testWidgets('a swap of the whole spendable balance: while the deposit goes out, and while the progress screen '
+        'slides in, the review does not say the balance is short', (tester) async {
+      final oneClick = _OneClick(dryOut: outQuote.amountOut);
+      // Exactly what MAX would swap: the amount, its fee and the chain's minimum.
+      final spendable = StateProvider<BigInt>(
+        (ref) => outQuote.amountIn + _unit ~/ BigInt.from(50) + balances.Constants().existentialDeposit,
+      );
+      late final ProviderContainer container;
+      final submission = _HoldingBackSubmission(
+        holdBack: (amount, fee) => container.read(spendable.notifier).state -= amount + fee,
+      )..holdTransfer = Completer<void>();
+      // Over a page, as in the app: the review is removed once its swap is
+      // followed, and is drawn until the progress screen has come in.
+      container = await openReview(tester, overrides(oneClick.service(), spendable: spendable, submission: submission));
+      final short = find.text(l10n.swapReviewInsufficient('QTC'), skipOffstage: false);
+      expect(short, findsNothing);
+
+      await tester.tap(find.text(l10n.swapReviewConfirm));
+      await settle(tester);
+
+      expect(find.byWidgetPredicate((w) => w is QuantusButton && w.isLoading), findsOneWidget);
+      expect(short, findsNothing);
+
+      // It went out, and stays held back until it is found in a block.
+      submission.holdTransfer!.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(SwapProgressScreen), findsOneWidget);
+      expect(
+        find.byType(ReviewSwapScreen, skipOffstage: false),
+        findsOneWidget,
+        reason: 'the review is still drawn under the progress screen coming in',
+      );
+      expect(short, findsNothing);
+
+      await settle(tester);
+
+      expect(find.byType(ReviewSwapScreen, skipOffstage: false), findsNothing);
+      expect(find.text(l10n.swapInProgressTitle), findsOneWidget);
+      expect(submission.transfers.single.$2, outQuote.amountIn);
     });
   });
 

@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
+import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/transaction_submission_service.dart';
 import 'package:wallet_core/services/user_approval.dart';
@@ -144,9 +145,18 @@ class _FakeMultisigService extends Fake implements MultisigService {
 class _FakeSubmission extends Fake implements TransactionSubmissionService {
   Object? error;
 
+  /// Run as an action is handed over, before it answers: where the wallet
+  /// lists it as pending, which holds its fee back from its signer.
+  void Function()? listed;
+
+  /// When set, an action handed over waits for it before it answers.
+  Completer<void>? hold;
+
   final submitted = <(String action, String signer, BigInt? fee, List<int>? callBytes)>[];
 
   Future<String> _submit(String action, Account signer, BigInt? fee, List<int>? callBytes) async {
+    listed?.call();
+    await hold?.future;
     if (error case final error?) throw error;
     submitted.add((action, signer.accountId, fee, callBytes));
     return '0x${submitted.length}';
@@ -342,6 +352,59 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(submission.submitted.single.$2, _one.accountId);
+  });
+
+  // The wallet lists an approval as pending before it is broadcast, which
+  // holds its fee back from the account that signs it.
+  testWidgets('while it is sent, and while the sheet closes once it went out, it does not say the signer cannot pay '
+      'the fee the approval itself holds back', (tester) async {
+    // The signer holds the fee, and less than two of it.
+    _holds[_one.accountId] = _fee + BigInt.one;
+    ProviderContainer container() =>
+        ProviderScope.containerOf(tester.element(find.byType(MultisigActionConfirmSheet, skipOffstage: false)));
+    submission.hold = Completer<void>();
+    submission.listed = () => container()
+        .read(pendingMultisigApprovalsProvider.notifier)
+        .add(
+          PendingMultisigApprovalEvent.fromProposal(
+            msig: _msig,
+            proposal: _proposal,
+            approverId: _one.accountId,
+            fee: _fee,
+          ),
+        );
+    await _open(tester, chain, submission, (context) => _approve(context));
+    final short = find.text(_l10n.multisigProposeFeePayerInsufficient, skipOffstage: false);
+    expect(short, findsNothing);
+    expect(_isOffered(tester, _l10n.multisigApproveConfirmYes), isTrue);
+
+    await tester.tap(find.text(_l10n.multisigApproveConfirmYes));
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      container().read(effectiveBalanceProviderFamily(_one.accountId)).value,
+      BigInt.one,
+      reason: 'the fee is held back',
+    );
+    expect(short, findsNothing);
+
+    // It went out, and its fee stays held back: the sheet is on its way down.
+    submission.hold!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(
+      find.byType(MultisigActionConfirmSheet, skipOffstage: false),
+      findsOneWidget,
+      reason: 'the sheet is still closing',
+    );
+    expect(short, findsNothing);
+
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MultisigActionConfirmSheet), findsNothing);
+    expect(submission.submitted, [('approve', _one.accountId, _fee, _callBytes)]);
   });
 
   testWidgets('a failed submission says so, stays open, and can be tried again', (tester) async {

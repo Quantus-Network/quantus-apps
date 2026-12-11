@@ -27,7 +27,6 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/models/fiat_currency.dart';
 import 'package:wallet_core/providers/app_lifecycle_state_provider.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
-import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/send/send_fee_notifier.dart';
 import 'package:wallet_core/services/user_approval.dart';
 import 'package:wallet_core/utils/account_actions.dart';
@@ -1576,19 +1575,11 @@ void main() {
       final broadcast = Completer<String>();
       final chain = FakeSendChain();
       chain.submit = () {
-        ProviderScope.containerOf(tester.element(find.byType(ShellSheetView)))
-            .read(pendingTransactionsProvider.notifier)
-            .add(
-              PendingTransactionEvent(
-                tempId: 'pending-send',
-                from: 'qzMain',
-                to: 'qzPayee',
-                amount: _qtc(1000),
-                fee: FakeSendChain.usualFee,
-                timestamp: DateTime(2026),
-                blockNumber: 0,
-              ),
-            );
+        holdBackSend(
+          ProviderScope.containerOf(tester.element(find.byType(ShellSheetView))),
+          from: mainAccount.accountId,
+          amount: _qtc(1000),
+        );
         return broadcast.future;
       };
       await _openSend(tester, chain: chain);

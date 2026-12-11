@@ -77,6 +77,12 @@ class MultisigActionConfirmState {
   final BigInt? signerBalance;
 
   final bool submitting;
+
+  /// The action was handed to the wallet to send. The wallet holds its fee
+  /// back from the signer's account from then, before it is broadcast, so the
+  /// account is no longer judged against the fee: it would read as short of
+  /// a fee it is already paying. False again once the chain refused it.
+  final bool handedOver;
   final MultisigActionError? error;
 
   const MultisigActionConfirmState({
@@ -89,12 +95,14 @@ class MultisigActionConfirmState {
     this.feeUnavailable = false,
     this.signerBalance,
     this.submitting = false,
+    this.handedOver = false,
     this.error,
   });
 
   /// The signer's account holds less than the fee. A fee or a balance not
-  /// known is no objection, as when proposing.
-  bool get cannotPayFee => _cannotPay(signerBalance, fee);
+  /// known is no objection, as when proposing; nor is what the account reads
+  /// as once the action is the wallet's to send.
+  bool get cannotPayFee => !handedOver && _cannotPay(signerBalance, fee);
 
   /// Never while the call is not known to be the one stored on chain, nor
   /// while the fee is being estimated or the signer cannot pay it.
@@ -110,6 +118,7 @@ class MultisigActionConfirmState {
     bool? feeUnavailable,
     BigInt? Function()? signerBalance,
     bool? submitting,
+    bool? handedOver,
     MultisigActionError? Function()? error,
   }) => MultisigActionConfirmState(
     loadingCall: loadingCall ?? this.loadingCall,
@@ -121,6 +130,7 @@ class MultisigActionConfirmState {
     feeUnavailable: feeUnavailable ?? this.feeUnavailable,
     signerBalance: signerBalance != null ? signerBalance() : this.signerBalance,
     submitting: submitting ?? this.submitting,
+    handedOver: handedOver ?? this.handedOver,
     error: error != null ? error() : this.error,
   );
 }
@@ -353,6 +363,7 @@ class MultisigActionConfirmController extends Notifier<MultisigActionConfirmStat
     if (approval != ApprovalResult.approved) return _fail(MultisigActionError.approvalRequired);
     if (_cannotPayNow()) return _fail(MultisigActionError.feePayerInsufficient);
 
+    state = state.copyWith(handedOver: true);
     try {
       final hash = await _submit(signer);
       if (ref.mounted) _refreshProposals();
@@ -365,8 +376,14 @@ class MultisigActionConfirmController extends Notifier<MultisigActionConfirmStat
   }
 
   MultisigActionFailed _fail(MultisigActionError error) {
-    state = state.copyWith(submitting: false, error: () => error);
+    state = state.copyWith(submitting: false, handedOver: false, error: () => error);
     return MultisigActionFailed(error);
+  }
+
+  /// Notes that a Keystone's signature was handed to the wallet, or that the
+  /// chain refused it, while this confirmation is still open.
+  void _noteHandedOver(bool handedOver) {
+    if (ref.mounted) state = state.copyWith(handedOver: handedOver);
   }
 
   Future<String> _submit(Account signer) {
@@ -459,32 +476,39 @@ class MultisigActionConfirmController extends Notifier<MultisigActionConfirmStat
           throw const SignerCannotPayFee();
         }
         final submission = ref.read(transactionSubmissionServiceProvider);
-        final hash = await switch (request.kind) {
-          MultisigActionKind.approve => submission.approveProposalWithExternalSignature(
-            msig: _msig,
-            signer: signer,
-            proposal: _proposal,
-            unsignedData: unsignedData,
-            signatureWithPublicKey: signatureWithPublicKey,
-            fee: fee,
-          ),
-          MultisigActionKind.execute => submission.executeProposalWithExternalSignature(
-            msig: _msig,
-            signer: signer,
-            proposal: _proposal,
-            unsignedData: unsignedData,
-            signatureWithPublicKey: signatureWithPublicKey,
-            fee: fee,
-          ),
-          MultisigActionKind.cancel => submission.cancelProposalWithExternalSignature(
-            msig: _msig,
-            proposer: signer,
-            proposal: _proposal,
-            unsignedData: unsignedData,
-            signatureWithPublicKey: signatureWithPublicKey,
-            fee: fee,
-          ),
-        };
+        _noteHandedOver(true);
+        final String hash;
+        try {
+          hash = await switch (request.kind) {
+            MultisigActionKind.approve => submission.approveProposalWithExternalSignature(
+              msig: _msig,
+              signer: signer,
+              proposal: _proposal,
+              unsignedData: unsignedData,
+              signatureWithPublicKey: signatureWithPublicKey,
+              fee: fee,
+            ),
+            MultisigActionKind.execute => submission.executeProposalWithExternalSignature(
+              msig: _msig,
+              signer: signer,
+              proposal: _proposal,
+              unsignedData: unsignedData,
+              signatureWithPublicKey: signatureWithPublicKey,
+              fee: fee,
+            ),
+            MultisigActionKind.cancel => submission.cancelProposalWithExternalSignature(
+              msig: _msig,
+              proposer: signer,
+              proposal: _proposal,
+              unsignedData: unsignedData,
+              signatureWithPublicKey: signatureWithPublicKey,
+              fee: fee,
+            ),
+          };
+        } catch (_) {
+          _noteHandedOver(false);
+          rethrow;
+        }
         ref.invalidate(multisigOpenProposalsProvider(_msig));
         ref.invalidate(multisigCurrentBlockProvider);
         return hash;

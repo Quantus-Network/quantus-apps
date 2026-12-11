@@ -95,6 +95,18 @@ class SwapConfirmation {
   /// under an older one stops where it is.
   int _generation = 0;
 
+  /// What this review's own deposit takes from what [account] can spend: its
+  /// amount and fee, from when it is handed to the wallet, which lists it as
+  /// pending before it is broadcast. Nothing again once the chain refused it.
+  BigInt _heldBack = BigInt.zero;
+
+  /// What [account] can spend but for this review's own deposit, where the
+  /// wallet says it can spend [spendable]. The review judges the swap against
+  /// this, so that it does not find the account too short for the swap
+  /// because of the swap's own deposit, while that goes out or once it has;
+  /// what else leaves the account meanwhile still counts.
+  BigInt? spendableBesidesDeposit(BigInt? spendable) => spendable == null ? null : spendable + _heldBack;
+
   /// Tells that the swap service was rebuilt, as when the asset QTC is
   /// listed under changes: the live order kept is the old listing's, and an
   /// answer the old service is still owed is discarded.
@@ -218,7 +230,10 @@ class SwapConfirmation {
         proceed: () async {
           if (!isActive()) return false;
           await ref.read(remoteConfigProvider.notifier).syncConfig();
-          return _proceeds(ref, generation, isActive);
+          if (!await _proceeds(ref, generation, isActive)) return false;
+          // The deposit is the wallet's from here.
+          _heldBack = order.quote.amountIn + fee;
+          return true;
         },
       );
       if (hash == null) {
@@ -231,6 +246,7 @@ class SwapConfirmation {
       return (hash, null);
     } catch (e) {
       quantusPrint('Swap deposit transfer failed: $e');
+      _heldBack = BigInt.zero;
       return (null, isActive() ? const SwapDepositFailed() : const SwapConfirmDropped());
     }
   }

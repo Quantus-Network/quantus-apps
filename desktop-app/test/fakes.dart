@@ -38,6 +38,7 @@ import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
 import 'package:wallet_core/providers/keystone_sign_cache.dart';
 import 'package:wallet_core/providers/one_click_provider.dart';
+import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/senoti_client_provider.dart';
@@ -750,6 +751,29 @@ List<String> fakeSignatureFrames(int total) => [
 /// A transfer as Send builds it: who is paid and how much. An [amount] of
 /// null is a transfer of everything the account has.
 typedef SendCall = ({String recipient, BigInt? amount});
+
+/// Lists a send of [amount] from [from] as pending, as the wallet does
+/// before it broadcasts one: the amount and its [fee] are held back from
+/// what the account can spend, until the send is removed by its [id].
+void holdBackSend(
+  ProviderContainer container, {
+  required String from,
+  required BigInt amount,
+  BigInt? fee,
+  String id = 'pending-send',
+}) => container
+    .read(pendingTransactionsProvider.notifier)
+    .add(
+      PendingTransactionEvent(
+        tempId: id,
+        from: from,
+        to: 'qzPayee',
+        amount: amount,
+        fee: fee ?? FakeSendChain.usualFee,
+        timestamp: DateTime(2026),
+        blockNumber: 0,
+      ),
+    );
 
 /// The chain as Send reaches it: which addresses are valid, what a transfer
 /// costs, the transfers handed over, and the addresses paid before.

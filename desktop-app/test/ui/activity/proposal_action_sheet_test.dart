@@ -19,6 +19,7 @@ import 'package:wallet_core/activity/decoded_call_headline.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/controllers/multisig_action_confirm_controller.dart';
 import 'package:wallet_core/providers/multisig_action_confirmations_provider.dart';
+import 'package:wallet_core/providers/pending_multisig_approvals_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
@@ -565,6 +566,56 @@ void main() {
 
       expect(chain.actions.map((action) => action.$1), ['approve']);
       expect(_inSheet(find.text(_l10n.desktopProposeConfirming.toUpperCase())), findsOne);
+    });
+
+    // The wallet lists an approval as pending before it is broadcast, which
+    // holds its fee back from the account that signs it.
+    testOnMac('while it is sent, the sheet does not say its signer cannot pay the fee the approval itself holds '
+        'back; then the receipt', (tester) async {
+      final held = Completer<String>();
+      final proposal = _proposal();
+      final chain = FakeSendChain();
+      chain.submitAction = () {
+        _container(tester)
+            .read(pendingMultisigApprovalsProvider.notifier)
+            .add(
+              PendingMultisigApprovalEvent.fromProposal(
+                msig: _team,
+                proposal: proposal,
+                approverId: mainAccount.accountId,
+                fee: FakeSendChain.usualFee,
+              ),
+            );
+        return held.future;
+      };
+      // Main holds the fee, and less than two of it.
+      await _open(
+        tester,
+        MultisigActionKind.approve,
+        proposal,
+        chain: chain,
+        balances: {...oneTokenEach, mainAccount.accountId: FakeSendChain.usualFee + BigInt.one},
+      );
+      expect(_inSheet(find.text(_l10n.multisigProposeFeePayerInsufficient)), findsNothing);
+      expect(_offered(tester, ProposalActionSheet.confirmKey), isTrue);
+
+      await tester.tap(_inSheet(find.byKey(ProposalActionSheet.confirmKey)));
+      await tester.pump();
+      await tester.pump();
+
+      expect(_button(tester, ProposalActionSheet.confirmKey).isLoading, isTrue);
+      expect(
+        _container(tester).read(effectiveBalanceProviderFamily(mainAccount.accountId)).value,
+        BigInt.one,
+        reason: 'the fee is held back',
+      );
+      expect(_inSheet(find.text(_l10n.multisigProposeFeePayerInsufficient)), findsNothing);
+
+      held.complete('0xaction');
+      await tester.pumpAndSettle();
+
+      expect(_inSheet(find.text(_l10n.desktopProposeConfirming.toUpperCase())), findsOne);
+      expect(_inSheet(find.text(_l10n.multisigProposeFeePayerInsufficient)), findsNothing);
     });
 
     testOnMac('while it is sent, the sheet cannot be closed', (tester) async {

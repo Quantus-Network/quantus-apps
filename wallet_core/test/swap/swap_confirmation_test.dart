@@ -436,6 +436,77 @@ void main() {
     expect(settings.activeSwaps, isEmpty);
   });
 
+  // The wallet lists a deposit as pending before it is broadcast, which
+  // holds it back from what the account can spend. The review is not to find
+  // the account too short for the swap because of the swap's own deposit.
+  group("the review's own deposit, held back from the account", () {
+    final spendable = _unit * BigInt.from(100);
+
+    testWidgets('nothing is added back before the deposit is handed to the wallet, not while approval is asked', (
+      tester,
+    ) async {
+      final quote = _quote();
+      final ref = await pumpReview(tester, quote);
+      final asked = Completer<void>();
+      approval.answer = () async {
+        await asked.future;
+        return ApprovalResult.declined;
+      };
+      final confirmation = SwapConfirmation(account: account);
+      expect(confirmation.spendableBesidesDeposit(spendable), spendable);
+
+      final confirming = confirm(confirmation, ref, quote);
+      await settle(tester);
+      expect(approval.reasons, hasLength(1));
+      expect(confirmation.spendableBesidesDeposit(spendable), spendable);
+
+      asked.complete();
+      expect(await confirming, isA<SwapApprovalRequired>());
+      expect(confirmation.spendableBesidesDeposit(spendable), spendable);
+    });
+
+    testWidgets('while the deposit goes out, and once it is out, its amount and fee are added back', (tester) async {
+      final quote = _quote();
+      final ref = await pumpReview(tester, quote);
+      submission.hold = Completer<void>();
+      final confirmation = SwapConfirmation(account: account);
+
+      final confirming = confirm(confirmation, ref, quote);
+      await settle(tester);
+      expect(submission.asked, 1);
+      expect(confirmation.spendableBesidesDeposit(spendable), spendable + quote.amountIn + _fee);
+
+      submission.hold!.complete();
+      expect(await confirming, isA<SwapConfirmed>());
+      expect(confirmation.spendableBesidesDeposit(spendable), spendable + quote.amountIn + _fee);
+    });
+
+    testWidgets('a deposit the chain refuses is no longer added back', (tester) async {
+      final quote = _quote();
+      final ref = await pumpReview(tester, quote);
+      submission.refuses = true;
+      final confirmation = SwapConfirmation(account: account);
+
+      expect(await confirm(confirmation, ref, quote), isA<SwapDepositFailed>());
+
+      expect(confirmation.spendableBesidesDeposit(spendable), spendable);
+    });
+
+    testWidgets('a swap into QTC, whose deposit is made by hand, adds nothing back', (tester) async {
+      final quote = _quote(swapOut: false);
+      final ref = await pumpReview(tester, quote);
+      final confirmation = SwapConfirmation(account: account);
+
+      expect(await confirm(confirmation, ref, quote), isA<SwapConfirmed>());
+
+      expect(confirmation.spendableBesidesDeposit(spendable), spendable);
+    });
+
+    test('a balance not known stays not known', () {
+      expect(SwapConfirmation(account: account).spendableBesidesDeposit(null), isNull);
+    });
+  });
+
   testWidgets('a live quote 1Click refuses says why, and sends nothing', (tester) async {
     final quote = _quote();
     final ref = await pumpReview(tester, quote);
