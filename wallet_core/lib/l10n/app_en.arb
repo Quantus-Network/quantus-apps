@@ -5795,5 +5795,49 @@
           "type": "String"
         }
       }
+    },
+    "swapSupportButton": "Support with this swap",
+    "@swapSupportButton": {
+      "description": "Button on a swap's progress, details or failed screen to open the pre-filled 1Click support flow"
+    },
+    "swapSupportSheetTitle": "Swap Support",
+    "@swapSupportSheetTitle": {
+      "description": "Title of the sheet or dialog that prepares a 1Click swap support request"
+    },
+    "swapSupportSheetIntro": "We’ll pre-fill the 1Click support form with this swap’s details and keep a receipt with Quantus support. Enter your email on the next screen so 1Click can reply.",
+    "@swapSupportSheetIntro": {
+      "description": "Explanation shown before continuing from the app to the pre-filled 1Click support form"
+    },
+    "swapSupportNoteLabel": "What happened? (optional)",
+    "@swapSupportNoteLabel": {
+      "description": "Label above the optional free-form note field in the swap support sheet"
+    },
+    "swapSupportNoteHint": "Add any extra details about what went wrong",
+    "@swapSupportNoteHint": {
+      "description": "Hint text inside the optional note field in the swap support sheet"
+    },
+    "swapSupportIncludedHeading": "Included details",
+    "@swapSupportIncludedHeading": {
+      "description": "Heading above the summary of swap fields included in the support report"
+    },
+    "swapSupportSwapIdLabel": "1Click Swap ID",
+    "@swapSupportSwapIdLabel": {
+      "description": "Label for the deposit address acting as the 1Click swap identifier in the support summary"
+    },
+    "swapSupportCorrelationIdLabel": "Correlation ID",
+    "@swapSupportCorrelationIdLabel": {
+      "description": "Label for the 1Click quote correlation ID in the support summary"
+    },
+    "swapSupportStatusLabel": "Status",
+    "@swapSupportStatusLabel": {
+      "description": "Label for the swap's current 1Click status in the support summary"
+    },
+    "swapSupportContinue": "Open 1Click Support",
+    "@swapSupportContinue": {
+      "description": "Primary button that records the Quantus receipt and opens the pre-filled 1Click support form"
+    },
+    "swapSupportCopyDepositHint": "Copy the 1Click Swap ID if you’d also like to paste it into the form’s Deposit address field.",
+    "@swapSupportCopyDepositHint": {
+      "description": "Helper note explaining why a copy button is shown next to the 1Click Swap ID"
     }
 }

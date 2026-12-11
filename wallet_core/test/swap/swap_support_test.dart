@@ -1,0 +1,216 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wallet_core/swap/swap_support.dart';
+
+import '../fakes.dart';
+
+void main() {
+  final fmt = NumberFormattingService();
+
+  const qtc = SwapToken(
+    assetId: 'nep141:qtc.omft.near',
+    symbol: 'QTC',
+    network: 'QTC',
+    decimals: 12,
+    usdPrice: 0.25,
+    isQuantus: true,
+  );
+  const usdc = SwapToken(
+    assetId: 'nep141:eth-0xa0b8.omft.near',
+    symbol: 'USDC',
+    network: 'ETH',
+    decimals: 6,
+    usdPrice: 1.0,
+  );
+
+  ActiveSwap sampleSwap({
+    SwapStatus status = SwapStatus.processing,
+    String? depositMemo,
+    String? refundReason,
+    String? pollError,
+    bool simulated = false,
+  }) {
+    final startedAt = DateTime.utc(2026, 12, 11, 7, 0);
+    final quote = SwapQuote(
+      fromToken: qtc,
+      toToken: usdc,
+      amountIn: BigInt.parse('100000000000000'),
+      minAmountIn: BigInt.parse('100000000000000'),
+      amountOut: BigInt.from(25000000),
+      minAmountOut: BigInt.from(24750000),
+      amountInUsd: 25,
+      amountOutUsd: 25,
+      slippageBps: 100,
+      refundAddress: 'qzRefundAddr',
+      recipient: '0xRecipientAddr',
+      deadline: startedAt.add(const Duration(minutes: 20)),
+      timeEstimate: const Duration(minutes: 2),
+      correlationId: 'corr-123',
+      signature: 'ed25519:sig-xyz',
+      depositAddress: 'qzDepositAddr',
+      depositMemo: depositMemo,
+    );
+    final order = SwapOrder(
+      quote: quote,
+      status: status,
+      refundReason: refundReason,
+      originTxHashes: const ['0xorigin1'],
+      destinationTxHashes: const ['0xdest1'],
+    );
+    return ActiveSwap(
+      order: order,
+      accountId: 'qzAccountAddr',
+      accountName: 'Main',
+      startedAt: startedAt,
+      depositSeenAt: startedAt.add(const Duration(minutes: 1)),
+      depositByHand: false,
+      depositSent: true,
+      depositTxHash: '0xorigin1',
+      pollError: pollError,
+      simulated: simulated,
+    );
+  }
+
+  group('buildSwapSupportReport', () {
+    test('includes all swap details, addresses, IDs, explorer link and Senoti payload', () {
+      final swap = sampleSwap(depositMemo: '4242', refundReason: 'slippage exceeded');
+      final now = DateTime.utc(2026, 12, 11, 7, 35);
+      final signedQuote = {'correlationId': 'corr-123', 'signature': 'ed25519:sig-xyz'};
+
+      final report = buildSwapSupportReport(
+        swap: swap,
+        fmt: fmt,
+        app: 'mobile',
+        appVersion: '1.8.0+180',
+        now: now,
+        userNote: 'Still stuck after 35 minutes',
+        signedQuote: signedQuote,
+      );
+
+      expect(report.explorerUrl, 'https://explorer.near-intents.org/transactions/qzDepositAddr');
+      expect(report.formUri.scheme, 'https');
+      expect(report.formUri.host, 'near.com');
+      expect(report.formUri.path, '/support');
+      expect(report.formUri.queryParameters['transactionLink'], report.explorerUrl);
+      expect(report.formUri.queryParameters['description'], report.description);
+
+      expect(report.description, contains('Still stuck after 35 minutes'));
+      expect(report.description, contains('PROCESSING, overdue, elapsed 35:00'));
+      expect(report.description, contains('QTC'));
+      expect(report.description, contains('USDC'));
+      expect(report.description, contains('qzDepositAddr'));
+      expect(report.description, contains('4242'));
+      expect(report.description, contains('corr-123'));
+      expect(report.description, contains('qzRefundAddr'));
+      expect(report.description, contains('0xRecipientAddr'));
+      expect(report.description, contains('qzAccountAddr'));
+      expect(report.description, contains('0xorigin1'));
+      expect(report.description, contains('0xdest1'));
+      expect(report.description, contains('slippage exceeded'));
+      expect(report.description, contains('mobile (1.8.0+180)'));
+
+      expect(report.senotiPayload['app'], 'mobile');
+      expect(report.senotiPayload['app_version'], '1.8.0+180');
+      expect(report.senotiPayload['deposit_address'], 'qzDepositAddr');
+      expect(report.senotiPayload['deposit_memo'], '4242');
+      expect(report.senotiPayload['correlation_id'], 'corr-123');
+      expect(report.senotiPayload['quote_signature'], 'ed25519:sig-xyz');
+      expect(report.senotiPayload['from_symbol'], 'QTC');
+      expect(report.senotiPayload['from_network'], 'QTC');
+      expect(report.senotiPayload['from_asset_id'], 'nep141:qtc.omft.near');
+      expect(report.senotiPayload['to_symbol'], 'USDC');
+      expect(report.senotiPayload['to_network'], 'ETH');
+      expect(report.senotiPayload['to_asset_id'], 'nep141:eth-0xa0b8.omft.near');
+      expect(report.senotiPayload['swap_type'], 'EXACT_INPUT');
+      expect(report.senotiPayload['amount_in'], '100000000000000');
+      expect(report.senotiPayload['amount_out_expected'], '25000000');
+      expect(report.senotiPayload['min_amount_out'], '24750000');
+      expect(report.senotiPayload['refund_address'], 'qzRefundAddr');
+      expect(report.senotiPayload['recipient_address'], '0xRecipientAddr');
+      expect(report.senotiPayload['account_id'], 'qzAccountAddr');
+      expect(report.senotiPayload['swap_status'], 'PROCESSING');
+      expect(report.senotiPayload['origin_tx_hashes'], ['0xorigin1']);
+      expect(report.senotiPayload['destination_tx_hashes'], ['0xdest1']);
+      expect(report.senotiPayload['explorer_url'], report.explorerUrl);
+      expect(report.senotiPayload['description'], report.description);
+      expect(report.senotiPayload['user_note'], 'Still stuck after 35 minutes');
+      expect(report.senotiPayload['signed_quote'], signedQuote);
+    });
+
+    test('sanitizes angle brackets and caps description at 5000 characters', () {
+      final swap = sampleSwap(pollError: 'HTTP 502 <bad gateway>');
+      final report = buildSwapSupportReport(
+        swap: swap,
+        fmt: fmt,
+        app: 'desktop',
+        now: DateTime.utc(2026, 12, 11, 7, 5),
+        userNote: 'Amount < 10 -> stuck\u0000 ${'a' * 6000}',
+      );
+
+      expect(report.description, isNot(contains('<')));
+      expect(report.description, isNot(contains('>')));
+      expect(report.description, isNot(contains('\u0000')));
+      expect(report.description.length, lessThanOrEqualTo(swapSupportMaxDescriptionLength));
+      expect((report.senotiPayload['user_note'] as String).length, swapSupportMaxUserNoteLength);
+    });
+  });
+
+  group('findSignedQuoteForSwap', () {
+    test('returns matching saved live quote by correlationId', () async {
+      final matching = {'correlationId': 'corr-123', 'signature': 'ed25519:sig-xyz'};
+      final other = {'correlationId': 'corr-999', 'signature': 'ed25519:other'};
+      SharedPreferences.setMockInitialValues({
+        'swap_live_quotes': [jsonEncode(other), jsonEncode(matching)],
+      });
+
+      final found = await findSignedQuoteForSwap(SwapService(), sampleSwap());
+      expect(found, matching);
+    });
+  });
+
+  group('submitSwapSupportReceipt', () {
+    test('posts receipt to Senoti and returns true on 202', () async {
+      final senoti = FakeSenoti();
+      final swap = sampleSwap();
+      final report = buildSwapSupportReport(swap: swap, fmt: fmt, app: 'mobile', now: DateTime.utc(2026, 12, 11, 7, 5));
+
+      final saved = await submitSwapSupportReceipt(senoti: senoti.client, swap: swap, report: report);
+
+      expect(saved, isTrue);
+      expect(senoti.swapSupportReports, hasLength(1));
+      expect(senoti.swapSupportReports.single['deposit_address'], 'qzDepositAddr');
+    });
+
+    test('returns false without throwing on server error or timeout', () async {
+      final senoti = FakeSenoti()..answer = 500;
+      final swap = sampleSwap();
+      final report = buildSwapSupportReport(swap: swap, fmt: fmt, app: 'mobile', now: DateTime.utc(2026, 12, 11, 7, 5));
+
+      expect(await submitSwapSupportReceipt(senoti: senoti.client, swap: swap, report: report), isFalse);
+
+      final slow = FakeSenoti()..hold = Completer<void>();
+      expect(
+        await submitSwapSupportReceipt(
+          senoti: slow.client,
+          swap: swap,
+          report: report,
+          timeout: const Duration(milliseconds: 20),
+        ),
+        isFalse,
+      );
+    });
+
+    test('skips Senoti for simulated swaps', () async {
+      final senoti = FakeSenoti();
+      final swap = sampleSwap(simulated: true);
+      final report = buildSwapSupportReport(swap: swap, fmt: fmt, app: 'mobile', now: DateTime.utc(2026, 12, 11, 7, 5));
+
+      expect(await submitSwapSupportReceipt(senoti: senoti.client, swap: swap, report: report), isFalse);
+      expect(senoti.requests, isEmpty);
+    });
+  });
+}

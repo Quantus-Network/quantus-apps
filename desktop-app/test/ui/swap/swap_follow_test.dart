@@ -24,6 +24,7 @@ import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_detail.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_row_view.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
+import 'package:quantus_desktop_wallet/ui/swap/swap_support_dialog.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
@@ -35,9 +36,6 @@ import '../../../tool/support.dart';
 import '../../fakes.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('en'));
-
-/// The official support server, spelled out so a changed link fails here.
-const _discord = 'https://discord.gg/Ba9nTGUdgF';
 
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
@@ -98,11 +96,13 @@ Future<FakeSettingsService> _open(
   FakeSwapService? swaps,
   FakeSendChain? chain,
   List<Uri>? opened,
+  FakeSenoti? senoti,
   bool swapAvailable = true,
 }) async {
   final settings = FakeSettingsService(activeAccount: active)..activeSwaps = [?swap, ...followed];
   await pumpShell(
     tester,
+    senoti: senoti,
     overrides: [
       ...shellOverrides(
         accounts: const [mainAccount, savingsAccount, encryptedAccount],
@@ -595,25 +595,42 @@ void main() {
       }
     });
 
-    testOnMac('a swap that ended badly is put away by Done, and Contact Support opens Discord', (tester) async {
-      final opened = <Uri>[];
-      final settings = await _open(
-        tester,
-        swap: fakeActiveSwap(status: SwapStatus.failed),
-        opened: opened,
-      );
-      await _openSwap(tester);
+    testOnMac(
+      'a swap that ended badly is put away by Done, and Support with this swap sends a receipt and opens 1Click support',
+      (tester) async {
+        final opened = <Uri>[];
+        final senoti = FakeSenoti();
+        final swap = fakeActiveSwap(status: SwapStatus.failed);
+        final settings = await _open(tester, swap: swap, opened: opened, senoti: senoti);
+        await _openSwap(tester);
 
-      await _press(tester, _inPanel(find.text(_l10n.commonContactSupport)));
-      expect(opened, [Uri.parse(_discord)]);
-      expect(settings.activeSwap, isNotNull);
+        await _press(tester, _inPanel(find.text(_l10n.swapSupportButton)));
+        expect(find.byType(SwapSupportDialog), findsOne);
+        await tester.enterText(find.byType(TextField), 'Stuck on desktop');
+        await tester.tap(find.byKey(SwapSupportDialog.submitKey));
+        await tester.pumpAndSettle();
 
-      await _press(tester, _inPanel(find.text(_l10n.commonDone)));
-      expect(settings.activeSwap, isNull);
-      expect(find.byType(SwapDetail), findsNothing);
-    });
+        expect(senoti.swapSupportReports, hasLength(1));
+        expect(senoti.swapSupportReports.single['app'], 'desktop');
+        expect(senoti.swapSupportReports.single['deposit_address'], swap.order.depositAddress);
+        expect(senoti.swapSupportReports.single['user_note'], 'Stuck on desktop');
+        expect(opened, hasLength(1));
+        expect(opened.single.host, 'near.com');
+        expect(opened.single.path, '/support');
+        expect(
+          opened.single.queryParameters['transactionLink'],
+          'https://explorer.near-intents.org/transactions/${swap.order.depositAddress}',
+        );
+        expect(opened.single.queryParameters['description'], contains('Stuck on desktop'));
+        expect(settings.activeSwap, isNotNull);
 
-    testOnMac('every way a swap ends badly sends support to Discord, with the warning against impostors', (
+        await _press(tester, _inPanel(find.text(_l10n.commonDone)));
+        expect(settings.activeSwap, isNull);
+        expect(find.byType(SwapDetail), findsNothing);
+      },
+    );
+
+    testOnMac('every way a swap ends badly offers Support with this swap, with the warning against impostors', (
       tester,
     ) async {
       final ended = [
@@ -629,14 +646,41 @@ void main() {
       for (final swap in ended) {
         final reason = swap.order.status.wire;
         final opened = <Uri>[];
+        final senoti = FakeSenoti();
         await tester.pumpWidget(const SizedBox.shrink());
-        await _open(tester, swap: swap, opened: opened);
+        await _open(tester, swap: swap, opened: opened, senoti: senoti);
         await _openSwap(tester);
 
         expect(_inPanel(find.text(_l10n.commonSupportScamWarning)), findsOne, reason: reason);
-        await _press(tester, _inPanel(find.text(_l10n.commonContactSupport)));
-        expect(opened, [Uri.parse(_discord)], reason: reason);
+        await _press(tester, _inPanel(find.text(_l10n.swapSupportButton)));
+        await tester.tap(find.byKey(SwapSupportDialog.submitKey));
+        await tester.pumpAndSettle();
+        expect(senoti.swapSupportReports, hasLength(1), reason: reason);
+        expect(opened, hasLength(1), reason: reason);
+        expect(opened.single.path, '/support', reason: reason);
       }
+    });
+
+    testOnMac('an in-progress swap offers Support with this swap and still opens 1Click support if Senoti fails', (
+      tester,
+    ) async {
+      final opened = <Uri>[];
+      final senoti = FakeSenoti()..answer = 500;
+      await _open(
+        tester,
+        swap: fakeActiveSwap(status: SwapStatus.processing),
+        opened: opened,
+        senoti: senoti,
+      );
+      await _openSwap(tester);
+
+      await _press(tester, _inPanel(find.text(_l10n.swapSupportButton)));
+      await tester.tap(find.byKey(SwapSupportDialog.submitKey));
+      await tester.pumpAndSettle();
+
+      expect(senoti.swapSupportReports, hasLength(1));
+      expect(opened, hasLength(1));
+      expect(opened.single.path, '/support');
     });
 
     testOnMac('✕ and Esc close the panel and leave the swap followed, its row in place', (tester) async {

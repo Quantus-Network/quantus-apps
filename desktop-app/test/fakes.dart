@@ -2470,6 +2470,7 @@ Future<void> pumpShell(
   FakeBackgroundWindow? backgroundWindow,
   FakeAppUpdates? appUpdates,
   RecordingTelemetry? telemetry,
+  FakeSenoti? senoti,
   FakeWindowsHello? windowsHello,
   bool x11Session = false,
   bool settle = true,
@@ -2502,7 +2503,8 @@ Future<void> pumpShell(
         // Never this computer's telemetry user file, nor Senoti.
         desktopTelemetryIdentityProvider.overrideWithValue(const FakeTelemetryIdentity()),
         senotiClientProvider.overrideWithValue(
-          SenotiAuthClient('https://senoti.test/api', client: MockClient((_) async => http.Response('', 202))),
+          senoti?.client ??
+              SenotiAuthClient('https://senoti.test/api', client: MockClient((_) async => http.Response('', 202))),
         ),
         // Never the PC's own Windows Hello: one that is set up, unless a test
         // gives one.
@@ -2523,6 +2525,26 @@ Future<void> pumpShell(
 /// window holds only the sidebar and the pane.
 void testOnMac(String description, WidgetTesterCallback body) {
   testWidgets(description, body, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+}
+
+/// Senoti, through the app's client, taking every request and keeping it.
+class FakeSenoti {
+  final requests = <http.Request>[];
+  int answer = 202;
+
+  late final client = SenotiAuthClient(
+    'https://senoti.test/api',
+    client: MockClient((request) async {
+      requests.add(request);
+      return http.Response('', answer);
+    }),
+  );
+
+  /// The bodies of the swap support receipts asked for, in order.
+  List<Map<String, dynamic>> get swapSupportReports => [
+    for (final r in requests)
+      if (r.url.path.endsWith('/swap-support-reports')) jsonDecode(r.body) as Map<String, dynamic>,
+  ];
 }
 
 /// A widget test run as the Windows app.

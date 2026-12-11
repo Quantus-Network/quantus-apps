@@ -3942,4 +3942,39 @@ class AppLocalizationsId extends AppLocalizations {
   String desktopNetworkFooterCustom(String host) {
     return 'Kustom · $host';
   }
+
+  @override
+  String get swapSupportButton => 'Bantuan untuk swap ini';
+
+  @override
+  String get swapSupportSheetTitle => 'Bantuan Swap';
+
+  @override
+  String get swapSupportSheetIntro =>
+      'Kami akan mengisi otomatis formulir dukungan 1Click dengan detail swap ini dan menyimpan salinannya di dukungan Quantus. Masukkan email Anda di layar berikutnya agar 1Click dapat membalas.';
+
+  @override
+  String get swapSupportNoteLabel => 'Apa yang terjadi? (opsional)';
+
+  @override
+  String get swapSupportNoteHint => 'Tambahkan detail tambahan tentang kendala yang dialami';
+
+  @override
+  String get swapSupportIncludedHeading => 'Detail yang disertakan';
+
+  @override
+  String get swapSupportSwapIdLabel => 'ID Swap 1Click';
+
+  @override
+  String get swapSupportCorrelationIdLabel => 'ID Korelasi';
+
+  @override
+  String get swapSupportStatusLabel => 'Status';
+
+  @override
+  String get swapSupportContinue => 'Buka Dukungan 1Click';
+
+  @override
+  String get swapSupportCopyDepositHint =>
+      'Salin ID Swap 1Click jika Anda juga ingin menempelkannya ke kolom Deposit address di formulir.';
 }
