@@ -399,9 +399,9 @@ void main() {
   Iterable<Map<Object?, Object?>> signals(String type) =>
       telemetry.map((c) => c.arguments as Map<Object?, Object?>).where((a) => a['signalType'] == type);
 
-  /// [services] stands in for the remote config rebuilding the service;
-  /// [spendable], when given, is what the account can spend in place of
-  /// [balance], for a test to change.
+  /// [services] stands in for the remote config rebuilding the service.
+  /// What the account can spend is [balance], or [spendable] for a test to
+  /// change it; never both.
   List<Override> overrides(
     SwapService service, {
     BigInt? balance,
@@ -412,22 +412,29 @@ void main() {
     SwapPreflight? preflight,
     FakeSettingsService? settings,
     Future<BigInt> Function()? depositFee,
-  }) => [
-    settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService(activeAccount: RegularAccount(account))),
-    isOnlineProvider.overrideWith((ref) => true),
-    l10nProvider.overrideWithValue(l10n),
-    remoteConfigProvider.overrideWith((ref) => config ?? _SwapConfig()),
-    swapPreflightProvider.overrideWithValue(preflight),
-    services == null
-        ? swapServiceProvider.overrideWithValue(service)
-        : swapServiceProvider.overrideWith((ref) => ref.watch(services)),
-    effectiveBalanceProviderFamily.overrideWith(
-      (ref, _) => AsyncValue.data(spendable == null ? balance ?? _unit * BigInt.from(1000) : ref.watch(spendable)),
-    ),
-    swapDepositFeeProvider.overrideWith((ref, _) async => await depositFee?.call() ?? _unit ~/ BigInt.from(50)),
-    balancesServiceProvider.overrideWithValue(FakeBalancesService()),
-    transactionSubmissionServiceProvider.overrideWithValue(submission ?? FakeTransactionSubmissionService()),
-  ];
+  }) {
+    if (balance != null && spendable != null) {
+      throw ArgumentError('What the account can spend is given twice: as balance and as spendable.');
+    }
+    return [
+      settingsServiceProvider.overrideWithValue(
+        settings ?? FakeSettingsService(activeAccount: RegularAccount(account)),
+      ),
+      isOnlineProvider.overrideWith((ref) => true),
+      l10nProvider.overrideWithValue(l10n),
+      remoteConfigProvider.overrideWith((ref) => config ?? _SwapConfig()),
+      swapPreflightProvider.overrideWithValue(preflight),
+      services == null
+          ? swapServiceProvider.overrideWithValue(service)
+          : swapServiceProvider.overrideWith((ref) => ref.watch(services)),
+      effectiveBalanceProviderFamily.overrideWith(
+        (ref, _) => AsyncValue.data(spendable == null ? balance ?? _unit * BigInt.from(1000) : ref.watch(spendable)),
+      ),
+      swapDepositFeeProvider.overrideWith((ref, _) async => await depositFee?.call() ?? _unit ~/ BigInt.from(50)),
+      balancesServiceProvider.overrideWithValue(FakeBalancesService()),
+      transactionSubmissionServiceProvider.overrideWithValue(submission ?? FakeTransactionSubmissionService()),
+    ];
+  }
 
   /// [order] as the swap the app follows, started [age] ago; the app sent the
   /// deposit of a swap out of QTC, a swap in waits for one from elsewhere.
