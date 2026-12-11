@@ -26,6 +26,7 @@ import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/services/transaction_submission_service.dart';
 import 'package:wallet_core/services/user_approval.dart';
 import 'package:resonance_network_wallet/services/telemetry_identity.dart';
+import 'package:resonance_network_wallet/v2/components/copy_icon_button.dart';
 import 'package:resonance_network_wallet/v2/components/search_field.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/review_swap_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_progress_screen.dart';
@@ -2109,7 +2110,7 @@ void main() {
 
       expect(submission.transfers, isEmpty);
       expect(oneClick.requests.where((r) => r.url.path == '/v0/deposit/submit'), isEmpty);
-      expect(find.text(_deposit), findsOneWidget);
+      expect(find.text('qzdeposit${'y' * 16}\n${'y' * 24}'), findsOneWidget);
       expect(find.text(l10n.swapDepositOnly('WNEAR', 'NEAR')), findsOneWidget);
     });
   });
@@ -2767,7 +2768,7 @@ void main() {
       final settings = await pumpSwap(tester, activeSwap(SwapOrder(quote: inQuote, status: SwapStatus.pendingDeposit)));
 
       expect(find.text(l10n.swapDepositTitle), findsOneWidget);
-      expect(find.text('bc1qdeposit'), findsOneWidget);
+      expect(find.text('bc1qde\nposit'), findsOneWidget);
       expect(find.text(l10n.commonAmountBalance('0.12345678', 'BTC')), findsOneWidget);
       expect(find.text(l10n.swapDepositOnly('BTC', 'Bitcoin')), findsOneWidget);
       expect(find.text(l10n.swapDepositMemoNotice), findsNothing);
@@ -2779,6 +2780,26 @@ void main() {
       expect(find.text(l10n.swapStepDeposited('BTC')), findsOneWidget);
       expect(containerOf(tester).read(activeSwapsProvider).single.depositSent, isTrue);
       expect(settings.activeSwaps.single.depositSent, isTrue);
+    });
+
+    testWidgets('a deposit address takes two lines, scaled down when they are wider than the phone', (tester) async {
+      phoneView(tester);
+      final inQuote = _quote(
+        from: _usdc,
+        to: _qtc,
+        amountIn: BigInt.from(10000000),
+        amountOut: _unit * BigInt.from(10),
+        refund: _external,
+        recipient: account.accountId,
+        depositAddress: 'addr1${'q' * 98}',
+      );
+      await pumpOrder(tester, SwapOrder(quote: inQuote, status: SwapStatus.pendingDeposit));
+
+      final address = find.text('addr1${'q' * 47}\n${'q' * 51}');
+      final shown = tester.getRect(address);
+      expect(shown.width, lessThan(tester.getSize(address).width));
+      expect(shown.left, greaterThan(0));
+      expect(tester.getRect(find.byType(CopyIconButton)).right, lessThan(402));
     });
 
     testWidgets('shows the memo a deposit must carry', (tester) async {

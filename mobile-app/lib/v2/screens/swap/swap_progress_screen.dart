@@ -478,7 +478,6 @@ class _SwapFailed extends ConsumerWidget {
 /// before that drops the swap: funds sent to the address later are still
 /// swapped by 1Click and arrive on their own.
 class _SwapDeposit extends ConsumerWidget {
-  static const _addressWidth = 186.0;
   static const _networkLogoSize = 48.0;
 
   final ActiveSwap swap;
@@ -495,6 +494,7 @@ class _SwapDeposit extends ConsumerWidget {
     final quote = order.quote;
     final from = quote.fromToken;
     final address = order.depositAddress;
+    final addressHalf = (address.length + 1) ~/ 2;
     final memo = quote.depositMemo;
     final deadline = TimeOfDay.fromDateTime(quote.deadline.toLocal()).format(context);
     final corner = Radius.circular(context.radiusV3.md);
@@ -558,12 +558,14 @@ class _SwapDeposit extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SizedBox(
-                    width: _addressWidth,
-                    child: Text(
-                      address,
-                      textAlign: TextAlign.center,
-                      style: text.bodyEmphasis.copyWith(color: colors.textContent),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${address.substring(0, addressHalf)}\n${address.substring(addressHalf)}',
+                        textAlign: TextAlign.center,
+                        style: text.bodyEmphasis.copyWith(color: colors.textContent),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
