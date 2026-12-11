@@ -3086,13 +3086,13 @@ abstract class AppLocalizations {
   /// Slippage tolerance under the swap form
   ///
   /// In en, this message translates to:
-  /// **'Slippage {percent}%'**
+  /// **'Max slippage {percent}%'**
   String swapSlippageLabel(String percent);
 
-  /// Title of the slippage tolerance sheet
+  /// The slippage tolerance by name: title of its sheet, its label on the desktop form, and the review row saying how far below the quote the output may land
   ///
   /// In en, this message translates to:
-  /// **'Slippage'**
+  /// **'Max slippage'**
   String get swapSlippageTitle;
 
   /// Explanation on the slippage tolerance sheet
@@ -3110,8 +3110,26 @@ abstract class AppLocalizations {
   /// Error under the custom slippage field when the tolerance is too high
   ///
   /// In en, this message translates to:
-  /// **'Slippage can be at most {percent}%'**
+  /// **'Max slippage can be at most {percent}%'**
   String swapSlippageCustomMax(String percent);
+
+  /// Warning on the swap form, the slippage picker and the review when the slippage tolerance is so low that the price usually moves past it before the swap fills
+  ///
+  /// In en, this message translates to:
+  /// **'Low max slippage: swaps set under {percent}% often fail and are refunded.'**
+  String swapLowSlippageWarning(String percent);
+
+  /// Review row: how far the value received falls short of the market value of what is paid, fees included
+  ///
+  /// In en, this message translates to:
+  /// **'Price impact'**
+  String get swapPriceImpact;
+
+  /// Warning on the swap form and the review when the quote pays out far under the market value of what it takes
+  ///
+  /// In en, this message translates to:
+  /// **'High price impact: you receive {percent}% less than the market value of what you pay, fees included.'**
+  String swapPriceImpactWarning(String percent);
 
   /// Swap form button for a swap out of QTC
   ///
@@ -3298,12 +3316,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not get the network fee.'**
   String get swapReviewFeeFailed;
-
-  /// Review row: how far below the quote the output may land
-  ///
-  /// In en, this message translates to:
-  /// **'Slippage allowance'**
-  String get swapReviewSlippage;
 
   /// An amount with the percentage it is: the slippage allowance, the swap fee
   ///

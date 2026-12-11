@@ -112,6 +112,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
           children: [
             const SizedBox(height: 24),
             SwapAmountsCard(quote: quote, payLabel: l10n.swapYouPay, receiveLabel: l10n.swapYouReceive),
+            SwapWarnings(quote: quote, slippageBps: quote.slippageBps),
             const SizedBox(height: 32),
             for (final row in review.rows)
               switch (row) {

@@ -757,6 +757,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final quote = quoted == null || quoted.hasError ? null : quoted.value;
     final quoteError = quoted?.error;
     final (amountIn, amountOut) = _amounts(from, to, quote);
+    final impact = quote == null ? null : swapPriceImpactBps(quote);
     final priced = from.usdPrice > 0 && to.usdPrice > 0;
     final preflight = ref.watch(swapPreflightProvider);
     final sendsDeposit = _swapOut && preflight == null;
@@ -848,7 +849,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                                 label: l10n.swapYouPay,
                                 owner: _swapOut ? owner : l10n.swapExternalWallet,
                                 amount: amountOf(isTyped: !_exactOutput, token: from, amount: amountIn),
-                                usd: _usd(amountIn, from),
+                                usd: _usd(amountIn, from, quoted: quote?.amountInUsd),
                                 token: KeyedSubtree(key: from.isQuantus ? null : _tokenButton, child: tokenOf(from)),
                                 isActive: !_exactOutput && _amountFocus.hasFocus,
                               ),
@@ -858,7 +859,9 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                                 label: l10n.swapYouReceive,
                                 owner: _swapOut ? l10n.swapExternalWallet : _account.name,
                                 amount: amountOf(isTyped: _exactOutput, token: to, amount: amountOut),
-                                usd: _usd(amountOut, to),
+                                usd:
+                                    _usd(amountOut, to, quoted: quote?.amountOutUsd) +
+                                    (impact == null ? '' : ' (${swapPriceImpactLabel(l10n, impact)})'),
                                 token: KeyedSubtree(key: to.isQuantus ? null : _tokenButton, child: tokenOf(to)),
                                 isActive: _exactOutput && _amountFocus.hasFocus,
                               ),
@@ -894,6 +897,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                           ],
                         ),
                       ],
+                      ..._warnings(l10n, quote: quote, slippageBps: ref.watch(swapSlippageBpsProvider)),
                       if (funds != null) ...[
                         const SizedBox(height: 12),
                         SendStrip(
@@ -1091,7 +1095,26 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     ];
   }
 
-  String _usd(BigInt amount, SwapToken token) => '\$${swapUsdValue(amount, token).toStringAsFixed(2)}';
+  /// What [amount] of [token] is worth: as the quote values it once it is
+  /// [quoted], until then at the listed price.
+  String _usd(BigInt amount, SwapToken token, {required double? quoted}) =>
+      '\$${(quoted ?? swapUsdValue(amount, token)).toStringAsFixed(2)}';
+
+  /// What a swap with a tolerance of [slippageBps] is warned about, one box
+  /// each, [quote] being its quote once there is one.
+  List<Widget> _warnings(AppLocalizations l10n, {required SwapQuote? quote, required int slippageBps}) {
+    final colors = context.colorsV3;
+    return [
+      for (final warning in swapWarningsOf(l10n, quote: quote, slippageBps: slippageBps)) ...[
+        const SizedBox(height: 8),
+        NoticeBox(
+          tone: warning.isSevere ? colors.semanticEmber : colors.semanticSand,
+          symbol: CupertinoIcons.exclamationmark_triangle,
+          child: Text(warning.message, style: context.themeTextV3.body.copyWith(color: colors.textContent)),
+        ),
+      ],
+    ];
+  }
 
   /// The field of the side typed on.
   Widget _amountField(SwapToken token) {
@@ -1360,6 +1383,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    ..._warnings(l10n, quote: quote, slippageBps: quote.slippageBps),
                     for (final (label, value) in terms) FigureRow(label: label, value: value, isQuiet: true),
                     if (review.unusedRefunded)
                       Padding(

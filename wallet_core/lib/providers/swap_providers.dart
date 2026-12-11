@@ -58,6 +58,13 @@ const swapSlippageMaxBps = 9900;
 /// Slippage tolerance the next quote asks for, in basis points.
 final swapSlippageBpsProvider = StateProvider<int>((_) => SwapService.defaultSlippageBps);
 
+/// Slippage tolerance under which swaps are often refunded, in basis points:
+/// one fill in twenty lands 0.4% under its quote, one in a hundred 0.8%.
+const swapLowSlippageBps = 50;
+
+/// Price impact from which a swap is warned about, in basis points.
+const swapHighPriceImpactBps = 500;
+
 /// The most QTC a balance of [spendable] can put into a swap: the deposit's
 /// chain [fee] stays behind, and the existential deposit that keeps the
 /// account alive.
@@ -104,6 +111,43 @@ BigInt swapQuoteRate(SwapQuote quote) {
   final traded = quote.minAmountIn - quote.feeAmount;
   final bought = quote.amountOut + quote.withdrawFee;
   return swapOut ? bought * unit ~/ traded : traded * unit ~/ bought;
+}
+
+/// How far the market value of what [quote] pays out falls short of what it
+/// takes, fees included, in basis points; null when what it takes has no
+/// market value. The slippage tolerance is counted from the quote, so it
+/// comes on top of this. An exact output's buffer is refunded and left out.
+int? swapPriceImpactBps(SwapQuote quote) {
+  final paidUsd = quote.amountInUsd * (quote.minAmountIn / quote.amountIn);
+  if (!(paidUsd > 0)) return null;
+  return ((1 - quote.amountOutUsd / paidUsd) * 10000).round();
+}
+
+/// A price impact of [bps] as the change in value it is, e.g. "-1.33%".
+String swapPriceImpactLabel(AppLocalizations l10n, int bps) {
+  final sign = bps > 0
+      ? '-'
+      : bps < 0
+      ? '+'
+      : '';
+  return '$sign${l10n.commonPercent(slippagePercentLabel(bps.abs()))}';
+}
+
+/// What a swap is warned about before it is confirmed; a severe warning costs
+/// money as the swap stands.
+typedef SwapWarning = ({String message, bool isSevere});
+
+/// The warnings of a swap with a tolerance of [slippageBps]: that [quote],
+/// once there is one, pays out far under the market value of what it takes,
+/// and that swaps with so low a tolerance are often refunded.
+List<SwapWarning> swapWarningsOf(AppLocalizations l10n, {required SwapQuote? quote, required int slippageBps}) {
+  final impact = quote == null ? null : swapPriceImpactBps(quote);
+  return [
+    if (impact != null && impact >= swapHighPriceImpactBps)
+      (message: l10n.swapPriceImpactWarning(slippagePercentLabel(impact)), isSevere: true),
+    if (slippageBps < swapLowSlippageBps)
+      (message: l10n.swapLowSlippageWarning(slippagePercentLabel(swapLowSlippageBps)), isSevere: false),
+  ];
 }
 
 /// A swap as the form describes it; equal requests share one quote.

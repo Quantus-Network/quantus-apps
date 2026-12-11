@@ -2157,13 +2157,15 @@ const swapQuantusDepositAddress = 'qzSwapDeposit';
 
 /// A dry quote for [request] at listed prices, nothing taken by fees: its
 /// deposit goes within twenty minutes to [swapQuantusDepositAddress] when QTC
-/// is paid, else to [swapDepositAddress] on the other chain.
+/// is paid, else to [swapDepositAddress] on the other chain. What it pays
+/// out is worth what it takes unless [amountOutUsd] says otherwise.
 SwapQuote fakeQuoteFor(
   SwapQuoteRequest request, {
   BigInt? withdrawFee,
   int feeBps = 0,
   BigInt? refundFee,
   DateTime? deadline,
+  double? amountOutUsd,
 }) {
   final exactOutput = request.swapType == SwapType.exactOutput;
   final amountIn = exactOutput ? swapEstimateOut(request.amount, request.to, request.from) : request.amount;
@@ -2179,7 +2181,7 @@ SwapQuote fakeQuoteFor(
     amountOut: amountOut,
     minAmountOut: exactOutput ? amountOut : amountOut * kept ~/ all,
     amountInUsd: swapUsdValue(amountIn, request.from),
-    amountOutUsd: swapUsdValue(amountOut, request.to),
+    amountOutUsd: amountOutUsd ?? swapUsdValue(amountOut, request.to),
     slippageBps: request.slippageBps,
     refundAddress: request.refundAddress,
     recipient: request.recipient,
