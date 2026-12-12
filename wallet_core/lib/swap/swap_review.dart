@@ -124,6 +124,8 @@ SwapReview swapReviewOf(
           foreign.symbol,
         ),
       ),
+      if (swapPriceImpactBps(quote) case final impact?)
+        SwapRowText(l10n.swapPriceImpact, swapPriceImpactLabel(l10n, impact)),
       ...swapQuoteFeeRowsOf(l10n, fmt, quote),
       if (swapOut)
         SwapRowAddress(l10n.swapReviewRecipient, quote.recipient)
@@ -135,7 +137,7 @@ SwapReview swapReviewOf(
           fee.hasError ? l10n.swapReviewFeeUnavailable : (feeValue == null ? '…' : amount(feeValue, from)),
         ),
       SwapRowText(
-        l10n.swapReviewSlippage,
+        l10n.swapSlippageTitle,
         l10n.swapReviewSlippageValue(
           exactOutput
               ? amount(quote.amountIn - quote.minAmountIn, from)

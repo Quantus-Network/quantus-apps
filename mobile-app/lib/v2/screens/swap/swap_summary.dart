@@ -147,6 +147,29 @@ class SwapQuoteFeeRows extends ConsumerWidget {
   }
 }
 
+/// What a swap with a tolerance of [slippageBps] is warned about, one banner
+/// each, [quote] being its quote once there is one; nothing when it has no
+/// warning.
+class SwapWarnings extends ConsumerWidget {
+  final SwapQuote? quote;
+  final int slippageBps;
+
+  const SwapWarnings({super.key, required this.quote, required this.slippageBps});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      children: [
+        for (final warning in swapWarningsOf(ref.watch(l10nProvider), quote: quote, slippageBps: slippageBps))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: QuantusBanner(tone: warning.isSevere ? BannerTone.ember : BannerTone.sand, message: warning.message),
+          ),
+      ],
+    );
+  }
+}
+
 /// Label/value line of a swap summary; [monoLabel] gives the uppercase mono
 /// label of the review screen.
 class SwapDetailRow extends StatelessWidget {

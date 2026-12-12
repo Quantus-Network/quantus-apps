@@ -31,6 +31,9 @@ void main() {
     BigInt? withdrawFee,
     BigInt? refundFee,
     int feeBps = 0,
+    double amountInUsd = 25,
+    double amountOutUsd = 24.86,
+    int slippageBps = 100,
   }) {
     final amountIn = swapOut ? unit * BigInt.from(250) : BigInt.from(25000000);
     return SwapQuote(
@@ -41,9 +44,9 @@ void main() {
       minAmountIn: minAmountIn ?? amountIn,
       amountOut: swapOut ? BigInt.from(24860000) : unit * BigInt.from(248),
       minAmountOut: swapOut ? BigInt.from(24611400) : unit * BigInt.from(245),
-      amountInUsd: 25,
-      amountOutUsd: 24.86,
-      slippageBps: 100,
+      amountInUsd: amountInUsd,
+      amountOutUsd: amountOutUsd,
+      slippageBps: slippageBps,
       refundAddress: swapOut ? 'qzaccount' : '0xrefund',
       recipient: swapOut ? '0xrecipient' : 'qzaccount',
       deadline: DateTime.utc(2026, 10, 15, 12),
@@ -79,16 +82,19 @@ void main() {
   String rate(SwapQuote quote) =>
       l10n.swapRateLabel('QTC', fmt.formatAmount(swapQuoteRate(quote), decimals: 6), 'USDC');
 
+  final impact = SwapRowText(l10n.swapPriceImpact, '-0.56%');
+
   test(
-    'a swap out lists the rate, who is paid, the network fee, the slippage allowance and the least that arrives',
+    'a swap out lists the rate, its price impact, who is paid, the network fee, the max slippage and the least that arrives',
     () {
       final out = quote();
 
       expect(review(out).rows, [
         SwapRowText(l10n.swapRate, rate(out)),
+        impact,
         SwapRowAddress(l10n.swapReviewRecipient, '0xrecipient'),
         SwapRowText(l10n.swapReviewNetworkFee, '0.02 QTC'),
-        SwapRowText(l10n.swapReviewSlippage, l10n.swapReviewSlippageValue('0.2486 USDC', '1')),
+        SwapRowText(l10n.swapSlippageTitle, l10n.swapReviewSlippageValue('0.2486 USDC', '1')),
         SwapRowText(l10n.swapReviewGuaranteedMinimum, '24.6114 USDC'),
       ]);
       expect(review(out).unusedRefunded, isFalse);
@@ -101,8 +107,9 @@ void main() {
 
     expect(review(into).rows, [
       SwapRowText(l10n.swapRate, rate(into)),
+      impact,
       SwapRowAddress(l10n.swapRefundTo, '0xrefund'),
-      SwapRowText(l10n.swapReviewSlippage, l10n.swapReviewSlippageValue('3 QTC', '1')),
+      SwapRowText(l10n.swapSlippageTitle, l10n.swapReviewSlippageValue('3 QTC', '1')),
       SwapRowText(l10n.swapReviewGuaranteedMinimum, '245 QTC'),
     ]);
     expect(review(into).blocked, isFalse);
@@ -127,10 +134,11 @@ void main() {
     expect(swapQuoteFeeRowsOf(l10n, fmt, charged), fees);
     expect(review(charged).rows, [
       SwapRowText(l10n.swapRate, rate(charged)),
+      impact,
       ...fees,
       SwapRowAddress(l10n.swapReviewRecipient, '0xrecipient'),
       SwapRowText(l10n.swapReviewNetworkFee, '0.02 QTC'),
-      SwapRowText(l10n.swapReviewSlippage, l10n.swapReviewSlippageValue('0.2486 USDC', '1')),
+      SwapRowText(l10n.swapSlippageTitle, l10n.swapReviewSlippageValue('0.2486 USDC', '1')),
       SwapRowText(l10n.swapReviewGuaranteedMinimum, '24.6114 USDC'),
       SwapRowText(l10n.swapReviewRefundFee, '0.1 QTC'),
     ]);
@@ -139,11 +147,55 @@ void main() {
     expect(withdrawalOnly, [SwapRowText(l10n.swapReviewWithdrawalFee, '0.05 USDC')]);
   });
 
+  group('the price impact', () {
+    test('is how far the value paid out falls short of the value paid in', () {
+      expect(swapPriceImpactBps(quote()), 56);
+      expect(swapPriceImpactLabel(l10n, 56), '-0.56%');
+      expect(swapPriceImpactLabel(l10n, 0), '0%');
+    });
+
+    test("leaves out an exact output's refundable buffer, and reads as a gain when more comes out than went in", () {
+      // 247 of the 250 QTC are needed: 24.70 dollars pay for 24.86.
+      final exact = quote(swapType: SwapType.exactOutput, minAmountIn: unit * BigInt.from(247));
+
+      expect(swapPriceImpactBps(exact), -65);
+      expect(swapPriceImpactLabel(l10n, -65), '+0.65%');
+    });
+
+    test('is unknown, and has no row, when what is paid has no market value', () {
+      final unpriced = quote(amountInUsd: 0);
+
+      expect(swapPriceImpactBps(unpriced), isNull);
+      expect(review(unpriced).rows.map((row) => row.label), isNot(contains(l10n.swapPriceImpact)));
+    });
+  });
+
+  group('a swap is warned about', () {
+    final highImpact = (message: l10n.swapPriceImpactWarning('5'), isSevere: true);
+    final lowSlippage = (message: l10n.swapLowSlippageWarning('0.5'), isSevere: false);
+
+    test('once it pays out 5% under the market value of what it takes, however much slippage it allows', () {
+      expect(swapWarningsOf(l10n, quote: quote(amountOutUsd: 23.76), slippageBps: 100), isEmpty);
+      expect(swapWarningsOf(l10n, quote: quote(amountOutUsd: 23.75), slippageBps: 100), [highImpact]);
+      // The tolerance is counted from the quote: an impact above it is no sign of a swap that fails.
+      expect(swapWarningsOf(l10n, quote: quote(), slippageBps: 50), isEmpty);
+    });
+
+    test('when its max slippage is under 0.5%, with or without a quote', () {
+      expect(swapWarningsOf(l10n, quote: null, slippageBps: 50), isEmpty);
+      expect(swapWarningsOf(l10n, quote: null, slippageBps: 49), [lowSlippage]);
+      expect(swapWarningsOf(l10n, quote: quote(amountOutUsd: 20), slippageBps: 1), [
+        (message: l10n.swapPriceImpactWarning('20'), isSevere: true),
+        lowSlippage,
+      ]);
+    });
+  });
+
   test('an exact output holds its slippage allowance in the payment, and says what is unused comes back', () {
     final exact = quote(swapType: SwapType.exactOutput, minAmountIn: unit * BigInt.from(247));
 
     final terms = review(exact);
-    expect(terms.rows, contains(SwapRowText(l10n.swapReviewSlippage, l10n.swapReviewSlippageValue('3 QTC', '1'))));
+    expect(terms.rows, contains(SwapRowText(l10n.swapSlippageTitle, l10n.swapReviewSlippageValue('3 QTC', '1'))));
     expect(terms.unusedRefunded, isTrue);
   });
 

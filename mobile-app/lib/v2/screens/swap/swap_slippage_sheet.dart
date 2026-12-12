@@ -4,6 +4,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/v2/components/amount_box.dart';
+import 'package:resonance_network_wallet/v2/screens/swap/swap_summary.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 
 /// Picks the slippage tolerance for the next quote, applied by Save. Custom
@@ -114,6 +115,7 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
               style: text.caption.copyWith(color: colors.semanticEmber),
             ),
           ],
+          if (bps != null) SwapWarnings(quote: null, slippageBps: bps),
           const SizedBox(height: 16),
           QuantusButton.simple(
             label: l10n.commonSave,

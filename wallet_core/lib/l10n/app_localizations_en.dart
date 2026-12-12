@@ -1633,11 +1633,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String swapSlippageLabel(String percent) {
-    return 'Slippage $percent%';
+    return 'Max slippage $percent%';
   }
 
   @override
-  String get swapSlippageTitle => 'Slippage';
+  String get swapSlippageTitle => 'Max slippage';
 
   @override
   String get swapSlippageBody =>
@@ -1648,7 +1648,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String swapSlippageCustomMax(String percent) {
-    return 'Slippage can be at most $percent%';
+    return 'Max slippage can be at most $percent%';
+  }
+
+  @override
+  String swapLowSlippageWarning(String percent) {
+    return 'Low max slippage: swaps set under $percent% often fail and are refunded.';
+  }
+
+  @override
+  String get swapPriceImpact => 'Price impact';
+
+  @override
+  String swapPriceImpactWarning(String percent) {
+    return 'High price impact: you receive $percent% less than the market value of what you pay, fees included.';
   }
 
   @override
@@ -1755,9 +1768,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get swapReviewFeeFailed => 'Could not get the network fee.';
-
-  @override
-  String get swapReviewSlippage => 'Slippage allowance';
 
   @override
   String swapReviewSlippageValue(String amount, String percent) {

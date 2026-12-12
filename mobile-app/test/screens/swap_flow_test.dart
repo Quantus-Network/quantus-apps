@@ -113,6 +113,9 @@ class _OneClick {
   /// What every quote is refused with.
   String? quoteError;
 
+  /// What every quote values its payout at, its payment being worth 25.
+  String amountOutUsd = '24.86';
+
   /// What the status endpoint answers, and with which HTTP status.
   String status = 'PENDING_DEPOSIT';
   int statusCode = 200;
@@ -197,7 +200,7 @@ class _OneClick {
         'amountOut': exactOutput ? request['amount'] : '$out',
         'minAmountOut': exactOutput ? request['amount'] : buffered,
         'amountInUsd': '25.0',
-        'amountOutUsd': '24.86',
+        'amountOutUsd': amountOutUsd,
         if (!dry) 'deadline': DateTime.now().toUtc().add(const Duration(minutes: 20)).toIso8601String(),
         'timeEstimate': 60,
         'withdrawFee': ?withdrawFee?.toString(),
@@ -338,6 +341,8 @@ SwapQuote _quote({
   BigInt? withdrawFee,
   BigInt? refundFee,
   int feeBps = 0,
+  double amountOutUsd = 24.86,
+  int slippageBps = 100,
 }) => SwapQuote(
   fromToken: from,
   toToken: to,
@@ -346,8 +351,8 @@ SwapQuote _quote({
   amountOut: amountOut,
   minAmountOut: amountOut * BigInt.from(99) ~/ BigInt.from(100),
   amountInUsd: 25,
-  amountOutUsd: 24.86,
-  slippageBps: 100,
+  amountOutUsd: amountOutUsd,
+  slippageBps: slippageBps,
   refundAddress: refund,
   recipient: recipient,
   deadline: deadline ?? clock.now().add(const Duration(minutes: 20)),
@@ -1003,6 +1008,27 @@ void main() {
       expect(quotes(), hasLength(2));
     });
 
+    testWidgets('a quote puts its price impact by the value received, and is warned about once that is high', (
+      tester,
+    ) async {
+      final oneClick = _OneClick(dryOut: BigInt.from(24860000));
+      await tester.pumpApp(SwapScreen(account: account), overrides: overrides(oneClick.service()));
+      await settle(tester);
+      await swapOut(tester);
+      await addressThenAmount(tester, l10n.swapAddRecipientAddress, '250');
+      expect(find.textContaining('%)'), findsNothing);
+
+      await settle(tester);
+      expect(find.text('\$24.86 (-0.56%)'), findsOneWidget);
+      expect(find.byType(QuantusBanner), findsNothing);
+
+      oneClick.amountOutUsd = '23.0';
+      await tester.pump(swapFormQuoteLifetime);
+      await settle(tester);
+      expect(find.text('\$23.00 (-8%)'), findsOneWidget);
+      expect(find.widgetWithText(QuantusBanner, l10n.swapPriceImpactWarning('8')), findsOneWidget);
+    });
+
     testWidgets('a quote 1Click refuses says why under the rate, and Review Swap asks again', (tester) async {
       final oneClick = _OneClick(dryOut: _unit * BigInt.from(95))..quoteError = 'Amount is too low';
       Iterable<http.Request> quotes() => oneClick.requests.where((r) => r.url.path == '/v0/quote');
@@ -1225,6 +1251,32 @@ void main() {
       await settle(tester);
       final quote = oneClick.requests.singleWhere((r) => r.url.path == '/v0/quote');
       expect((jsonDecode(quote.body) as Map)['slippageTolerance'], 750);
+    });
+
+    testWidgets('under 0.5% is warned about as often refunded, in the picker and then on the form', (tester) async {
+      phoneView(tester);
+      final warning = find.widgetWithText(QuantusBanner, l10n.swapLowSlippageWarning('0.5'));
+      final oneClick = _OneClick(dryOut: BigInt.from(24860000));
+      await tester.pumpApp(SwapScreen(account: account), overrides: overrides(oneClick.service()));
+      await settle(tester);
+      expect(warning, findsNothing);
+
+      await tester.tap(svg('assets/v2/swap_pencil.svg'));
+      await settle(tester);
+      await tester.tap(find.text(l10n.swapSlippageCustom));
+      await settle(tester);
+      final field = find.descendant(of: find.byType(BottomSheetContainer), matching: find.byType(TextField));
+      await tester.enterText(field, '0.5');
+      await tester.pump();
+      expect(warning, findsNothing);
+
+      await tester.enterText(field, '0.1');
+      await tester.pump();
+      expect(warning, findsOneWidget);
+      await tester.tap(find.text(l10n.commonSave));
+      await settle(tester);
+      expect(find.byType(BottomSheetContainer), findsNothing);
+      expect(warning, findsOneWidget);
     });
   });
 
@@ -1835,6 +1887,39 @@ void main() {
       expect(find.text(l10n.swapReviewSlippageValue('0.04 USDC', '0.4')), findsOneWidget);
       expect(find.text('0.002 QTC'), findsOneWidget);
       expect(find.text('0.3 USDC'), findsOneWidget);
+    });
+
+    testWidgets('lists the price impact, and warns of a high one and of a max slippage swaps are refunded at', (
+      tester,
+    ) async {
+      final oneClick = _OneClick(dryOut: outQuote.amountOut);
+      await tester.pumpApp(
+        ReviewSwapScreen(account: account, quote: outQuote),
+        overrides: overrides(oneClick.service()),
+      );
+      await settle(tester);
+      expect(find.text(l10n.swapPriceImpact.toUpperCase()), findsOneWidget);
+      expect(find.text('-0.56%'), findsOneWidget);
+      expect(find.byType(QuantusBanner), findsNothing);
+
+      final risky = _quote(
+        from: _qtc,
+        to: _usdc,
+        amountIn: _unit * BigInt.from(250),
+        amountOut: BigInt.from(23000000),
+        refund: account.accountId,
+        recipient: _external,
+        amountOutUsd: 23,
+        slippageBps: 10,
+      );
+      await tester.pumpApp(
+        ReviewSwapScreen(key: const ValueKey('risky'), account: account, quote: risky),
+        overrides: overrides(oneClick.service()),
+      );
+      await settle(tester);
+      expect(find.text('-8%'), findsOneWidget);
+      expect(find.widgetWithText(QuantusBanner, l10n.swapPriceImpactWarning('8')), findsOneWidget);
+      expect(find.widgetWithText(QuantusBanner, l10n.swapLowSlippageWarning('0.5')), findsOneWidget);
     });
 
     testWidgets('blocks a swap out the balance cannot cover with its fee', (tester) async {

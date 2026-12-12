@@ -450,6 +450,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
     final wallet = widget.account.name;
     final external = l10n.swapExternalWallet;
     final standIn = ref.watch(swapPreflightProvider) == null ? null : (from.isQuantus ? from : to);
+    final slippageBps = ref.watch(swapSlippageBpsProvider);
 
     return AbsorbPointer(
       absorbing: _quoting,
@@ -473,12 +474,13 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
                   Column(
                     children: [
                       _section(
+                        l10n,
                         colors,
                         text,
                         label: l10n.swapFrom,
                         owner: _swapOut ? wallet : external,
                         token: from,
-                        usd: swapUsdValue(amountIn, from),
+                        usd: quote?.amountInUsd ?? swapUsdValue(amountIn, from),
                         amount: _exactOutput
                             ? _otherSideBox(
                                 colors,
@@ -496,12 +498,14 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
                       ),
                       Container(height: 4, color: colors.bgVoid),
                       _section(
+                        l10n,
                         colors,
                         text,
                         label: l10n.swapTo,
                         owner: _swapOut ? external : wallet,
                         token: to,
-                        usd: swapUsdValue(amountOut, to),
+                        usd: quote?.amountOutUsd ?? swapUsdValue(amountOut, to),
+                        impactBps: quote == null ? null : swapPriceImpactBps(quote),
                         amount: _exactOutput
                             ? _amountField(text, to)
                             : _otherSideBox(
@@ -535,6 +539,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
               ),
             ),
             if (feeFailed != null) ...[const SizedBox(height: 12), feeFailed],
+            SwapWarnings(quote: quote, slippageBps: slippageBps),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -561,7 +566,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        l10n.swapSlippageLabel(slippagePercentLabel(ref.watch(swapSlippageBpsProvider))),
+                        l10n.swapSlippageLabel(slippagePercentLabel(slippageBps)),
                         style: text.bodyEmphasis.copyWith(color: colors.textMuted2),
                       ),
                       const SizedBox(width: 8),
@@ -673,9 +678,12 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
     );
   }
 
-  /// [aside] sits left of the USD value, under the amount. The side typed on
-  /// carries a dot by its USD value that [onTypeOtherSide] moves typing away.
+  /// [aside] sits left of the USD value, under the amount; a price impact of
+  /// [impactBps] follows the value in brackets, in ember once it is high. The
+  /// side typed on carries a dot by its USD value that [onTypeOtherSide] moves
+  /// typing away.
   Widget _section(
+    AppLocalizations l10n,
     AppColorsV3 colors,
     AppTextThemeV3 text, {
     required String label,
@@ -684,6 +692,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
     required double usd,
     required Widget amount,
     required bool caret,
+    int? impactBps,
     VoidCallback? onTypeOtherSide,
     Widget? aside,
   }) {
@@ -724,7 +733,19 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
                     GestureDetector(onTap: onTypeOtherSide, child: _dot(colors, _directionIconAsset)),
                     const SizedBox(width: 8),
                   ],
-                  Text('\$${usd.toStringAsFixed(2)}', style: text.body.copyWith(color: colors.textMuted)),
+                  Text.rich(
+                    TextSpan(
+                      text: '\$${usd.toStringAsFixed(2)}',
+                      children: [
+                        if (impactBps != null)
+                          TextSpan(
+                            text: ' (${swapPriceImpactLabel(l10n, impactBps)})',
+                            style: TextStyle(color: impactBps >= swapHighPriceImpactBps ? colors.semanticEmber : null),
+                          ),
+                      ],
+                    ),
+                    style: text.body.copyWith(color: colors.textMuted),
+                  ),
                 ],
               ),
             ],

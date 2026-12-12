@@ -2310,7 +2310,7 @@
     "@swapEstimateNotice": {
       "description": "Under the swap form's rate while its figures are not a quote yet"
     },
-    "swapSlippageLabel": "Slippage {percent}%",
+    "swapSlippageLabel": "Max slippage {percent}%",
     "@swapSlippageLabel": {
       "description": "Slippage tolerance under the swap form",
       "placeholders": {
@@ -2319,9 +2319,9 @@
         }
       }
     },
-    "swapSlippageTitle": "Slippage",
+    "swapSlippageTitle": "Max slippage",
     "@swapSlippageTitle": {
-      "description": "Title of the slippage tolerance sheet"
+      "description": "The slippage tolerance by name: title of its sheet, its label on the desktop form, and the review row saying how far below the quote the output may land"
     },
     "swapSlippageBody": "If the price moves further than this before your swap fills, it is refunded instead. A higher tolerance fills more often but can pay out less.",
     "@swapSlippageBody": {
@@ -2331,9 +2331,31 @@
     "@swapSlippageCustom": {
       "description": "Slippage tolerance option that opens a field for any tolerance"
     },
-    "swapSlippageCustomMax": "Slippage can be at most {percent}%",
+    "swapSlippageCustomMax": "Max slippage can be at most {percent}%",
     "@swapSlippageCustomMax": {
       "description": "Error under the custom slippage field when the tolerance is too high",
+      "placeholders": {
+        "percent": {
+          "type": "String"
+        }
+      }
+    },
+    "swapLowSlippageWarning": "Low max slippage: swaps set under {percent}% often fail and are refunded.",
+    "@swapLowSlippageWarning": {
+      "description": "Warning on the swap form, the slippage picker and the review when the slippage tolerance is so low that the price usually moves past it before the swap fills",
+      "placeholders": {
+        "percent": {
+          "type": "String"
+        }
+      }
+    },
+    "swapPriceImpact": "Price impact",
+    "@swapPriceImpact": {
+      "description": "Review row: how far the value received falls short of the market value of what is paid, fees included"
+    },
+    "swapPriceImpactWarning": "High price impact: you receive {percent}% less than the market value of what you pay, fees included.",
+    "@swapPriceImpactWarning": {
+      "description": "Warning on the swap form and the review when the quote pays out far under the market value of what it takes",
       "placeholders": {
         "percent": {
           "type": "String"
@@ -2499,10 +2521,6 @@
     "swapReviewFeeFailed": "Could not get the network fee.",
     "@swapReviewFeeFailed": {
       "description": "Error under the review rows when the fee failed"
-    },
-    "swapReviewSlippage": "Slippage allowance",
-    "@swapReviewSlippage": {
-      "description": "Review row: how far below the quote the output may land"
     },
     "swapReviewSlippageValue": "{amount} ({percent}%)",
     "@swapReviewSlippageValue": {

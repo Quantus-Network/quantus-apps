@@ -2649,6 +2649,27 @@ void _swapSheetScenes() {
     await tester.pumpAndSettle();
   });
 
+  for (final (name, reviews) in [('swap_sheet_warnings', false), ('swap_sheet_review_warnings', true)]) {
+    _scene(name, (tester) async {
+      await _openSwapSheet(
+        tester,
+        prepare: (device) => device.swaps.quote = (request) async =>
+            fakeQuoteFor(request, withdrawFee: BigInt.from(20000), feeBps: 30, amountOutUsd: 96.32),
+      );
+      await _pressSwap(tester, SwapSheet.slippageKey);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(PopUpButton.menuKey),
+          matching: find.text(lookupAppLocalizations(const Locale('en')).swapSlippageCustom),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(SwapSheet.customSlippageKey), '0.1');
+      await _fillSwap(tester);
+      if (reviews) await _pressSwap(tester, SwapSheet.reviewKey);
+    });
+  }
+
   _scene('swap_sheet_slippage_custom', (tester) async {
     await _openSwapSheet(tester);
     await _fillSwap(tester);

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
+import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/send_strip.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
@@ -841,6 +842,51 @@ void main() {
       expect(find.text(_l10n.swapSlippageCustomMax('99')), findsOneWidget);
       expect(swaps.quoteRequests.last.slippageBps, 350);
     });
+
+    testOnMac('a tolerance under 0.5% is warned about as often refunded', (tester) async {
+      final warning = find.widgetWithText(NoticeBox, _l10n.swapLowSlippageWarning('0.5'));
+      await _openSheet(tester);
+      expect(warning, findsNothing);
+
+      await _press(tester, SwapSheet.slippageKey);
+      await tester.tap(
+        find.descendant(of: find.byKey(PopUpButton.menuKey), matching: find.text(_l10n.swapSlippageCustom)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(_key(SwapSheet.customSlippageKey), '0.1');
+      await tester.pump();
+      expect(warning, findsOneWidget);
+
+      await tester.enterText(_key(SwapSheet.customSlippageKey), '0.5');
+      await tester.pump();
+      expect(warning, findsNothing);
+    });
+  });
+
+  group('price impact', () {
+    testOnMac('stands by the value received once quoted; a high one is warned about, in the review too', (
+      tester,
+    ) async {
+      final warning = find.widgetWithText(NoticeBox, _l10n.swapPriceImpactWarning('8'));
+      final swaps = FakeSwapService();
+      await _openSheet(tester, swaps: swaps);
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      expect(_in(SwapSheet.receiveBoxKey, find.text(r'$104.70 (0%)')), findsOneWidget);
+      expect(_inSheet(find.byType(NoticeBox)), findsNothing);
+
+      swaps.quote = (request) async => fakeQuoteFor(request, amountOutUsd: 96.32);
+      await tester.pump(swapFormQuoteLifetime);
+      await _rest(tester);
+      expect(_in(SwapSheet.receiveBoxKey, find.text(r'$96.32 (-8%)')), findsOneWidget);
+      expect(warning, findsOneWidget);
+
+      await _press(tester, SwapSheet.reviewKey);
+      expect(find.text(_l10n.swapPriceImpact), findsOneWidget);
+      expect(_inSheet(find.text('-8%')), findsOneWidget);
+      expect(warning, findsOneWidget);
+    });
   });
 
   group('the review', () {
@@ -881,7 +927,7 @@ void main() {
         _l10n.swapRate,
         _l10n.swapReviewSwapFee,
         _l10n.swapReviewWithdrawalFee,
-        _l10n.swapReviewSlippage,
+        _l10n.swapSlippageTitle,
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
