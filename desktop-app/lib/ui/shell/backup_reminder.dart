@@ -5,21 +5,21 @@ import 'package:quantus_desktop_wallet/providers/account_management_providers.da
 import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/models/backup_reminder.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
-/// Reminds to back up the recovery phrase of the wallet at [walletIndex], as
-/// the phone's home does; Back Up opens Settings on that phrase, where it can
-/// also be said to be backed up already.
 class BackupReminder extends ConsumerWidget {
-  const BackupReminder({super.key, required this.walletIndex});
+  const BackupReminder({super.key, required this.prompt});
 
   static const backUpKey = Key('backup-reminder-back-up');
 
-  final int walletIndex;
+  final BackupPrompt prompt;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = ref.watch(l10nProvider);
+    final wallet = ref.watch(backupLabelProvider(prompt));
     final colors = context.colorsV3;
     final text = context.themeTextV3;
 
@@ -32,14 +32,17 @@ class BackupReminder extends ConsumerWidget {
           Icon(CupertinoIcons.exclamationmark_triangle_fill, size: 13, color: colors.semanticSand),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(l10n.homeBackupReminder, style: text.body.copyWith(color: colors.textContent)),
+            child: Text(
+              wallet == null ? l10n.homeBackupReminder : '${l10n.homeBackupReminder} · $wallet',
+              style: text.body.copyWith(color: colors.textContent),
+            ),
           ),
           const SizedBox(width: 12),
           SheetButton(
             key: backUpKey,
             label: l10n.desktopBackupReminderButton,
             kind: SheetButtonKind.secondary,
-            onTap: () => ref.read(accountManagerProvider).openRecoveryPhrase(walletIndex, fromBackupReminder: true),
+            onTap: () => ref.read(accountManagerProvider).openRecoveryPhrase(prompt.walletIndex, prompt: prompt),
           ),
         ],
       ),

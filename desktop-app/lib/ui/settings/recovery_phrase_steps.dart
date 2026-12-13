@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/approval_providers.dart';
@@ -12,39 +13,27 @@ import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_caution.dart';
 import 'package:quantus_desktop_wallet/ui/settings/settings_sheet.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/models/backup_reminder.dart';
+import 'package:wallet_core/models/backup_simulation.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/user_approval.dart';
 import 'package:wallet_core/utils/recovery_phrase.dart';
 
-/// Records that the recovery phrase of the wallet at [walletIndex] has been
-/// seen, as mobile does when it is revealed or copied. It takes the app's
-/// [container] rather than a widget's ref, so a copy that completes after the
-/// sheet has closed is still recorded.
-void _markPhraseSeen(ProviderContainer container, int walletIndex) {
-  container.read(settingsServiceProvider).setRecoveryPhraseViewed(walletIndex);
-  container.invalidate(recoveryPhraseViewedProvider(walletIndex));
-}
-
-/// The caution before the recovery phrase of the wallet at [walletIndex].
-/// Continue asks for approval, then reads the phrase and hands its words to
-/// [onApproved]. With [onAlreadyBackedUp] it also offers to say the phrase is
-/// already backed up, as the phone does from its backup reminder: that
-/// records the phrase as seen, without asking or reading it, then calls
-/// [onAlreadyBackedUp].
 class RecoveryPhraseCaution extends ConsumerStatefulWidget {
   const RecoveryPhraseCaution({
     super.key,
     required this.walletIndex,
     required this.onCancel,
     required this.onApproved,
-    this.onAlreadyBackedUp,
+    this.prompt,
   });
 
   final int walletIndex;
   final VoidCallback onCancel;
   final ValueChanged<List<String>> onApproved;
-  final VoidCallback? onAlreadyBackedUp;
+  final BackupPrompt? prompt;
 
   @override
   ConsumerState<RecoveryPhraseCaution> createState() => _RecoveryPhraseCautionState();
@@ -60,6 +49,10 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
   int _request = 0;
 
   Future<void> _continue() async {
+    if (kDebugMode && widget.prompt?.simulated == true) {
+      widget.onApproved(BackupSimulation.words);
+      return;
+    }
     final request = ++_request;
     bool isStale() => !mounted || request != _request;
     final l10n = ref.read(l10nProvider);
@@ -90,7 +83,8 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
       quantusPrint('Reading the recovery phrase failed: $e');
     }
     if (isStale()) return;
-    if (phrase == null) {
+    if (phrase == null || phrase.trim().isEmpty) {
+      quantusPrint('The recovery phrase could not be read');
       setState(() {
         _isBusy = false;
         _error = l10n.desktopRecoveryPhraseUnreadable;
@@ -100,11 +94,15 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
     widget.onApproved(recoveryPhraseWords(phrase));
   }
 
-  void _alreadyBackedUp(VoidCallback done) {
-    // A request under way must not show the phrase after this.
-    _request++;
-    _markPhraseSeen(ProviderScope.containerOf(context), widget.walletIndex);
-    done();
+  Future<void> _respond(BackupAction action) async {
+    final request = ++_request;
+    final saved = await backupResponder(ref.read, widget.walletIndex, simulated: widget.prompt!.simulated)(action);
+    if (!mounted || request != _request) return;
+    if (saved) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _error = ref.read(l10nProvider).backupSaveFailed);
+    }
   }
 
   @override
@@ -115,7 +113,7 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
       quantusPrint('The window closed while the recovery phrase was being asked for: the request is dropped');
     });
     final l10n = ref.watch(l10nProvider);
-    final onAlreadyBackedUp = widget.onAlreadyBackedUp;
+    final reminder = widget.prompt;
 
     return SheetScaffold(
       body: Column(
@@ -124,30 +122,38 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
         children: [
           SettingsCaution(
             eyebrow: l10n.desktopRecoveryPhraseEyebrow,
-            headline: l10n.createWalletCautionHeadline,
+            headline: reminder == null ? l10n.createWalletCautionHeadline : l10n.backupResponsibility,
             lines: [l10n.createWalletCautionBullet1, l10n.createWalletCautionBullet2, l10n.createWalletCautionBullet3],
           ),
         ],
       ),
       footer: SheetFooter(
+        wrap: reminder != null,
         error: _error,
         leading: [
-          if (onAlreadyBackedUp != null)
+          if (reminder?.canAcknowledge == true)
             SheetButton(
               key: SettingsSheet.alreadyBackedUpKey,
               label: l10n.desktopRecoveryAlreadyBackedUp,
               kind: SheetButtonKind.secondary,
-              onTap: () => _alreadyBackedUp(onAlreadyBackedUp),
+              isDisabled: _isBusy,
+              onTap: () => _respond(BackupAction.confirm),
             ),
         ],
         buttons: [
           SheetButton(
-            key: SettingsSheet.cancelKey,
-            label: l10n.commonCancel,
+            key: reminder == null ? SettingsSheet.cancelKey : SettingsSheet.remindLaterKey,
+            label: reminder == null ? l10n.commonCancel : l10n.backupRemindLater,
             kind: SheetButtonKind.secondary,
-            onTap: widget.onCancel,
+            isDisabled: reminder != null && _isBusy,
+            onTap: reminder == null ? widget.onCancel : () => _respond(BackupAction.later),
           ),
-          SheetButton(key: SettingsSheet.continueKey, label: l10n.commonContinue, isLoading: _isBusy, onTap: _continue),
+          SheetButton(
+            key: SettingsSheet.continueKey,
+            label: reminder == null ? l10n.commonContinue : l10n.backupShowPhrase,
+            isLoading: _isBusy,
+            onTap: _continue,
+          ),
         ],
       ),
     );
@@ -158,11 +164,18 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
 /// Hide masks them again. Copy puts them on the clipboard for a short time,
 /// kept out of clipboard history.
 class RecoveryPhraseWords extends ConsumerStatefulWidget {
-  const RecoveryPhraseWords({super.key, required this.walletIndex, required this.words, required this.onDone});
+  const RecoveryPhraseWords({
+    super.key,
+    required this.walletIndex,
+    required this.words,
+    required this.onDone,
+    this.simulated = false,
+  });
 
   /// The wallet whose words these are, recorded as seen once they are.
   final int walletIndex;
   final List<String> words;
+  final bool simulated;
   final VoidCallback onDone;
 
   @override
@@ -173,18 +186,22 @@ class _RecoveryPhraseWordsState extends ConsumerState<RecoveryPhraseWords> {
   bool _isRevealed = false;
   String? _error;
 
-  void _toggleRevealed() {
+  Future<void> _toggleRevealed() async {
     setState(() => _isRevealed = !_isRevealed);
-    if (_isRevealed) _markPhraseSeen(ProviderScope.containerOf(context, listen: false), widget.walletIndex);
+    if (_isRevealed) await _recordBackup(_respond);
+  }
+
+  BackupResponder get _respond => backupResponder(ref.read, widget.walletIndex, simulated: widget.simulated);
+
+  Future<void> _recordBackup(BackupResponder respond) async {
+    final saved = await respond(BackupAction.confirm);
+    if (mounted) setState(() => _error = saved ? null : ref.read(l10nProvider).backupSaveFailed);
   }
 
   Future<void> _copy(String text) async {
-    // Taken before the copy, which the sheet may not outlive: Done, Escape
-    // and Back still close it meanwhile.
-    final container = ProviderScope.containerOf(context, listen: false);
-    await container.read(sensitiveClipboardProvider).copy(text);
-    _markPhraseSeen(container, widget.walletIndex);
-    if (mounted) setState(() => _error = null);
+    final respond = _respond;
+    if (!(kDebugMode && widget.simulated)) await ref.read(sensitiveClipboardProvider).copy(text);
+    await _recordBackup(respond);
   }
 
   @override
@@ -197,6 +214,8 @@ class _RecoveryPhraseWordsState extends ConsumerState<RecoveryPhraseWords> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(l10n.backupPrivacy, style: context.themeTextV3.body.copyWith(color: colors.textContent)),
+          const SizedBox(height: 12),
           Text(l10n.recoveryPhraseBodyInstructions, style: context.themeTextV3.body.copyWith(color: colors.textMuted)),
           const SizedBox(height: 20),
           RecoveryPhraseGrid(key: SettingsSheet.phraseGridKey, words: widget.words, isRevealed: _isRevealed),

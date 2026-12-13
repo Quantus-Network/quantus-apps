@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
@@ -151,7 +152,7 @@ class SidebarRenameNotifier extends Notifier<RenameTarget?> {
 
 /// The wallet whose recovery phrase Settings opens on, and whether its backup
 /// reminder asked for it.
-typedef RecoveryPhraseTarget = ({int walletIndex, bool fromBackupReminder});
+typedef RecoveryPhraseTarget = ({int walletIndex, BackupPrompt? prompt});
 
 /// The recovery phrase Settings opens on, when it is opened for one: Settings
 /// takes it on opening, and clears it.
@@ -163,8 +164,7 @@ class RecoveryPhraseTargetNotifier extends Notifier<RecoveryPhraseTarget?> {
   @override
   RecoveryPhraseTarget? build() => null;
 
-  void set(int walletIndex, {required bool fromBackupReminder}) =>
-      state = (walletIndex: walletIndex, fromBackupReminder: fromBackupReminder);
+  void set(int walletIndex, {required BackupPrompt? prompt}) => state = (walletIndex: walletIndex, prompt: prompt);
 
   void clear() => state = null;
 }
@@ -636,9 +636,9 @@ class AccountManager {
   }
 
   /// Opens Settings on the recovery phrase of the wallet at [walletIndex];
-  /// [fromBackupReminder] when its backup reminder asks.
-  Future<void> openRecoveryPhrase(int walletIndex, {bool fromBackupReminder = false}) {
-    _ref.read(recoveryPhraseTargetProvider.notifier).set(walletIndex, fromBackupReminder: fromBackupReminder);
+  /// [prompt] is set when the reminder was tapped.
+  Future<void> openRecoveryPhrase(int walletIndex, {BackupPrompt? prompt}) {
+    _ref.read(recoveryPhraseTargetProvider.notifier).set(walletIndex, prompt: prompt);
     return _ref.read(shellSheetProvider.notifier).open(ShellSheet.settings);
   }
 

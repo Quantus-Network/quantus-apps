@@ -33,6 +33,7 @@ import 'package:quantus_sdk/generated/bell/pallets/multisig.dart' as multisig_pa
 import 'package:quantus_sdk/generated/bell/types/sp_runtime/multiaddress/multi_address.dart' as multi_address;
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_sdk/src/testing/call_corpus.dart';
+import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/connectivity_provider.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
@@ -293,6 +294,12 @@ class FakeWalletStorage extends FakeSettingsService {
   FakeWalletStorage() : super(mnemonics: {});
 
   final List<Account> accounts = [];
+
+  Set<int> get confirmedWallets => {
+    for (final account in accounts)
+      if (strings[SettingsService.backupHistoryKey(account.walletIndex)] case final raw?)
+        if (BackupHistory.decode(raw).confirmedAt != null) account.walletIndex,
+  };
   final Map<int, WalletOrigin> origins = {};
   final Map<int, String> pendingScans = {};
 

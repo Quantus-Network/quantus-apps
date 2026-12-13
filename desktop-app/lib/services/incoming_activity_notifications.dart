@@ -159,6 +159,7 @@ class IncomingActivityNotifications {
 
     for (final MapEntry(key: accountId, value: since) in read.entries) {
       _cursors[accountId] = since.cursor;
+      if (since.received.isNotEmpty) _ref.invalidate(balanceProviderFamily(accountId));
       for (final event in since.received) {
         _notify(accountId, event);
       }

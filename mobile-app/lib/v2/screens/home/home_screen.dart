@@ -37,6 +37,7 @@ import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/route_intent_providers.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/send/send_providers.dart';
 import 'package:resonance_network_wallet/v2/components/global_toast_listener.dart';
@@ -272,7 +273,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppLocalizations l10n,
     bool isBalanceHidden,
   ) {
-    final backupWalletIndex = ref.watch(backupReminderWalletIndexProvider);
+    final backupPrompt = ref.watch(backupReminderProvider);
     final actions = _buildActionButtons(l10n, active);
 
     return Column(
@@ -284,10 +285,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _buildBalance(colors, text, l10n, isBalanceHidden),
         const SizedBox(height: 40),
         if (actions != null) ...[actions, const SizedBox(height: 40)],
-        if (backupWalletIndex != null) ...[
-          BackupReminderBanner(walletIndex: backupWalletIndex),
-          const SizedBox(height: 40),
-        ],
+        if (backupPrompt != null) ...[BackupReminderBanner(prompt: backupPrompt), const SizedBox(height: 40)],
         DottedBorder(
           dashLength: 3,
           gapLength: 5,

@@ -3,6 +3,8 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/models/filtered_transactions_params.dart';
 import 'package:wallet_core/providers/account_id_list_cache.dart';
 import 'package:wallet_core/providers/account_providers.dart';
+import 'package:wallet_core/providers/app_lifecycle_state_provider.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/controllers/unified_pagination_controller.dart';
 import 'package:wallet_core/providers/filtered_all_transactions_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
@@ -103,13 +105,21 @@ void invalidateAccountBalances(Ref ref, Iterable<String> accountIds) {
   }
 }
 
-/// Invalidates the balances of the other accounts the app has on screen
-/// ([shownBalanceAccountIdsProvider]). The active account's is left to its
-/// own refresh, and a balance nothing is watching is not read again until
-/// something is.
+/// The sidebar and the backup reminder both depend on inactive balances.
 void invalidateShownAccountBalances(Ref ref) {
   final activeId = activeAccountId(ref);
-  invalidateAccountBalances(ref, ref.read(shownBalanceAccountIdsProvider).where((id) => id != activeId));
+  final ids = {...ref.read(shownBalanceAccountIdsProvider)};
+  if (ref.exists(backupAccountsProvider) && ref.read(appInForegroundProvider)) {
+    for (final account in ref.read(backupAccountsProvider)) {
+      if (account.accountId == activeId) continue;
+      if (isEncryptedAccount(account)) {
+        ref.invalidate(encryptedStateProvider(account.walletIndex));
+      } else {
+        ids.add(account.accountId);
+      }
+    }
+  }
+  invalidateAccountBalances(ref, ids..remove(activeId));
 }
 
 Future<void> refreshAccountsPagination(

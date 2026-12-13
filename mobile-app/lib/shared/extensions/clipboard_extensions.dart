@@ -15,10 +15,11 @@ extension ClipboardWithToasterExtensions on BuildContext {
   Future<void> copySensitiveTextWithToaster(
     String text, {
     required String message,
+    VoidCallback? onCopied,
     Duration ttl = SecureClipboardService.defaultTtl,
   }) async {
     await SecureClipboardService.instance.copyWithExpiry(text, ttl: ttl);
-
-    await showCopyToaster(message: message);
+    onCopied?.call();
+    if (mounted) await showCopyToaster(message: message);
   }
 }

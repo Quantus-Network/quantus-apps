@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/models/combined_transactions_list.dart';
+import 'package:wallet_core/models/backup_simulation.dart';
+import 'package:wallet_core/providers/controllers/backup_harness_controller.dart';
+import 'package:wallet_core/providers/account_providers.dart';
+import 'package:resonance_network_wallet/v2/screens/home/backup_reminder_banner.dart';
 import 'package:wallet_core/swap/swap_progress.dart';
 import 'package:wallet_core/models/fiat_currency.dart';
 import 'package:wallet_core/providers/active_account_transactions_provider.dart';
@@ -13,6 +17,7 @@ import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:resonance_network_wallet/providers/local_auth_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/route_intent_providers.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/exchange_rate_service.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/open_accounts_management_button.dart';
@@ -35,6 +40,7 @@ void main() {
     required FakeSettingsService settings,
     required TestLocalAuthController auth,
     bool geoNearAllowed = true,
+    bool testReminders = false,
     AsyncValue<CombinedTransactionsList>? activity,
   }) async {
     await tester.pumpApp(
@@ -53,7 +59,10 @@ void main() {
             CurrencyDisplayState(primaryAmount: '10', secondaryAmount: '10', selectedFiat: FiatCurrency.usd),
           ),
         ),
-        backupReminderWalletIndexProvider.overrideWithValue(null),
+        if (testReminders)
+          accountsProvider.overrideWith((_) => AccountsNotifier(AccountsService(), initialAccounts: const []))
+        else
+          backupReminderProvider.overrideWithValue(null),
         exchangeRateServiceProvider.overrideWithValue(ExchangeRateService(rates: {})),
         balancesServiceProvider.overrideWithValue(FakeBalancesService()),
         substrateServiceProvider.overrideWithValue(FakeSubstrateService()),
@@ -127,6 +136,29 @@ void main() {
     final dots = find.descendant(of: find.byType(SwapProgressDots), matching: find.byType(Container));
     return (tester.widget<Container>(dots.at(index)).decoration as BoxDecoration).color!;
   }
+
+  testWidgets('an incoming balance keeps the swap open and leaves its reminder on Home', (tester) async {
+    final account = makeAccount(1);
+    final container = await pumpHome(
+      tester,
+      settings: settingsFollowing(account, swapOf(account, SwapStatus.processing)),
+      auth: TestLocalAuthController(authenticated: true),
+      testReminders: true,
+    );
+    container.read(backupHarnessProvider.notifier).run(BackupScenario.duringSwap);
+    await tester.tap(find.text('Swapping'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(SwapProgressScreen), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.byType(SwapProgressScreen), findsOneWidget);
+    expect(find.byType(BackupReminderBanner), findsNothing);
+    expect(container.read(backupReminderProvider)?.simulated, isTrue);
+    Navigator.of(tester.element(find.byType(SwapProgressScreen))).pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(BackupReminderBanner), findsOneWidget);
+  });
 
   testWidgets('a swap whose deposit is with 1Click is pinned above the activity and opens from there', (tester) async {
     final account = makeAccount(1);

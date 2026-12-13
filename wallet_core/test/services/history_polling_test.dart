@@ -208,6 +208,38 @@ void main() {
       manager.stopPolling();
     });
 
+    testWidgets('balance notifications during a refresh trigger one more read when it settles', (tester) async {
+      final history = _GatedHistory();
+      final container = wallet(
+        active: main,
+        shown: {savings},
+        overrides: [chainHistoryServiceProvider.overrideWithValue(history)],
+      );
+      await accountsLoaded(container, tester);
+      await activeAccountLoaded(container, tester);
+      await show(container, main);
+      await show(container, savings);
+      final manager = container.read(historyPollingManagerProvider);
+      await settledOn(tester);
+      final answer = Completer<void>();
+      history.gate = answer.future;
+      final refresh = manager.triggerSilentRefresh();
+      await settledOn(tester);
+      final activeReads = queriesOf(main);
+      final otherReads = queriesOf(savings);
+      await manager.triggerSilentRefresh();
+      await manager.triggerSilentRefresh();
+      await settledOn(tester);
+      expect(queriesOf(main), activeReads);
+      expect(queriesOf(savings), otherReads);
+      answer.complete();
+      await refresh;
+      await settledOn(tester);
+      expect(queriesOf(main), activeReads + 1);
+      expect(queriesOf(savings), otherReads + 1);
+      manager.stopPolling();
+    });
+
     testWidgets('the refresh on coming back to the app', (tester) async {
       final container = wallet(active: encrypted, shown: {main});
       await activeAccountLoaded(container, tester);

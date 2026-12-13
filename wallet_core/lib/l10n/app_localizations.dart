@@ -311,6 +311,36 @@ abstract class AppLocalizations {
   /// **'Back up your recovery phrase'**
   String get homeBackupReminder;
 
+  /// Headline on a recovery phrase reminder
+  ///
+  /// In en, this message translates to:
+  /// **'With great power comes great responsibility'**
+  String get backupResponsibility;
+
+  /// Starts authentication before showing the recovery phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Show my recovery phrase'**
+  String get backupShowPhrase;
+
+  /// Defers the backup reminder by 24 hours
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me later'**
+  String get backupRemindLater;
+
+  /// Privacy reminder before revealing a recovery phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Are there cameras or people nearby? Make sure only you can see the screen.'**
+  String get backupPrivacy;
+
+  /// Saving a backup reminder response failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your reminder. Please try again.'**
+  String get backupSaveFailed;
+
   /// Full-width strip shown when the device is offline; rendered uppercase
   ///
   /// In en, this message translates to:
@@ -2822,7 +2852,7 @@ abstract class AppLocalizations {
   /// Secondary action on the recovery phrase caution screen that dismisses the backup reminder without revealing the phrase
   ///
   /// In en, this message translates to:
-  /// **'I already backed up my wallet'**
+  /// **'I\'ve already secured my seed phrase'**
   String get settingsRecoveryAlreadyBackedUp;
 
   /// App bar on reset wallet caution screen

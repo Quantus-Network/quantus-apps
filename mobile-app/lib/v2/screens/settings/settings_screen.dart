@@ -7,8 +7,10 @@ import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
 import 'package:resonance_network_wallet/generated/version.g.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
+import 'package:wallet_core/ui/components/backup_debug_panel.dart';
 import 'package:resonance_network_wallet/shared/constants/e2e_keys.dart';
 import 'package:resonance_network_wallet/v2/screens/settings/about_quantus_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/settings/backup_debug_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/settings/add_account_menu_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/settings/help_and_support_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/settings/preferences_settings_screen.dart';
@@ -112,6 +114,13 @@ List<_SettingsHubItem> _settingsHubItems(BuildContext context, AppLocalizations 
       subtitle: l10n.settingsAboutHubSubtitle(appVersion, appBuildNumber),
       page: const AboutQuantusScreenV2(),
     ),
+    if (kDebugMode)
+      _SettingsHubItem(
+        leading: _settingsHubIcon(colors, icon: Icons.notifications_outlined),
+        title: BackupDebugPanel.title,
+        subtitle: BackupDebugPanel.subtitle,
+        page: const BackupDebugScreen(),
+      ),
     if (kDebugMode)
       _SettingsHubItem(
         leading: _settingsHubIcon(colors, icon: Icons.science_outlined),

@@ -30,6 +30,8 @@ class FakeSettingsService extends Fake implements SettingsService {
   final List<Account> accounts = [];
   final Map<int, String> mnemonics = {};
   final Map<int, WalletOrigin> origins = {};
+  final Map<String, String> storedStrings = {};
+  final Set<int> viewedPhrases = {};
   final Map<int, String> pendingScans = {};
   DisplayAccount? activeAccount;
 
@@ -103,7 +105,13 @@ class FakeSettingsService extends Fake implements SettingsService {
   void setExistingUserSeenPromoVideo() => seenPromoVideo = true;
 
   @override
-  bool recoveryPhraseViewed(int walletIndex) => false;
+  bool recoveryPhraseViewed(int walletIndex) => viewedPhrases.contains(walletIndex);
+
+  @override
+  String? getString(String key) => storedStrings[key];
+
+  @override
+  Future<void> setString(String key, String value) async => storedStrings[key] = value;
 
   @override
   String? getSelectedAppLocale() => 'en';

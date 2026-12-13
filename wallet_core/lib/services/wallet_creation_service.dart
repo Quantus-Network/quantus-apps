@@ -6,6 +6,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/providers/wallet_settings_providers.dart';
 import 'package:wallet_core/services/remote_notifications_registration.dart';
 import 'package:wallet_core/services/telemetry.dart';
 import 'package:wallet_core/utils/account_utils.dart';
@@ -225,8 +226,7 @@ Future<Account> createSoftwareWallet(WidgetRef ref) async {
     quantusPrint('Encrypted account backfill failed for wallet $walletIndex: $e');
   }
   invalidateAccountProviders(ref);
-  ref.invalidate(walletOriginProvider(walletIndex));
-  ref.invalidate(recoveryPhraseViewedProvider(walletIndex));
+  walletSettingsProviders(walletIndex).forEach(ref.invalidate);
   unawaited(
     registerForRemoteNotificationsBestEffort(ref.read, insertAddress: walletIndex > 0 ? account.accountId : null),
   );
@@ -318,6 +318,8 @@ Future<Account> importSoftwareWallet(
     derivationPath: path,
   );
   await creation.importWallet(mnemonic: phrase, root: root);
+  settings.setWalletOrigin(walletIndex, WalletOrigin.imported);
+  walletSettingsProviders(walletIndex).forEach(ref.invalidate);
 
   if (!HdWalletService.isDevAccount(phrase)) {
     // Adds the on-chain accounts of both signature schemes. Multisigs are
@@ -339,8 +341,6 @@ Future<Account> importSoftwareWallet(
   settings.setReferralCheckCompleted();
   settings.setExistingUserSeenPromoVideo();
   await settings.setMainnetMigrationDone();
-  settings.setWalletOrigin(walletIndex, WalletOrigin.imported);
-  ref.invalidate(walletOriginProvider(walletIndex));
 
   unawaited(registerForRemoteNotificationsBestEffort(ref.read, insertAddress: walletIndex > 0 ? root.accountId : null));
   return root;

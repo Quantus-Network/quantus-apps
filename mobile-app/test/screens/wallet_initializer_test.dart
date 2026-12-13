@@ -19,6 +19,7 @@ import 'package:wallet_core/providers/active_account_transactions_provider.dart'
 import 'package:wallet_core/providers/connectivity_provider.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/exchange_rate_service.dart';
 import 'package:wallet_core/services/logout_service.dart';
@@ -113,7 +114,7 @@ void main() {
             CurrencyDisplayState(primaryAmount: '10', secondaryAmount: '10', selectedFiat: FiatCurrency.usd),
           ),
         ),
-        backupReminderWalletIndexProvider.overrideWithValue(null),
+        backupReminderProvider.overrideWithValue(null),
         exchangeRateServiceProvider.overrideWithValue(ExchangeRateService(rates: {})),
         balancesServiceProvider.overrideWithValue(FakeBalancesService()),
         substrateServiceProvider.overrideWithValue(FakeSubstrateService()),

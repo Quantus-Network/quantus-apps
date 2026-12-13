@@ -141,9 +141,6 @@ class AppConstants {
   // Debug the timing of subsquid and rpc queries
   static const bool debugQueryTiming = false;
 
-  // Always show the home backup nudge regardless of viewed state and balance
-  static const bool debugAlwaysShowBackupNudge = false;
-
   // Valid SS58 address returned/filled by debug buttons so address-entry flows
   // (send, swap, add hardware account) can be exercised in the simulator where
   // the camera is unavailable.

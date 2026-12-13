@@ -27,6 +27,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/services/user_approval.dart';
+import 'package:wallet_core/providers/controllers/backup_harness_controller.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
@@ -408,7 +409,7 @@ void main() {
           reason: 'one placeholder for every word, so no word\'s length shows',
         );
         expect(tester.widget<ToolbarAction>(find.byKey(SettingsSheet.hideKey)).label, 'Show');
-        expect(device.storage.viewedPhrases, isEmpty);
+        expect(device.storage.confirmedWallets, isEmpty);
       },
     );
 
@@ -421,7 +422,7 @@ void main() {
       expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
       expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
       expect(find.text('w01'), findsNothing);
-      expect(device.storage.viewedPhrases, isEmpty);
+      expect(device.storage.confirmedWallets, isEmpty);
     });
 
     testOnMac('an approval that finds nothing set up says what to set up', (tester) async {
@@ -460,7 +461,7 @@ void main() {
       expect(tester.getCenter(find.text('w02')).dy, greaterThan(first.dy));
       expect(tester.getCenter(find.text('w07')).dy, first.dy);
       expect(tester.getCenter(find.text('w07')).dx, greaterThan(first.dx));
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
       expect(tester.widget<ToolbarAction>(find.byKey(SettingsSheet.hideKey)).label, 'Hide');
 
       await _tap(tester, find.byKey(SettingsSheet.hideKey));
@@ -476,14 +477,14 @@ void main() {
       final clipboard = FakeSensitiveClipboard();
       final device = await _openSettings(tester, clipboard: clipboard);
       await _toPhraseWords(tester);
-      expect(device.storage.viewedPhrases, isEmpty);
+      expect(device.storage.confirmedWallets, isEmpty);
 
       await tester.tap(find.byKey(SettingsSheet.copyKey));
       await tester.pump();
 
       expect(clipboard.copied, [_words.join(' ')]);
       expect(tester.widget<ToolbarAction>(find.byKey(SettingsSheet.copyKey)).label, 'Copied');
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
 
@@ -515,13 +516,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ShellSheetView), findsNothing);
-      expect(device.storage.viewedPhrases, isEmpty);
+      expect(device.storage.confirmedWallets, isEmpty);
 
       clipboard.held!.complete();
       await tester.pumpAndSettle();
 
       expect(clipboard.copied, [_words.join(' ')]);
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
     });
 
     testOnMac('a copy that fails after the sheet has closed records nothing, and does not reach the closed sheet', (
@@ -542,7 +543,7 @@ void main() {
 
       expect(find.byType(ShellSheetView), findsNothing);
       expect(clipboard.copied, isEmpty);
-      expect(device.storage.viewedPhrases, isEmpty);
+      expect(device.storage.confirmedWallets, isEmpty);
     });
 
     testOnMac('Done closes the sheet', (tester) async {
@@ -573,11 +574,49 @@ void main() {
     expect(tester.getRect(icon).left, moreOrLessEquals(sheet.left + ShellSheetView.padding, epsilon: 0.5));
   });
 
+  testOnMac('the debug scenario goes through the account pane without touching the real phrase or clipboard', (
+    tester,
+  ) async {
+    final clipboard = FakeSensitiveClipboard();
+    final approval = FakeUserApproval();
+    final device = await _openSettings(tester, clipboard: clipboard, approval: approval);
+    final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
+    final before = Map.of(device.storage.strings);
+    final reads = device.storage.mnemonicReads;
+    for (final label in ['Nudge Testing', 'Deposit to an inactive wallet', 'Show on Home']) {
+      await tester.ensureVisible(find.text(label));
+      await _tap(tester, find.text(label));
+    }
+    expect(find.textContaining('TEST · Wallet 2'), findsOneWidget);
+    await _tap(tester, find.byKey(BackupReminder.backUpKey));
+    await _tap(tester, find.byKey(SettingsSheet.continueKey));
+    expect(find.textContaining('cameras'), findsOneWidget);
+    await _tap(tester, find.byKey(SettingsSheet.copyKey));
+    await _tap(tester, find.byKey(SettingsSheet.doneKey));
+    expect(container.read(backupHarnessProvider)?.history.confirmedAt, isNotNull);
+    expect(find.byType(BackupReminder), findsNothing);
+    expect(clipboard.copied, isEmpty);
+    expect(approval.reasons, isEmpty);
+    expect(device.storage.mnemonicReads, reads);
+    expect(device.storage.strings, before);
+    container.read(backupHarnessProvider.notifier).exit();
+    await tester.pumpAndSettle();
+    expect(find.byType(BackupReminder), findsOneWidget);
+  });
+
   group('from the backup reminder', () {
     /// Puts a wallet whose phrase was never seen on the device, holding more
     /// than the reminder's threshold, and opens Settings from its reminder.
-    Future<FakeWalletDevice> openFromReminder(WidgetTester tester, {FakeUserApproval? approval}) async {
+    Future<FakeWalletDevice> openFromReminder(
+      WidgetTester tester, {
+      FakeUserApproval? approval,
+      bool imported = false,
+    }) async {
       final device = FakeWalletDevice()..store([mainAccount], mnemonic: _words.join(' '));
+      if (imported) {
+        device.storage.origins[0] = WalletOrigin.imported;
+        device.balance = oneToken * BigInt.from(101);
+      }
       await pumpShell(
         tester,
         overrides: [
@@ -590,10 +629,22 @@ void main() {
       return device;
     }
 
-    testOnMac('the caution also offers Already Backed Up', (tester) async {
-      await openFromReminder(tester);
+    testOnMac('the first reminder offers a snooze and no acknowledgement shortcut', (tester) async {
+      final device = await openFromReminder(tester);
+      expect(_inSheet(find.text('With great power comes great responsibility')), findsOneWidget);
+      expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsNothing);
+      await _tap(tester, find.byKey(SettingsSheet.remindLaterKey));
+      expect(find.byType(BackupReminder), findsNothing);
+      expect(device.storage.confirmedWallets, isEmpty);
+      await tester.pump(const Duration(hours: 24));
+      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(BackupReminder.backUpKey));
+      expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsOneWidget);
+    });
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+    testOnMac('a funded imported wallet offers Already Backed Up', (tester) async {
+      await openFromReminder(tester, imported: true);
+      expect(_inSheet(find.text('With great power comes great responsibility')), findsOneWidget);
       expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsOneWidget);
       expect(_inSheet(find.text('Already Backed Up')), findsOneWidget);
     });
@@ -617,12 +668,12 @@ void main() {
       tester,
     ) async {
       final approval = FakeUserApproval();
-      final device = await openFromReminder(tester, approval: approval);
+      final device = await openFromReminder(tester, approval: approval, imported: true);
       final reads = device.storage.mnemonicReads;
 
       await _tap(tester, find.byKey(SettingsSheet.alreadyBackedUpKey));
 
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
       expect(approval.reasons, isEmpty);
       expect(device.storage.mnemonicReads, reads, reason: 'the phrase is not read');
       expect(find.byType(ShellSheetView), findsNothing);
@@ -636,7 +687,7 @@ void main() {
       await _tap(tester, find.byKey(SettingsSheet.hideKey));
       await _tap(tester, find.byKey(SettingsSheet.doneKey));
 
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
       expect(find.byType(ShellSheetView), findsNothing);
       expect(find.byType(BackupReminder), findsNothing);
     });
@@ -1134,7 +1185,7 @@ void main() {
 
       expect(_inSheet(find.text('t01')), findsOneWidget);
       expect(_inSheet(find.text('w01')), findsNothing);
-      expect(device.storage.viewedPhrases, {3});
+      expect(device.storage.confirmedWallets, {3});
     });
 
     testOnMac('from a wallet\'s caution, back goes to the list of wallets', (tester) async {

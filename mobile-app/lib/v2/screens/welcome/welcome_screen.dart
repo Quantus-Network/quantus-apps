@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:resonance_network_wallet/v2/screens/settings/backup_debug_screen.dart';
+import 'package:wallet_core/providers/controllers/backup_harness_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
 import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
@@ -36,7 +39,18 @@ class _WelcomeScreenV2State extends ConsumerState<WelcomeScreenV2> {
       mainContent: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Image.asset('assets/v2/quantus_orange_logo.png', height: 32),
+          GestureDetector(
+            onLongPress: kDebugMode && !_isCreating
+                ? () async {
+                    final harness = ref.read(backupHarnessProvider.notifier);
+                    await Navigator.of(
+                      context,
+                    ).push(MaterialPageRoute<void>(builder: (_) => const BackupDebugScreen(fromWelcome: true)));
+                    if (mounted) harness.exit();
+                  }
+                : null,
+            child: Image.asset('assets/v2/quantus_orange_logo.png', height: 32),
+          ),
           const SizedBox(height: 16),
           SizedBox(
             width: 240,

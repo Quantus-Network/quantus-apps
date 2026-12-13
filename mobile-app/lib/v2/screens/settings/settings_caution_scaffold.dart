@@ -12,9 +12,9 @@ class SettingsCautionScaffoldData {
 
   const SettingsCautionScaffoldData({required this.headline, required this.bulletItems, this.checkboxLabel});
 
-  factory SettingsCautionScaffoldData.recoveryPhrase(AppLocalizations l10n) {
+  factory SettingsCautionScaffoldData.recoveryPhrase(AppLocalizations l10n, {bool reminder = false}) {
     return SettingsCautionScaffoldData(
-      headline: l10n.createWalletCautionHeadline,
+      headline: reminder ? l10n.backupResponsibility : l10n.createWalletCautionHeadline,
       bulletItems: [l10n.createWalletCautionBullet1, l10n.createWalletCautionBullet2, l10n.createWalletCautionBullet3],
     );
   }
@@ -40,8 +40,7 @@ class SettingsCautionScaffold extends StatelessWidget {
   final VoidCallback onContinue;
   final SettingsCautionScaffoldData data;
   final bool continueButtonLoading;
-  final String? secondaryLabel;
-  final VoidCallback? onSecondary;
+  final List<({String label, VoidCallback onTap})> secondaryActions;
   final Key? continueButtonKey;
 
   const SettingsCautionScaffold({
@@ -53,8 +52,7 @@ class SettingsCautionScaffold extends StatelessWidget {
     this.checkboxChecked = false,
     this.onCheckboxChanged,
     this.continueButtonLoading = false,
-    this.secondaryLabel,
-    this.onSecondary,
+    this.secondaryActions = const [],
     this.continueButtonKey,
   });
 
@@ -92,8 +90,7 @@ class SettingsCautionScaffold extends StatelessWidget {
         onCheckboxChanged: onCheckboxChanged,
         onContinue: onContinue,
         continueButtonLoading: continueButtonLoading,
-        secondaryLabel: secondaryLabel,
-        onSecondary: onSecondary,
+        secondaryActions: secondaryActions,
         continueButtonKey: continueButtonKey,
       ),
     );
@@ -108,8 +105,7 @@ class _SettingsCautionBottom extends StatelessWidget {
     required this.onCheckboxChanged,
     required this.onContinue,
     required this.continueButtonLoading,
-    required this.secondaryLabel,
-    required this.onSecondary,
+    required this.secondaryActions,
     this.continueButtonKey,
   });
 
@@ -119,8 +115,7 @@ class _SettingsCautionBottom extends StatelessWidget {
   final VoidCallback? onCheckboxChanged;
   final VoidCallback onContinue;
   final bool continueButtonLoading;
-  final String? secondaryLabel;
-  final VoidCallback? onSecondary;
+  final List<({String label, VoidCallback onTap})> secondaryActions;
   final Key? continueButtonKey;
 
   @override
@@ -141,9 +136,9 @@ class _SettingsCautionBottom extends StatelessWidget {
             isDisabled: checkboxLabel != null && !checked,
             isLoading: continueButtonLoading,
           ),
-          if (secondaryLabel != null) ...[
+          for (final action in secondaryActions) ...[
             const SizedBox(height: 12),
-            QuantusButton.simple(label: secondaryLabel!, onTap: onSecondary, variant: ButtonVariant.ghost),
+            QuantusButton.simple(label: action.label, onTap: action.onTap, variant: ButtonVariant.ghost),
           ],
         ],
       ),
