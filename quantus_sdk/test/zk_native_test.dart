@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -338,13 +339,30 @@ void main() {
     expect(() => restored.addReply(request, replies.first), throwsFormatException);
   });
 
-  test('view and proof envelopes fit the existing animated QR scanner in reverse order', () {
+  test('view, full nullifier page, and proof envelopes fit the scanner even at minimum density setting', () {
     final view = viewPage(size: 200);
+    final book = testBook();
+    final syncReq = book.request([ViewingRange(branch: 0, index: 0, first: BigInt.one, count: ZkMessage.pageSize)]);
+    final fullNullifierPage = syncReq.replies(Uint8List(ZkMessage.pageSize * 32)).single;
     final proof = view.reply(ZkKind.proof, Uint8List(151156));
-    for (final (msg, size, bytes) in [(view, 300, 25714), (proof, 800, 151290)]) {
+
+    // Verify all three payloads encode within the 256-frame scan cap when
+    // clamped by minUrFragmentLength (including from ColdSettings.minQrBytes=50
+    // and 225 bytes).
+    for (final (msg, configured, extraFloor, bytes) in [
+      (view, 50, null, 25714),
+      (fullNullifierPage, 50, null, 64140),
+      (fullNullifierPage, 225, null, 64140),
+      (proof, 50, 800, 151290),
+    ]) {
       final data = msg.encode();
       expect(data.length, bytes);
-      final frames = encodeUrForQr(data: data, maxFragmentLength: size);
+      final floor = extraFloor == null
+          ? minUrFragmentLength(data.length)
+          : math.max(extraFloor, minUrFragmentLength(data.length));
+      final effective = math.max(configured, floor);
+      final frames = encodeUrForQr(data: data, maxFragmentLength: effective);
+      expect(frames.length, lessThanOrEqualTo(maxUrScanParts));
       final scan = UrScanAccumulator();
       UrScanResult? last;
       for (final frame in frames.reversed) {

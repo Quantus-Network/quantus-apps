@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
@@ -26,7 +28,8 @@ class _ZkExchangeScreenState extends ConsumerState<ZkExchangeScreen> {
   @override
   void initState() {
     super.initState();
-    _frames = encodeUrForQr(data: widget.request.encode(), maxFragmentLength: 300);
+    final encoded = widget.request.encode();
+    _frames = encodeUrForQr(data: encoded, maxFragmentLength: math.max(300, minUrFragmentLength(encoded.length)));
   }
 
   @override

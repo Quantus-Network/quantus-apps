@@ -14,7 +14,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   CheckphraseText.resolveOverride = (_) async => 'phrase';
 
-  test('UrPayload enforces optional minQrBytes floor while preserving equality', () {
+  test('UrPayload enforces payload-size and explicit minQrBytes floors while preserving equality', () {
     final bytes = Uint8List.fromList([1, 2, 3]);
     final normal = UrPayload(bytes);
     final proof = UrPayload(Uint8List.fromList([1, 2, 3]), minQrBytes: 800);
@@ -23,6 +23,17 @@ void main() {
     expect(proof.effectiveBytes(1000), 1000);
     expect(proof, equals(UrPayload(Uint8List.fromList([1, 2, 3]), minQrBytes: 800)));
     expect(proof, isNot(equals(normal)));
+
+    // 200+200 viewing package (25,714 B) and 2,000-nullifier reply (64,140 B)
+    // clamp above 50 B / 225 B so encodeUrForQr stays within 256 frames.
+    final largeView = UrPayload(Uint8List(25714));
+    expect(largeView.effectiveBytes(50), greaterThanOrEqualTo(101));
+    expect(largeView.effectiveBytes(300), 300);
+
+    final fullNullifiers = UrPayload(Uint8List(64140));
+    expect(fullNullifiers.effectiveBytes(50), greaterThanOrEqualTo(251));
+    expect(fullNullifiers.effectiveBytes(225), greaterThanOrEqualTo(251));
+    expect(fullNullifiers.effectiveBytes(300), 300);
   });
 
   testWidgets('ZkExportScreen validates start index inline before unlocking', (tester) async {

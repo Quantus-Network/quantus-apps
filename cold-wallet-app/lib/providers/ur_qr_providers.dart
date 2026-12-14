@@ -17,8 +17,12 @@ class UrPayload {
 
   const UrPayload(this.bytes, {this.minQrBytes});
 
-  int effectiveBytes(int configuredQrBytes) =>
-      minQrBytes == null ? configuredQrBytes : math.max(configuredQrBytes, minQrBytes!);
+  int get requiredMinQrBytes {
+    final payloadFloor = minUrFragmentLength(bytes.length);
+    return minQrBytes == null ? payloadFloor : math.max(minQrBytes!, payloadFloor);
+  }
+
+  int effectiveBytes(int configuredQrBytes) => math.max(configuredQrBytes, requiredMinQrBytes);
 
   @override
   bool operator ==(Object other) =>
