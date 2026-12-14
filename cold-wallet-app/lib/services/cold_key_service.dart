@@ -38,14 +38,20 @@ class ColdKeyService {
     prompt: prompt,
   );
 
-  Future<Uint8List> signNear(ColdAccount account, String address, List<int> transaction, String prompt) =>
-      sealedSignNear(
-        account: _path(account),
-        address: address,
-        transaction: transaction,
-        entropy: hedgeEntropy(),
-        prompt: prompt,
-      );
+  Future<Uint8List> signNear(
+    ColdAccount account,
+    String address,
+    NearPayloadKind kind,
+    List<int> payload,
+    String prompt,
+  ) => sealedSignNear(
+    account: _path(account),
+    address: address,
+    kind: kind,
+    payload: payload,
+    entropy: hedgeEntropy(),
+    prompt: prompt,
+  );
 
   Future<String> reveal(String prompt) => revealSealedPhrase(prompt: prompt);
 

@@ -6,6 +6,7 @@
 import '../frb_generated.dart';
 import '../lib.dart';
 import 'crypto.dart';
+import 'near.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `failed`, `invalid`, `public_key_at`, `public_keys`, `refused`, `require_account`, `sealed_seed`, `sealed_text`, `sign_extrinsic_at`, `sign_near_at`, `stretch`
@@ -45,17 +46,19 @@ Future<Uint8List> sealedSignExtrinsic({
   prompt: prompt,
 );
 
-/// `signature ‖ public_key` over a borsh NEAR `TransactionV0`, refused unless `account` is `address` and declared. One prompt.
+/// `signature ‖ public_key` over what `kind` says `payload` is for NEAR, refused unless it decodes as that, `account` is `address`, and it is the key a transaction or delegate action declares. One prompt.
 Future<Uint8List> sealedSignNear({
   required AccountPath account,
   required String address,
-  required List<int> transaction,
+  required NearPayloadKind kind,
+  required List<int> payload,
   U8Array32? entropy,
   required String prompt,
 }) => RustLib.instance.api.crateApiColdKeySealedSignNear(
   account: account,
   address: address,
-  transaction: transaction,
+  kind: kind,
+  payload: payload,
   entropy: entropy,
   prompt: prompt,
 );

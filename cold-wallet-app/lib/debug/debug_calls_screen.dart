@@ -6,8 +6,10 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/debug/debug_near_payloads.dart';
 import 'package:quantus_cold_wallet/debug/debug_payloads.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
+import 'package:quantus_cold_wallet/screens/near_signer_request_screen.dart';
 import 'package:quantus_cold_wallet/screens/sign_near_transaction_screen.dart';
 import 'package:quantus_cold_wallet/screens/sign_transaction_screen.dart';
+import 'package:quantus_cold_wallet/services/near_decoder.dart';
 
 /// Every call the signer can be asked to review, one tap from its review
 /// screen — the simulator stand-in for scanning a QR per transaction type.
@@ -22,7 +24,9 @@ class DebugCallsScreen extends ConsumerWidget {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final signer = ref.watch(addressesProvider).keys.firstOrNull;
-    final nearSamples = DebugNearPayloads.samples(_nearSigningKey(ref));
+    final nearKey = _nearSigningKey(ref);
+    final nearSamples = DebugNearPayloads.samples(nearKey);
+    final nearSignerSamples = DebugNearPayloads.nearSignerSamples(nearKey);
 
     return ScaffoldBase(
       appBar: const V2AppBar(title: 'Debug calls'),
@@ -46,6 +50,9 @@ class DebugCallsScreen extends ConsumerWidget {
                 for (final call in DebugPayloads.invalidQrData) _row(context, call, signer),
                 _header(context, 'NEAR · ${nearSamples.length}', colors.accentFlare),
                 for (final call in nearSamples) _nearRow(context, call),
+                _header(context, 'NEAR SIGNER · ${nearSignerSamples.length}', colors.accentFlare),
+                for (final call in nearSignerSamples)
+                  _tile(context, call.label, () => nearSignerScreen(call.scan, const NearDecoder())),
                 const SizedBox(height: 24),
               ],
             ),
@@ -84,7 +91,7 @@ class DebugCallsScreen extends ConsumerWidget {
     call.label,
     () => SignNearTransactionScreen(
       request: call.request,
-      transaction: decodeNearTransaction(transaction: call.request.transaction),
+      transaction: const NearDecoder().transaction(call.request.transaction),
     ),
   );
 

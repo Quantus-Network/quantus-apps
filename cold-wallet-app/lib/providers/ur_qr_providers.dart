@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/providers/settings_providers.dart';
+import 'package:quantus_cold_wallet/services/near_signer/messages.dart';
 
 /// Bytes to show as a UR QR, equal by content so they can key a provider
 /// family: two screens showing the same bytes share one set of frames.
@@ -23,6 +24,14 @@ class UrPayload {
 final urQrFramesProvider = Provider.autoDispose.family<List<String>, UrPayload>((ref, payload) {
   final qrBytes = ref.watch(coldSettingsProvider.select((s) => s.qrBytes));
   return encodeUrForQr(data: payload.bytes, maxFragmentLength: qrBytes);
+});
+
+/// The `NS1:` frames of a NEAR Signer answer too long for one code, at the
+/// user's bytes-per-frame setting. Keyed by the answer itself, which the
+/// screen showing it holds on to.
+final nearSignerFramesProvider = Provider.autoDispose.family<List<String>, NearSignerResponse>((ref, answer) {
+  final qrBytes = ref.watch(coldSettingsProvider.select((s) => s.qrBytes));
+  return answer.frames(fragmentSize: qrBytes);
 });
 
 /// Whether the QR animation on screen is paused, as while its tuning sheet is

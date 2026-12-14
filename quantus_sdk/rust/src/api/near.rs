@@ -126,6 +126,73 @@ struct WireTransaction {
     actions: Vec<WireAction>,
 }
 
+/// NEP-366 `DelegateAction`: what an account signs so that a relayer submits
+/// its actions and pays for them. [`WireAction`] has no delegate variant, so
+/// a delegate action inside another does not decode, as nearcore requires.
+#[flutter_rust_bridge::frb(ignore)]
+#[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+struct WireDelegateAction {
+    sender_id: String,
+    receiver_id: String,
+    actions: Vec<WireAction>,
+    nonce: u64,
+    max_block_height: u64,
+    public_key: WirePublicKey,
+}
+
+/// NEP-413 `Payload`: an off-chain message for one recipient.
+#[flutter_rust_bridge::frb(ignore)]
+#[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+struct WireMessage {
+    message: String,
+    nonce: [u8; 32],
+    recipient: String,
+    callback_url: Option<String>,
+}
+
+/// What a NEAR request asks this device to sign.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NearPayloadKind {
+    /// A borsh `TransactionV0`.
+    Transaction,
+    /// A borsh NEP-366 `DelegateAction`, the body of a meta transaction.
+    DelegateAction,
+    /// A borsh NEP-413 `Payload`, an off-chain message.
+    Message,
+}
+
+impl NearPayloadKind {
+    /// The tag hashed in front of anything that is not a transaction, so a
+    /// signature over one kind is never valid as another: 2^30 + 366 for a
+    /// delegate action, 2^31 + 413 for a message. A transaction starts with
+    /// the length of its signer id, at most 64, so it collides with neither.
+    fn discriminant(self) -> Option<u32> {
+        match self {
+            NearPayloadKind::Transaction => None,
+            NearPayloadKind::DelegateAction => Some((1 << 30) + 366),
+            NearPayloadKind::Message => Some((1 << 31) + 413),
+        }
+    }
+
+    /// The 32 bytes NEAR signs and verifies for `payload`.
+    fn hash(self, payload: &[u8]) -> [u8; 32] {
+        let mut hasher = Sha256::new();
+        if let Some(discriminant) = self.discriminant() {
+            hasher.update(discriminant.to_le_bytes());
+        }
+        hasher.update(payload);
+        hasher.finalize().into()
+    }
+
+    fn noun(self) -> &'static str {
+        match self {
+            NearPayloadKind::Transaction => "Transaction",
+            NearPayloadKind::DelegateAction => "Delegate action",
+            NearPayloadKind::Message => "Message",
+        }
+    }
+}
+
 // ---- Dart-facing model -------------------------------------------------------
 
 /// The kind of a [`NearAction`]. Everything but `Transfer` and
@@ -246,7 +313,8 @@ impl From<&WireAction> for NearAction {
     }
 }
 
-/// A decoded NEAR transaction, ready to display.
+/// A decoded NEAR transaction, or the NEP-366 delegate action of a meta
+/// transaction, ready to display.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NearTransaction {
     pub signer_id: String,
@@ -259,20 +327,36 @@ pub struct NearTransaction {
     pub signs_with_ml_dsa_65: bool,
     pub nonce: u64,
     pub receiver_id: String,
-    /// Base58, as NEAR tooling prints it.
+    /// Base58, as NEAR tooling prints it. Empty for a delegate action, which
+    /// names no block.
     pub block_hash: String,
-    /// SHA-256 of the transaction bytes: what gets signed, and the id the
-    /// NEAR RPC reports (as base58) once submitted.
+    /// A delegate action only: the last block height a relayer may submit it
+    /// at.
+    pub max_block_height: Option<u64>,
+    /// What gets signed. For a transaction, SHA-256 of its bytes, which is
+    /// also the id the NEAR RPC reports (as base58) once submitted.
     pub hash: Vec<u8>,
     pub actions: Vec<NearAction>,
 }
 
-fn decode_wire(bytes: &[u8]) -> Result<WireTransaction, String> {
-    let wire: WireTransaction =
-        borsh::from_slice(bytes).map_err(|e| format!("Not a borsh NEAR transaction: {e}"))?;
-    check_account_id("signer", &wire.signer_id)?;
-    check_account_id("receiver", &wire.receiver_id)?;
-    for action in &wire.actions {
+/// A decoded NEP-413 message, ready to display. Its fields are free text the
+/// requesting app chose, so none of them is an account id this device checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NearMessage {
+    pub message: String,
+    /// The 32 bytes the requesting app chose so the signature cannot be
+    /// replayed.
+    pub nonce: Vec<u8>,
+    /// Who the message is for, as the requesting app named it: an account id
+    /// or a domain.
+    pub recipient: String,
+    pub callback_url: Option<String>,
+    /// SHA-256 of the NEP-413 tag and the payload bytes: what gets signed.
+    pub hash: Vec<u8>,
+}
+
+fn check_actions(actions: &[WireAction]) -> Result<(), String> {
+    for action in actions {
         match action {
             WireAction::DeleteAccount { beneficiary_id } => {
                 check_account_id("beneficiary", beneficiary_id)?
@@ -285,7 +369,42 @@ fn decode_wire(bytes: &[u8]) -> Result<WireTransaction, String> {
             _ => {}
         }
     }
+    Ok(())
+}
+
+fn decode_wire(bytes: &[u8]) -> Result<WireTransaction, String> {
+    let wire: WireTransaction =
+        borsh::from_slice(bytes).map_err(|e| format!("Not a borsh NEAR transaction: {e}"))?;
+    check_account_id("signer", &wire.signer_id)?;
+    check_account_id("receiver", &wire.receiver_id)?;
+    check_actions(&wire.actions)?;
     Ok(wire)
+}
+
+fn decode_wire_delegate(bytes: &[u8]) -> Result<WireDelegateAction, String> {
+    let wire: WireDelegateAction =
+        borsh::from_slice(bytes).map_err(|e| format!("Not a borsh NEAR delegate action: {e}"))?;
+    check_account_id("sender", &wire.sender_id)?;
+    check_account_id("receiver", &wire.receiver_id)?;
+    check_actions(&wire.actions)?;
+    Ok(wire)
+}
+
+fn decode_wire_message(bytes: &[u8]) -> Result<WireMessage, String> {
+    borsh::from_slice(bytes).map_err(|e| format!("Not a borsh NEAR message: {e}"))
+}
+
+/// The key `payload` says must sign it, once it decodes as `kind`. A message
+/// names none.
+fn declared_key(kind: NearPayloadKind, payload: &[u8]) -> Result<Option<WirePublicKey>, String> {
+    Ok(match kind {
+        NearPayloadKind::Transaction => Some(decode_wire(payload)?.public_key),
+        NearPayloadKind::DelegateAction => Some(decode_wire_delegate(payload)?.public_key),
+        NearPayloadKind::Message => {
+            decode_wire_message(payload)?;
+            None
+        }
+    })
 }
 
 /// NEAR's account id rules: 2–64 chars of `a-z 0-9 _ - .`, separators never
@@ -324,8 +443,43 @@ pub fn decode_near_transaction(transaction: Vec<u8>) -> Result<NearTransaction, 
         nonce: wire.nonce,
         receiver_id: wire.receiver_id.clone(),
         block_hash: bs58::encode(wire.block_hash).into_string(),
-        hash: Sha256::digest(&transaction).to_vec(),
+        max_block_height: None,
+        hash: NearPayloadKind::Transaction.hash(&transaction).to_vec(),
         actions: wire.actions.iter().map(NearAction::from).collect(),
+    })
+}
+
+/// Decode a borsh NEP-366 `DelegateAction`. Its sender is the signer.
+/// Refuses trailing bytes and a delegate action inside another.
+#[flutter_rust_bridge::frb(sync)]
+pub fn decode_near_delegate_action(delegate_action: Vec<u8>) -> Result<NearTransaction, String> {
+    let wire = decode_wire_delegate(&delegate_action)?;
+    Ok(NearTransaction {
+        signer_id: wire.sender_id.clone(),
+        public_key: wire.public_key.text(),
+        public_key_bytes: wire.public_key.bytes(),
+        signs_with_ml_dsa_65: matches!(wire.public_key, WirePublicKey::MlDsa65(_)),
+        nonce: wire.nonce,
+        receiver_id: wire.receiver_id.clone(),
+        block_hash: String::new(),
+        max_block_height: Some(wire.max_block_height),
+        hash: NearPayloadKind::DelegateAction
+            .hash(&delegate_action)
+            .to_vec(),
+        actions: wire.actions.iter().map(NearAction::from).collect(),
+    })
+}
+
+/// Decode a borsh NEP-413 `Payload`. Refuses trailing bytes.
+#[flutter_rust_bridge::frb(sync)]
+pub fn decode_near_message(payload: Vec<u8>) -> Result<NearMessage, String> {
+    let wire = decode_wire_message(&payload)?;
+    Ok(NearMessage {
+        message: wire.message,
+        nonce: wire.nonce.to_vec(),
+        recipient: wire.recipient,
+        callback_url: wire.callback_url,
+        hash: NearPayloadKind::Message.hash(&payload).to_vec(),
     })
 }
 
@@ -354,33 +508,50 @@ pub fn sign_near_transaction(
     transaction: Vec<u8>,
     entropy: Option<[u8; 32]>,
 ) -> Result<Vec<u8>, String> {
+    sign_near_payload(keypair, NearPayloadKind::Transaction, transaction, entropy)
+}
+
+/// Sign what `kind` says `payload` is, for NEAR. Refuses unless `payload`
+/// decodes as that, `keypair` is ML-DSA-65, *and* is the key a transaction
+/// or delegate action declares. Returns `signature ‖ public_key`
+/// (3309 + 1952 bytes).
+#[flutter_rust_bridge::frb(sync)]
+pub fn sign_near_payload(
+    keypair: &Keypair,
+    kind: NearPayloadKind,
+    payload: Vec<u8>,
+    entropy: Option<[u8; 32]>,
+) -> Result<Vec<u8>, String> {
     if keypair.scheme != DilithiumScheme::MlDsa65 {
         return Err(ML_DSA_65_ONLY.to_string());
     }
     let secret = ml_dsa_65::SecretKey::from_bytes(&keypair.secret_key)
         .map_err(|e| format!("Secret key does not parse: {e:?}"))?;
-    sign_declared_transaction(&secret, &keypair.public_key, &transaction, entropy)
+    sign_declared(kind, &secret, &keypair.public_key, &payload, entropy)
 }
 
-/// `signature ‖ public_key` over a transaction, refused unless it declares
-/// `public_key` as the key that signs it.
-pub(crate) fn sign_declared_transaction(
+/// `signature ‖ public_key` over `payload`, refused unless it decodes as
+/// `kind` and, where that names the key that signs it, names `public_key`.
+pub(crate) fn sign_declared(
+    kind: NearPayloadKind,
     secret: &ml_dsa_65::SecretKey,
     public_key: &[u8],
-    transaction: &[u8],
+    payload: &[u8],
     entropy: Option<[u8; 32]>,
 ) -> Result<Vec<u8>, String> {
-    let wire = decode_wire(transaction)?;
-    if wire.public_key.bytes() != public_key {
-        return Err(format!(
-            "Transaction is signed by {}, not by this account",
-            wire.public_key.text()
-        ));
+    if let Some(declared) = declared_key(kind, payload)? {
+        if declared.bytes() != public_key {
+            return Err(format!(
+                "{} is signed by {}, not by this account",
+                kind.noun(),
+                declared.text()
+            ));
+        }
     }
 
     let mut entropy = entropy;
     let hedge = entropy.as_mut().map(SensitiveBytes32::new);
-    let hash = Sha256::digest(transaction);
+    let hash = kind.hash(payload);
     // Pure ML-DSA, no context: NEAR's verifier passes none.
     let signature = secret
         .sign(&hash, None, hedge.as_ref())
@@ -769,6 +940,353 @@ pub(crate) mod tests {
         assert_eq!(
             hex::encode(handle_bytes),
             "0ef8ccba4bb1a8859f1cc3d17c4d9d35712b8ddedd3875906559c50f7dd86505"
+        );
+    }
+
+    /// NEAR Signer's fixtures (near-signer-iOS `Tests/.../Fixtures.swift`),
+    /// produced by near-api-js 7.3.1: name, borsh, base58 of what is signed.
+    const NEAR_API_JS_TRANSACTIONS: [(&str, &str, &str); 14] = [
+        (
+            "transfer",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAAsAAABib2IudGVzdG5ldDlKvrNecHYJ3o9ztj1DvRo3b/5nk1yqaJN90pvATmc8AQAAAAMAAIBxZDO2KaM9AQAAAAAA",
+            "Dt14S8X7ZntGvTjsmRmjQ6ZEbGFoqcZVxGpGqi1ikBAq",
+        ),
+        (
+            "createAccount",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAABEAAABzdWIuYWxpY2UudGVzdG5ldDlKvrNecHYJ3o9ztj1DvRo3b/5nk1yqaJN90pvATmc8AwAAAAADAACA9krhxwItFQAAAAAAAAUAO5OwMlO5cVIT7DFOtQ7MmdJWAsy1sFn5H1HSRxDVQyYAAAAAAAAAAAE=",
+            "6eTPxcFr2JsxvS4pgeKL86ZZGKmWcT2PiDY165NdzEgd",
+        ),
+        (
+            "functionCall",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAAwAAAB1c2RjLnRlc3RuZXQ5Sr6zXnB2Cd6Pc7Y9Q70aN2/+Z5NcqmiTfdKbwE5nPAEAAAACCwAAAGZ0X3RyYW5zZmVyMAAAAHsicmVjZWl2ZXJfaWQiOiJib2IudGVzdG5ldCIsImFtb3VudCI6IjEwMDAwMDAifQDgV+tIGwAAAQAAAAAAAAAAAAAAAAAAAA==",
+            "7koV91cg2DceMaTp95XEKYfQ6iKmhxoBN6JLpuweVYJp",
+        ),
+        (
+            "functionCallBinary",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAABAAAABjb250cmFjdC50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAAAgMAAAByYXcEAAAAAQID/wDAbjHZEAEAAAAAAAAAAAAAAAAAAAAAAA==",
+            "9M6zDpiZZqgDAQv8gXGGjqVPvrp6sQgKV5rkfQftPz7N",
+        ),
+        (
+            "deployContract",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAAAQgAAAAAYXNtAQAAAA==",
+            "27EhcFrRCYSQt2NGcx2VpQhxSXEWuqgQ6LSz89Jqm9RN",
+        ),
+        (
+            "stake",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAABAAAAGr8nu2P2L0iAAAAAAAAO5OwMlO5cVIT7DFOtQ7MmdJWAsy1sFn5H1HSRxDVQyY=",
+            "9CnuLZpNDzYUVDhUJs76GUMhLF8W21E5ehhTYsdT7BeH",
+        ),
+        (
+            "addFunctionCallKey",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAABQA7k7AyU7lxUhPsMU61DsyZ0lYCzLWwWfkfUdJHENVDJgAAAAAAAAAAAAEAAEBoO7PzhvA0AAAAAAAACwAAAGFwcC50ZXN0bmV0AgAAAAEAAABhAQAAAGI=",
+            "5dtXUKDh7e95wW5AumozuFXgoAmbgaWek635vK7nD99W",
+        ),
+        (
+            "addFunctionCallKeyNoAllowance",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAABQA7k7AyU7lxUhPsMU61DsyZ0lYCzLWwWfkfUdJHENVDJgAAAAAAAAAAAAALAAAAYXBwLnRlc3RuZXQAAAAA",
+            "FpTQxr9LFfwEEJfNnJBd2uv5v8w7yg81PdB7DtwS8Ggf",
+        ),
+        (
+            "deleteKey",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAABgDFceM+LjbCxyjWF+p3qI4jIMhpfqyLRjrfwBKLloJcvw==",
+            "EzxyCRQn1cVHQmfqZ6LAcQcyNusUMqFYYFrxkYCHcHq7",
+        ),
+        (
+            "deleteAccount",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAABwsAAABib2IudGVzdG5ldA==",
+            "Bj7bRDEYqkiB6yJ1icUx2HExJefnaQiQMDKrHnw4sELL",
+        ),
+        (
+            "deployGlobalByHash",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAACQgAAAAAYXNtAQAAAAA=",
+            "B8zL7B4pvUgQQEBpNKXXCmcFfb2hKdkjeTMwfUsL5nYa",
+        ),
+        (
+            "deployGlobalByAccount",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAACQgAAAAAYXNtAQAAAAE=",
+            "GrVN93vH4nW4j7uS4TXTMdsfhEbn8auUKZpmHvZRxeV5",
+        ),
+        (
+            "useGlobalByAccount",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAACgEOAAAAZ2xvYmFsLnRlc3RuZXQ=",
+            "8pUR2bhTsi6UGJ3JNGcNFQBLhkzE4ZcbseLxsnv6HxYY",
+        ),
+        (
+            "useGlobalByHash",
+            "DQAAAGFsaWNlLnRlc3RuZXQAxXHjPi42wsco1hfqd6iOIyDIaX6si0Y638ASi5aCXL8HAAAAAAAAAA0AAABhbGljZS50ZXN0bmV0OUq+s15wdgnej3O2PUO9Gjdv/meTXKpok33Sm8BOZzwBAAAACgAHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBw==",
+            "6xCeB6FQK1wyMUX5rXd9e49jBziKh4fipc3fsLuNH2d5",
+        ),
+    ];
+    /// The NEP-366 tag and `borsh(DelegateAction)`: alice.testnet has
+    /// app.testnet receive 5 yoctoNEAR and a `ping` call, nonce 9, up to
+    /// block 1000.
+    const NEAR_API_JS_DELEGATE_B64: &str = "bgEAQA0AAABhbGljZS50ZXN0bmV0CwAAAGFwcC50ZXN0bmV0AgAAAAMFAAAAAAAAAAAAAAAAAAAAAgQAAABwaW5nAgAAAHt9AKByThgJAAAAAAAAAAAAAAAAAAAAAAAACQAAAAAAAADoAwAAAAAAAADFceM+LjbCxyjWF+p3qI4jIMhpfqyLRjrfwBKLloJcvw==";
+    const NEAR_API_JS_DELEGATE_HASH: &str = "9GDrVvJHGh8uPDTaYiUyQEHqKEv37iDaVHNdkaezaQ13";
+    /// A relayer's transaction whose one action carries that delegate action,
+    /// signed.
+    const NEAR_API_JS_RELAY_B64: &str = "DwAAAHJlbGF5ZXIudGVzdG5ldAA7k7AyU7lxUhPsMU61DsyZ0lYCzLWwWfkfUdJHENVDJgMAAAAAAAAADQAAAGFsaWNlLnRlc3RuZXQ5Sr6zXnB2Cd6Pc7Y9Q70aN2/+Z5NcqmiTfdKbwE5nPAEAAAAIDQAAAGFsaWNlLnRlc3RuZXQLAAAAYXBwLnRlc3RuZXQCAAAAAwUAAAAAAAAAAAAAAAAAAAACBAAAAHBpbmcCAAAAe30AoHJOGAkAAAAAAAAAAAAAAAAAAAAAAAAJAAAAAAAAAOgDAAAAAAAAAMVx4z4uNsLHKNYX6neojiMgyGl+rItGOt/AEouWgly/ANftohdUh7N5vKnzZseUcapnvfdKs7USGSq8Eiiuc+cHNDpC5DKcq7FTQam21FEUqKsB4V3huL5TRSh2xvDBmws=";
+    /// `borsh(Payload)` of NEP-413: "Login to app" for app.near, nonce
+    /// 0x01×32, callback https://app.near/cb.
+    const NEAR_API_JS_MESSAGE_B64: &str = "DAAAAExvZ2luIHRvIGFwcAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBCAAAAGFwcC5uZWFyARMAAABodHRwczovL2FwcC5uZWFyL2Ni";
+    const NEAR_API_JS_MESSAGE_HASH: &str = "BfcnB2cxyP8wZCuVKxb2LosCTijeexZJxREwbYvdf6L5";
+
+    fn base58(bytes: &[u8]) -> String {
+        bs58::encode(bytes).into_string()
+    }
+
+    pub(crate) fn delegate_for(keypair: &Keypair) -> Vec<u8> {
+        let key: [u8; ML_DSA_65_PUBLIC_KEY_LEN] = keypair.public_key.as_slice().try_into().unwrap();
+        borsh::to_vec(&WireDelegateAction {
+            sender_id: "vault.alice.near".to_string(),
+            receiver_id: "usdc.near".to_string(),
+            actions: vec![WireAction::FunctionCall {
+                method_name: "ft_transfer".to_string(),
+                args: br#"{"receiver_id":"bob.near","amount":"1000000"}"#.to_vec(),
+                gas: 30_000_000_000_000,
+                deposit: 1,
+            }],
+            nonce: 102,
+            max_block_height: 150_000_900,
+            public_key: WirePublicKey::MlDsa65(Box::new(key)),
+        })
+        .unwrap()
+    }
+
+    fn verifies(kind: NearPayloadKind, keypair: &Keypair, payload: &[u8], signed: &[u8]) -> bool {
+        let (signature, public) = signed.split_at(ML_DSA_65_SIGNATURE_LEN);
+        public == keypair.public_key.as_slice()
+            && ml_dsa_65::PublicKey::from_bytes(public).unwrap().verify(
+                &kind.hash(payload),
+                signature,
+                None,
+            )
+    }
+
+    #[test]
+    fn hashes_and_decodes_the_near_api_js_transactions() {
+        for (name, borsh, hash) in NEAR_API_JS_TRANSACTIONS {
+            let bytes = b64(borsh);
+            assert_eq!(
+                base58(&near_transaction_hash(bytes.clone())),
+                hash,
+                "{name}"
+            );
+            let decoded = decode_near_transaction(bytes);
+            // Global contract actions (tags 9 and 10) are not reviewed here yet,
+            // so a transaction that carries one is refused, never half shown.
+            if name.contains("Global") {
+                assert!(decoded.is_err(), "{name}");
+                continue;
+            }
+            let tx = decoded.unwrap_or_else(|error| panic!("{name}: {error}"));
+            assert_eq!(base58(&tx.hash), hash, "{name}");
+            assert_eq!(tx.signer_id, "alice.testnet", "{name}");
+            assert_eq!(tx.nonce, 7, "{name}");
+            assert_eq!(tx.max_block_height, None, "{name}");
+            assert_eq!(
+                tx.public_key, "ed25519:EHk3HArKPRpX7564aTMD7VJdbQRoWA9JvJaEvbta2iSz",
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn tags_a_delegate_action_and_a_message_before_hashing() {
+        assert_eq!(
+            NearPayloadKind::DelegateAction.hash(&[9, 9]),
+            <[u8; 32]>::from(Sha256::digest([0x6e, 0x01, 0x00, 0x40, 9, 9]))
+        );
+        assert_eq!(
+            NearPayloadKind::Message.hash(&[9, 9]),
+            <[u8; 32]>::from(Sha256::digest([0x9d, 0x01, 0x00, 0x80, 9, 9]))
+        );
+        assert_eq!(
+            NearPayloadKind::Transaction.hash(&[9, 9]),
+            <[u8; 32]>::from(Sha256::digest([9, 9]))
+        );
+    }
+
+    #[test]
+    fn decodes_the_near_api_js_delegate_action() {
+        let prefixed = b64(NEAR_API_JS_DELEGATE_B64);
+        let (tag, bytes) = prefixed.split_at(4);
+        assert_eq!(tag, [0x6e, 0x01, 0x00, 0x40]);
+
+        let delegate = decode_near_delegate_action(bytes.to_vec()).unwrap();
+        assert_eq!(base58(&delegate.hash), NEAR_API_JS_DELEGATE_HASH);
+        assert_eq!(delegate.signer_id, "alice.testnet");
+        assert_eq!(delegate.receiver_id, "app.testnet");
+        assert_eq!(delegate.nonce, 9);
+        assert_eq!(delegate.max_block_height, Some(1000));
+        assert_eq!(delegate.block_hash, "");
+        assert_eq!(
+            delegate.public_key,
+            "ed25519:EHk3HArKPRpX7564aTMD7VJdbQRoWA9JvJaEvbta2iSz"
+        );
+        assert!(!delegate.signs_with_ml_dsa_65);
+        assert_eq!(
+            delegate.actions,
+            vec![
+                NearAction {
+                    kind: NearActionKind::Transfer,
+                    amount: Some(5),
+                    ..Default::default()
+                },
+                NearAction {
+                    kind: NearActionKind::FunctionCall,
+                    target: Some("ping".to_string()),
+                    args: Some(b"{}".to_vec()),
+                    gas: Some(10_000_000_000_000),
+                    amount: Some(0),
+                    ..Default::default()
+                },
+            ]
+        );
+
+        let mut extended = bytes.to_vec();
+        extended.push(0);
+        assert!(decode_near_delegate_action(extended).is_err());
+        assert!(decode_near_delegate_action(bytes[..bytes.len() - 1].to_vec()).is_err());
+        // The tag is hashed, never part of what decodes.
+        assert!(decode_near_delegate_action(prefixed.clone()).is_err());
+        // Neither kind reads as the other.
+        assert!(decode_near_transaction(bytes.to_vec()).is_err());
+        assert!(decode_near_message(bytes.to_vec()).is_err());
+        assert!(decode_near_delegate_action(b64(NEAR_API_JS_TRANSACTIONS[0].1)).is_err());
+    }
+
+    #[test]
+    fn refuses_a_delegate_action_inside_anything() {
+        // The relayer's transaction: its action has tag 8, a signed delegate
+        // action, which this device does not review.
+        assert!(decode_near_transaction(b64(NEAR_API_JS_RELAY_B64)).is_err());
+
+        let keypair = ml_dsa_65_keypair(7);
+        let mut nested = delegate_for(&keypair);
+        // The one action's tag follows the two account ids and the count.
+        let tag = 4 + "vault.alice.near".len() + 4 + "usdc.near".len() + 4;
+        assert_eq!(nested[tag], 2);
+        nested[tag] = 8;
+        assert!(decode_near_delegate_action(nested).is_err());
+    }
+
+    #[test]
+    fn decodes_the_near_api_js_message() {
+        let bytes = b64(NEAR_API_JS_MESSAGE_B64);
+        let message = decode_near_message(bytes.clone()).unwrap();
+        assert_eq!(base58(&message.hash), NEAR_API_JS_MESSAGE_HASH);
+        assert_eq!(message.message, "Login to app");
+        assert_eq!(message.nonce, vec![1; 32]);
+        assert_eq!(message.recipient, "app.near");
+        assert_eq!(message.callback_url.as_deref(), Some("https://app.near/cb"));
+
+        let mut extended = bytes.clone();
+        extended.push(0);
+        assert!(decode_near_message(extended).is_err());
+        assert!(decode_near_message(bytes[..bytes.len() - 1].to_vec()).is_err());
+        assert!(decode_near_message(Vec::new()).is_err());
+        // The option byte is 0 or 1.
+        let mut bad_option = bytes.clone();
+        let option = bytes.len() - 4 - "https://app.near/cb".len() - 1;
+        assert_eq!(bad_option[option], 1);
+        bad_option[option] = 2;
+        assert!(decode_near_message(bad_option).is_err());
+        // Not valid UTF-8.
+        let mut bad_text = bytes;
+        bad_text[4] = 0xFF;
+        assert!(decode_near_message(bad_text).is_err());
+    }
+
+    #[test]
+    fn signs_a_delegate_action_under_the_nep_366_tag() {
+        let keypair = ml_dsa_65_keypair(7);
+        let delegate = delegate_for(&keypair);
+        let kind = NearPayloadKind::DelegateAction;
+
+        let decoded = decode_near_delegate_action(delegate.clone()).unwrap();
+        assert!(decoded.signs_with_ml_dsa_65);
+        assert_eq!(decoded.public_key_bytes, keypair.public_key);
+        assert_eq!(decoded.max_block_height, Some(150_000_900));
+
+        let signed = sign_near_payload(&keypair, kind, delegate.clone(), Some([9; 32])).unwrap();
+        assert_eq!(
+            signed.len(),
+            ML_DSA_65_SIGNATURE_LEN + ML_DSA_65_PUBLIC_KEY_LEN
+        );
+        assert!(verifies(kind, &keypair, &delegate, &signed));
+        // Not a signature over the bare bytes, so never a transaction's.
+        assert!(!verifies(
+            NearPayloadKind::Transaction,
+            &keypair,
+            &delegate,
+            &signed
+        ));
+        assert!(!verifies(
+            NearPayloadKind::Message,
+            &keypair,
+            &delegate,
+            &signed
+        ));
+
+        let other = ml_dsa_65_keypair(8);
+        let err = sign_near_payload(&other, kind, delegate.clone(), None).unwrap_err();
+        assert!(err.contains("not by this account"), "{err}");
+        let ml87 = generate_keypair_from_seed(vec![1; 32]);
+        let err = sign_near_payload(&ml87, kind, delegate.clone(), None).unwrap_err();
+        assert!(err.contains("ML-DSA-65"), "{err}");
+
+        // Signed only as what it decodes as.
+        assert!(sign_near_payload(
+            &keypair,
+            NearPayloadKind::Transaction,
+            delegate.clone(),
+            None
+        )
+        .is_err());
+        assert!(sign_near_payload(&keypair, NearPayloadKind::Message, delegate, None).is_err());
+        assert!(sign_near_payload(&keypair, kind, tx_for(&keypair), None).is_err());
+    }
+
+    #[test]
+    fn signs_a_message_under_the_nep_413_tag() {
+        let keypair = ml_dsa_65_keypair(7);
+        let message = b64(NEAR_API_JS_MESSAGE_B64);
+        let kind = NearPayloadKind::Message;
+
+        let signed = sign_near_payload(&keypair, kind, message.clone(), Some([9; 32])).unwrap();
+        assert!(verifies(kind, &keypair, &message, &signed));
+        assert!(!verifies(
+            NearPayloadKind::Transaction,
+            &keypair,
+            &message,
+            &signed
+        ));
+        assert!(!verifies(
+            NearPayloadKind::DelegateAction,
+            &keypair,
+            &message,
+            &signed
+        ));
+
+        // A message names no key, so any ML-DSA-65 account may sign it.
+        let other = ml_dsa_65_keypair(8);
+        let by_other = sign_near_payload(&other, kind, message.clone(), None).unwrap();
+        assert!(verifies(kind, &other, &message, &by_other));
+        let ml87 = generate_keypair_from_seed(vec![1; 32]);
+        assert!(sign_near_payload(&ml87, kind, message.clone(), None).is_err());
+
+        // A transaction is never signed as a message, nor a message as one.
+        assert!(sign_near_payload(&keypair, kind, tx_for(&keypair), None).is_err());
+        assert!(sign_near_payload(&keypair, NearPayloadKind::Transaction, message, None).is_err());
+    }
+
+    #[test]
+    fn signs_a_transaction_the_same_through_either_entry() {
+        let keypair = ml_dsa_65_keypair(7);
+        let tx = tx_for(&keypair);
+        assert_eq!(
+            sign_near_payload(&keypair, NearPayloadKind::Transaction, tx.clone(), None).unwrap(),
+            sign_near_transaction(&keypair, tx, None).unwrap()
         );
     }
 }

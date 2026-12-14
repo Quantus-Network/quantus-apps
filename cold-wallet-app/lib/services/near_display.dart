@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:base_x/base_x.dart';
 import 'package:convert/convert.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
@@ -12,6 +13,69 @@ class NearDisplay {
   static const nearDecimals = 24;
   static final BigInt _yoctoPerNear = BigInt.from(10).pow(nearDecimals);
   static final BigInt _gasPerTgas = BigInt.from(10).pow(12);
+  static final _base58 = BaseXCodec('123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz');
+
+  /// The most bytes of one value put on screen, the length NEAR Signer cuts
+  /// at too. A request can carry 1.6 MB, which no screen lays out and nobody
+  /// reads. What is left out is still signed, so [cutNote] says so wherever a
+  /// value is cut.
+  static const maxShownBytes = 16000;
+
+  /// What to say under a value of [length] bytes that is shown cut short, or
+  /// null when all of it is shown.
+  static String? cutNote(int length) => length <= maxShownBytes
+      ? null
+      : 'Only the first $maxShownBytes of $length bytes are shown. The signature covers all of them: compare the '
+            'hash under Advanced with the one shown where the request was made.';
+
+  /// Whether every argument of [tx] is shown in full.
+  static bool showsAllOf(NearTransaction tx) => tx.actions.every((a) => (a.args?.length ?? 0) <= maxShownBytes);
+
+  /// A hash as NEAR tooling prints it.
+  static String base58(Uint8List bytes) => _base58.encode(bytes);
+
+  /// [bytes] as hex, cut at [maxShownBytes].
+  static String hexText(Uint8List bytes) => bytes.length <= maxShownBytes
+      ? '0x${hex.encode(bytes)}'
+      : '0x${hex.encode(Uint8List.sublistView(bytes, 0, maxShownBytes))}…';
+
+  /// The text of a NEP-413 message or one of its fields: as written, or laid
+  /// out like [argsText] when it is JSON, as an app's order to a contract is.
+  /// Its bytes as hex when something in it could reorder or hide what is
+  /// shown. Cut at [maxShownBytes].
+  static String messageText(String text) {
+    final bytes = utf8.encode(text);
+    if (bytes.length > maxShownBytes) return _start(bytes);
+    final shown = _isJson(text) ? reindentJson(text) : text;
+    return isDisplaySafe(shown, allowNewlines: true) ? shown : '0x${hex.encode(bytes)}';
+  }
+
+  static bool _isJson(String text) {
+    try {
+      json.decode(text);
+      return true;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  /// The first [maxShownBytes] of a longer value: as text when they read as
+  /// text, else as hex.
+  static String _start(Uint8List bytes) {
+    final start = Uint8List.sublistView(bytes, 0, maxShownBytes);
+    // The cut may fall inside a character, which takes at most 4 bytes.
+    for (var split = 0; split < 4; split++) {
+      final String text;
+      try {
+        text = utf8.decode(Uint8List.sublistView(start, 0, start.length - split));
+      } on FormatException {
+        continue;
+      }
+      if (isDisplaySafe(text, allowNewlines: true)) return '$text…';
+      break;
+    }
+    return hexText(bytes);
+  }
 
   /// Exact: every significant decimal is kept, so a signer never sees a
   /// rounded figure for what they are authorising.
@@ -34,6 +98,7 @@ class NearDisplay {
   /// reads must be the amount the contract receives, digit for digit.
   static String argsText(Uint8List args) {
     if (args.isEmpty) return '(none)';
+    if (args.length > maxShownBytes) return _start(args);
     final String text;
     try {
       text = utf8.decode(args, allowMalformed: false);
@@ -174,11 +239,15 @@ class NearDisplay {
   /// Shown on every review beside the network label: the label is the
   /// requesting wallet's word, and nothing in the signed bytes contradicts
   /// or confirms it, so a signature made under a wrong label is still a
-  /// valid signature on whichever network the account and nonce exist.
-  static String networkDisclaimer(String network) =>
-      'Network as stated by the requesting wallet. The transaction bytes do not name a network, so this '
-      'cannot be checked here: the signature will be valid wherever the signer account and nonce exist. '
-      'Confirm your hot wallet is on $network before signing.';
+  /// valid signature on whichever network the account and nonce exist. A
+  /// NEAR Signer request states no network at all, so [network] is null.
+  static String networkDisclaimer(String? network) => network == null
+      ? 'The request names no network and neither do the bytes, so this cannot be checked here: the signature '
+            'will be valid wherever the signer account and nonce exist. Confirm which network your computer is on '
+            'before signing.'
+      : 'Network as stated by the requesting wallet. The transaction bytes do not name a network, so this '
+            'cannot be checked here: the signature will be valid wherever the signer account and nonce exist. '
+            'Confirm your hot wallet is on $network before signing.';
 
   /// A naming-convention hint, not a verdict on the request. NEAR account IDs
   /// do not encode a network: the `network` label comes from the requesting

@@ -214,8 +214,15 @@ class WalletController extends Notifier<WalletState> {
     () => _use(() => _keys.signExtrinsic(_holding(address).account, address, message, specVersion, _signPrompt)),
   );
 
-  Future<Uint8List> signNear(String address, List<int> transaction) =>
-      _prompting(() => _use(() => _keys.signNear(_holding(address).account, address, transaction, _signPrompt)));
+  Future<Uint8List> signNear(String address, NearPayloadKind kind, List<int> payload) => _prompting(
+    () => _use(() => _keys.signNear(_holding(address).account, address, kind, payload, _nearSignPrompt(kind))),
+  );
+
+  static String _nearSignPrompt(NearPayloadKind kind) => switch (kind) {
+    NearPayloadKind.transaction => _signPrompt,
+    NearPayloadKind.delegateAction => 'Sign this delegate action',
+    NearPayloadKind.message => 'Sign this message',
+  };
 
   Future<String?> revealPhrase() async {
     try {
@@ -345,9 +352,29 @@ final addressesProvider = Provider<Map<String, ColdAccount>>((ref) {
 
 final nearKeyOwnerProvider = Provider.family<String?, String>((ref, publicKeyHex) {
   final wallet = ref.watch(walletControllerProvider.notifier);
-  for (final entry in ref.watch(addressesProvider).entries) {
-    if (entry.value.scheme != DilithiumScheme.mlDsa65) continue;
-    if (hex.encode(wallet.publicKeyOf(entry.key)) == publicKeyHex) return entry.key;
+  for (final address in ref.watch(nearAddressesProvider)) {
+    if (hex.encode(wallet.publicKeyOf(address)) == publicKeyHex) return address;
   }
   return null;
+});
+
+/// The addresses of the ML-DSA-65 accounts, the only ones NEAR accepts, in
+/// the order they were added.
+final nearAddressesProvider = Provider<List<String>>((ref) {
+  return [
+    for (final entry in ref.watch(addressesProvider).entries)
+      if (entry.value.scheme == DilithiumScheme.mlDsa65) entry.key,
+  ];
+});
+
+/// The accounts that may answer a NEAR request that names only a derivation
+/// path: a public key request, or a message, which names no key. The
+/// ML-DSA-65 account at exactly [path] when the wallet has one. Otherwise
+/// every ML-DSA-65 account, since this wallet derives its accounts under its
+/// own coin type and none sits at a NEAR path unless the user added it there.
+final nearPathAccountsProvider = Provider.family<List<String>, String>((ref, path) {
+  final accounts = ref.watch(addressesProvider);
+  final near = ref.watch(nearAddressesProvider);
+  final atPath = near.where((address) => accounts[address]!.derivationPath == path).toList();
+  return atPath.isEmpty ? near : atPath;
 });

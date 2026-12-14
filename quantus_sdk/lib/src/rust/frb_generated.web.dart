@@ -110,6 +110,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   NearActionKind dco_decode_near_action_kind(dynamic raw);
 
   @protected
+  NearMessage dco_decode_near_message(dynamic raw);
+
+  @protected
+  NearPayloadKind dco_decode_near_payload_kind(dynamic raw);
+
+  @protected
   NearTransaction dco_decode_near_transaction(dynamic raw);
 
   @protected
@@ -247,6 +253,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   NearActionKind sse_decode_near_action_kind(SseDeserializer deserializer);
+
+  @protected
+  NearMessage sse_decode_near_message(SseDeserializer deserializer);
+
+  @protected
+  NearPayloadKind sse_decode_near_payload_kind(SseDeserializer deserializer);
 
   @protected
   NearTransaction sse_decode_near_transaction(SseDeserializer deserializer);
@@ -388,6 +400,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_near_action_kind(NearActionKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_near_message(NearMessage self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_near_payload_kind(NearPayloadKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_near_transaction(NearTransaction self, SseSerializer serializer);

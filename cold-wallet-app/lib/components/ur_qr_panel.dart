@@ -1,18 +1,30 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/components/qr_tuning_controls.dart';
 import 'package:quantus_cold_wallet/providers/settings_providers.dart';
 import 'package:quantus_cold_wallet/providers/ur_qr_providers.dart';
 
-/// An animated UR QR of [payload] with its frame/FPS/bytes summary and, for
-/// multi-frame payloads, a pause button that opens the tuning sheet. The frames and the paused flag live in providers,
-/// so every screen that shows a QR behaves the same and keeps no QR state of
-/// its own.
+/// An animated QR with its frame/FPS/bytes summary and, for more than one
+/// frame, a pause button that opens the tuning sheet. The frames and the
+/// paused flag live in providers, so every screen that shows a QR behaves the
+/// same and keeps no QR state of its own.
 class UrQrPanel extends ConsumerWidget {
-  final UrPayload payload;
+  /// The codes to loop through.
+  final ProviderListenable<List<String>> frames;
 
-  const UrQrPanel({super.key, required this.payload});
+  /// The most bytes one of these codes carries, when their kind stops below
+  /// the bytes-per-frame setting.
+  final int? maxFrameBytes;
+
+  /// [payload] as UR parts.
+  UrQrPanel({super.key, required UrPayload payload}) : frames = urQrFramesProvider(payload), maxFrameBytes = null;
+
+  /// Codes of another kind, which loop and tune the same way.
+  const UrQrPanel.frames(this.frames, {super.key, this.maxFrameBytes});
 
   Future<void> _pauseAndTune(BuildContext context, WidgetRef ref) async {
     final paused = ref.read(qrPausedProvider.notifier);
@@ -29,7 +41,7 @@ class UrQrPanel extends ConsumerWidget {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final settings = ref.watch(coldSettingsProvider);
-    final parts = ref.watch(urQrFramesProvider(payload));
+    final parts = ref.watch(frames);
     final paused = ref.watch(qrPausedProvider);
 
     return Column(
@@ -44,7 +56,7 @@ class UrQrPanel extends ConsumerWidget {
           children: [
             Text(
               '${parts.length} ${parts.length == 1 ? 'frame' : 'frames'} · ${settings.qrFps} FPS · '
-              '${settings.qrBytes} bytes',
+              '${min(settings.qrBytes, maxFrameBytes ?? settings.qrBytes)} bytes',
               style: text.caption.copyWith(color: colors.textMuted),
             ),
             if (parts.length > 1) ...[

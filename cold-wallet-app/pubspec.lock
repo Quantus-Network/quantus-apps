@@ -58,7 +58,7 @@ packages:
     source: hosted
     version: "2.13.1"
   base_x:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: base_x
       sha256: "519abcdafd637d4b6bd7e72fabd8f9264935f804b9b9f6c5d8411c7d52cbf8fd"
@@ -734,7 +734,7 @@ packages:
     source: hosted
     version: "2.0.0"
   mobile_scanner:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: mobile_scanner
       sha256: c92c26bf2231695b6d3477c8dcf435f51e28f87b1745966b1fe4c47a286171ce

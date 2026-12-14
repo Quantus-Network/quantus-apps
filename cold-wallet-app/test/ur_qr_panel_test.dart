@@ -3,12 +3,17 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:quantus_cold_wallet/components/near_signer_answer_panel.dart';
 import 'package:quantus_cold_wallet/components/signing_refusal_view.dart';
 import 'package:quantus_cold_wallet/components/ur_qr_panel.dart';
 import 'package:quantus_cold_wallet/providers/settings_providers.dart';
 import 'package:quantus_cold_wallet/providers/ur_qr_providers.dart';
 import 'package:quantus_cold_wallet/screens/rejected_screen.dart';
+import 'package:quantus_cold_wallet/services/near_signer/messages.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'fakes/near_signer_fakes.dart';
 
 final pauseButton = find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Pause and tune');
 
@@ -72,6 +77,31 @@ void main() {
 
     expect(find.textContaining('1 frame ·'), findsOneWidget);
     expect(pauseButton, findsNothing);
+  });
+
+  testWidgets('a NEAR Signer answer prints the size its frames carry, which stops below the largest setting', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'qr_bytes_per_frame': ColdSettings.maxQrBytes});
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    final answer = NearSignerResponse(sessionId: 7, status: NearSignerStatus.ok, result: Uint8List(3309));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: Builder(
+          builder: (context) => MaterialApp(
+            theme: AppTheme.darkTheme(context),
+            home: Scaffold(body: NearSignerAnswerPanel(answer: answer)),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    // 3320 bytes at 1200 a frame are 3 fragments, each shown once and then as many mixed frames.
+    expect(find.text('6 frames · ${ColdSettings.defaultQrFps} FPS · 1200 bytes'), findsOneWidget);
+    final frames = tester.widget<AnimatedUrQr>(find.byType(AnimatedUrQr)).parts;
+    expect(ReadAnswer.fromFrames(frames).result, answer.result);
   });
 
   testWidgets('SigningRefusalView shows the reason, the detail, that nothing was signed, and leads to Rejected', (

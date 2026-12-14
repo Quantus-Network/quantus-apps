@@ -128,8 +128,23 @@ void main() {
       expect(keys.prompted, hasLength(1));
 
       keys.onPrompt = null;
-      await controller.signNear(address, [4, 5, 6]);
+      await controller.signNear(address, NearPayloadKind.transaction, [4, 5, 6]);
       expect(keys.prompted, hasLength(2));
+    });
+
+    test('a NEAR signature is asked for by what it signs, and the kind reaches the key', () async {
+      final (container, controller) = await boot();
+      await controller.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
+      final address = container.read(addressesProvider).keys.single;
+
+      await controller.signNear(address, NearPayloadKind.transaction, [1]);
+      expect(keys.prompted.last, 'Sign this transaction');
+      await controller.signNear(address, NearPayloadKind.delegateAction, [2]);
+      expect(keys.prompted.last, 'Sign this delegate action');
+      await controller.signNear(address, NearPayloadKind.message, [3]);
+      expect(keys.prompted.last, 'Sign this message');
+
+      expect(keys.nearSigned, [NearPayloadKind.transaction, NearPayloadKind.delegateAction, NearPayloadKind.message]);
     });
 
     test('signing with missing sealed key transitions state to keyLost', () async {

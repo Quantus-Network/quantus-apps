@@ -5,31 +5,55 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/components/address_with_checkphrase.dart';
+import 'package:quantus_cold_wallet/components/advanced_details.dart';
+import 'package:quantus_cold_wallet/components/not_all_shown_banner.dart';
 import 'package:quantus_cold_wallet/components/review_card.dart';
+import 'package:quantus_cold_wallet/components/signature_qr_view.dart';
 import 'package:quantus_cold_wallet/components/signing_refusal_view.dart';
 import 'package:quantus_cold_wallet/components/step_header.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/signing_review_state.dart';
 import 'package:quantus_cold_wallet/services/near_display.dart';
-import 'package:quantus_cold_wallet/ui/cold_theme.dart';
-import 'package:quantus_cold_wallet/ui/seal_wording.dart';
+import 'package:quantus_cold_wallet/services/near_signer/messages.dart';
+import 'package:quantus_cold_wallet/ui/asker.dart';
 
-/// Reviews a NEAR transaction a hot wallet asked this device to sign, and on
-/// approval produces the `signature ‖ public key` QR.
+/// Reviews a NEAR transaction, or the NEP-366 delegate action of a meta
+/// transaction, that this device was asked to sign, and on approval shows the
+/// signature to whoever asked.
 ///
-/// A NEAR transaction names the key that must sign it rather than a Quantus
-/// address, so the screen first finds which account here holds that key. The
-/// receiver and every action are listed in full: a NEAR transaction can carry
-/// several, and the dangerous ones — key and account changes, code
-/// deployment — are marked so they are not mistaken for a plain send.
+/// Both name the key that must sign them rather than a Quantus address, so
+/// the screen first finds which account here holds that key. The receiver and
+/// every action are listed in full: there can be several, and the dangerous
+/// ones (key and account changes, code deployment) are marked so they are
+/// not mistaken for a plain send.
 class SignNearTransactionScreen extends ConsumerStatefulWidget {
-  final NearSigningRequest request;
+  /// The borsh bytes this device signs.
+  final Uint8List payload;
 
-  /// [request]'s transaction, decoded by whoever scanned it; undecodable
-  /// bytes never reach this screen.
+  /// [payload], decoded by whoever scanned it; undecodable bytes never reach
+  /// this screen.
   final NearTransaction transaction;
 
-  const SignNearTransactionScreen({super.key, required this.request, required this.transaction});
+  /// The network the Quantus hot wallet states. A NEAR Signer request states
+  /// none.
+  final String? network;
+
+  /// The NEAR Signer request this answers, or null for the Quantus hot
+  /// wallet's.
+  final NearSignerRequest? nearSigner;
+
+  /// A transaction from the Quantus hot wallet.
+  SignNearTransactionScreen({super.key, required NearSigningRequest request, required this.transaction})
+    : payload = request.transaction,
+      network = request.network,
+      nearSigner = null;
+
+  /// A transaction or a delegate action from a computer that speaks NEAR
+  /// Signer's camera protocol.
+  SignNearTransactionScreen.nearSigner(NearSignerRequest request, {super.key, required this.transaction})
+    : payload = request.payload,
+      network = null,
+      nearSigner = request;
 
   @override
   ConsumerState<SignNearTransactionScreen> createState() => _SignNearTransactionScreenState();
@@ -38,50 +62,64 @@ class SignNearTransactionScreen extends ConsumerStatefulWidget {
 class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionScreen> with SigningReviewState {
   NearTransaction get tx => widget.transaction;
 
+  bool get _delegate => widget.nearSigner?.kind == NearSignerRequestKind.delegateAction;
+
+  @override
+  Asker get asker => widget.nearSigner == null ? Asker.phone : Asker.computer;
+
+  @override
+  String get what => widget.nearSigner?.kind.noun ?? 'transaction';
+
   bool get _soleTransfer => tx.actions.length == 1 && tx.actions.single.kind == NearActionKind.transfer;
 
   String _near(BigInt? yocto) => '${NearDisplay.formatNear(yocto ?? BigInt.zero)} NEAR';
 
-  /// Pure ML-DSA-65 over SHA-256 of the transaction, no Quantus context: this
-  /// is what the NEAR runtime verifies. Returns signature ++ public key.
-  void _sign(String owner) => approve((wallet) => wallet.signNear(owner, widget.request.transaction));
+  /// Pure ML-DSA-65 over the hash NEAR verifies for this kind of payload, no
+  /// Quantus context. Returns signature ++ public key.
+  void _sign(String owner) => approve(
+    (wallet) => wallet.signNear(
+      owner,
+      _delegate ? NearPayloadKind.delegateAction : NearPayloadKind.transaction,
+      widget.payload,
+    ),
+  );
+
+  @override
+  Widget signatureView(Uint8List signed) => switch (widget.nearSigner) {
+    null => super.signatureView(signed),
+    final request => SignatureQrView.nearSigner(
+      request.signatureAnswer(signed, keyLength: tx.publicKeyBytes.length),
+      what: 'signature',
+    ),
+  };
 
   @override
   Widget build(BuildContext context) {
     final muted = context.themeTextV3.body.copyWith(color: context.colorsV3.textMuted);
     if (!tx.signsWithMlDsa65) {
       return _errorView(
-        context,
+        NearSignerStatus.keyMismatch,
         title: 'Not a Quantus key',
         message:
-            'This transaction names a key of type ${_keyKind(tx.publicKey)}. This wallet holds only ML-DSA-65 '
+            'This $what names a key of type ${_keyKind(tx.publicKey)}. This wallet holds only ML-DSA-65 '
             'keys, so it cannot sign it.',
         detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
       );
     }
-    final status = ref.watch(walletControllerProvider.select((s) => s.status));
-    if (status == WalletStatus.keyLost) {
-      return _errorView(
-        context,
-        title: 'Signing key removed',
-        message: 'This $deviceName no longer holds the signing key. Go back and restore it from your recovery phrase.',
-        detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
-      );
-    }
-    if (status != WalletStatus.unlocked) {
-      return _errorView(
-        context,
-        title: 'Wallet not ready',
-        message: 'Return to the wallet and scan the request again.',
-        detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
-      );
-    }
+    final unavailable = SigningRefusalView.unlessUnlocked(
+      ref.watch(walletControllerProvider.select((s) => s.status)),
+      detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
+      answer: widget.nearSigner?.refusal(NearSignerStatus.noKey),
+      asker: asker,
+      what: what,
+    );
+    if (unavailable != null) return unavailable;
     final owner = ref.watch(nearKeyOwnerProvider(hex.encode(tx.publicKeyBytes)));
     if (owner == null) {
       return _errorView(
-        context,
+        NearSignerStatus.keyMismatch,
         title: 'Key not in this wallet',
-        message: 'No ML-DSA-65 account in this cold wallet holds the key this transaction names.',
+        message: 'No ML-DSA-65 account in this cold wallet holds the key this $what names.',
         detail: DetailSummaryRow.stacked(label: 'Requested key', value: tx.publicKey, monospace: true),
       );
     }
@@ -93,15 +131,30 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
     return colon < 0 ? 'different' : publicKey.substring(0, colon);
   }
 
-  Widget _errorView(BuildContext context, {required String title, required String message, required Widget detail}) =>
-      SigningRefusalView(appBarTitle: 'Sign', title: title, message: message, detail: detail);
+  /// [status] is what a NEAR Signer computer is told; the hot wallet's
+  /// protocol has no answer for a refusal.
+  Widget _errorView(
+    NearSignerStatus status, {
+    required String title,
+    required String message,
+    required Widget detail,
+  }) => SigningRefusalView(
+    appBarTitle: 'Sign',
+    title: title,
+    message: message,
+    detail: detail,
+    answer: widget.nearSigner?.refusal(status),
+    asker: asker,
+    what: what,
+  );
 
   Widget _reviewView(BuildContext context, String owner) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final accountChange = NearDisplay.accountChangeTitle(tx);
     final dangerous = accountChange != null;
-    final mismatch = NearDisplay.networkMismatch(tx, widget.request.network);
+    final network = widget.network;
+    final mismatch = network == null ? null : NearDisplay.networkMismatch(tx, network);
 
     return ScaffoldBase(
       appBar: const V2AppBar(title: 'Sign'),
@@ -109,11 +162,11 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const StepHeader(
+            StepHeader(
               step: 2,
               total: 3,
-              title: "Check your phone's screen",
-              subtitle: 'Before approving here, make sure your phone shows exactly this:',
+              title: "Check your ${asker.name}'s screen",
+              subtitle: 'Before approving here, make sure your ${asker.name} shows exactly this:',
             ),
             const SizedBox(height: 24),
             _networkChip(context),
@@ -121,6 +174,17 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
               const SizedBox(height: 16),
               QuantusBanner(tone: BannerTone.ember, label: 'Check the network', message: mismatch),
             ],
+            if (_delegate) ...[
+              const SizedBox(height: 16),
+              QuantusBanner(
+                tone: BannerTone.glacier,
+                label: 'Meta transaction',
+                message:
+                    'A relayer sends these actions for ${tx.signerId} and pays the fee. Whoever holds your '
+                    'signature can send them, once, until block ${tx.maxBlockHeight}.',
+              ),
+            ],
+            if (!NearDisplay.showsAllOf(tx)) ...[const SizedBox(height: 16), const NotAllShownBanner()],
             if (accountChange != null) ...[
               const SizedBox(height: 16),
               QuantusBanner(
@@ -149,52 +213,26 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
                     DetailSummaryRow.stacked(label: 'Signed by', value: tx.signerId, monospace: true),
                     for (final (i, action) in tx.actions.indexed) ..._actionBody(context, action, i),
                   ],
+                  if (_delegate) DetailSummaryRow.stacked(label: 'Valid until block', value: '${tx.maxBlockHeight}'),
                   AddressWithCheckphrase(label: 'Signing key held by', address: owner),
                 ],
               ),
             ),
             const SizedBox(height: 16),
-            const QuantusBanner(
+            QuantusBanner(
               tone: BannerTone.ember,
               message:
-                  "If the amount or address on your phone is different from what's shown here, reject it on this "
+                  "If the amount or address on your ${asker.name} is different from what's shown here, reject it on this "
                   'device.',
             ),
             const SizedBox(height: 24),
-            _advancedSection(context),
-            if (signError != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                signError!,
-                style: text.caption.copyWith(color: colors.semanticEmber),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            AdvancedDetails(lines: _advancedLines),
+            ...signErrorRows,
             const SizedBox(height: 8),
           ],
         ),
       ),
-      bottomContent: ScaffoldBaseBottomContent(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            QuantusButton.simple(
-              label: 'Approve and Sign',
-              padding: coldButtonPadding,
-              isLoading: signing,
-              onTap: signing ? null : () => _sign(owner),
-            ),
-            const SizedBox(height: 8),
-            QuantusButton.simple(
-              label: "It doesn't match",
-              variant: ButtonVariant.underline,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              textStyle: text.bodyEmphasis.copyWith(color: colors.semanticEmber),
-              onTap: reject,
-            ),
-          ],
-        ),
-      ),
+      bottomContent: reviewActions(onApprove: () => _sign(owner)),
     );
   }
 
@@ -203,7 +241,7 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
   Widget _networkChip(BuildContext context) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
-    final network = widget.request.network;
+    final network = widget.network;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -217,11 +255,14 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
           Row(
             children: [
               Text(
-                'NEAR · ${network.toUpperCase()}',
+                network == null ? 'NEAR' : 'NEAR · ${network.toUpperCase()}',
                 style: text.labelMonogram.copyWith(color: colors.textContent, letterSpacing: 1.2),
               ),
               const SizedBox(width: 8),
-              Text('UNVERIFIED', style: text.labelMonogram.copyWith(color: colors.semanticEmber, letterSpacing: 1.2)),
+              Text(
+                network == null ? 'NETWORK NOT STATED' : 'UNVERIFIED',
+                style: text.labelMonogram.copyWith(color: colors.semanticEmber, letterSpacing: 1.2),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -282,6 +323,7 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
           label: 'Arguments',
           value: NearDisplay.argsText(action.args ?? Uint8List(0)),
           monospace: true,
+          note: NearDisplay.cutNote(action.args?.length ?? 0),
         ),
       ],
       NearActionKind.createAccount => [
@@ -334,34 +376,14 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
     return [heading, ...rows];
   }
 
-  Widget _advancedSection(BuildContext context) {
-    final colors = context.colorsV3;
-    final text = context.themeTextV3;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => BottomSheetContainer.show<void>(
-        context,
-        builder: (ctx) => BottomSheetContainer(
-          title: 'Advanced',
-          child: Text(_advancedLines().join('\n'), style: text.dataAddress.copyWith(color: colors.textMuted)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Text('ADVANCED', style: text.labelData.copyWith(color: colors.textMuted)),
-          const SizedBox(width: 6),
-          QuantusIcon(QuantusIcons.chevronRight, size: 18, color: colors.textMuted),
-        ],
-      ),
-    );
-  }
-
   List<String> _advancedLines() => [
-    'Network: ${widget.request.network}',
+    if (widget.network case final network?) 'Network: $network',
+    if (widget.nearSigner case final request?) 'Key path asked for: ${request.path}',
     'Nonce: ${tx.nonce}',
-    'Block hash: ${tx.blockHash}',
+    if (!_delegate) 'Block hash: ${tx.blockHash}',
     'Public key: ${tx.publicKey}',
-    'Transaction hash: ${hex.encode(tx.hash)}',
-    'Raw transaction (${widget.request.transaction.length} bytes): 0x${hex.encode(widget.request.transaction)}',
+    '${_delegate ? 'Delegate action' : 'Transaction'} hash: ${hex.encode(tx.hash)}',
+    'Hash as NEAR tools print it: ${NearDisplay.base58(tx.hash)}',
+    'Raw $what (${widget.payload.length} bytes): ${NearDisplay.hexText(widget.payload)}',
   ];
 }

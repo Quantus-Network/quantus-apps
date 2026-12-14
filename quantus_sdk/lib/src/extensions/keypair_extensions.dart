@@ -13,10 +13,10 @@ extension KeypairExtensions on crypto.Keypair {
   Uint8List sign(List<int> message, {required int specVersion}) =>
       crypto.signMessage(keypair: this, message: message, entropy: hedgeEntropy(), specVersion: specVersion);
 
-  /// Hedged pure ML-DSA-65 signature over a borsh NEAR `TransactionV0`.
-  /// Returns `signature ‖ public_key`, the cold-signing response NEAR tooling expects.
-  Uint8List signNear(List<int> transaction) =>
-      near.signNearTransaction(keypair: this, transaction: transaction, entropy: hedgeEntropy());
+  /// Hedged pure ML-DSA-65 signature over what [kind] says [payload] is for NEAR: a borsh `TransactionV0` unless
+  /// said otherwise. Returns `signature ‖ public_key`, the cold-signing response NEAR tooling expects.
+  Uint8List signNear(List<int> payload, {near.NearPayloadKind kind = near.NearPayloadKind.transaction}) =>
+      near.signNearPayload(keypair: this, kind: kind, payload: payload, entropy: hedgeEntropy());
 }
 
 /// Fresh randomness that hedges an ML-DSA signature against a faulty nonce.

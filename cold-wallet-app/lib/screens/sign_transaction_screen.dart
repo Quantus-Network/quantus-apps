@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide CallFieldView;
 import 'package:quantus_cold_wallet/app_version.dart';
 import 'package:quantus_cold_wallet/components/address_with_checkphrase.dart';
+import 'package:quantus_cold_wallet/components/advanced_details.dart';
 import 'package:quantus_cold_wallet/components/call_detail_view.dart';
 import 'package:quantus_cold_wallet/components/review_card.dart';
 import 'package:quantus_cold_wallet/components/signer_row.dart';
@@ -11,7 +12,6 @@ import 'package:quantus_cold_wallet/components/signing_refusal_view.dart';
 import 'package:quantus_cold_wallet/components/step_header.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/signing_review_state.dart';
-import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 
 /// Reviews a scanned signing payload and, on approval, produces the signature QR.
 ///
@@ -158,44 +158,17 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
                   'device.',
             ),
             const SizedBox(height: 24),
-            _advancedSection(context, parsed),
+            AdvancedDetails(lines: () => _advancedLines(parsed)),
             if (!parsed.specMatchesBundled) ...[
               const SizedBox(height: 8),
               Text(_runtimeNote(parsed.extensions), style: text.caption.copyWith(color: colors.textMuted)),
             ],
-            if (signError != null) ...[
-              const SizedBox(height: 16),
-              Text(
-                signError!,
-                style: text.caption.copyWith(color: colors.semanticEmber),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ...signErrorRows,
             const SizedBox(height: 8),
           ],
         ),
       ),
-      bottomContent: ScaffoldBaseBottomContent(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            QuantusButton.simple(
-              label: 'Approve and Sign',
-              padding: coldButtonPadding,
-              isLoading: signing,
-              onTap: signing ? null : () => _sign(parsed),
-            ),
-            const SizedBox(height: 8),
-            QuantusButton.simple(
-              label: "It doesn't match",
-              variant: ButtonVariant.underline,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              textStyle: text.bodyEmphasis.copyWith(color: colors.semanticEmber),
-              onTap: reject,
-            ),
-          ],
-        ),
-      ),
+      bottomContent: reviewActions(onApprove: () => _sign(parsed)),
     );
   }
 
@@ -226,27 +199,7 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
   }
 
   /// Everything a signer never verifies by eye: the signed extensions and the
-  /// bytes themselves, listed plainly for the rare reader who wants them.
-  Widget _advancedSection(BuildContext context, ParsedPayload parsed) {
-    final colors = context.colorsV3;
-    final text = context.themeTextV3;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _showSheet(
-        title: 'Advanced',
-        child: Text(_advancedLines(parsed).join('\n'), style: text.dataAddress.copyWith(color: colors.textMuted)),
-      ),
-      child: Row(
-        children: [
-          Text('ADVANCED', style: text.labelData.copyWith(color: colors.textMuted)),
-          const SizedBox(width: 6),
-          QuantusIcon(QuantusIcons.chevronRight, size: 18, color: colors.textMuted),
-        ],
-      ),
-    );
-  }
-
+  /// bytes themselves.
   List<String> _advancedLines(ParsedPayload parsed) {
     final ext = parsed.extensions;
     return [
@@ -277,11 +230,4 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
   String _runtimeNote(SignedExtensions ext) =>
       'Runtime spec ${ext.specVersion} / tx ${ext.transactionVersion}; this wallet knows spec '
       '${AppConstants.bundledSpecVersion} / tx ${AppConstants.bundledTransactionVersion}. Update it when you can.';
-
-  Future<void> _showSheet({required String title, required Widget child}) {
-    return BottomSheetContainer.show<void>(
-      context,
-      builder: (ctx) => BottomSheetContainer(title: title, child: child),
-    );
-  }
 }
