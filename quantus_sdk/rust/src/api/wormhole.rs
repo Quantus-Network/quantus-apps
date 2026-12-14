@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 pub const ZK_CIRCUITS_VERSION: &str = "4.3.0";
 
-fn versioned_bins_dir(base: &Path) -> PathBuf {
+pub(crate) fn versioned_bins_dir(base: &Path) -> PathBuf {
     base.join(format!("v{}", ZK_CIRCUITS_VERSION))
 }
 

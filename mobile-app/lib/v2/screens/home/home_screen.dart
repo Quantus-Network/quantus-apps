@@ -12,6 +12,7 @@ import 'package:resonance_network_wallet/services/swap_live_activity.dart';
 import 'package:resonance_network_wallet/services/telemetry_service.dart';
 import 'package:resonance_network_wallet/shared/constants/e2e_keys.dart';
 import 'package:wallet_core/utils/account_utils.dart';
+import 'package:resonance_network_wallet/v2/screens/accounts/zk_wallet_screen.dart';
 import 'package:resonance_network_wallet/v2/components/amount_display_with_conversion.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/open_accounts_management_button.dart';
 import 'package:resonance_network_wallet/v2/screens/activity/transaction_detail_sheet.dart';
@@ -284,6 +285,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _buildBalance(colors, text, l10n, isBalanceHidden),
         const SizedBox(height: 40),
         if (actions != null) ...[actions, const SizedBox(height: 40)],
+        if (active is RegularAccount && active.account.coldBacked) ZkSyncBanner(account: active.account),
         if (backupWalletIndex != null) ...[
           BackupReminderBanner(walletIndex: backupWalletIndex),
           const SizedBox(height: 40),

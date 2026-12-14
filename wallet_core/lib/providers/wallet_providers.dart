@@ -74,6 +74,8 @@ final wormholeUtxoServiceProvider = Provider<WormholeUtxoService>((ref) {
 final encryptedAccountServiceProvider = Provider.family<EncryptedAccountService, int>((ref, walletIndex) {
   final service = EncryptedAccountService(
     walletIndex: walletIndex,
+    getBook: () => ref.read(settingsServiceProvider).viewingBook(walletIndex),
+    saveBook: (book) => ref.read(settingsServiceProvider).saveViewingBook(book),
     getMnemonic: () => ref.read(settingsServiceProvider).getMnemonic(walletIndex),
   );
   // Invalidation (e.g. logout) must quiesce in-flight loads/sends so they
@@ -393,6 +395,7 @@ final _backupNudgeBalanceThreshold = BigInt.from(10).pow(AppConstants.decimals -
 final backupReminderWalletIndexProvider = Provider<int?>((ref) {
   final active = ref.watch(activeAccountProvider).value;
   if (active is! RegularAccount) return null;
+  if (active.account.coldBacked) return null;
   final type = active.account.accountType;
   if (type != AccountType.local && type != AccountType.encrypted) return null;
 

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:quantus_sdk/src/models/transaction_event.dart';
+import 'package:quantus_sdk/src/models/zk_message.dart';
 import 'package:quantus_sdk/src/services/account_discovery_service.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
 import 'package:quantus_sdk/src/services/network/active_network.dart';
@@ -16,6 +17,8 @@ import 'package:quantus_sdk/src/services/wormhole_send_service.dart';
 import 'package:quantus_sdk/src/services/wormhole_utxo_service.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
 
+part 'zk_account.dart';
+
 typedef MnemonicGetter = Future<String?> Function();
 
 /// Snapshot of an encrypted account: everything the indexer holds for its
@@ -24,6 +27,7 @@ typedef MnemonicGetter = Future<String?> Function();
 class EncryptedAccountState {
   /// External index 0 — the address the account is known by.
   final String accountId;
+  final ZkCoverage? coverage;
 
   /// Every address of this account a spend of its own may have paid change to.
   final Set<String> ownAddresses;
@@ -46,6 +50,7 @@ class EncryptedAccountState {
 
   EncryptedAccountState({
     required this.accountId,
+    this.coverage,
     required this.ownAddresses,
     required this.received,
     required this.spends,
@@ -102,6 +107,8 @@ class EncryptedAccountService {
 
   final int walletIndex;
   final MnemonicGetter _getMnemonic;
+  final Future<ZkBook?> Function()? getBook;
+  final Future<void> Function(ZkBook book)? saveBook;
   final HdWalletService _hdWalletService;
   final WormholeUtxoService _utxoService;
   final AccountDiscoveryService _discoveryService;
@@ -141,6 +148,8 @@ class EncryptedAccountService {
   EncryptedAccountService({
     required this.walletIndex,
     required MnemonicGetter getMnemonic,
+    this.getBook,
+    this.saveBook,
     HdWalletService? hdWalletService,
     WormholeUtxoService? utxoService,
     AccountDiscoveryService? discoveryService,
@@ -273,6 +282,8 @@ class EncryptedAccountService {
   /// cover every address ever shown for receiving or allocated for change.
   /// Used to block self-sends from the encrypted account.
   Future<bool> ownsAddress(String address) async {
+    final book = await getBook?.call();
+    if (book != null) return book.values.containsKey(address);
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);
     final state = await _readStateLocked();
@@ -292,6 +303,8 @@ class EncryptedAccountService {
     // let it finish first (its outcome is the caller's concern, not ours).
     final inFlight = _inFlightLoad;
     if (inFlight != null) await inFlight.then<void>((_) {}, onError: (_) {});
+    final book = await getBook?.call();
+    if (book != null) return WormholeUtxoService.clearCachesForAddresses(book.values.keys.toList());
     // Every index that can have an on-disk cache.
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);
@@ -339,6 +352,15 @@ class EncryptedAccountService {
   }
 
   Future<EncryptedAccountState> _load({WormholeProgressCallback? onProgress, IsCancelledCallback? isCancelled}) async {
+    final book = await getBook?.call();
+    if (book != null) {
+      try {
+        return await _loadViewing(book, isCancelled);
+      } catch (e) {
+        _log('Viewing scan failed (${e.runtimeType})');
+        rethrow;
+      }
+    }
     final sw = Stopwatch()..start();
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);

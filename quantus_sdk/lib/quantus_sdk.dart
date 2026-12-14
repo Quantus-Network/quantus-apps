@@ -55,6 +55,8 @@ export 'src/models/raid_stats.dart';
 // should probably expise all of crypto.dart through substrateservice instead
 export 'src/rust/api/cold_key.dart';
 export 'src/rust/api/crypto.dart' hide crystalAlice, crystalCharlie, crystalBob;
+export 'src/models/zk_message.dart';
+export 'src/rust/api/offline.dart';
 export 'src/rust/api/ur.dart';
 export 'src/utils/print.dart';
 export 'src/utils/ur_qr.dart';

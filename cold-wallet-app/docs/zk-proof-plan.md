@@ -1,8 +1,17 @@
 # Offline proving for encrypted accounts
 
-**Proposal for the Quantus cold wallet and mobile app** · Based on `quantus-apps` at `d84baef8` and `chain` at `75fe2ccc`.
+**Implementation plan and protocol v1** · Based on `quantus-apps` at `d84baef8` and `chain` at `75fe2ccc`.
 
 The cold wallet authorizes a payment by producing the complete Wormhole private-batch proof. Mobile discovers deposits, checks spent status, prepares the request and broadcasts the result. A normal payment needs one animated QR in each direction per batch. The existing chain accepts an unsigned `verifyPrivateBatch` extrinsic. This design requires no additional signing account, relayer, circuit change or network connection on cold.
+
+### Using this implementation
+
+1. Open the account switcher on the offline device and choose **Encrypted account**. Choose the network, leave the first index at zero and export 20 or 200 addresses on each branch.
+2. In an existing mobile wallet with encrypted accounts enabled, open **Add account → Encrypted cold wallet**. Scan the export and compare fingerprints. The mobile app checks both branches and shows any unchecked deposits.
+3. Select **Sync with cold wallet** to fill gaps. On cold, use **Scan Transaction** and review the requested ranges. Scan each reply on mobile. For regular mining payouts, use **Frequent payouts** on mobile to preload a selected address.
+4. Send from the paired account as usual. Compare the recipient, amount and batch number on both screens. Approve on cold and scan the proof on mobile. If interrupted, reopen the account menu and choose **Resume payment** for the reserved batch. A later batch requires its own approval.
+
+In v1 both address branches advance together. When extending, enter the next index shown by mobile on cold. Only the mobile device tracks which pages it has imported. Cold shows each requested branch, index and transfer counter range before sharing nullifiers. It checks the account against the sealed seed after authentication.
 
 ## 1. Viewing and nullifiers
 
@@ -83,7 +92,7 @@ Process more than seven inputs in separately approved batches with their own anc
 
 The bundled runtime retains 4,096 block hashes. Use that window with a submission margin and request a fresh proof if the anchor expires or changes. The current software wallet's one-hour pending timeout can elapse while an exported proof is still usable. Track the anchor and reserved inputs separately. For an uncertain payment, never automatically start a replacement with different inputs while the original can still settle.
 
-## 3. Proposed binary QR format
+## 3. Binary QR format
 
 Reuse [animated UR](https://github.com/BlockchainCommons/Research/blob/master/papers/bcr-2020-005-ur.md) and the current `ur:quantus-sign-request` transport. Dispatch by binary magic and exact message kind before the existing JSON signing decoder. Keep Quantus v1 and NEAR v2 unchanged. Reject an unknown version, wrong direction, wrong scan context, invalid length, trailing bytes or unsupported profile. Use fixed-width little-endian integers and binary hashes and addresses. Send the binary message directly through the existing UR byte-string encoder.
 
@@ -136,7 +145,9 @@ The current [app limits](../../quantus_sdk/rust/src/api/ur.rs) are 256 frames an
 | Seven inputs, depth 16 | 11,653 | 39 | 15 |
 | Private proof with response envelope | 151,290 | **505, exceeds limit** | **190** |
 
-The local chain fixture `pallets/wormhole/test-data/private_batch.hex` decodes to 151,156 bytes. This agrees with the [Quantus Wormhole documentation](https://docs.quantus.com/deep-dives/wormhole/). The pinned Rust UR encoder and decoder round-tripped the fixture with a reserved 134-byte envelope and synthetic buffers of the other proposed sizes, including reverse frame order. This measures framing only. No new proof, protocol decoder or phone camera was tested.
+The local chain fixture `pallets/wormhole/test-data/private_batch.hex` decodes to 151,156 bytes. This agrees with the [Quantus Wormhole documentation](https://docs.quantus.com/deep-dives/wormhole/). The [release-mode Rust test](../../quantus_sdk/rust/src/offline.rs) generates and verifies fresh one- and seven-input proofs with synthetic deposits and a mock device key store. It round-trips each proof through UR in reverse frame order with 134 bytes reserved for the envelope. [Native Dart tests](../../quantus_sdk/test/zk_native_test.dart) cover the actual envelope, scanner accumulator, mobile preparation against mocked RPC, Rust review and viewing sync.
+
+Run `cargo test --release offline::tests::offline_proof_roundtrip -- --ignored` in `quantus_sdk/rust`. Build the native bridge with `cargo build --release` there before running `flutter test test/zk_message_test.dart test/zk_native_test.dart` in `quantus_sdk`.
 
 **First device test** — start with 800 bytes per frame for proofs only. The longest measured response frame was 1,670 characters. One cycle takes 19 seconds at 10 fps, with repeat cycles for missed frames. At 600 bytes the reply takes 253 frames. Keep the existing limits, validate actual encoded sizes and restrict the tuning range per payload. Measure QR rendering, decoding and lost frames on target devices. The current renderer prepares all QR matrices up front and the scan accumulator rechecks previously seen frames. Profile both. If dense QR is unreliable, test explicitly numbered, request-bound pages with a whole-response digest at lower density before choosing a production format.
 

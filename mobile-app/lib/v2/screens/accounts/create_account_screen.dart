@@ -71,7 +71,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
 
     final activeAccount = ref.read(activeAccountProvider).value;
     _accounts = ref.read(accountsProvider).value ?? <Account>[];
-    _walletIndex = walletIndexForActiveAccount(_accounts, activeAccount);
+    _walletIndex = activeAccount is RegularAccount && activeAccount.account.coldBacked
+        ? 0
+        : walletIndexForActiveAccount(_accounts, activeAccount);
 
     final l10n = ref.read(l10nProvider);
     _accountName.text = l10n.createAccountDefaultName(_accounts.length + 1);

@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:polkadart/scale_codec.dart' show ByteOutput, CompactCodec;
 import 'package:quantus_sdk/generated/bell/pallets/wormhole.dart' as wormhole_pallet;
+import 'package:quantus_sdk/src/models/zk_message.dart';
+import 'package:quantus_sdk/src/rust/api/offline.dart';
 import 'package:quantus_sdk/src/rust/api/wormhole.dart' as wormhole_ffi;
 import 'package:quantus_sdk/src/services/circuit_manager.dart';
 import 'package:quantus_sdk/src/services/network/redundant_endpoint.dart';
@@ -14,6 +16,8 @@ import 'package:quantus_sdk/src/services/substrate_service.dart' show getAccount
 import 'package:quantus_sdk/src/services/wormhole_coin_selection.dart';
 import 'package:quantus_sdk/src/services/wormhole_utxo_service.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
+
+part 'zk_send.dart';
 
 class ClaimProgressItem {
   final int step;
@@ -121,9 +125,11 @@ class WormholeSendService {
   };
 
   final WormholeUtxoService _utxoService;
-  final RpcEndpointService _rpcEndpoint = RpcEndpointService();
+  final RpcEndpointService _rpcEndpoint;
 
-  WormholeSendService({WormholeUtxoService? utxoService}) : _utxoService = utxoService ?? WormholeUtxoService();
+  WormholeSendService({WormholeUtxoService? utxoService, RpcEndpointService? rpc})
+    : _rpcEndpoint = rpc ?? RpcEndpointService(),
+      _utxoService = utxoService ?? WormholeUtxoService(rpc: rpc);
 
   int _requestId = 1;
 

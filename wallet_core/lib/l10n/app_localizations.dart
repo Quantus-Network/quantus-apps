@@ -89,6 +89,156 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('id')];
 
+  /// No description provided for @zkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted cold wallet'**
+  String get zkTitle;
+
+  /// No description provided for @zkImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the viewing package from Encrypted account on your cold wallet.'**
+  String get zkImport;
+
+  /// No description provided for @zkPrivacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare this fingerprint with the cold wallet. Only continue if they match. Viewing data links deposits and spends.'**
+  String get zkPrivacy;
+
+  /// No description provided for @zkCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprints match'**
+  String get zkCompare;
+
+  /// No description provided for @zkScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan reply'**
+  String get zkScan;
+
+  /// No description provided for @zkRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Scan Transaction on your cold wallet and scan this QR.'**
+  String get zkRequest;
+
+  /// No description provided for @zkSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync with cold wallet'**
+  String get zkSync;
+
+  /// No description provided for @zkMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} deposits still need a spent check. Only checked funds are available.'**
+  String zkMissing(int count);
+
+  /// No description provided for @zkCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'All indexed deposits checked'**
+  String get zkCurrent;
+
+  /// No description provided for @zkLag.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating history'**
+  String get zkLag;
+
+  /// No description provided for @zkExtend.
+  ///
+  /// In en, this message translates to:
+  /// **'Import more addresses'**
+  String get zkExtend;
+
+  /// No description provided for @zkIndex.
+  ///
+  /// In en, this message translates to:
+  /// **'Next export starts at index {index} on both branches.'**
+  String zkIndex(int index);
+
+  /// No description provided for @zkReserve.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequent payouts'**
+  String get zkReserve;
+
+  /// No description provided for @zkReserveInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a receive address to preload checks for future mining payouts.'**
+  String get zkReserveInfo;
+
+  /// No description provided for @zkRefill.
+  ///
+  /// In en, this message translates to:
+  /// **'Refill deposit checks'**
+  String get zkRefill;
+
+  /// No description provided for @zkPreload.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover next {count} deposits'**
+  String zkPreload(int count);
+
+  /// No description provided for @zkPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment pending'**
+  String get zkPending;
+
+  /// No description provided for @zkResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume payment'**
+  String get zkResume;
+
+  /// No description provided for @zkWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this proof can submit this batch. Cancelling does not revoke it. Inputs stay reserved until settlement or proof expiry.'**
+  String get zkWarning;
+
+  /// No description provided for @zkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the exchange. Check the network, account, page and QR type.'**
+  String get zkError;
+
+  /// No description provided for @zkPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan page {page} of {total}'**
+  String zkPage(int page, int total);
+
+  /// No description provided for @zkVerified.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked funds'**
+  String get zkVerified;
+
+  /// No description provided for @zkReserveEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This address already has the requested coverage.'**
+  String get zkReserveEmpty;
+
+  /// No description provided for @zkSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment submitted. Waiting for confirmation.'**
+  String get zkSent;
+
+  /// No description provided for @zkBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch {batch} of {total}'**
+  String zkBatch(int batch, int total);
+
   /// Title for the error dialog when the wallet is not found
   ///
   /// In en, this message translates to:

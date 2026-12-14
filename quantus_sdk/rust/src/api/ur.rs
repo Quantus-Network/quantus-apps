@@ -6,9 +6,8 @@ use quantus_ur::{decode_bytes, encode_bytes, encode_bytes_with_options, is_compl
 /// them through the generated getters below (see ur_qr.dart). Scanned UR
 /// frames are attacker-controlled: without a bound, a hostile sequence could
 /// grow the accumulated parts (and any allocation the decoder keys off them)
-/// without limit. The largest legitimate payload (a 7,219-byte ML-DSA
-/// signature at the minimum 50-byte fragment setting) needs ~145 frames, so
-/// these caps never fire on honest input.
+/// without limit. Offline proof replies use 800-byte fragments to fit the
+/// 151,290-byte envelope in 190 frames.
 const MAX_UR_PARTS: usize = 256;
 const MAX_UR_PART_CHARS: usize = 2953;
 

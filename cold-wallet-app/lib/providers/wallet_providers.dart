@@ -217,6 +217,13 @@ class WalletController extends Notifier<WalletState> {
   Future<Uint8List> signNear(String address, List<int> transaction) =>
       _prompting(() => _use(() => _keys.signNear(_holding(address).account, address, transaction, _signPrompt)));
 
+  Future<Uint8List> useEncryptedKey(Future<Uint8List> Function() operation) {
+    if (state.status != WalletStatus.unlocked || _held == null || promptInProgress) {
+      throw StateError('Encrypted account is unavailable');
+    }
+    return _prompting(operation);
+  }
+
   Future<String?> revealPhrase() async {
     try {
       return await _prompting(() => _use(() => _keys.reveal(_revealPrompt)));

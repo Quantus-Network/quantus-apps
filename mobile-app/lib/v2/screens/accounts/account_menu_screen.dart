@@ -16,6 +16,7 @@ import 'package:resonance_network_wallet/v2/screens/accounts/account_details_scr
 import 'package:resonance_network_wallet/v2/screens/accounts/accounts_navigation.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/edit_account_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/inner_hash_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/accounts/zk_wallet_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/settings/recovery_phrase_confirmation_screen.dart';
 
 class AccountMenuScreen extends ConsumerWidget {
@@ -52,7 +53,9 @@ class AccountMenuScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           const MenuDivider(),
           const SizedBox(height: 12),
-          if (isEncrypted)
+          if (account.coldBacked)
+            MenuRow(label: l10n.zkSync, onTap: () => openAddressDetails(context, account))
+          else if (isEncrypted)
             MenuRow(label: l10n.accountMenuInnerHash, onTap: () => openInnerHash(context, account))
           else
             MenuRow(label: l10n.accountMenuAddressDetails, onTap: () => openAddressDetails(context, account)),
@@ -218,6 +221,10 @@ class AccountMenuScreen extends ConsumerWidget {
   }
 
   static void openAddressDetails(BuildContext context, Account account) {
+    if (account.coldBacked) {
+      ZkWalletScreen.open(context, account);
+      return;
+    }
     Navigator.of(
       context,
     ).push<void>(MaterialPageRoute(builder: (_) => AccountDetailsScreen(accountId: account.accountId)));

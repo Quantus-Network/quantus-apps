@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:quantus_sdk/src/models/account.dart';
+import 'package:quantus_sdk/src/models/zk_message.dart';
+import 'package:quantus_sdk/src/services/wormhole_utxo_service.dart';
 import 'package:quantus_sdk/src/models/active_swap.dart';
 import 'package:quantus_sdk/src/models/display_account.dart';
 import 'package:quantus_sdk/src/models/multisig_account.dart';
@@ -51,6 +53,52 @@ class SettingsService {
 
   FlutterSecureStorage get _secureStorage =>
       _usesMacDataProtectionKeychain ? _dataProtectionKeychainStorage : _loginKeychainStorage;
+
+  String _bookKey(String genesis, String account) => 'zk_view_${genesis}_$account';
+
+  Future<ZkBook?> viewingBook(int walletIndex) async {
+    final account = (await getAccounts()).where((a) => a.walletIndex == walletIndex && a.coldBacked).singleOrNull;
+    if (account == null) return null;
+    final encoded = await _secureStorage.read(key: _bookKey(account.coldGenesis!, account.accountId));
+    zkCheck(encoded != null, 'Missing viewing package');
+    final book = ZkBook.fromJson(jsonDecode(encoded!) as Map<String, dynamic>);
+    zkCheck(
+      book.genesis == account.coldGenesis &&
+          book.account == account.accountId &&
+          book.branches.first.first == book.account,
+      'Wrong viewing package',
+    );
+    return book;
+  }
+
+  Future<void> pairViewingBook(Account account, ZkBook book) async {
+    final accounts = await getAccounts();
+    zkCheck(
+      account.coldGenesis == book.genesis &&
+          account.accountId == book.account &&
+          !accounts.any((a) => a.walletIndex == account.walletIndex || a.accountId == account.accountId),
+      'Account already exists',
+    );
+    await saveViewingBook(book);
+    try {
+      await addAccount(account);
+    } on AccountNotActivatedException {
+      rethrow;
+    } catch (e) {
+      quantusPrint('Viewing package import failed (${e.runtimeType})');
+      await _deleteViewingBook(book);
+      rethrow;
+    }
+    await setActiveAccount(RegularAccount(account));
+  }
+
+  Future<void> saveViewingBook(ZkBook book) =>
+      _secureStorage.write(key: _bookKey(book.genesis, book.account), value: jsonEncode(book));
+
+  Future<void> _deleteViewingBook(ZkBook book) async {
+    await WormholeUtxoService.clearCachesForAddresses(book.values.keys.toList());
+    await _secureStorage.delete(key: _bookKey(book.genesis, book.account));
+  }
 
   // New keys for multi-account support
   static const String _accountsKey = 'accounts_v5';
@@ -283,6 +331,7 @@ class SettingsService {
     if (accounts.length == 1) {
       throw Exception('Cant remove last account!');
     }
+    if (account.coldBacked) return removeWallet(account.walletIndex);
     final previousActive = _prefs.getString(_activeDisplayAccountKey);
     final remaining = accounts.where((a) => a.accountId != account.accountId).toList();
     final walletIndex = account.walletIndex;
@@ -351,6 +400,7 @@ class SettingsService {
     if (remaining.isEmpty) {
       throw Exception('Cant remove last wallet!');
     }
+    final viewing = await viewingBook(walletIndex);
     final previousAccounts = _prefs.getString(_accountsKey);
     final previousActive = _prefs.getString(_activeDisplayAccountKey);
     final scanKey = _pendingAccountScanKey(walletIndex);
@@ -377,7 +427,11 @@ class SettingsService {
         for (final key in settingsKeys) {
           if (!await _prefs.remove(key)) throw Exception('Could not remove $key');
         }
-        await deleteMnemonic(walletIndex);
+        if (viewing != null) {
+          await _deleteViewingBook(viewing);
+        } else {
+          await deleteMnemonic(walletIndex);
+        }
       } catch (_) {
         for (final MapEntry(:key, :value) in previousSettings.entries) {
           await _putBack(key, value);

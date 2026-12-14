@@ -76,7 +76,7 @@ fn sealed_text(prompt: &str) -> Result<String, SealedKeyError> {
     })
 }
 
-fn sealed_seed(prompt: &str, seed: &mut SensitiveBytes64) -> Result<(), SealedKeyError> {
+pub(crate) fn sealed_seed(prompt: &str, seed: &mut SensitiveBytes64) -> Result<(), SealedKeyError> {
     stretch(sealed_text(prompt)?, seed)
 }
 

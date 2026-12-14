@@ -9,6 +9,7 @@ import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/utils/account_utils.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/add_hardware_account_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/create_account_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/accounts/zk_wallet_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/import/import_wallet_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/multisig/add_multisig_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/multisig/discover_multisig_screen.dart';
@@ -72,6 +73,15 @@ class _AddAccountMenuScreenState extends ConsumerState<AddAccountMenuScreen> {
             subtitle: l10n.addAccountMenuCreateSubtitle,
             onTap: _onCreateNewAccount,
           ),
+          if (ref.watch(remoteConfigProvider).enableEncryptedAccount) ...[
+            const SizedBox(height: 14),
+            _AccountOptionCard(
+              icon: Icons.lock_outline,
+              title: l10n.zkTitle,
+              subtitle: l10n.zkImport,
+              onTap: () => ZkWalletScreen.open(context, null),
+            ),
+          ],
           if (enableKeystone) ...[
             const SizedBox(height: 14),
             _AccountOptionCard(

@@ -26,7 +26,7 @@ extension AccountSigning on Account {
 List<int> getNonHardwareWalletIndices(List<Account> accounts) {
   final nonHardwareWalletIndices = <int>{};
   for (final account in accounts) {
-    if (account.accountType != AccountType.keystone) {
+    if (account.accountType != AccountType.keystone && !account.coldBacked) {
       nonHardwareWalletIndices.add(account.walletIndex);
     }
   }

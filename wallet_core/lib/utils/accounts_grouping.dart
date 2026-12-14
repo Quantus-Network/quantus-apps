@@ -109,7 +109,7 @@ WalletsGrouping groupWallets({
 }
 
 bool _isKeystoneWallet(List<Account> group) =>
-    group.isNotEmpty && group.every((a) => a.accountType == AccountType.keystone);
+    group.isNotEmpty && group.every((a) => a.accountType == AccountType.keystone || a.coldBacked);
 
 /// 1-based display number of the software wallet at [walletIndex], matching the
 /// numbering used by [groupWallets]. Returns null when [walletIndex] is not a
