@@ -324,7 +324,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeAggregateProofsConstMeta =>
-      const TaskConstMeta(debugName: "aggregate_proofs", argNames: ["proofBytesList", "binsDir"]);
+      const TaskConstMeta(debugName: 'aggregate_proofs', argNames: ['proofBytesList', 'binsDir']);
 
   @override
   String crateApiWormholeComputeAddressHashHex({required List<int> rawAddress}) {
@@ -344,7 +344,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeComputeAddressHashHexConstMeta =>
-      const TaskConstMeta(debugName: "compute_address_hash_hex", argNames: ["rawAddress"]);
+      const TaskConstMeta(debugName: 'compute_address_hash_hex', argNames: ['rawAddress']);
 
   @override
   MerkleProcessed crateApiWormholeComputeMerklePositions({
@@ -370,8 +370,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeComputeMerklePositionsConstMeta => const TaskConstMeta(
-    debugName: "compute_merkle_positions",
-    argNames: ["unsortedSiblingsFlat", "leafHash", "depth"],
+    debugName: 'compute_merkle_positions',
+    argNames: ['unsortedSiblingsFlat', 'leafHash', 'depth'],
   );
 
   @override
@@ -393,7 +393,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeComputeNullifierConstMeta =>
-      const TaskConstMeta(debugName: "compute_nullifier", argNames: ["secret", "transferCount"]);
+      const TaskConstMeta(debugName: 'compute_nullifier', argNames: ['secret', 'transferCount']);
 
   @override
   Uint8List crateApiWormholeComputeWormholeAddress({required List<int> secret}) {
@@ -413,7 +413,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeComputeWormholeAddressConstMeta =>
-      const TaskConstMeta(debugName: "compute_wormhole_address", argNames: ["secret"]);
+      const TaskConstMeta(debugName: 'compute_wormhole_address', argNames: ['secret']);
 
   @override
   Keypair crateApiCryptoCrystalAlice() {
@@ -432,7 +432,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoCrystalAliceConstMeta =>
-      const TaskConstMeta(debugName: "crystal_alice", argNames: []);
+      const TaskConstMeta(debugName: 'crystal_alice', argNames: []);
 
   @override
   Keypair crateApiCryptoCrystalBob() {
@@ -450,7 +450,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiCryptoCrystalBobConstMeta => const TaskConstMeta(debugName: "crystal_bob", argNames: []);
+  TaskConstMeta get kCrateApiCryptoCrystalBobConstMeta => const TaskConstMeta(debugName: 'crystal_bob', argNames: []);
 
   @override
   Keypair crateApiCryptoCrystalCharlie() {
@@ -469,7 +469,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoCrystalCharlieConstMeta =>
-      const TaskConstMeta(debugName: "crystal_charlie", argNames: []);
+      const TaskConstMeta(debugName: 'crystal_charlie', argNames: []);
 
   @override
   int crateApiWormholeDecodeLeafAmount({required List<int> leafData}) {
@@ -489,7 +489,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeDecodeLeafAmountConstMeta =>
-      const TaskConstMeta(debugName: "decode_leaf_amount", argNames: ["leafData"]);
+      const TaskConstMeta(debugName: 'decode_leaf_amount', argNames: ['leafData']);
 
   @override
   Uint8List crateApiWormholeDecodeLeafToAccount({required List<int> leafData}) {
@@ -509,7 +509,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeDecodeLeafToAccountConstMeta =>
-      const TaskConstMeta(debugName: "decode_leaf_to_account", argNames: ["leafData"]);
+      const TaskConstMeta(debugName: 'decode_leaf_to_account', argNames: ['leafData']);
 
   @override
   BigInt crateApiWormholeDecodeLeafTransferCount({required List<int> leafData}) {
@@ -529,7 +529,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeDecodeLeafTransferCountConstMeta =>
-      const TaskConstMeta(debugName: "decode_leaf_transfer_count", argNames: ["leafData"]);
+      const TaskConstMeta(debugName: 'decode_leaf_transfer_count', argNames: ['leafData']);
 
   @override
   NearTransaction crateApiNearDecodeNearTransaction({required List<int> transaction}) {
@@ -549,7 +549,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiNearDecodeNearTransactionConstMeta =>
-      const TaskConstMeta(debugName: "decode_near_transaction", argNames: ["transaction"]);
+      const TaskConstMeta(debugName: 'decode_near_transaction', argNames: ['transaction']);
 
   @override
   Uint8List crateApiUrDecodeUr({required List<String> urParts}) {
@@ -568,7 +568,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiUrDecodeUrConstMeta => const TaskConstMeta(debugName: "decode_ur", argNames: ["urParts"]);
+  TaskConstMeta get kCrateApiUrDecodeUrConstMeta => const TaskConstMeta(debugName: 'decode_ur', argNames: ['urParts']);
 
   @override
   Future<void> crateApiColdKeyDeleteSealedPhrase() {
@@ -587,7 +587,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeyDeleteSealedPhraseConstMeta =>
-      const TaskConstMeta(debugName: "delete_sealed_phrase", argNames: []);
+      const TaskConstMeta(debugName: 'delete_sealed_phrase', argNames: []);
 
   @override
   Future<List<AccountPublicKey>> crateApiColdKeyDeriveAccountKeys({
@@ -614,7 +614,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeyDeriveAccountKeysConstMeta =>
-      const TaskConstMeta(debugName: "derive_account_keys", argNames: ["phrase", "accounts"]);
+      const TaskConstMeta(debugName: 'derive_account_keys', argNames: ['phrase', 'accounts']);
 
   @override
   WormholeResult crateApiCryptoDeriveWormhole({required String mnemonicStr, required String path}) {
@@ -639,7 +639,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoDeriveWormholeConstMeta =>
-      const TaskConstMeta(debugName: "derive_wormhole", argNames: ["mnemonicStr", "path"]);
+      const TaskConstMeta(debugName: 'derive_wormhole', argNames: ['mnemonicStr', 'path']);
 
   @override
   Future<List<String>> crateApiCryptoDeriveWormholeAddresses({
@@ -667,7 +667,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoDeriveWormholeAddressesConstMeta =>
-      const TaskConstMeta(debugName: "derive_wormhole_addresses", argNames: ["mnemonicStr", "paths"]);
+      const TaskConstMeta(debugName: 'derive_wormhole_addresses', argNames: ['mnemonicStr', 'paths']);
 
   @override
   Future<List<WormholeResult>> crateApiCryptoDeriveWormholeBatch({
@@ -695,7 +695,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoDeriveWormholeBatchConstMeta =>
-      const TaskConstMeta(debugName: "derive_wormhole_batch", argNames: ["mnemonicStr", "paths"]);
+      const TaskConstMeta(debugName: 'derive_wormhole_batch', argNames: ['mnemonicStr', 'paths']);
 
   @override
   List<String> crateApiUrEncodeUr({required List<int> data, int? maxFragmentLength}) {
@@ -716,7 +716,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiUrEncodeUrConstMeta =>
-      const TaskConstMeta(debugName: "encode_ur", argNames: ["data", "maxFragmentLength"]);
+      const TaskConstMeta(debugName: 'encode_ur', argNames: ['data', 'maxFragmentLength']);
 
   @override
   Future<String> crateApiWormholeEnsureCircuitBinaries({required String binsDir}) {
@@ -736,7 +736,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeEnsureCircuitBinariesConstMeta =>
-      const TaskConstMeta(debugName: "ensure_circuit_binaries", argNames: ["binsDir"]);
+      const TaskConstMeta(debugName: 'ensure_circuit_binaries', argNames: ['binsDir']);
 
   @override
   String crateApiCryptoFirstHashToAddress({required String firstHashHex}) {
@@ -756,7 +756,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoFirstHashToAddressConstMeta =>
-      const TaskConstMeta(debugName: "first_hash_to_address", argNames: ["firstHashHex"]);
+      const TaskConstMeta(debugName: 'first_hash_to_address', argNames: ['firstHashHex']);
 
   @override
   Keypair crateApiCryptoGenerateDerivedKeypair({
@@ -786,7 +786,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoGenerateDerivedKeypairConstMeta =>
-      const TaskConstMeta(debugName: "generate_derived_keypair", argNames: ["mnemonicStr", "path", "scheme"]);
+      const TaskConstMeta(debugName: 'generate_derived_keypair', argNames: ['mnemonicStr', 'path', 'scheme']);
 
   @override
   Keypair crateApiCryptoGenerateKeypair({required String mnemonicStr}) {
@@ -810,7 +810,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoGenerateKeypairConstMeta =>
-      const TaskConstMeta(debugName: "generate_keypair", argNames: ["mnemonicStr"]);
+      const TaskConstMeta(debugName: 'generate_keypair', argNames: ['mnemonicStr']);
 
   @override
   Keypair crateApiCryptoGenerateKeypairFromSeed({required List<int> seed}) {
@@ -830,7 +830,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoGenerateKeypairFromSeedConstMeta =>
-      const TaskConstMeta(debugName: "generate_keypair_from_seed", argNames: ["seed"]);
+      const TaskConstMeta(debugName: 'generate_keypair_from_seed', argNames: ['seed']);
 
   @override
   Future<ProofOutput> crateApiWormholeGenerateProof({
@@ -856,7 +856,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeGenerateProofConstMeta =>
-      const TaskConstMeta(debugName: "generate_proof", argNames: ["input", "proverBinPath", "commonBinPath"]);
+      const TaskConstMeta(debugName: 'generate_proof', argNames: ['input', 'proverBinPath', 'commonBinPath']);
 
   @override
   Future<bool> crateApiColdKeyHasSealedPhrase() {
@@ -875,7 +875,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeyHasSealedPhraseConstMeta =>
-      const TaskConstMeta(debugName: "has_sealed_phrase", argNames: []);
+      const TaskConstMeta(debugName: 'has_sealed_phrase', argNames: []);
 
   @override
   Future<void> crateApiCryptoInitApp() {
@@ -893,7 +893,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiCryptoInitAppConstMeta => const TaskConstMeta(debugName: "init_app", argNames: []);
+  TaskConstMeta get kCrateApiCryptoInitAppConstMeta => const TaskConstMeta(debugName: 'init_app', argNames: []);
 
   @override
   bool crateApiUrIsCompleteUr({required List<String> urParts}) {
@@ -913,7 +913,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiUrIsCompleteUrConstMeta =>
-      const TaskConstMeta(debugName: "is_complete_ur", argNames: ["urParts"]);
+      const TaskConstMeta(debugName: 'is_complete_ur', argNames: ['urParts']);
 
   @override
   int crateApiUrMaxUrPartChars() {
@@ -932,7 +932,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiUrMaxUrPartCharsConstMeta =>
-      const TaskConstMeta(debugName: "max_ur_part_chars", argNames: []);
+      const TaskConstMeta(debugName: 'max_ur_part_chars', argNames: []);
 
   @override
   int crateApiUrMaxUrParts() {
@@ -950,7 +950,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     );
   }
 
-  TaskConstMeta get kCrateApiUrMaxUrPartsConstMeta => const TaskConstMeta(debugName: "max_ur_parts", argNames: []);
+  TaskConstMeta get kCrateApiUrMaxUrPartsConstMeta => const TaskConstMeta(debugName: 'max_ur_parts', argNames: []);
 
   @override
   Future<NearAction> crateApiNearNearActionDefault() {
@@ -969,7 +969,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiNearNearActionDefaultConstMeta =>
-      const TaskConstMeta(debugName: "near_action_default", argNames: []);
+      const TaskConstMeta(debugName: 'near_action_default', argNames: []);
 
   @override
   Future<NearActionKind> crateApiNearNearActionKindDefault() {
@@ -988,7 +988,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiNearNearActionKindDefaultConstMeta =>
-      const TaskConstMeta(debugName: "near_action_kind_default", argNames: []);
+      const TaskConstMeta(debugName: 'near_action_kind_default', argNames: []);
 
   @override
   String crateApiNearNearPublicKeyHandle({required List<int> publicKey}) {
@@ -1008,7 +1008,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiNearNearPublicKeyHandleConstMeta =>
-      const TaskConstMeta(debugName: "near_public_key_handle", argNames: ["publicKey"]);
+      const TaskConstMeta(debugName: 'near_public_key_handle', argNames: ['publicKey']);
 
   @override
   String crateApiNearNearPublicKeyText({required List<int> publicKey}) {
@@ -1028,7 +1028,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiNearNearPublicKeyTextConstMeta =>
-      const TaskConstMeta(debugName: "near_public_key_text", argNames: ["publicKey"]);
+      const TaskConstMeta(debugName: 'near_public_key_text', argNames: ['publicKey']);
 
   @override
   Uint8List crateApiNearNearTransactionHash({required List<int> transaction}) {
@@ -1048,7 +1048,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiNearNearTransactionHashConstMeta =>
-      const TaskConstMeta(debugName: "near_transaction_hash", argNames: ["transaction"]);
+      const TaskConstMeta(debugName: 'near_transaction_hash', argNames: ['transaction']);
 
   @override
   Uint8List crateApiOfflineOfflineDigest({required List<int> data}) {
@@ -1068,7 +1068,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiOfflineOfflineDigestConstMeta =>
-      const TaskConstMeta(debugName: "offline_digest", argNames: ["data"]);
+      const TaskConstMeta(debugName: 'offline_digest', argNames: ['data']);
 
   @override
   String crateApiMultisigPredictMultisigAddress({
@@ -1094,7 +1094,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiMultisigPredictMultisigAddressConstMeta =>
-      const TaskConstMeta(debugName: "predict_multisig_address", argNames: ["signers", "threshold", "nonce"]);
+      const TaskConstMeta(debugName: 'predict_multisig_address', argNames: ['signers', 'threshold', 'nonce']);
 
   @override
   int crateApiCryptoPublicKeyBytes({required DilithiumScheme scheme}) {
@@ -1114,7 +1114,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoPublicKeyBytesConstMeta =>
-      const TaskConstMeta(debugName: "public_key_bytes", argNames: ["scheme"]);
+      const TaskConstMeta(debugName: 'public_key_bytes', argNames: ['scheme']);
 
   @override
   Future<String> crateApiColdKeyRevealSealedPhrase({required String prompt}) {
@@ -1134,7 +1134,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeyRevealSealedPhraseConstMeta =>
-      const TaskConstMeta(debugName: "reveal_sealed_phrase", argNames: ["prompt"]);
+      const TaskConstMeta(debugName: 'reveal_sealed_phrase', argNames: ['prompt']);
 
   @override
   Future<OfflineReview> crateApiOfflineReviewOfflinePayment({required List<int> body}) {
@@ -1154,7 +1154,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiOfflineReviewOfflinePaymentConstMeta =>
-      const TaskConstMeta(debugName: "review_offline_payment", argNames: ["body"]);
+      const TaskConstMeta(debugName: 'review_offline_payment', argNames: ['body']);
 
   @override
   Future<bool> crateApiColdKeySealAvailable() {
@@ -1173,7 +1173,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeySealAvailableConstMeta =>
-      const TaskConstMeta(debugName: "seal_available", argNames: []);
+      const TaskConstMeta(debugName: 'seal_available', argNames: []);
 
   @override
   Future<void> crateApiColdKeySealPhrase({required String phrase}) {
@@ -1193,7 +1193,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeySealPhraseConstMeta =>
-      const TaskConstMeta(debugName: "seal_phrase", argNames: ["phrase"]);
+      const TaskConstMeta(debugName: 'seal_phrase', argNames: ['phrase']);
 
   @override
   Future<List<AccountPublicKey>> crateApiColdKeySealedAccountKeys({
@@ -1220,7 +1220,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeySealedAccountKeysConstMeta =>
-      const TaskConstMeta(debugName: "sealed_account_keys", argNames: ["accounts", "prompt"]);
+      const TaskConstMeta(debugName: 'sealed_account_keys', argNames: ['accounts', 'prompt']);
 
   @override
   Future<Uint8List> crateApiOfflineSealedOfflinePayment({
@@ -1248,7 +1248,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiOfflineSealedOfflinePaymentConstMeta =>
-      const TaskConstMeta(debugName: "sealed_offline_payment", argNames: ["account", "body", "binsDir", "prompt"]);
+      const TaskConstMeta(debugName: 'sealed_offline_payment', argNames: ['account', 'body', 'binsDir', 'prompt']);
 
   @override
   Future<Uint8List> crateApiColdKeySealedSignExtrinsic({
@@ -1283,8 +1283,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeySealedSignExtrinsicConstMeta => const TaskConstMeta(
-    debugName: "sealed_sign_extrinsic",
-    argNames: ["account", "address", "message", "specVersion", "entropy", "prompt"],
+    debugName: 'sealed_sign_extrinsic',
+    argNames: ['account', 'address', 'message', 'specVersion', 'entropy', 'prompt'],
   );
 
   @override
@@ -1318,8 +1318,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiColdKeySealedSignNearConstMeta => const TaskConstMeta(
-    debugName: "sealed_sign_near",
-    argNames: ["account", "address", "transaction", "entropy", "prompt"],
+    debugName: 'sealed_sign_near',
+    argNames: ['account', 'address', 'transaction', 'entropy', 'prompt'],
   );
 
   @override
@@ -1350,8 +1350,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiOfflineSealedViewPageConstMeta => const TaskConstMeta(
-    debugName: "sealed_view_page",
-    argNames: ["startReceive", "receive", "startChange", "change", "prompt"],
+    debugName: 'sealed_view_page',
+    argNames: ['startReceive', 'receive', 'startChange', 'change', 'prompt'],
   );
 
   @override
@@ -1378,7 +1378,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiOfflineSealedViewSyncConstMeta =>
-      const TaskConstMeta(debugName: "sealed_view_sync", argNames: ["account", "ranges", "prompt"]);
+      const TaskConstMeta(debugName: 'sealed_view_sync', argNames: ['account', 'ranges', 'prompt']);
 
   @override
   int crateApiCryptoSecretKeyBytes({required DilithiumScheme scheme}) {
@@ -1398,7 +1398,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoSecretKeyBytesConstMeta =>
-      const TaskConstMeta(debugName: "secret_key_bytes", argNames: ["scheme"]);
+      const TaskConstMeta(debugName: 'secret_key_bytes', argNames: ['scheme']);
 
   @override
   void crateApiCryptoSetDefaultSs58Prefix({required int prefix}) {
@@ -1418,7 +1418,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoSetDefaultSs58PrefixConstMeta =>
-      const TaskConstMeta(debugName: "set_default_ss58_prefix", argNames: ["prefix"]);
+      const TaskConstMeta(debugName: 'set_default_ss58_prefix', argNames: ['prefix']);
 
   @override
   Uint8List crateApiCryptoSignMessage({
@@ -1446,7 +1446,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoSignMessageConstMeta =>
-      const TaskConstMeta(debugName: "sign_message", argNames: ["keypair", "message", "entropy", "specVersion"]);
+      const TaskConstMeta(debugName: 'sign_message', argNames: ['keypair', 'message', 'entropy', 'specVersion']);
 
   @override
   Uint8List crateApiCryptoSignMessageWithPubkey({
@@ -1474,8 +1474,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoSignMessageWithPubkeyConstMeta => const TaskConstMeta(
-    debugName: "sign_message_with_pubkey",
-    argNames: ["keypair", "message", "entropy", "specVersion"],
+    debugName: 'sign_message_with_pubkey',
+    argNames: ['keypair', 'message', 'entropy', 'specVersion'],
   );
 
   @override
@@ -1502,7 +1502,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiNearSignNearTransactionConstMeta =>
-      const TaskConstMeta(debugName: "sign_near_transaction", argNames: ["keypair", "transaction", "entropy"]);
+      const TaskConstMeta(debugName: 'sign_near_transaction', argNames: ['keypair', 'transaction', 'entropy']);
 
   @override
   int crateApiCryptoSignatureBytes({required DilithiumScheme scheme}) {
@@ -1522,7 +1522,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoSignatureBytesConstMeta =>
-      const TaskConstMeta(debugName: "signature_bytes", argNames: ["scheme"]);
+      const TaskConstMeta(debugName: 'signature_bytes', argNames: ['scheme']);
 
   @override
   Uint8List crateApiCryptoSs58ToAccountId({required String s}) {
@@ -1542,7 +1542,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoSs58ToAccountIdConstMeta =>
-      const TaskConstMeta(debugName: "ss58_to_account_id", argNames: ["s"]);
+      const TaskConstMeta(debugName: 'ss58_to_account_id', argNames: ['s']);
 
   @override
   String crateApiCryptoToAccountId({required Keypair obj}) {
@@ -1562,7 +1562,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoToAccountIdConstMeta =>
-      const TaskConstMeta(debugName: "to_account_id", argNames: ["obj"]);
+      const TaskConstMeta(debugName: 'to_account_id', argNames: ['obj']);
 
   @override
   bool crateApiCryptoVerifyMessage({
@@ -1590,7 +1590,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiCryptoVerifyMessageConstMeta =>
-      const TaskConstMeta(debugName: "verify_message", argNames: ["keypair", "message", "signature", "specVersion"]);
+      const TaskConstMeta(debugName: 'verify_message', argNames: ['keypair', 'message', 'signature', 'specVersion']);
 
   @override
   bool crateApiNearVerifyNearSignature({
@@ -1616,7 +1616,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiNearVerifyNearSignatureConstMeta =>
-      const TaskConstMeta(debugName: "verify_near_signature", argNames: ["publicKey", "transaction", "signature"]);
+      const TaskConstMeta(debugName: 'verify_near_signature', argNames: ['publicKey', 'transaction', 'signature']);
 
   @override
   Future<void> crateApiOfflineVerifyOfflinePayment({
@@ -1646,8 +1646,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiOfflineVerifyOfflinePaymentConstMeta => const TaskConstMeta(
-    debugName: "verify_offline_payment",
-    argNames: ["body", "proof", "change", "nullifiers", "binsDir"],
+    debugName: 'verify_offline_payment',
+    argNames: ['body', 'proof', 'change', 'nullifiers', 'binsDir'],
   );
 
   @override
@@ -1669,7 +1669,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeWormholeComputeOutputAmountConstMeta =>
-      const TaskConstMeta(debugName: "wormhole_compute_output_amount", argNames: ["inputAmount", "feeBps"]);
+      const TaskConstMeta(debugName: 'wormhole_compute_output_amount', argNames: ['inputAmount', 'feeBps']);
 
   @override
   String crateApiWormholeZkCircuitsVersion() {
@@ -1688,7 +1688,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   TaskConstMeta get kCrateApiWormholeZkCircuitsVersionConstMeta =>
-      const TaskConstMeta(debugName: "zk_circuits_version", argNames: []);
+      const TaskConstMeta(debugName: 'zk_circuits_version', argNames: []);
 
   RustArcIncrementStrongCountFnType get rust_arc_increment_strong_count_HdLatticeError =>
       wire.rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerHDLatticeError;
