@@ -102,6 +102,11 @@ class AccountsService {
     onAccountsChanged?.call();
   }
 
+  Future<void> pairViewingAccount(Account account, ZkBook book) async {
+    await _settingsService.pairViewingBook(account, book);
+    onAccountsChanged?.call();
+  }
+
   Future<List<Account>> getAccounts() async {
     return await _settingsService.getAccounts();
   }

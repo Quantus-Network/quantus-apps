@@ -20,6 +20,9 @@ class Account implements BaseAccount {
   @override
   final String accountId; // address
   final AccountType accountType;
+  final String? coldGenesis;
+  bool get coldBacked => coldGenesis != null;
+  bool get isHardware => accountType == AccountType.keystone || coldBacked;
 
   /// Signature scheme and derivation path of the key behind a local account.
   /// Null for accounts that hold no key here (keystone, encrypted).
@@ -32,6 +35,7 @@ class Account implements BaseAccount {
     required this.name,
     required this.accountId,
     this.accountType = AccountType.local,
+    this.coldGenesis,
     this.scheme,
     this.derivationPath,
   });
@@ -64,6 +68,7 @@ class Account implements BaseAccount {
       name: json['name'] as String,
       accountId: json['accountId'] as String,
       accountType: accountType,
+      coldGenesis: json['coldGenesis'] as String?,
       scheme: scheme,
       derivationPath: isLocal
           ? (json['derivationPath'] as String? ?? HdWalletService.pathForIndex(index, scheme!))
@@ -78,6 +83,7 @@ class Account implements BaseAccount {
       'name': name,
       'accountId': accountId,
       'accountType': accountType.name,
+      if (coldBacked) 'coldGenesis': coldGenesis,
       if (scheme != null) 'scheme': scheme!.storageName,
       if (derivationPath != null) 'derivationPath': derivationPath,
     };
@@ -98,6 +104,7 @@ class Account implements BaseAccount {
       name: name ?? this.name,
       accountId: accountId ?? this.accountId,
       accountType: accountType ?? this.accountType,
+      coldGenesis: coldGenesis,
       scheme: scheme ?? this.scheme,
       derivationPath: derivationPath ?? this.derivationPath,
     );

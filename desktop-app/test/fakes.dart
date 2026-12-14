@@ -2402,6 +2402,7 @@ class FakeEncryptedSendController extends EncryptedSendController {
 
   @override
   Future<void> start({
+    ZkExchange? exchange,
     required Account account,
     required WormholeSpendPlan plan,
     required BigInt amount,

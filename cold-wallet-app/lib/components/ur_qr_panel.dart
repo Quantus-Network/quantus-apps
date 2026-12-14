@@ -29,6 +29,7 @@ class UrQrPanel extends ConsumerWidget {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final settings = ref.watch(coldSettingsProvider);
+    final effectiveBytes = payload.effectiveBytes(settings.qrBytes);
     final parts = ref.watch(urQrFramesProvider(payload));
     final paused = ref.watch(qrPausedProvider);
 
@@ -44,7 +45,7 @@ class UrQrPanel extends ConsumerWidget {
           children: [
             Text(
               '${parts.length} ${parts.length == 1 ? 'frame' : 'frames'} · ${settings.qrFps} FPS · '
-              '${settings.qrBytes} bytes',
+              '$effectiveBytes bytes',
               style: text.caption.copyWith(color: colors.textMuted),
             ),
             if (parts.length > 1) ...[

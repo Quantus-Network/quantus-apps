@@ -53,6 +53,15 @@ void main() {
     expect(find.text('Manage accounts'), findsNothing);
   });
 
+  testWidgets('encrypted account offers standard and large viewing packages', (tester) async {
+    await openSwitcher(tester);
+    await tester.tap(find.text('Encrypted account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Share 20 receive + 20 change'), findsOneWidget);
+    expect(find.text('Share 200 receive + 200 change'), findsOneWidget);
+    expect(find.byType(AnimatedUrQr), findsNothing);
+  });
+
   testWidgets('Manage accounts opens the list', (tester) async {
     await openSwitcher(tester);
 

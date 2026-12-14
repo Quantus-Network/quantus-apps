@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:polkadart/scale_codec.dart' show ByteOutput, CompactCodec;
 import 'package:quantus_sdk/generated/bell/pallets/wormhole.dart' as wormhole_pallet;
+import 'package:quantus_sdk/src/models/zk_message.dart';
+import 'package:quantus_sdk/src/rust/api/offline.dart';
 import 'package:quantus_sdk/src/rust/api/wormhole.dart' as wormhole_ffi;
 import 'package:quantus_sdk/src/services/circuit_manager.dart';
 import 'package:quantus_sdk/src/services/network/redundant_endpoint.dart';
@@ -121,9 +123,11 @@ class WormholeSendService {
   };
 
   final WormholeUtxoService _utxoService;
-  final RpcEndpointService _rpcEndpoint = RpcEndpointService();
+  final RpcEndpointService _rpcEndpoint;
 
-  WormholeSendService({WormholeUtxoService? utxoService}) : _utxoService = utxoService ?? WormholeUtxoService();
+  WormholeSendService({WormholeUtxoService? utxoService, RpcEndpointService? rpc})
+    : _rpcEndpoint = rpc ?? RpcEndpointService(),
+      _utxoService = utxoService ?? WormholeUtxoService(rpc: rpc);
 
   int _requestId = 1;
 
@@ -208,9 +212,9 @@ class WormholeSendService {
   /// surfaces as a partial [ClaimResult], not as [ClaimCancelled].
   @visibleForTesting
   Future<ClaimResult> runOperation(String? rpcUrl, Future<ClaimResult> Function(WormholeOperation op) flow) =>
-      _runOperation(rpcUrl, flow);
+      _runOperation<ClaimResult>(rpcUrl, flow);
 
-  Future<ClaimResult> _runOperation(String? rpcUrl, Future<ClaimResult> Function(WormholeOperation op) flow) async {
+  Future<T> _runOperation<T>(String? rpcUrl, Future<T> Function(WormholeOperation op) flow) async {
     final op = WormholeOperation._(rpcUrl);
     _currentOp = op;
     try {
@@ -222,6 +226,167 @@ class WormholeSendService {
       op._done.complete();
     }
   }
+
+  /// Prepares an offline proving request for one batch of selected inputs at a
+  /// single canonical block anchor, checking spent status and Merkle witness
+  /// consistency before returning a [ZkReservation].
+  Future<ZkReservation> prepareOffline({
+    required ZkBook book,
+    required List<WormholeLeafAssignment> batch,
+    required String recipient,
+    required int? changeIndex,
+    required int batchNumber,
+    required int totalBatches,
+    String? rpcUrl,
+  }) => _runOperation<ZkReservation>(rpcUrl, (op) async {
+    zkCheck(changeIndex == null || changeIndex < book.branches.last.length, 'Import more change addresses');
+    final nullifierHexes = [for (final a in batch) a.utxo.nullifierHex];
+    final nullifierBytes = _decodeNullifiers(nullifierHexes);
+    op.checkCancelled();
+    await _utxoService.checkNetwork(book.genesis);
+    op.checkCancelled();
+    await _utxoService.checkUnspent(nullifierBytes);
+    op.checkCancelled();
+
+    final blockHash = await _getBestBlockHash(op);
+    final header = await _getBlockHeader(op, blockHash);
+    final height = _hexToInt(header['number'] as String);
+    final digestBytes = _encodeDigest(header['digest'] as Map<String, dynamic>);
+    zkCheck(digestBytes.length <= 110, 'Unsupported header digest length');
+
+    Uint8List? root;
+    int? depth;
+    final inputs = ZkWriter();
+    for (final assignment in batch) {
+      op.checkCancelled();
+      final utxo = assignment.utxo;
+      final transfer = utxo.transfer;
+      final owner = utxo.owner;
+      final path = await _getZkMerkleProof(op, transfer.leafIndex, blockHash);
+      final leaf = _toBytes(path['leaf_data']);
+      final r = ZkReader(leaf);
+      zkCheck(
+        transfer.blockHeight <= height &&
+            BigInt.from(path['leaf_index'] as int) == transfer.leafIndex &&
+            listEquals(r.take(32), getAccountId32(owner.address)) &&
+            r.u64() == transfer.transferCount &&
+            r.u32() == 0 &&
+            r.unsigned(16) == transfer.amount &&
+            book.lookup(owner.address, transfer.transferCount) == utxo.nullifierHex,
+        'Deposit differs from reviewed input',
+      );
+      r.finish();
+
+      final currentRoot = _toBytes(path['root']);
+      root ??= currentRoot;
+      depth ??= path['depth'] as int;
+      final siblings = _flattenSiblings(path['siblings'] as List);
+      zkCheck(
+        root.length == 32 && listEquals(root, currentRoot) && depth == path['depth'] && siblings.length == depth * 96,
+        'Inconsistent Merkle paths',
+      );
+      inputs
+        ..u8(owner.isChange ? 1 : 0)
+        ..u32(owner.index)
+        ..bytes(leaf)
+        ..bytes(siblings);
+    }
+
+    final amountScaled = batch.fold<int>(0, (sum, a) => sum + a.recipientScaled);
+    final body =
+        (ZkWriter()
+              ..bytes(zkNonce())
+              ..u16(batchNumber)
+              ..u16(totalBatches)
+              ..u32(height)
+              ..bytes(_hexBytes(blockHash))
+              ..bytes(_hexBytes(header['parentHash'] as String))
+              ..bytes(_hexBytes(header['stateRoot'] as String))
+              ..bytes(_hexBytes(header['extrinsicsRoot'] as String))
+              ..bytes(root!)
+              ..u16(digestBytes.length)
+              ..bytes(digestBytes)
+              ..u32(wormholeVolumeFeeBps)
+              ..bytes(getAccountId32(recipient))
+              ..u64(BigInt.from(amountScaled))
+              ..u32(changeIndex ?? 0xffffffff)
+              ..u8(batch.length)
+              ..u8(depth!)
+              ..bytes(inputs.takeBytes()))
+            .takeBytes();
+
+    final review = await reviewOfflinePayment(body: body, expectedFeeBps: wormholeVolumeFeeBps);
+    zkCheck(
+      review.change == batch.fold<int>(0, (sum, a) => sum + a.changeScaled) &&
+          review.amount == amountScaled &&
+          listEquals(review.recipient, getAccountId32(recipient)) &&
+          review.changeIndex == changeIndex &&
+          review.inputs == batch.length &&
+          review.height == height &&
+          review.batch == batchNumber &&
+          review.batches == totalBatches,
+      'Payment amount mismatch',
+    );
+    return ZkReservation(ZkMessage(ZkKind.payment, book.genesis, book.account, body), nullifierHexes, review);
+  });
+
+  /// Cryptographically verifies a cold-produced proof against [pending], checks
+  /// anchor freshness and unspent status on-chain, and broadcasts the unsigned
+  /// extrinsic.
+  Future<String> submitOffline({
+    required ZkBook book,
+    required ZkReservation pending,
+    required ZkMessage reply,
+    required String circuitBinsDir,
+    required IsCancelledCallback isCancelled,
+    String? rpcUrl,
+  }) => _runOperation<String>(rpcUrl, (op) async {
+    void checkStopped() {
+      op.checkCancelled();
+      if (isCancelled()) throw const ClaimCancelled();
+    }
+
+    final request = pending.request;
+    zkCheck(request.genesis == book.genesis && request.account == book.account, 'Wrong payment account');
+    final reader = request.response(reply, ZkKind.proof);
+    final proof = reader.rest();
+    zkCheck(proof.isNotEmpty, 'Empty proof reply');
+    reader.finish();
+
+    final changeIndex = pending.changeIndex;
+    final changeBytes = changeIndex == null ? Uint8List(32) : getAccountId32(book.branches.last[changeIndex]);
+    final nullifierBytes = _decodeNullifiers(pending.nullifiers);
+
+    checkStopped();
+    await CircuitManager().ensureAt(circuitBinsDir);
+    checkStopped();
+    await verifyOfflinePayment(
+      body: request.body,
+      expectedFeeBps: wormholeVolumeFeeBps,
+      proof: proof,
+      change: changeBytes,
+      nullifiers: nullifierBytes,
+      binsDir: circuitBinsDir,
+    );
+
+    checkStopped();
+    await _utxoService.checkNetwork(book.genesis);
+    final anchorHash = await _rpcCall(op, 'chain_getBlockHash', [pending.height]);
+    final tip = await _getBlockHeader(op, await _getBestBlockHash(op));
+    final tipHeight = _hexToInt(tip['number'] as String);
+    final expectedHash = (ZkReader(request.body)..take(24)).take(32);
+    zkCheck(
+      tipHeight >= pending.height && tipHeight - pending.height < 4080 && anchorHash == '0x${hex.encode(expectedHash)}',
+      'Anchor expired or replaced',
+    );
+    await _utxoService.checkUnspent(nullifierBytes);
+    checkStopped();
+    return _submitExtrinsic(op, proof);
+  });
+
+  static List<Uint8List> _decodeNullifiers(List<String> values) => [
+    for (final value in values) Uint8List.fromList(hex.decode(value.replaceFirst('0x', ''))),
+  ];
 
   void _reportProgress(ClaimProgressCallback onProgress, int step, int completed, {int? total}) {
     _log('Step $step: ${_stepTitles[step]} $completed${total != null ? '/$total' : ''}');

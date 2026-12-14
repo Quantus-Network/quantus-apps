@@ -7,10 +7,12 @@ import 'package:quantus_sdk/src/models/account.dart';
 import 'package:quantus_sdk/src/models/active_swap.dart';
 import 'package:quantus_sdk/src/models/display_account.dart';
 import 'package:quantus_sdk/src/models/multisig_account.dart';
+import 'package:quantus_sdk/src/models/zk_message.dart';
 import 'package:quantus_sdk/src/rust/api/crypto.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
 import 'package:quantus_sdk/src/services/network/active_network.dart';
 import 'package:quantus_sdk/src/services/recovery_phrase_seal.dart';
+import 'package:quantus_sdk/src/services/viewing_book_store.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -51,6 +53,48 @@ class SettingsService {
 
   FlutterSecureStorage get _secureStorage =>
       _usesMacDataProtectionKeychain ? _dataProtectionKeychainStorage : _loginKeychainStorage;
+
+  late final ViewingBookStore viewingBookStore = ViewingBookStore(
+    readSecret: (key) => _secureStorage.read(key: key),
+    writeSecret: (key, value) => _secureStorage.write(key: key, value: value),
+    deleteSecret: (key) => _secureStorage.delete(key: key),
+  );
+
+  Future<Account?> coldEncryptedAccountFor(int walletIndex) async =>
+      (await getAccounts()).where((a) => a.walletIndex == walletIndex && a.coldBacked).singleOrNull;
+
+  Future<ZkBook?> viewingBook(int walletIndex) async {
+    final account = await coldEncryptedAccountFor(walletIndex);
+    if (account == null) return null;
+    final book = await viewingBookStore.load(account.coldGenesis!, account.accountId);
+    zkCheck(book != null, 'Missing viewing package');
+    return book;
+  }
+
+  Future<void> pairViewingBook(Account account, ZkBook book) async {
+    final accounts = await getAccounts();
+    zkCheck(
+      account.coldGenesis == book.genesis &&
+          account.accountId == book.account &&
+          !accounts.any((a) => a.walletIndex == account.walletIndex || a.accountId == account.accountId),
+      'Account already exists',
+    );
+    await viewingBookStore.save(book);
+    try {
+      await addAccount(account);
+    } on AccountNotActivatedException {
+      rethrow;
+    } catch (e) {
+      quantusPrint('Viewing package import failed (${e.runtimeType})');
+      await viewingBookStore.delete(book.genesis, book.account, cachedAddresses: book.values.keys);
+      rethrow;
+    }
+    try {
+      await setActiveAccount(RegularAccount(account));
+    } catch (e) {
+      throw AccountNotActivatedException(e);
+    }
+  }
 
   // New keys for multi-account support
   static const String _accountsKey = 'accounts_v5';
@@ -283,6 +327,7 @@ class SettingsService {
     if (accounts.length == 1) {
       throw Exception('Cant remove last account!');
     }
+    if (account.coldBacked) return removeWallet(account.walletIndex);
     final previousActive = _prefs.getString(_activeDisplayAccountKey);
     final remaining = accounts.where((a) => a.accountId != account.accountId).toList();
     final walletIndex = account.walletIndex;
@@ -351,6 +396,10 @@ class SettingsService {
     if (remaining.isEmpty) {
       throw Exception('Cant remove last wallet!');
     }
+    final coldAccount = accounts.where((a) => a.walletIndex == walletIndex && a.coldBacked).singleOrNull;
+    final viewing = coldAccount == null
+        ? null
+        : await viewingBookStore.load(coldAccount.coldGenesis!, coldAccount.accountId);
     final previousAccounts = _prefs.getString(_accountsKey);
     final previousActive = _prefs.getString(_activeDisplayAccountKey);
     final scanKey = _pendingAccountScanKey(walletIndex);
@@ -377,7 +426,15 @@ class SettingsService {
         for (final key in settingsKeys) {
           if (!await _prefs.remove(key)) throw Exception('Could not remove $key');
         }
-        await deleteMnemonic(walletIndex);
+        if (coldAccount != null) {
+          await viewingBookStore.delete(
+            coldAccount.coldGenesis!,
+            coldAccount.accountId,
+            cachedAddresses: viewing?.values.keys,
+          );
+        } else {
+          await deleteMnemonic(walletIndex);
+        }
       } catch (_) {
         for (final MapEntry(:key, :value) in previousSettings.entries) {
           await _putBack(key, value);
@@ -890,6 +947,7 @@ class SettingsService {
   /// first: if it cannot, nothing is cleared, and its error is thrown.
   Future<void> clearAll() async {
     await _phraseSeal?.forget();
+    viewingBookStore.clearMemoryCache();
     await _prefs.clear();
     await _secureStorage.deleteAll();
     // What an earlier version kept in the login keychain, if never moved.

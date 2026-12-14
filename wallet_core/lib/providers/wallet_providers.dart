@@ -72,15 +72,27 @@ final wormholeUtxoServiceProvider = Provider<WormholeUtxoService>((ref) {
 /// demand (never cached — M11) and owns the persisted next-index /
 /// pending-spend state.
 final encryptedAccountServiceProvider = Provider.family<EncryptedAccountService, int>((ref, walletIndex) {
+  final settings = ref.read(settingsServiceProvider);
   final service = EncryptedAccountService(
     walletIndex: walletIndex,
-    getMnemonic: () => ref.read(settingsServiceProvider).getMnemonic(walletIndex),
+    getMnemonic: () => settings.getMnemonic(walletIndex),
+    viewing: ColdViewingCustody.fromSettings(settings, walletIndex),
   );
   // Invalidation (e.g. logout) must quiesce in-flight loads/sends so they
   // cannot write stale state after the session is torn down.
   ref.onDispose(service.dispose);
   return service;
 });
+
+/// Parses and validates an offline ZK payment request in Rust.
+final zkPaymentReviewProvider = FutureProvider.autoDispose.family<OfflineReview, ZkMessage>((ref, request) async {
+  try {
+    return await reviewOfflinePayment(body: request.body, expectedFeeBps: wormholeVolumeFeeBps);
+  } catch (e) {
+    quantusPrint('Rejected offline payment (${e.runtimeType})');
+    rethrow;
+  }
+}, retry: (_, _) => null);
 
 /// Discovered UTXO set + pending change for a wallet's encrypted account.
 final encryptedStateProvider = FutureProvider.family<EncryptedAccountState, int>((ref, walletIndex) {
@@ -393,6 +405,7 @@ final _backupNudgeBalanceThreshold = BigInt.from(10).pow(AppConstants.decimals -
 final backupReminderWalletIndexProvider = Provider<int?>((ref) {
   final active = ref.watch(activeAccountProvider).value;
   if (active is! RegularAccount) return null;
+  if (active.account.isHardware) return null;
   final type = active.account.accountType;
   if (type != AccountType.local && type != AccountType.encrypted) return null;
 

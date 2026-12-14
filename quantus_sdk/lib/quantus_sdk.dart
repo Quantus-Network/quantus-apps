@@ -51,10 +51,12 @@ export 'src/models/raider_submissions.dart';
 export 'src/models/raid_quest.dart';
 export 'src/models/referral_rank.dart';
 export 'src/models/raid_stats.dart';
+export 'src/models/zk_message.dart';
 // note we have to hide some things here because they're exported by substrate service
 // should probably expise all of crypto.dart through substrateservice instead
 export 'src/rust/api/cold_key.dart';
 export 'src/rust/api/crypto.dart' hide crystalAlice, crystalCharlie, crystalBob;
+export 'src/rust/api/offline.dart';
 export 'src/rust/api/ur.dart';
 export 'src/utils/print.dart';
 export 'src/utils/ur_qr.dart';
@@ -67,6 +69,7 @@ export 'src/services/accounts_service.dart';
 export 'src/services/address_formatting_service.dart';
 export 'src/services/balances_service.dart';
 export 'src/services/chain_history_service.dart';
+export 'src/services/cold_viewing_custody.dart';
 export 'src/services/connectivity_service.dart';
 export 'src/services/datetime_formatting_service.dart';
 export 'src/services/hd_wallet_service.dart';
@@ -81,6 +84,7 @@ export 'src/services/recovery_phrase_seal.dart';
 export 'src/services/reversible_transfers_service.dart';
 export 'src/services/settings_service.dart';
 export 'src/services/substrate_service.dart';
+export 'src/services/viewing_book_store.dart';
 export 'src/services/transaction_fee.dart';
 export 'src/services/swap_service.dart';
 export 'src/services/one_click_quote_signature.dart';

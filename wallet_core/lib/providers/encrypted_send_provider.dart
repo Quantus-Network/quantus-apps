@@ -113,6 +113,7 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
 
   /// Starts the send. Call exactly once per controller lifetime.
   Future<void> start({
+    ZkExchange? exchange,
     required Account account,
     required WormholeSpendPlan plan,
     required BigInt amount,
@@ -164,26 +165,44 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
         return;
       }
 
+      if (account.coldBacked && exchange == null) {
+        throw StateError('Offline QR exchange is required for cold-backed encrypted accounts');
+      }
+
       final circuitDir = await CircuitManager.getCircuitDirectory();
-      final result = await service.send(
-        plan: plan,
-        recipientAddress: recipientAddress,
-        circuitBinsDir: circuitDir,
-        isCancelled: () => _stopRequested,
-        onTransactionSubmitted: (txHash) {
-          submitted.add(txHash);
-          rows.handedOver(row, txHash);
-          if (!ref.mounted) return;
-          state = state.copyWith(txHashes: [...state.txHashes, txHash]);
-        },
-        onProgress: (progress) {
-          if (!ref.mounted) return;
-          state = state.copyWith(
-            currentStep: progress.step,
-            stepProgress: {...state.stepProgress, progress.step: progress},
-          );
-        },
-      );
+      void handedOver(String txHash) {
+        submitted.add(txHash);
+        rows.handedOver(row, txHash);
+        if (!ref.mounted) return;
+        state = state.copyWith(txHashes: [...state.txHashes, txHash]);
+      }
+
+      void report(ClaimProgressItem progress) {
+        if (!ref.mounted) return;
+        state = state.copyWith(
+          currentStep: progress.step,
+          stepProgress: {...state.stepProgress, progress.step: progress},
+        );
+      }
+
+      final ClaimResult result = account.coldBacked
+          ? await service.sendOffline(
+              plan: plan,
+              recipientAddress: recipientAddress,
+              circuitBinsDir: circuitDir,
+              isCancelled: () => _stopRequested,
+              exchange: exchange!,
+              onTransactionSubmitted: handedOver,
+              onProgress: report,
+            )
+          : await service.send(
+              plan: plan,
+              recipientAddress: recipientAddress,
+              circuitBinsDir: circuitDir,
+              isCancelled: () => _stopRequested,
+              onTransactionSubmitted: handedOver,
+              onProgress: report,
+            );
 
       if (result.cancelled) {
         endRowAfter(result.txHashes.length, result.txHashes);
@@ -212,7 +231,7 @@ class EncryptedSendController extends Notifier<EncryptedSendState> {
       ref.invalidate(encryptedStateProvider(walletIndex));
       state = state.copyWith(phase: EncryptedSendPhase.cancelled);
     } catch (e) {
-      quantusPrint('[EncryptedSend] Send failed: $e');
+      quantusPrint('[EncryptedSend] Send failed (${e.runtimeType})');
       // Some batches may have paid out before the failure.
       endRowAfter(submitted.length, submitted);
       if (!ref.mounted) return;

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -9,20 +11,28 @@ import 'package:quantus_cold_wallet/providers/settings_providers.dart';
 class UrPayload {
   final Uint8List bytes;
 
-  const UrPayload(this.bytes);
+  /// Optional floor on fragment length (e.g. for ~151 KiB ZK proofs that exceed
+  /// the 256-frame UR limit at the default 300-byte fragment size).
+  final int? minQrBytes;
+
+  const UrPayload(this.bytes, {this.minQrBytes});
+
+  int effectiveBytes(int configuredQrBytes) =>
+      minQrBytes == null ? configuredQrBytes : math.max(configuredQrBytes, minQrBytes!);
 
   @override
-  bool operator ==(Object other) => other is UrPayload && listEquals(bytes, other.bytes);
+  bool operator ==(Object other) =>
+      other is UrPayload && minQrBytes == other.minQrBytes && listEquals(bytes, other.bytes);
 
   @override
-  int get hashCode => Object.hashAll(bytes);
+  int get hashCode => Object.hash(minQrBytes, Object.hashAll(bytes));
 }
 
-/// The UR frames for a payload at the user's bytes-per-frame setting.
-/// Recomputed only when that setting changes; dropped when nothing shows it.
+/// The UR frames for a payload at the user's bytes-per-frame setting (clamped
+/// up to [UrPayload.minQrBytes] when required by payload size).
 final urQrFramesProvider = Provider.autoDispose.family<List<String>, UrPayload>((ref, payload) {
   final qrBytes = ref.watch(coldSettingsProvider.select((s) => s.qrBytes));
-  return encodeUrForQr(data: payload.bytes, maxFragmentLength: qrBytes);
+  return encodeUrForQr(data: payload.bytes, maxFragmentLength: payload.effectiveBytes(qrBytes));
 });
 
 /// Whether the QR animation on screen is paused, as while its tuning sheet is

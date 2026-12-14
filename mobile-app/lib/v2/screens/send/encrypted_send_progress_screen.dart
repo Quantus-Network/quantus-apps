@@ -9,6 +9,7 @@ import 'package:wallet_core/providers/encrypted_send_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/v2/components/wormhole_progress_steps.dart';
+import 'package:resonance_network_wallet/v2/screens/accounts/zk_exchange_screen.dart';
 import 'package:wallet_core/send/send_strategy.dart';
 import 'package:wallet_core/send/wormhole_steps.dart';
 import 'package:resonance_network_wallet/v2/screens/send/send_terminal_screen.dart';
@@ -56,6 +57,7 @@ class _EncryptedSendProgressScreenState extends ConsumerState<EncryptedSendProgr
             .read(encryptedSendControllerProvider.notifier)
             .start(
               account: widget.account,
+              exchange: (request) => ZkExchangeScreen.open(context, request),
               plan: widget.plan,
               amount: widget.amount,
               recipientAddress: widget.recipientAddress,

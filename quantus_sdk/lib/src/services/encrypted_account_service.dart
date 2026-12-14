@@ -6,7 +6,9 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:quantus_sdk/src/models/transaction_event.dart';
+import 'package:quantus_sdk/src/models/zk_message.dart';
 import 'package:quantus_sdk/src/services/account_discovery_service.dart';
+import 'package:quantus_sdk/src/services/cold_viewing_custody.dart';
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
 import 'package:quantus_sdk/src/services/network/active_network.dart';
 import 'package:quantus_sdk/src/services/substrate_service.dart' show getAccountId32;
@@ -24,6 +26,10 @@ typedef MnemonicGetter = Future<String?> Function();
 class EncryptedAccountState {
   /// External index 0 — the address the account is known by.
   final String accountId;
+
+  /// Non-null for cold-backed encrypted accounts, carrying nullifier coverage
+  /// and pending offline reservations.
+  final ZkCoverage? coverage;
 
   /// Every address of this account a spend of its own may have paid change to.
   final Set<String> ownAddresses;
@@ -46,6 +52,7 @@ class EncryptedAccountState {
 
   EncryptedAccountState({
     required this.accountId,
+    this.coverage,
     required this.ownAddresses,
     required this.received,
     required this.spends,
@@ -102,6 +109,7 @@ class EncryptedAccountService {
 
   final int walletIndex;
   final MnemonicGetter _getMnemonic;
+  final ColdViewingCustody? _viewing;
   final HdWalletService _hdWalletService;
   final WormholeUtxoService _utxoService;
   final AccountDiscoveryService _discoveryService;
@@ -141,11 +149,13 @@ class EncryptedAccountService {
   EncryptedAccountService({
     required this.walletIndex,
     required MnemonicGetter getMnemonic,
+    ColdViewingCustody? viewing,
     HdWalletService? hdWalletService,
     WormholeUtxoService? utxoService,
     AccountDiscoveryService? discoveryService,
     WormholeSendService? sendService,
   }) : _getMnemonic = getMnemonic,
+       _viewing = viewing,
        _hdWalletService = hdWalletService ?? HdWalletService(),
        _utxoService = utxoService ?? WormholeUtxoService(),
        _discoveryService = discoveryService ?? AccountDiscoveryService(hdWalletService ?? HdWalletService()),
@@ -268,11 +278,25 @@ class EncryptedAccountService {
     return _deriveKeyPair(mnemonic, (await _readStateLocked()).nextIndex);
   }
 
+  /// The address to show on the Receive screen for either a software or
+  /// cold-backed encrypted account (cheap — no network). [load] keeps the next
+  /// index current.
+  Future<String> receiveAddress() async {
+    final book = await _viewing?.load();
+    if (book != null) {
+      zkCheck(book.nextReceiveIndex < book.branches.first.length, 'Import more receive addresses');
+      return book.branches.first[book.nextReceiveIndex];
+    }
+    return (await receiveKeyPair()).address;
+  }
+
   /// Whether [address] is one of this wallet's derived wormhole addresses —
   /// external indices `0..nextIndex` and change indices `0..nextChangeIndex`
   /// cover every address ever shown for receiving or allocated for change.
   /// Used to block self-sends from the encrypted account.
   Future<bool> ownsAddress(String address) async {
+    final book = await _viewing?.load();
+    if (book != null) return book.values.containsKey(address);
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);
     final state = await _readStateLocked();
@@ -292,6 +316,8 @@ class EncryptedAccountService {
     // let it finish first (its outcome is the caller's concern, not ours).
     final inFlight = _inFlightLoad;
     if (inFlight != null) await inFlight.then<void>((_) {}, onError: (_) {});
+    final book = await _viewing?.load();
+    if (book != null) return WormholeUtxoService.clearCachesForAddresses(book.values.keys.toList());
     // Every index that can have an on-disk cache.
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);
@@ -339,6 +365,15 @@ class EncryptedAccountService {
   }
 
   Future<EncryptedAccountState> _load({WormholeProgressCallback? onProgress, IsCancelledCallback? isCancelled}) async {
+    final book = await _viewing?.load();
+    if (book != null) {
+      try {
+        return await _loadViewing(book, isCancelled);
+      } catch (e) {
+        _log('Viewing scan failed (${e.runtimeType})');
+        rethrow;
+      }
+    }
     final sw = Stopwatch()..start();
     final mnemonic = await _mnemonic();
     await _bindToSeed(mnemonic);
@@ -567,6 +602,238 @@ class EncryptedAccountService {
   }
 
   Future<void> cancel() => _sendService.cancel();
+
+  // --- Cold-backed viewing & offline proving ---
+
+  ColdViewingCustody _requireViewing() {
+    final viewing = _viewing;
+    if (viewing == null) throw StateError('No viewing custody configured for wallet $walletIndex');
+    return viewing;
+  }
+
+  Future<void> updateViewingBook(String account, void Function(ZkBook book) update) => _withStateLock(() async {
+    _checkNotDisposed();
+    final viewing = _requireViewing();
+    final book = await viewing.load();
+    zkCheck(book != null && book.account == account, 'Viewing account changed');
+    update(book!);
+    _checkNotDisposed();
+    await viewing.save(book);
+  });
+
+  Future<EncryptedAccountState> _loadViewing(ZkBook book, IsCancelledCallback? cancelled) async {
+    final (:height, :coverage) = await _utxoService.scanViewingBook(book);
+    final used = [
+      for (final entry in coverage.counters.entries)
+        if (entry.value > BigInt.zero) entry.key,
+    ];
+    final transfers = used.isEmpty
+        ? <String, List<WormholeTransfer>>{}
+        : (await _utxoService.getTransfersToMany(used, isCancelled: cancelled)).byAddress;
+
+    final received = <WormholeUtxo>[];
+    for (final (branch, addresses) in book.branches.indexed) {
+      for (final (index, address) in addresses.indexed) {
+        final owner = WormholeAddressInfo(index: index, isChange: branch == 1, address: address, secretHex: '');
+        final counter = coverage.counters[address] ?? BigInt.zero;
+        final counts = <BigInt>{};
+        for (final transfer in transfers[address] ?? const <WormholeTransfer>[]) {
+          if (transfer.blockHeight > height) continue;
+          zkCheck(transfer.toId == address, 'Inconsistent transfer history');
+          // Transient RPC-vs-indexer fork skew: treat as updating rather than failing load.
+          if (transfer.transferCount >= counter) {
+            coverage.updating = true;
+            continue;
+          }
+          zkCheck(counts.add(transfer.transferCount), 'Duplicate transfer count in history');
+          final nullifier = book.lookup(address, transfer.transferCount);
+          if (nullifier == null) {
+            (coverage.missing[address] ??= {}).add(transfer.transferCount);
+          } else {
+            received.add(WormholeUtxo(transfer: transfer, owner: owner, nullifierHex: nullifier));
+          }
+        }
+      }
+    }
+
+    final spends = await _utxoService.viewingSpends(received);
+    _checkNotDisposed();
+
+    // A private batch settles all its inputs atomically. If any input is already
+    // spent on-chain, the batch either settled or was permanently invalidated by
+    // a conflicting spend — releasing the remaining inputs instead of locking
+    // them for 4,096 blocks.
+    final settled = book.pending
+        .where((p) => p.nullifiers.any(spends.containsKey) || (!coverage.updating && height > p.height + 4096))
+        .map((p) => p.request.fingerprint)
+        .toSet();
+
+    final nextReceive = coverage.nextIndex(0);
+    var nextChange = coverage.nextIndex(1);
+    for (final p in book.pending) {
+      if (settled.contains(p.request.fingerprint)) continue;
+      final index = p.changeIndex;
+      if (index != null && index >= nextChange) nextChange = index + 1;
+    }
+
+    final indicesChanged = book.nextReceiveIndex != nextReceive || book.nextChangeIndex != nextChange;
+    if (settled.isNotEmpty || indicesChanged) {
+      void apply(ZkBook b) {
+        if (settled.isNotEmpty) {
+          b.pending.removeWhere((p) => settled.contains(p.request.fingerprint));
+        }
+        b.nextReceiveIndex = nextReceive;
+        b.nextChangeIndex = nextChange;
+      }
+
+      await updateViewingBook(book.account, apply);
+      apply(book);
+    }
+
+    final reserved = book.pending.expand((p) => p.nullifiers).toSet();
+    var pendingChange = BigInt.zero;
+    for (final p in book.pending) {
+      final index = p.changeIndex;
+      if (index == null || index >= book.branches.last.length) continue;
+      if (p.transaction != null && (coverage.counters[book.branches.last[index]] ?? BigInt.zero) == BigInt.zero) {
+        pendingChange += wormholeTokenFromScaled(p.change);
+      }
+    }
+
+    return EncryptedAccountState(
+      accountId: book.account,
+      coverage: coverage,
+      ownAddresses: book.values.keys.toSet(),
+      received: received,
+      spends: spends,
+      utxos: received.where((u) => !reserved.contains(u.nullifierHex) && !spends.containsKey(u.nullifierHex)).toList(),
+      pendingChangeToken: pendingChange,
+      nextIndex: nextReceive,
+      nextChangeIndex: nextChange,
+    );
+  }
+
+  /// Prepares, exchanges over animated QR, verifies, and broadcasts an offline
+  /// Wormhole send for a cold-backed encrypted account.
+  Future<ClaimResult> sendOffline({
+    required WormholeSpendPlan plan,
+    required String recipientAddress,
+    required String circuitBinsDir,
+    required ClaimProgressCallback onProgress,
+    required ZkExchange exchange,
+    required IsCancelledCallback isCancelled,
+    required void Function(String txHash) onTransactionSubmitted,
+    String? rpcUrl,
+  }) async {
+    _checkNotDisposed();
+    if (isCancelled()) throw const ClaimCancelled();
+    final state = await load(isCancelled: isCancelled);
+    final coverage = state.coverage;
+    if (coverage == null) throw StateError('Wallet $walletIndex is not cold-backed');
+    final book = coverage.book;
+    final changeBatches = plan.batches.where((batch) => batch.any((a) => a.changeScaled > 0)).length;
+    if (changeBatches > 0) {
+      zkCheck(state.nextChangeIndex + changeBatches <= book.branches.last.length, 'Import more change addresses');
+    }
+    zkCheck(state.canSpend(plan) && !book.values.containsKey(recipientAddress), 'Stale or invalid payment');
+
+    var changeIndex = state.nextChangeIndex;
+    final hashes = <String>[];
+    var paid = BigInt.zero;
+    var inputs = 0;
+    final totalBatches = plan.batches.length;
+    onProgress(const ClaimProgressItem(step: 1, title: '', completed: 1, total: 1));
+    try {
+      for (final (i, batch) in plan.batches.indexed) {
+        if (isCancelled()) throw const ClaimCancelled();
+        final hasChange = batch.any((a) => a.changeScaled != 0);
+        final pending = await _sendService.prepareOffline(
+          book: book,
+          batch: batch,
+          recipient: recipientAddress,
+          changeIndex: hasChange ? changeIndex++ : null,
+          batchNumber: i + 1,
+          totalBatches: totalBatches,
+          rpcUrl: rpcUrl,
+        );
+        if (isCancelled()) throw const ClaimCancelled();
+        await updateViewingBook(book.account, (b) {
+          final reserved = b.pending.expand((p) => p.nullifiers).toSet();
+          zkCheck(
+            !pending.nullifiers.any(reserved.contains) &&
+                (!hasChange || !b.pending.any((p) => p.changeIndex == pending.changeIndex)),
+            'Already reserved',
+          );
+          b.pending.add(pending);
+        });
+        onProgress(ClaimProgressItem(step: 4, title: '', completed: i, total: totalBatches));
+        await completeOffline(
+          pending: pending,
+          exchange: exchange,
+          circuitBinsDir: circuitBinsDir,
+          isCancelled: isCancelled,
+          onTransactionSubmitted: (hash) {
+            hashes.add(hash);
+            onTransactionSubmitted(hash);
+          },
+          rpcUrl: rpcUrl,
+        );
+        inputs += batch.length;
+        paid += wormholeTokenFromScaled(batch.fold<int>(0, (s, a) => s + a.recipientScaled));
+        onProgress(ClaimProgressItem(step: 4, title: '', completed: i + 1, total: totalBatches));
+        onProgress(ClaimProgressItem(step: 5, title: '', completed: i + 1, total: totalBatches));
+        onProgress(ClaimProgressItem(step: 6, title: '', completed: i + 1, total: totalBatches));
+      }
+    } on ClaimCancelled {
+      if (hashes.isEmpty) rethrow;
+    }
+    return ClaimResult(
+      totalWithdrawn: paid,
+      transfersProcessed: inputs,
+      batchesSubmitted: hashes.length,
+      txHashes: hashes,
+      cancelled: hashes.length < totalBatches,
+    );
+  }
+
+  /// Completes a previously reserved offline batch: opens the QR exchange,
+  /// verifies the proof, broadcasts it, and records the transaction hash.
+  Future<void> completeOffline({
+    required ZkReservation pending,
+    required ZkExchange exchange,
+    required String circuitBinsDir,
+    required IsCancelledCallback isCancelled,
+    required void Function(String txHash) onTransactionSubmitted,
+    String? rpcUrl,
+  }) async {
+    _checkNotDisposed();
+    if (isCancelled()) throw const ClaimCancelled();
+    final reply = await exchange(pending.request);
+    if (reply == null || isCancelled()) throw const ClaimCancelled();
+    _checkNotDisposed();
+    final viewing = _requireViewing();
+    final book = await viewing.load();
+    zkCheck(
+      book != null &&
+          book.pending.any((p) => p.request.fingerprint == pending.request.fingerprint && p.transaction == null),
+      'No matching payment',
+    );
+    final hash = await _sendService.submitOffline(
+      book: book!,
+      pending: pending,
+      reply: reply,
+      circuitBinsDir: circuitBinsDir,
+      isCancelled: () => _disposed || isCancelled(),
+      rpcUrl: rpcUrl,
+    );
+    onTransactionSubmitted(hash);
+    // Safe against concurrent refreshes that may have already pruned [pending]
+    // once the extrinsic settled: never fail after broadcast succeeded.
+    await updateViewingBook(book.account, (b) {
+      final match = b.pending.where((p) => p.request.fingerprint == pending.request.fingerprint).firstOrNull;
+      if (match != null) match.transaction = hash;
+    });
+  }
 
   // --- Persistent state ---
 

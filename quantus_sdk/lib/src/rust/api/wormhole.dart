@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `all_required_files_exist`, `cleanup_stale_circuit_dirs`, `vec_to_32`, `vec_to_digest`, `versioned_bins_dir`
+// These functions are ignored because they are not marked as `pub`: `aggregate_leaf_proofs`, `all_required_files_exist`, `cleanup_stale_circuit_dirs`, `nullifier_bytes`, `pad_digest_logs`, `vec_to_32`, `vec_to_digest`, `versioned_bins_dir`, `wormhole_derivation_path`
 
 String zkCircuitsVersion() => RustLib.instance.api.crateApiWormholeZkCircuitsVersion();
 

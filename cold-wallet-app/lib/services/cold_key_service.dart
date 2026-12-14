@@ -50,6 +50,40 @@ class ColdKeyService {
   Future<String> reveal(String prompt) => revealSealedPhrase(prompt: prompt);
 
   Future<void> delete() => deleteSealedPhrase();
+
+  Future<Uint8List> exportViewingPage({
+    required int startReceive,
+    required int receive,
+    required int startChange,
+    required int change,
+    required String prompt,
+  }) => sealedViewPage(
+    startReceive: startReceive,
+    receive: receive,
+    startChange: startChange,
+    change: change,
+    prompt: prompt,
+  );
+
+  Future<Uint8List> exportNullifiers({
+    required Uint8List account,
+    required List<ViewingRange> ranges,
+    required String prompt,
+  }) => sealedViewSync(account: account, ranges: ranges, prompt: prompt);
+
+  Future<Uint8List> proveOfflinePayment({
+    required Uint8List account,
+    required Uint8List body,
+    required int expectedFeeBps,
+    required String binsDir,
+    required String prompt,
+  }) => sealedOfflinePayment(
+    account: account,
+    body: body,
+    expectedFeeBps: expectedFeeBps,
+    binsDir: binsDir,
+    prompt: prompt,
+  );
 }
 
 Future<bool> hasSealedPhraseRust() => hasSealedPhrase();

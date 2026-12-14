@@ -8,6 +8,7 @@ import 'package:quantus_cold_wallet/components/step_header.dart';
 import 'package:quantus_cold_wallet/debug/debug_calls_screen.dart';
 import 'package:quantus_cold_wallet/screens/sign_near_transaction_screen.dart';
 import 'package:quantus_cold_wallet/screens/sign_transaction_screen.dart';
+import 'package:quantus_cold_wallet/screens/zk_screen.dart';
 
 /// Step 1 of signing: scans the animated UR QR the hot wallet shows on the
 /// shared [AnimatedQrScanner], then hands the decoded request to the signing
@@ -57,6 +58,16 @@ class _ScanTransactionScreenState extends State<ScanTransactionScreen> {
 
   Future<void> _open(Uint8List payload) async {
     _stallTimer?.cancel();
+    if (ZkMessage.matches(payload)) {
+      final request = ZkMessage.decode(payload);
+      zkCheck(request.kind == ZkKind.sync || request.kind == ZkKind.payment, 'Expected a viewing or payment request');
+      if (request.kind == ZkKind.sync) request.ranges();
+      if (!mounted) return;
+      unawaited(
+        Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => ZkReviewScreen(request: request))),
+      );
+      return;
+    }
     final screen = switch (AnySigningRequest.decode(payload)) {
       final SigningRequest request => SignTransactionScreen(request: request),
       final NearSigningRequest request => SignNearTransactionScreen(

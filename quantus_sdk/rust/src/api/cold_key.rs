@@ -42,14 +42,14 @@ pub struct SealedKeyError {
     pub detail: String,
 }
 
-fn failed(failure: SealedKeyFailure, detail: impl ToString) -> SealedKeyError {
+pub(crate) fn failed(failure: SealedKeyFailure, detail: impl ToString) -> SealedKeyError {
     SealedKeyError {
         failure,
         detail: detail.to_string(),
     }
 }
 
-fn invalid(detail: impl ToString) -> SealedKeyError {
+pub(crate) fn invalid(detail: impl ToString) -> SealedKeyError {
     failed(SealedKeyFailure::Invalid, detail)
 }
 
@@ -76,7 +76,7 @@ fn sealed_text(prompt: &str) -> Result<String, SealedKeyError> {
     })
 }
 
-fn sealed_seed(prompt: &str, seed: &mut SensitiveBytes64) -> Result<(), SealedKeyError> {
+pub(crate) fn sealed_seed(prompt: &str, seed: &mut SensitiveBytes64) -> Result<(), SealedKeyError> {
     stretch(sealed_text(prompt)?, seed)
 }
 

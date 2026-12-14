@@ -217,6 +217,58 @@ class WalletController extends Notifier<WalletState> {
   Future<Uint8List> signNear(String address, List<int> transaction) =>
       _prompting(() => _use(() => _keys.signNear(_holding(address).account, address, transaction, _signPrompt)));
 
+  void _requireUnlockedForEncrypted() {
+    if (state.status != WalletStatus.unlocked || _held == null || promptInProgress) {
+      throw StateError('Encrypted account is unavailable');
+    }
+  }
+
+  Future<Uint8List> exportZkViewingPage({
+    required int startReceive,
+    required int receive,
+    required int startChange,
+    required int change,
+  }) {
+    _requireUnlockedForEncrypted();
+    return _prompting(
+      () => _use(
+        () => _keys.exportViewingPage(
+          startReceive: startReceive,
+          receive: receive,
+          startChange: startChange,
+          change: change,
+          prompt: 'Share encrypted account viewing data',
+        ),
+      ),
+    );
+  }
+
+  Future<Uint8List> exportZkNullifiers({required Uint8List account, required List<ViewingRange> ranges}) {
+    _requireUnlockedForEncrypted();
+    return _prompting(
+      () => _use(() => _keys.exportNullifiers(account: account, ranges: ranges, prompt: 'Share deposit nullifiers')),
+    );
+  }
+
+  Future<Uint8List> proveOfflinePayment({
+    required Uint8List account,
+    required Uint8List body,
+    required String binsDir,
+  }) {
+    _requireUnlockedForEncrypted();
+    return _prompting(
+      () => _use(
+        () => _keys.proveOfflinePayment(
+          account: account,
+          body: body,
+          expectedFeeBps: wormholeVolumeFeeBps,
+          binsDir: binsDir,
+          prompt: 'Approve encrypted payment',
+        ),
+      ),
+    );
+  }
+
   Future<String?> revealPhrase() async {
     try {
       return await _prompting(() => _use(() => _keys.reveal(_revealPrompt)));
