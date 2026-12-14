@@ -12,8 +12,10 @@ class ColdViewingCustody {
     : _load = load,
       _save = save;
 
-  factory ColdViewingCustody.fromSettings(SettingsService settings, int walletIndex) =>
-      ColdViewingCustody(load: () => settings.viewingBook(walletIndex), save: settings.viewingBookStore.save);
+  factory ColdViewingCustody.fromSettings(SettingsService settings, int walletIndex) => ColdViewingCustody(
+    load: () => settings.viewingBook(walletIndex),
+    save: (book) => settings.viewingBookStore.save(book),
+  );
 
   Future<ZkBook?> load() => _load();
 

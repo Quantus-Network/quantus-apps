@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -81,5 +83,63 @@ void main() {
     expect(find.byType(AnimatedQrScanner), findsNothing);
     expect(accountMenuOf(account, [account]), isNot(contains(AccountMenuItem.innerHash)));
     expect(accountMenuOf(account, [account]), isNot(contains(AccountMenuItem.recoveryPhrase)));
+  });
+
+  testWidgets('pending payment with pool-accepted tx hash still offers Resume payment', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await SettingsService().initialize();
+    final account = Account(
+      walletIndex: 2,
+      index: AppConstants.encryptedAccountIndex,
+      name: 'Cold',
+      accountId: AppConstants.debugTestAddress,
+      accountType: AccountType.encrypted,
+      coldGenesis: knownNetworks.keys.first,
+    );
+    final book = ZkBook(account.coldGenesis!, account.accountId);
+    book.branches.first.add(book.account);
+    book.values[book.account] = {'0': '0x${'11' * 32}'};
+    book.pending.add(
+      ZkReservation(
+        ZkMessage(ZkKind.payment, book.genesis, book.account, Uint8List.fromList([1, 2, 3])),
+        ['0x${'11' * 32}'],
+        OfflineReview(
+          batch: 1,
+          batches: 1,
+          recipient: Uint8List(32),
+          amount: 10,
+          changeIndex: null,
+          change: 0,
+          fee: BigInt.one,
+          remainder: BigInt.zero,
+          height: 10,
+          inputs: 1,
+        ),
+        transaction: '0xsubmitted_but_dropped',
+      ),
+    );
+    final coverage = ZkCoverage(book, {book.account: BigInt.zero});
+
+    await tester.pumpApp(
+      ZkWalletScreen(account: account),
+      overrides: [
+        encryptedStateProvider(2).overrideWith(
+          (ref) async => EncryptedAccountState(
+            accountId: book.account,
+            coverage: coverage,
+            ownAddresses: {book.account},
+            received: const [],
+            spends: const {},
+            utxos: const [],
+            pendingChangeToken: BigInt.zero,
+            nextIndex: 1,
+            nextChangeIndex: 0,
+          ),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('0xsubmitted_but_dropped'), findsOneWidget);
+    expect(find.text('Resume payment'), findsOneWidget);
   });
 }

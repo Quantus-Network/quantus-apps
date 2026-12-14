@@ -167,4 +167,69 @@ void main() {
     store.clearMemoryCache();
     expect(await store.load(book.genesis, book.account), isNull);
   });
+
+  test('ViewingBookStore.delete preserves book and file when secret deletion fails', () async {
+    final dir = await Directory.systemTemp.createTemp('zk-store-rollback');
+    addTearDown(() => dir.delete(recursive: true));
+
+    final secrets = <String, String>{};
+    var failDelete = true;
+    Uint8List xor({required List<int> key, required List<int> aad, required List<int> data}) =>
+        Uint8List.fromList([for (var i = 0; i < data.length; i++) data[i] ^ key[i % key.length]]);
+
+    final store = ViewingBookStore(
+      readSecret: (k) async => secrets[k],
+      writeSecret: (k, v) async => secrets[k] = v,
+      deleteSecret: (k) async {
+        if (failDelete) throw StateError('Keychain refused deletion');
+        secrets.remove(k);
+      },
+      supportDir: () async => dir,
+      seal: xor,
+      open: xor,
+    );
+
+    final book = testBook();
+    book.values[book.account]!['1'] = '0x${'ab' * 32}';
+    book.pending.add(
+      ZkReservation(
+        ZkMessage(ZkKind.payment, book.genesis, book.account, Uint8List.fromList([1, 2, 3])),
+        ['0x${'ab' * 32}'],
+        OfflineReview(
+          batch: 1,
+          batches: 1,
+          recipient: Uint8List(32),
+          amount: 10,
+          changeIndex: null,
+          change: 0,
+          fee: BigInt.one,
+          remainder: BigInt.zero,
+          height: 5,
+          inputs: 1,
+        ),
+      ),
+    );
+    await store.save(book);
+
+    await expectLater(store.delete(book.genesis, book.account), throwsStateError);
+
+    // Memory cache, encrypted file, and secure-storage key are all still intact.
+    expect(secrets, hasLength(1));
+    final fromMemory = await store.load(book.genesis, book.account);
+    expect(fromMemory!.lookup(book.account, BigInt.one), '0x${'ab' * 32}');
+    expect(fromMemory.pending, hasLength(1));
+
+    // Also survives a cold restart (re-decrypting from disk).
+    store.clearMemoryCache();
+    final fromDisk = await store.load(book.genesis, book.account);
+    expect(fromDisk!.lookup(book.account, BigInt.one), '0x${'ab' * 32}');
+    expect(fromDisk.pending, hasLength(1));
+
+    // Once keystore permits deletion, cleanup completes.
+    failDelete = false;
+    await store.delete(book.genesis, book.account);
+    expect(secrets, isEmpty);
+    store.clearMemoryCache();
+    expect(await store.load(book.genesis, book.account), isNull);
+  });
 }

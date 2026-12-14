@@ -2319,6 +2319,9 @@ class FakeEncryptedAccountService extends Fake implements EncryptedAccountServic
   Future<bool> ownsAddress(String address) async => ownAddresses.contains(address);
 
   @override
+  Future<String> receiveAddress() => nextAddress();
+
+  @override
   Future<WormholeKeyPair> receiveKeyPair() async => WormholeKeyPair(
     address: await nextAddress(),
     addressHex: '',

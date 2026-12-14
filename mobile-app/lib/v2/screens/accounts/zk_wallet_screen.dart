@@ -177,11 +177,12 @@ class _ZkWalletScreenState extends ConsumerState<ZkWalletScreen> {
               Text(l10n.zkPending, style: text.bodyEmphasis),
               const SizedBox(height: 4),
               Text(l10n.zkWarning, style: text.caption.copyWith(color: colors.textMuted)),
-              const SizedBox(height: 8),
-              if (pending.transaction == null)
-                button(l10n.zkResume, () => _resume(pending))
-              else
+              if (pending.transaction != null) ...[
+                const SizedBox(height: 4),
                 Text(pending.transaction!, style: text.dataAddress),
+              ],
+              const SizedBox(height: 8),
+              button(l10n.zkResume, () => _resume(pending)),
             ],
             const SizedBox(height: 20),
             Text(l10n.zkIndex(receiveAddresses.length), style: text.body.copyWith(color: colors.textMuted)),

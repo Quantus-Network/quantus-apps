@@ -80,6 +80,23 @@ class _Miner extends WormholeUtxoService {
   }
 }
 
+class _RetrySendService extends WormholeSendService {
+  int submissions = 0;
+
+  @override
+  Future<String> submitOffline({
+    required ZkBook book,
+    required ZkReservation pending,
+    required ZkMessage reply,
+    required String circuitBinsDir,
+    required IsCancelledCallback isCancelled,
+    String? rpcUrl,
+  }) async {
+    submissions++;
+    return '0xretried_$submissions';
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -338,5 +355,46 @@ void main() {
       data[70] ^= 1;
       expect(() => ZkMessage.decode(data), throwsFormatException);
     }
+  });
+
+  test('completeOffline allows retrying an unconfirmed reservation with an existing tx hash', () async {
+    final book = testBook();
+    final req = ZkMessage(ZkKind.payment, book.genesis, book.account, Uint8List.fromList([9, 8, 7]));
+    final review = OfflineReview(
+      batch: 1,
+      batches: 1,
+      recipient: Uint8List(32),
+      amount: 10,
+      changeIndex: null,
+      change: 0,
+      fee: BigInt.one,
+      remainder: BigInt.zero,
+      height: 10,
+      inputs: 1,
+    );
+    final pending = ZkReservation(req, [book.lookup(book.account, BigInt.zero)!], review, transaction: '0xdropped');
+    book.pending.add(pending);
+
+    final sendService = _RetrySendService();
+    final service = EncryptedAccountService(
+      walletIndex: 9,
+      getMnemonic: () => throw StateError('Unexpected seed access'),
+      viewing: ColdViewingCustody(load: () async => book, save: (_) async {}),
+      sendService: sendService,
+    );
+    addTearDown(service.dispose);
+
+    final submitted = <String>[];
+    await service.completeOffline(
+      pending: pending,
+      exchange: (r) async => r.reply(ZkKind.proof, Uint8List.fromList([1, 2, 3])),
+      circuitBinsDir: '/unused',
+      isCancelled: () => false,
+      onTransactionSubmitted: submitted.add,
+    );
+
+    expect(sendService.submissions, 1);
+    expect(submitted, ['0xretried_1']);
+    expect(book.pending.single.transaction, '0xretried_1');
   });
 }

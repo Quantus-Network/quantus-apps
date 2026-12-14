@@ -813,9 +813,11 @@ class EncryptedAccountService {
     _checkNotDisposed();
     final viewing = _requireViewing();
     final book = await viewing.load();
+    // Allow retrying a previously submitted reservation while it remains
+    // unconfirmed: pool acceptance does not guarantee inclusion, and
+    // submitOffline rechecks anchor validity and on-chain unspent status.
     zkCheck(
-      book != null &&
-          book.pending.any((p) => p.request.fingerprint == pending.request.fingerprint && p.transaction == null),
+      book != null && book.pending.any((p) => p.request.fingerprint == pending.request.fingerprint),
       'No matching payment',
     );
     final hash = await _sendService.submitOffline(

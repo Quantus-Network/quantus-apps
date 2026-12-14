@@ -111,18 +111,42 @@ class ViewingBookStore {
 
   /// Removes the encrypted viewing file, its secure-storage key, in-memory cache,
   /// and associated UTXO caches.
+  ///
+  /// Deletes the secure-storage key before touching the encrypted file or
+  /// memory cache so a refused keystore deletion leaves the viewing book
+  /// intact; if file removal fails afterward, the key is written back before
+  /// rethrowing.
   Future<void> delete(String genesis, String account, {Iterable<String>? cachedAddresses}) async {
     final id = _id(genesis, account);
-    final addresses = cachedAddresses?.toList() ?? _cache[id]?.book.values.keys.toList();
-    _cache.remove(id);
+    final secretKey = _secretKey(genesis, account);
+    final cached = _cache[id];
+    final previousEncodedKey = cached != null ? base64Encode(cached.key) : await _readSecret(secretKey);
+
+    await _deleteSecret(secretKey);
+    try {
+      final file = await _fileFor(genesis, account);
+      for (final target in [file, File('${file.path}.tmp')]) {
+        if (await target.exists()) await target.delete();
+      }
+    } catch (_) {
+      if (previousEncodedKey != null) {
+        try {
+          await _writeSecret(secretKey, previousEncodedKey);
+        } catch (e) {
+          quantusPrint('[ViewingBookStore] Failed to restore viewing key after delete failure (${e.runtimeType})');
+        }
+      }
+      rethrow;
+    }
+
+    final addresses = cachedAddresses?.toList() ?? cached?.book.values.keys.toList();
+    if (cached != null) {
+      cached.key.fillRange(0, cached.key.length, 0);
+      _cache.remove(id);
+    }
     if (addresses != null && addresses.isNotEmpty) {
       await WormholeUtxoService.clearCachesForAddresses(addresses);
     }
-    final file = await _fileFor(genesis, account);
-    for (final target in [file, File('${file.path}.tmp')]) {
-      if (await target.exists()) await target.delete();
-    }
-    await _deleteSecret(_secretKey(genesis, account));
   }
 
   /// Drops in-memory keys and books (called on logout).
