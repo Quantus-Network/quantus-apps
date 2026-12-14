@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/models/combined_transactions_list.dart';
 import 'package:wallet_core/models/backup_simulation.dart';
-import 'package:wallet_core/providers/controllers/backup_harness_controller.dart';
+import 'package:resonance_network_wallet/shared/constants/e2e_keys.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/home/backup_reminder_banner.dart';
 import 'package:wallet_core/swap/swap_progress.dart';
@@ -145,7 +145,19 @@ void main() {
       auth: TestLocalAuthController(authenticated: true),
       testReminders: true,
     );
-    container.read(backupHarnessProvider.notifier).run(BackupScenario.duringSwap);
+    for (final control in [
+      find.byKey(const Key(E2EKeys.homeSettingsButton)),
+      find.text('Nudge Testing'),
+      find.text(BackupScenario.duringSwap.label),
+      find.text('Show on Home'),
+    ]) {
+      await tester.ensureVisible(control);
+      await tester.pump();
+      await tester.tap(control);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    expect(container.read(backupReminderProvider), isNull);
     await tester.tap(find.text('Swapping'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

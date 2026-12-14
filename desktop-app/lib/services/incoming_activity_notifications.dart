@@ -15,6 +15,7 @@ import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/telemetry.dart';
 import 'package:wallet_core/services/wallet_session.dart';
+import 'package:wallet_core/utils/polling_refresh_scope.dart';
 
 /// Notifies what reaches the wallet from outside it while the app runs: a
 /// transfer that arrived, a reversible transfer scheduled to arrive, and what
@@ -157,13 +158,16 @@ class IncomingActivityNotifications {
     if (read == null) return;
     if (!_ref.mounted || !session.stillCurrent(ticket, dropping: 'what the accounts received')) return;
 
+    final affected = <String>{};
     for (final MapEntry(key: accountId, value: since) in read.entries) {
       _cursors[accountId] = since.cursor;
-      if (since.received.isNotEmpty) _ref.invalidate(balanceProviderFamily(accountId));
       for (final event in since.received) {
+        affected.add(accountId);
+        if (watched.contains(event.from)) affected.add(event.from);
         _notify(accountId, event);
       }
     }
+    invalidateAccountBalances(_ref, affected);
   }
 
   Future<void> _readProposals(List<MultisigAccount> multisigs, WalletSession session, int ticket) async {
