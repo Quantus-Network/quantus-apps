@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1056687314;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 631816465;
 
 // Section: executor
 
@@ -1219,6 +1219,36 @@ fn wire__crate__api__near__near_transaction_hash_impl(
         },
     )
 }
+fn wire__crate__api__near__near_universal_account_id_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "near_universal_account_id",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_public_key = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::near::near_universal_account_id(api_public_key)?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__multisig__predict_multisig_address_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2209,6 +2239,7 @@ impl SseDecode for crate::api::near::NearActionKind {
             5 => crate::api::near::NearActionKind::AddKey,
             6 => crate::api::near::NearActionKind::DeleteKey,
             7 => crate::api::near::NearActionKind::DeleteAccount,
+            8 => crate::api::near::NearActionKind::UniversalStateInit,
             _ => unreachable!("Invalid variant for NearActionKind: {}", inner),
         };
     }
@@ -2526,21 +2557,21 @@ fn pde_ffi_dispatcher_primary_impl(
         34 => {
             wire__crate__api__near__near_action_kind_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        40 => {
+        41 => {
             wire__crate__api__cold_key__reveal_sealed_phrase_impl(port, ptr, rust_vec_len, data_len)
         }
-        41 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
-        43 => {
+        42 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
+        44 => {
             wire__crate__api__cold_key__sealed_account_keys_impl(port, ptr, rust_vec_len, data_len)
         }
-        44 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
+        45 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2583,27 +2614,28 @@ fn pde_ffi_dispatcher_sync_impl(
         35 => wire__crate__api__near__near_public_key_handle_impl(ptr, rust_vec_len, data_len),
         36 => wire__crate__api__near__near_public_key_text_impl(ptr, rust_vec_len, data_len),
         37 => wire__crate__api__near__near_transaction_hash_impl(ptr, rust_vec_len, data_len),
-        38 => {
+        38 => wire__crate__api__near__near_universal_account_id_impl(ptr, rust_vec_len, data_len),
+        39 => {
             wire__crate__api__multisig__predict_multisig_address_impl(ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__near__sign_near_payload_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
+        40 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__near__sign_near_payload_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2766,6 +2798,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::near::NearActionKind {
             Self::AddKey => 5.into_dart(),
             Self::DeleteKey => 6.into_dart(),
             Self::DeleteAccount => 7.into_dart(),
+            Self::UniversalStateInit => 8.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -3176,6 +3209,7 @@ impl SseEncode for crate::api::near::NearActionKind {
                 crate::api::near::NearActionKind::AddKey => 5,
                 crate::api::near::NearActionKind::DeleteKey => 6,
                 crate::api::near::NearActionKind::DeleteAccount => 7,
+                crate::api::near::NearActionKind::UniversalStateInit => 8,
                 _ => {
                     unimplemented!("");
                 }

@@ -372,6 +372,27 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
         DetailSummaryRow.stacked(label: 'Deletes', value: tx.receiverId, monospace: true),
         DetailSummaryRow.stacked(label: 'Balance goes to', value: action.target ?? '', monospace: true),
       ],
+      // The decoder refuses a state init for any account but the receiver, and
+      // one by which an account would give itself a key other than the signing one.
+      NearActionKind.universalStateInit => [
+        DetailSummaryRow.stacked(label: 'New account', value: action.target ?? '', monospace: true),
+        if (tx.signerId == tx.receiverId)
+          DetailSummaryRow.stacked(
+            label: 'Its only key',
+            value: action.publicKey ?? '',
+            monospace: true,
+            note: 'This is the key that signs this request.',
+          )
+        else
+          DetailSummaryRow.stacked(
+            label: 'Its only key',
+            value: action.publicKey ?? '',
+            monospace: true,
+            valueColor: colors.semanticEmber,
+            note: 'Whoever holds this key controls the account. Check it is the key you expect.',
+          ),
+        DetailSummaryRow.stacked(label: 'Attached deposit', value: _near(action.amount)),
+      ],
     };
     return [heading, ...rows];
   }

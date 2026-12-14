@@ -149,12 +149,25 @@ void main() {
       await pumpRoute(tester);
     }
 
+    testWidgets('shown as several codes side by side is read from all of them in each picture', (tester) async {
+      await scanOver(tester, wallet());
+      final request = NearSignerSender(nearSignerMessage(0x44), sessionId: 0xC0DE0002, fragmentSize: 8);
+
+      showCodes(tester, ['https://example.com', request.frame(0).text, request.frame(1).text]);
+      await tester.pump();
+      expect(find.text('2/3'), findsOneWidget);
+
+      showCodes(tester, [request.frame(1).text, request.frame(2).text, request.frame(0).text]);
+      await tester.pumpAndSettle();
+      expect(find.byType(ShareNearKeyScreen), findsOneWidget);
+    });
+
     testWidgets('for a public key arrives as NEAR Signer frames and is answered with codes that carry the key', (
       tester,
     ) async {
       final holder = wallet();
       await scanOver(tester, holder);
-      final request = NearSignerSender(nearSignerMessage(0x04), sessionId: 0xC0DE0001, fragmentSize: 8);
+      final request = NearSignerSender(nearSignerMessage(0x44), sessionId: 0xC0DE0001, fragmentSize: 8);
 
       showCode(tester, request.frame(0).text);
       await tester.pump();
@@ -189,7 +202,7 @@ void main() {
       );
       await scanOver(tester, signer, near: FakeNearDecoder(asMessage: message));
       final payload = randomBytes(700);
-      final request = NearSignerSender(nearSignerMessage(0x07, payload), sessionId: 0xC0DE0002, fragmentSize: 120);
+      final request = NearSignerSender(nearSignerMessage(0x47, payload), sessionId: 0xC0DE0002, fragmentSize: 120);
 
       // The camera joins among the mixed frames and misses every fourth code.
       for (var sequence = 9; sequence < 60; sequence++) {
@@ -215,7 +228,7 @@ void main() {
         near: FakeNearDecoder(asDelegateAction: transaction(signer, maxBlockHeight: BigInt.from(1000))),
       );
       final request = NearSignerSender(
-        nearSignerMessage(0x88, [0, 0, 0, 30, ...helloDeflated]),
+        nearSignerMessage(0xC8, [0, 0, 0, 30, ...helloDeflated]),
         sessionId: 0xC0DE0003,
         fragmentSize: 40,
       );
@@ -285,7 +298,7 @@ void main() {
       final error = tester.widget<Text>(find.textContaining('Not a Quantus signing request'));
       expect(error.style?.color, colors.semanticEmber);
 
-      final request = NearSignerSender(nearSignerMessage(0x04), sessionId: 0xC0DE0004, fragmentSize: 8);
+      final request = NearSignerSender(nearSignerMessage(0x44), sessionId: 0xC0DE0004, fragmentSize: 8);
       showCode(tester, request.frame(0).text);
       await tester.pump();
       expect(find.text('1/3'), findsOneWidget, reason: 'the scan goes on');

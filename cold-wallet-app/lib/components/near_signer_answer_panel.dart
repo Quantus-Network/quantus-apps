@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/components/ur_qr_panel.dart';
 import 'package:quantus_cold_wallet/providers/ur_qr_providers.dart';
-import 'package:quantus_cold_wallet/services/near_signer/frame.dart';
 import 'package:quantus_cold_wallet/services/near_signer/messages.dart';
 
 /// A NEAR Signer answer for the computer that asked. One that carries only a
@@ -17,7 +16,7 @@ class NearSignerAnswerPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!answer.fitsSingleCode) {
-      return UrQrPanel.frames(nearSignerFramesProvider(answer), maxFrameBytes: NearSignerFrame.maxFragmentSize);
+      return UrQrPanel.frames(nearSignerFramesProvider(answer), maxFrameBytes: NearSignerResponse.frameFragmentSize);
     }
     final colors = context.colorsV3;
     final text = context.themeTextV3;

@@ -26,7 +26,7 @@ final urQrFramesProvider = Provider.autoDispose.family<List<String>, UrPayload>(
   return encodeUrForQr(data: payload.bytes, maxFragmentLength: qrBytes);
 });
 
-/// The `NS1:` frames of a NEAR Signer answer too long for one code, at the
+/// The `NSR1:` frames of a NEAR Signer answer too long for one code, at the
 /// user's bytes-per-frame setting. Keyed by the answer itself, which the
 /// screen showing it holds on to.
 final nearSignerFramesProvider = Provider.autoDispose.family<List<String>, NearSignerResponse>((ref, answer) {

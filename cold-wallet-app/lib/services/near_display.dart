@@ -206,26 +206,28 @@ class NearDisplay {
     NearActionKind.addKey => action.fullAccess ? 'ADD FULL ACCESS KEY' : 'ADD FUNCTION CALL KEY',
     NearActionKind.deleteKey => 'DELETE KEY',
     NearActionKind.deleteAccount => 'DELETE ACCOUNT',
+    NearActionKind.universalStateInit => 'ACTIVATE ACCOUNT',
   };
 
   /// Actions that change which accounts exist, who controls them or what code
   /// runs under them, rather than moving a stated amount. Shown in warning
   /// colour.
   static bool isDangerous(NearAction action) => switch (action.kind) {
-    NearActionKind.createAccount || NearActionKind.deleteAccount => true,
+    NearActionKind.createAccount || NearActionKind.deleteAccount || NearActionKind.universalStateInit => true,
     NearActionKind.addKey || NearActionKind.deleteKey => true,
     NearActionKind.deployContract || NearActionKind.stake => true,
     NearActionKind.transfer || NearActionKind.functionCall => false,
   };
 
   /// Title of the account-change warning, or null when nothing in [tx] is
-  /// [isDangerous]. Creating the receiver is called out by name, since the
-  /// signer is bringing a new account into existence; anything else that
-  /// is dangerous changes control of an account that already exists.
+  /// [isDangerous]. Creating or activating the receiver is called out by name,
+  /// since the signer is bringing a new account into existence; anything else
+  /// that is dangerous changes control of an account that already exists.
   static String? accountChangeTitle(NearTransaction tx) {
     final dangerous = tx.actions.where(isDangerous).toList();
     if (dangerous.isEmpty) return null;
-    if (dangerous.every((a) => a.kind == NearActionKind.createAccount)) return 'This creates ${tx.receiverId}';
+    const creating = {NearActionKind.createAccount, NearActionKind.universalStateInit};
+    if (dangerous.every((a) => creating.contains(a.kind))) return 'This creates ${tx.receiverId}';
     return 'This changes control of ${tx.receiverId}';
   }
 

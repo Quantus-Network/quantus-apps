@@ -77,15 +77,21 @@ class _ScanTransactionScreenState extends State<ScanTransactionScreen> {
     });
   }
 
+  /// Takes every code in the picture: a computer may show several frames of
+  /// one request side by side.
   void _onDetect(BarcodeCapture capture) {
-    final code = capture.barcodes.firstOrNull?.rawValue;
-    if (code == null || _opening) return;
+    if (_opening) return;
+    var added = false;
     try {
-      if (!_scan.add(code)) return;
+      for (final code in capture.barcodes.map((barcode) => barcode.rawValue).nonNulls) {
+        added = _scan.add(code) || added;
+        if (_scan.request != null) break;
+      }
     } catch (error) {
       _fail(error);
       return;
     }
+    if (!added) return;
     final request = _scan.request;
     if (request != null) {
       unawaited(_open(request));

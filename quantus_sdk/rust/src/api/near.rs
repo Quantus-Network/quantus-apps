@@ -58,6 +58,15 @@ impl WirePublicKey {
             WirePublicKey::MlDsa65(b) => b.to_vec(),
         }
     }
+
+    /// The key as an account lists it: an ML-DSA-65 key by its hash, the
+    /// others as they are.
+    fn handle_text(&self) -> Result<String, String> {
+        match self {
+            WirePublicKey::MlDsa65(b) => near_public_key_handle(b.to_vec()),
+            other => Ok(other.text()),
+        }
+    }
 }
 
 #[flutter_rust_bridge::frb(ignore)]
@@ -82,8 +91,12 @@ struct WireFunctionCallPermission {
     method_names: Vec<String>,
 }
 
+/// Tags 8 to 14 (delegate actions, global contracts, gas keys) are left out,
+/// so a transaction that carries one does not decode.
 #[flutter_rust_bridge::frb(ignore)]
 #[derive(Debug, Clone, PartialEq, Eq, BorshSerialize, BorshDeserialize)]
+#[borsh(use_discriminant = true)]
+#[repr(u8)]
 enum WireAction {
     CreateAccount,
     DeployContract {
@@ -112,6 +125,12 @@ enum WireAction {
     DeleteAccount {
         beneficiary_id: String,
     },
+    /// NEP-655: creates the universal account whose id is the hash of
+    /// `raw_state_init`.
+    UniversalStateInit {
+        raw_state_init: Vec<u8>,
+        deposit: u128,
+    } = 15,
 }
 
 /// nearcore `TransactionV0`: the signable body wallets produce.
@@ -208,6 +227,7 @@ pub enum NearActionKind {
     AddKey,
     DeleteKey,
     DeleteAccount,
+    UniversalStateInit,
 }
 
 /// One action of a NEAR transaction, flattened for display. Which fields are
@@ -220,16 +240,20 @@ pub enum NearActionKind {
 pub struct NearAction {
     pub kind: NearActionKind,
     /// `FunctionCall`: the method; `DeleteAccount`: the beneficiary;
-    /// `AddKey` (function-call key): the contract the key may call.
+    /// `AddKey` (function-call key): the contract the key may call;
+    /// `UniversalStateInit`: the account it creates.
     pub target: Option<String>,
     /// `FunctionCall`: raw call arguments (usually JSON).
     pub args: Option<Vec<u8>>,
     /// `FunctionCall`: prepaid gas.
     pub gas: Option<u64>,
-    /// `Transfer`/`FunctionCall`: attached deposit; `Stake`: staked amount;
-    /// `AddKey` (function-call key): gas allowance, `None` = unlimited.
+    /// `Transfer`/`FunctionCall`/`UniversalStateInit`: attached deposit;
+    /// `Stake`: staked amount; `AddKey` (function-call key): gas allowance,
+    /// `None` = unlimited.
     pub amount: Option<u128>,
-    /// `Stake`/`AddKey`/`DeleteKey`: the key concerned.
+    /// `Stake`/`AddKey`/`DeleteKey`: the key concerned;
+    /// `UniversalStateInit`: the handle of the one key the account starts
+    /// with (`ml-dsa-65-hash:<base58>` for an ML-DSA-65 key).
     pub public_key: Option<String>,
     /// `AddKey`: whether the key gets full access.
     pub full_access: bool,
@@ -309,8 +333,65 @@ impl From<&WireAction> for NearAction {
                 target: Some(beneficiary_id.clone()),
                 ..Default::default()
             },
+            WireAction::UniversalStateInit {
+                raw_state_init,
+                deposit,
+            } => NearAction {
+                kind: NearActionKind::UniversalStateInit,
+                target: Some(universal_account_id(raw_state_init)),
+                public_key: key_only_handle(raw_state_init).ok(),
+                amount: Some(*deposit),
+                ..Default::default()
+            },
         }
     }
+}
+
+/// The borsh of `UniversalStateInit::V1` (NEP-655) in front of the one key
+/// handle of an account that starts with that key and nothing else: version
+/// 0, no contract, no storage entries, one access key.
+const KEY_ONLY_STATE_INIT_PREFIX: [u8; 10] = [0, 0, 0, 0, 0, 0, 1, 0, 0, 0];
+
+/// `PublicKeyHandle` tag of an ML-DSA-65 key, which the chain stores by hash.
+const ML_DSA_65_HANDLE_TAG: u8 = 3;
+
+/// The key handle a key-only state init commits to, in NEAR text form.
+/// Refuses any other state init: one with a contract, storage or several keys
+/// gives control this device cannot show in full.
+fn key_only_handle(raw_state_init: &[u8]) -> Result<String, String> {
+    let unsupported = || {
+        "Only a universal state init with one key, no contract and no storage is supported"
+            .to_string()
+    };
+    let handle = raw_state_init
+        .strip_prefix(&KEY_ONLY_STATE_INIT_PREFIX)
+        .ok_or_else(unsupported)?;
+    let (scheme, key) = match handle.split_first() {
+        Some((0, key)) if key.len() == 32 => ("ed25519", key),
+        Some((1, key)) if key.len() == 64 => ("secp256k1", key),
+        Some((&ML_DSA_65_HANDLE_TAG, key)) if key.len() == 32 => ("ml-dsa-65-hash", key),
+        _ => return Err(unsupported()),
+    };
+    Ok(format!("{scheme}:{}", bs58::encode(key).into_string()))
+}
+
+/// NEP-655: `0u` and the SHA3-256 of the state init in lowercase Crockford
+/// base32, 54 characters. The network creates the account only from the state
+/// init its id is the hash of.
+fn universal_account_id(raw_state_init: &[u8]) -> String {
+    const ALPHABET: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
+    let mut id = String::from("0u");
+    let (mut buffer, mut bits) = (0u32, 0);
+    for byte in Sha3_256::digest(raw_state_init) {
+        buffer = (buffer << 8) | u32::from(byte);
+        bits += 8;
+        while bits >= 5 {
+            bits -= 5;
+            id.push(ALPHABET[((buffer >> bits) & 31) as usize] as char);
+        }
+    }
+    id.push(ALPHABET[((buffer << (5 - bits)) & 31) as usize] as char);
+    id
 }
 
 /// A decoded NEAR transaction, or the NEP-366 delegate action of a meta
@@ -355,9 +436,31 @@ pub struct NearMessage {
     pub hash: Vec<u8>,
 }
 
-fn check_actions(actions: &[WireAction]) -> Result<(), String> {
+/// `signer_id` signs `actions` for `receiver_id` with `key`.
+fn check_actions(
+    actions: &[WireAction],
+    signer_id: &str,
+    receiver_id: &str,
+    key: &WirePublicKey,
+) -> Result<(), String> {
     for action in actions {
         match action {
+            // The network creates only the account the state init describes,
+            // and lets an account activate itself only with a key it commits.
+            WireAction::UniversalStateInit { raw_state_init, .. } => {
+                let committed = key_only_handle(raw_state_init)?;
+                let described = universal_account_id(raw_state_init);
+                if described != receiver_id {
+                    return Err(format!(
+                        "The state init describes account {described}, not the receiver {receiver_id}"
+                    ));
+                }
+                if signer_id == receiver_id && committed != key.handle_text()? {
+                    return Err(format!(
+                        "The state init gives {receiver_id} the key {committed}, not the key that signs"
+                    ));
+                }
+            }
             WireAction::DeleteAccount { beneficiary_id } => {
                 check_account_id("beneficiary", beneficiary_id)?
             }
@@ -377,7 +480,12 @@ fn decode_wire(bytes: &[u8]) -> Result<WireTransaction, String> {
         borsh::from_slice(bytes).map_err(|e| format!("Not a borsh NEAR transaction: {e}"))?;
     check_account_id("signer", &wire.signer_id)?;
     check_account_id("receiver", &wire.receiver_id)?;
-    check_actions(&wire.actions)?;
+    check_actions(
+        &wire.actions,
+        &wire.signer_id,
+        &wire.receiver_id,
+        &wire.public_key,
+    )?;
     Ok(wire)
 }
 
@@ -386,7 +494,12 @@ fn decode_wire_delegate(bytes: &[u8]) -> Result<WireDelegateAction, String> {
         borsh::from_slice(bytes).map_err(|e| format!("Not a borsh NEAR delegate action: {e}"))?;
     check_account_id("sender", &wire.sender_id)?;
     check_account_id("receiver", &wire.receiver_id)?;
-    check_actions(&wire.actions)?;
+    check_actions(
+        &wire.actions,
+        &wire.sender_id,
+        &wire.receiver_id,
+        &wire.public_key,
+    )?;
     Ok(wire)
 }
 
@@ -592,14 +705,33 @@ pub fn near_public_key_text(public_key: Vec<u8>) -> Result<String, String> {
 /// `view_access_key_list` shows, SHA3-256 of a domain tag and the key.
 #[flutter_rust_bridge::frb(sync)]
 pub fn near_public_key_handle(public_key: Vec<u8>) -> Result<String, String> {
-    require_ml_dsa_65_key(&public_key)?;
-    let mut hasher = Sha3_256::new();
-    hasher.update(ML_DSA_65_HANDLE_DOMAIN_TAG);
-    hasher.update(&public_key);
     Ok(format!(
         "ml-dsa-65-hash:{}",
-        bs58::encode(hasher.finalize()).into_string()
+        bs58::encode(ml_dsa_65_handle(&public_key)?).into_string()
     ))
+}
+
+fn ml_dsa_65_handle(public_key: &[u8]) -> Result<[u8; 32], String> {
+    require_ml_dsa_65_key(public_key)?;
+    let mut hasher = Sha3_256::new();
+    hasher.update(ML_DSA_65_HANDLE_DOMAIN_TAG);
+    hasher.update(public_key);
+    Ok(hasher.finalize().into())
+}
+
+/// The account the key stands for on its own: the NEP-655 universal account
+/// (`0u…`) that starts with this key and nothing else. A computer derives the
+/// same id from the key it is shown.
+#[flutter_rust_bridge::frb(sync)]
+pub fn near_universal_account_id(public_key: Vec<u8>) -> Result<String, String> {
+    let handle = ml_dsa_65_handle(&public_key)?;
+    let state_init = [
+        KEY_ONLY_STATE_INIT_PREFIX.as_slice(),
+        &[ML_DSA_65_HANDLE_TAG],
+        &handle,
+    ]
+    .concat();
+    Ok(universal_account_id(&state_init))
 }
 
 #[cfg(test)]
@@ -1287,6 +1419,205 @@ pub(crate) mod tests {
         assert_eq!(
             sign_near_payload(&keypair, NearPayloadKind::Transaction, tx.clone(), None).unwrap(),
             sign_near_transaction(&keypair, tx, None).unwrap()
+        );
+    }
+
+    /// A field of NEAR Signer's ML-DSA-65 vector, made with near-api-js 7.3.1
+    /// (https://github.com/near/near-signer-iOS,
+    /// host/rust/near-signer-qr/tests/ml-dsa-65-vector.json, MIT licence).
+    fn near_signer_vector(name: &str) -> String {
+        let text = include_str!("testdata/near_signer_ml_dsa_65_vector.json");
+        let key = format!("\"{name}\": \"");
+        let start = text.find(&key).expect("a field of the vector") + key.len();
+        let end = text[start..].find('"').expect("the closing quote");
+        text[start..start + end].to_string()
+    }
+
+    #[test]
+    fn agrees_with_near_api_js_on_an_ml_dsa_65_key_signature_and_account() {
+        let key_text = near_signer_vector("publicKey");
+        let key = bs58::decode(key_text.strip_prefix("ml-dsa-65:").unwrap())
+            .into_vec()
+            .unwrap();
+        let transaction = b64(&near_signer_vector("transaction"));
+        let signature = b64(&near_signer_vector("signature"));
+
+        let decoded = decode_near_transaction(transaction.clone()).unwrap();
+        assert_eq!(decoded.signer_id, "alice.testnet");
+        assert_eq!(decoded.public_key, key_text);
+        assert!(decoded.signs_with_ml_dsa_65);
+        assert_eq!(
+            bs58::encode(&decoded.hash).into_string(),
+            near_signer_vector("digest")
+        );
+
+        assert!(verify_near_signature(
+            key.clone(),
+            transaction.clone(),
+            signature.clone()
+        ));
+        let mut tampered = signature;
+        tampered[100] ^= 1;
+        assert!(!verify_near_signature(key.clone(), transaction, tampered));
+
+        assert_eq!(
+            near_public_key_handle(key.clone()).unwrap(),
+            near_signer_vector("handle")
+        );
+        assert_eq!(
+            near_universal_account_id(key).unwrap(),
+            near_signer_vector("accountId")
+        );
+    }
+
+    /// NEAR Signer's pattern key (byte i is i mod 251), checked there against
+    /// nearcore's vectors.
+    #[test]
+    fn derives_the_universal_account_of_a_key() {
+        let key: Vec<u8> = (0..ML_DSA_65_PUBLIC_KEY_LEN)
+            .map(|i| (i % 251) as u8)
+            .collect();
+        assert_eq!(
+            hex::encode(ml_dsa_65_handle(&key).unwrap()),
+            "a578162387b89691bebd78ddc237074b2ebbd7b3f08467ea7c33ceaad5b7bcde"
+        );
+        assert_eq!(
+            near_universal_account_id(key).unwrap(),
+            "0u5ywz5wh3sgdf205z3yw5x7fxb5bqessrs2d1431en7yz9w3r13g0"
+        );
+        assert!(near_universal_account_id(vec![1; 2592]).is_err());
+    }
+
+    fn key_only_state_init(keypair: &Keypair) -> Vec<u8> {
+        [
+            KEY_ONLY_STATE_INIT_PREFIX.as_slice(),
+            &[ML_DSA_65_HANDLE_TAG],
+            &ml_dsa_65_handle(&keypair.public_key).unwrap(),
+        ]
+        .concat()
+    }
+
+    fn activation_for(keypair: &Keypair, receiver_id: &str, raw_state_init: Vec<u8>) -> Vec<u8> {
+        let key: [u8; ML_DSA_65_PUBLIC_KEY_LEN] = keypair.public_key.as_slice().try_into().unwrap();
+        borsh::to_vec(&WireTransaction {
+            signer_id: near_universal_account_id(keypair.public_key.clone()).unwrap(),
+            public_key: WirePublicKey::MlDsa65(Box::new(key)),
+            nonce: 1,
+            receiver_id: receiver_id.to_string(),
+            block_hash: [0x22; 32],
+            actions: vec![WireAction::UniversalStateInit {
+                raw_state_init,
+                deposit: 0,
+            }],
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn decodes_and_signs_the_activation_of_a_universal_account() {
+        let keypair = ml_dsa_65_keypair(7);
+        let account = near_universal_account_id(keypair.public_key.clone()).unwrap();
+        let state_init = key_only_state_init(&keypair);
+        let activation = activation_for(&keypair, &account, state_init.clone());
+
+        // Action tag 15, as nearcore numbers it.
+        let tag_at = activation.len() - state_init.len() - 4 - 16 - 1;
+        assert_eq!(activation[tag_at], 15);
+
+        let tx = decode_near_transaction(activation.clone()).unwrap();
+        assert_eq!(tx.signer_id, account);
+        assert_eq!(tx.receiver_id, account);
+        assert_eq!(
+            tx.actions,
+            vec![NearAction {
+                kind: NearActionKind::UniversalStateInit,
+                target: Some(account.clone()),
+                public_key: Some(near_public_key_handle(keypair.public_key.clone()).unwrap()),
+                amount: Some(0),
+                ..Default::default()
+            }]
+        );
+        let signed = sign_near_transaction(&keypair, activation.clone(), None).unwrap();
+        assert!(verifies(
+            NearPayloadKind::Transaction,
+            &keypair,
+            &activation,
+            &signed
+        ));
+    }
+
+    #[test]
+    fn refuses_a_state_init_it_cannot_show_in_full() {
+        let keypair = ml_dsa_65_keypair(7);
+        let account = near_universal_account_id(keypair.public_key.clone()).unwrap();
+        let state_init = key_only_state_init(&keypair);
+
+        // The network creates the account the state init describes, never another.
+        let other = near_universal_account_id(ml_dsa_65_keypair(8).public_key).unwrap();
+        let error = decode_near_transaction(activation_for(&keypair, &other, state_init.clone()))
+            .unwrap_err();
+        assert_eq!(
+            error,
+            format!("The state init describes account {account}, not the receiver {other}")
+        );
+
+        // A contract (code hash), a storage entry, a second key, a trailing byte.
+        let handle = &state_init[KEY_ONLY_STATE_INIT_PREFIX.len()..];
+        let with_contract = [&[0, 1, 0][..], &[9; 32], &[0, 0, 0, 0, 1, 0, 0, 0], handle].concat();
+        let with_storage = [
+            &[0, 0, 1, 0, 0, 0][..],
+            &[1, 0, 0, 0, 7, 1, 0, 0, 0, 8],
+            &[1, 0, 0, 0],
+            handle,
+        ]
+        .concat();
+        let two_keys = [&[0, 0, 0, 0, 0, 0, 2, 0, 0, 0][..], handle, handle].concat();
+        let trailing = [state_init.as_slice(), &[0]].concat();
+        for raw in [with_contract, with_storage, two_keys, trailing, vec![]] {
+            let receiver = universal_account_id(&raw);
+            let error =
+                decode_near_transaction(activation_for(&keypair, &receiver, raw)).unwrap_err();
+            assert!(error.starts_with("Only a universal state init with one key"));
+        }
+    }
+
+    #[test]
+    fn an_account_activates_itself_only_with_the_key_that_signs() {
+        let keypair = ml_dsa_65_keypair(7);
+        let other = ml_dsa_65_keypair(8);
+        let other_account = near_universal_account_id(other.public_key.clone()).unwrap();
+        let other_handle = near_public_key_handle(other.public_key.clone()).unwrap();
+
+        // Signed by `other`'s account id with `keypair`'s key: the network refuses it.
+        let key: [u8; ML_DSA_65_PUBLIC_KEY_LEN] = keypair.public_key.as_slice().try_into().unwrap();
+        let activation = |signer_id: &str| {
+            borsh::to_vec(&WireTransaction {
+                signer_id: signer_id.to_string(),
+                public_key: WirePublicKey::MlDsa65(Box::new(key)),
+                nonce: 1,
+                receiver_id: other_account.clone(),
+                block_hash: [0x22; 32],
+                actions: vec![WireAction::UniversalStateInit {
+                    raw_state_init: key_only_state_init(&other),
+                    deposit: 0,
+                }],
+            })
+            .unwrap()
+        };
+        assert_eq!(
+            decode_near_transaction(activation(&other_account)).unwrap_err(),
+            format!("The state init gives {other_account} the key {other_handle}, not the key that signs")
+        );
+
+        // Another account may create it for whoever holds the key.
+        let tx = decode_near_transaction(activation("sponsor.near")).unwrap();
+        assert_eq!(
+            tx.actions[0].target.as_deref(),
+            Some(other_account.as_str())
+        );
+        assert_eq!(
+            tx.actions[0].public_key.as_deref(),
+            Some(other_handle.as_str())
         );
     }
 }

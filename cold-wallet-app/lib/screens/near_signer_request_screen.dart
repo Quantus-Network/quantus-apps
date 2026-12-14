@@ -18,6 +18,11 @@ Widget nearSignerScreen(NearSignerScan scan, NearDecoder near) {
   } on NearSignerRefused catch (refused) {
     debugPrint('$refused');
     final (title, message) = switch (refused.status) {
+      _ when refused.classicKey => (
+        'Classic key asked for',
+        'Your computer asked for a classic (ed25519) key. This wallet holds quantum-safe (ML-DSA-65) keys only. '
+            'Choose the quantum-safe account on your computer and ask again.',
+      ),
       NearSignerStatus.unknownInstruction => (
         'Unknown request',
         'Your computer asked for something this wallet does not do. It signs NEAR transactions, delegate actions '
@@ -52,7 +57,7 @@ Widget nearSignerScreen(NearSignerScan scan, NearDecoder near) {
         transaction: near.delegateAction(request.payload),
       ),
       NearSignerRequestKind.message => SignNearMessageScreen(request: request, message: near.message(request.payload)),
-      NearSignerRequestKind.publicKey => ShareNearKeyScreen(request: request),
+      NearSignerRequestKind.publicKey => ShareNearKeyScreen(request: request, near: near),
     };
   } on String catch (error) {
     // The Rust decoders report bytes they cannot read as a bare string.

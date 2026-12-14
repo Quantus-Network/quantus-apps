@@ -98,8 +98,8 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    // 3320 bytes at 1200 a frame are 3 fragments, each shown once and then as many mixed frames.
-    expect(find.text('6 frames · ${ColdSettings.defaultQrFps} FPS · 1200 bytes'), findsOneWidget);
+    // 3320 bytes at 600 a frame are 6 fragments, each shown once and then as many mixed frames.
+    expect(find.text('12 frames · ${ColdSettings.defaultQrFps} FPS · 600 bytes'), findsOneWidget);
     final frames = tester.widget<AnimatedUrQr>(find.byType(AnimatedUrQr)).parts;
     expect(ReadAnswer.fromFrames(frames).result, answer.result);
   });

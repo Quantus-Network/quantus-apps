@@ -24,7 +24,7 @@ void main() {
   });
 
   Future<void> pump(WidgetTester tester, NearTestWallet wallet) =>
-      pumpOverWallet(tester, wallet, ShareNearKeyScreen(request: request));
+      pumpOverWallet(tester, wallet, ShareNearKeyScreen(request: request, near: const FakeNearDecoder()));
 
   testWidgets('shows whose key the computer gets and shares it as codes that carry the key', (tester) async {
     final holder = wallet();
@@ -39,6 +39,9 @@ void main() {
     expect(find.text('KEY OF'), findsOneWidget);
     expect(find.text('NEAR key'), findsOneWidget);
     expect(find.text('Main key'), findsNothing);
+    expect(find.text('NEAR ACCOUNT OF THIS KEY'), findsOneWidget);
+    expect(find.text('0uaccountofkey${holder.publicKeyOf(near65).first}'), findsOneWidget);
+    expect(find.textContaining('it must be this one.'), findsOneWidget);
 
     await tester.tap(find.text('Share Public Key'));
     await pumpRoute(tester);

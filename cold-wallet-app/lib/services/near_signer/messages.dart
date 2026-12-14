@@ -14,7 +14,8 @@ enum NearSignerStatus {
   /// The payload is not what the instruction says it is.
   parseFailed(0xB005),
 
-  /// Not 5 hardened levels under 44'/397'.
+  /// Not 5 hardened levels under 44'/397', or a key of a type this wallet
+  /// does not hold.
   badPath(0xB00B),
 
   /// The request names a key this wallet does not hold.
@@ -38,7 +39,13 @@ enum NearSignerStatus {
 class NearSignerRefused implements Exception {
   final NearSignerStatus status;
 
-  const NearSignerRefused(this.status);
+  /// Whether the request is refused for asking for an ed25519 key.
+  final bool classicKey;
+
+  const NearSignerRefused(this.status) : classicKey = false;
+
+  /// NEAR Signer answers a key of the other type with the bad path status.
+  const NearSignerRefused.classicKey() : status = NearSignerStatus.badPath, classicKey = true;
 
   @override
   String toString() => 'NEAR Signer request refused: ${status.name}';
@@ -64,10 +71,14 @@ enum NearSignerRequestKind {
 
 /// The message the request frames carry: what a Ledger APDU would carry, with
 /// the instruction in front. Offset 0 is the instruction, whose bit 0x80
-/// marks a compressed payload; offsets 1 to 20 are the derivation path; the
-/// payload follows.
+/// marks a compressed payload and whose bit 0x40 asks for an ML-DSA-65 key;
+/// offsets 1 to 20 are the derivation path; the payload follows.
 class NearSignerRequest {
   static const compressedFlag = 0x80;
+
+  /// Set for an ML-DSA-65 key, the only kind this wallet holds for NEAR.
+  /// Clear for ed25519, as on a Ledger.
+  static const mlDsa65Flag = 0x40;
 
   /// The largest payload, compressed or not.
   static const maxPayload = 1600000;
@@ -93,7 +104,7 @@ class NearSignerRequest {
   /// same message.
   factory NearSignerRequest.parse(Uint8List message, {required int sessionId}) {
     if (message.length < _headerLength) throw const NearSignerRefused(NearSignerStatus.invalidData);
-    final instruction = message[0] & ~compressedFlag;
+    final instruction = message[0] & ~(compressedFlag | mlDsa65Flag);
     final kind = NearSignerRequestKind.values.where((kind) => kind.instruction == instruction).firstOrNull;
     if (kind == null) throw const NearSignerRefused(NearSignerStatus.unknownInstruction);
 
@@ -102,6 +113,7 @@ class NearSignerRequest {
     if (path.any((level) => level < _hardened) || path[0] != _hardened + 44 || path[1] != _hardened + 397) {
       throw const NearSignerRefused(NearSignerStatus.badPath);
     }
+    if (message[0] & mlDsa65Flag == 0) throw const NearSignerRefused.classicKey();
 
     var payload = Uint8List.sublistView(message, _headerLength);
     if (message[0] & compressedFlag != 0) {
@@ -144,16 +156,20 @@ class NearSignerRequest {
 /// The wallet's answer to a request: type `02`, the session id of the request,
 /// a status word, the result and the CRC-32 of everything before.
 ///
-/// NEAR Signer shows it as one QR code in Crockford base32, which holds its
-/// 64-byte signatures and 32-byte keys. An ML-DSA-65 signature is 3309 bytes
-/// and a key 1952, more than one code a camera can read holds, so a result
-/// longer than [maxSingleCodeResult] is shown as `NS1:` frames carrying the
-/// same bytes, under the request's session id.
+/// It is shown as one QR code in Crockford base32 when that fits one code,
+/// as a refusal does. An ML-DSA-65 signature is 3309 bytes and a key 1952,
+/// more than one code holds, so those loop as `NSR1:` frames carrying the
+/// same bytes under the request's session id, as NEAR Signer shows them.
 class NearSignerResponse {
   static const _type = 0x02;
 
-  /// The longest result NEAR Signer puts in the single code.
-  static const maxSingleCodeResult = 64;
+  /// The most characters one QR code holds (byte mode, error correction M,
+  /// version 40).
+  static const singleCodeLimit = 2331;
+
+  /// The most bytes of the answer in one frame. Answer frames hold less than
+  /// request frames: a phone screen read by a webcam.
+  static const frameFragmentSize = 600;
 
   final int sessionId;
   final NearSignerStatus status;
@@ -164,7 +180,7 @@ class NearSignerResponse {
   NearSignerResponse({required this.sessionId, required this.status, Uint8List? result})
     : result = result ?? Uint8List(0);
 
-  bool get fitsSingleCode => result.length <= maxSingleCodeResult;
+  bool get fitsSingleCode => text.length <= singleCodeLimit;
 
   Uint8List get bytes {
     final bytes = Uint8List(7 + result.length + 4);
@@ -188,12 +204,15 @@ class NearSignerResponse {
 
   /// The codes to loop for an answer that does not fit the single one: every
   /// fragment of [bytes] once, then as many mixed frames, so a camera that
-  /// misses some codes still completes on the ones that follow.
-  List<String> frames({required int fragmentSize}) {
+  /// misses some codes still completes on the ones that follow. At most
+  /// [frameFragmentSize] bytes go in a frame, fewer when [fragmentSize] asks
+  /// for smaller codes.
+  List<String> frames({int fragmentSize = frameFragmentSize}) {
     final sender = NearSignerSender(
       bytes,
       sessionId: sessionId,
-      fragmentSize: min(fragmentSize, NearSignerFrame.maxFragmentSize),
+      fragmentSize: min(fragmentSize, frameFragmentSize),
+      answer: true,
     );
     return [for (var sequence = 0; sequence < 2 * sender.fragmentCount; sequence++) sender.frame(sequence).text];
   }

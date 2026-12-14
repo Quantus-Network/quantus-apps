@@ -6,6 +6,7 @@ import 'package:quantus_cold_wallet/components/review_card.dart';
 import 'package:quantus_cold_wallet/components/signature_qr_view.dart';
 import 'package:quantus_cold_wallet/components/step_header.dart';
 import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
+import 'package:quantus_cold_wallet/services/near_decoder.dart';
 import 'package:quantus_cold_wallet/services/near_signer/messages.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 
@@ -15,8 +16,9 @@ import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 /// the wallet already holds its public keys in the open while unlocked.
 class ShareNearKeyScreen extends ConsumerStatefulWidget {
   final NearSignerRequest request;
+  final NearDecoder near;
 
-  const ShareNearKeyScreen({super.key, required this.request});
+  const ShareNearKeyScreen({super.key, required this.request, this.near = const NearDecoder()});
 
   @override
   ConsumerState<ShareNearKeyScreen> createState() => _ShareNearKeyScreenState();
@@ -73,6 +75,14 @@ class _ShareNearKeyScreenState extends ConsumerState<ShareNearKeyScreen> {
                     chosen: _chosen,
                     onChosen: (address) => setState(() => _chosen = address),
                   ),
+                  if (account != null)
+                    DetailSummaryRow.stacked(
+                      label: 'NEAR account of this key',
+                      value: widget.near.accountOf(ref.read(walletControllerProvider.notifier).publicKeyOf(account)),
+                      monospace: true,
+                      note:
+                          'A new account made from this key alone gets this name. If your computer shows a 0u… account for the key, it must be this one.',
+                    ),
                 ],
               ),
             ),

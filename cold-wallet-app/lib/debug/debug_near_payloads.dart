@@ -147,12 +147,12 @@ class DebugNearPayloads {
     return [
       _nearSigner(
         'sign a login message [NEP-413]',
-        0x07,
+        0x47,
         _message('Login to app', recipient: 'app.near', callbackUrl: 'https://app.near/cb'),
       ),
       _nearSigner(
         'sign an order as a message [NEP-413]',
-        0x07,
+        0x47,
         _message(
           jsonEncode({
             'signer_id': 'alice.near',
@@ -170,18 +170,18 @@ class DebugNearPayloads {
       ),
       _nearSigner(
         'meta transaction: ft_transfer through a relayer [NEP-366]',
-        0x08,
+        0x48,
         _delegate(key, receiver: 'token.rhea.testnet', actions: [ftTransfer]),
       ),
       _nearSigner(
         'send 1.5 NEAR',
-        0x02,
+        0x42,
         _tx(key, receiver: 'bob.testnet', actions: [_transfer(_near * BigInt.from(15) ~/ BigInt.from(10))]),
       ),
-      _nearSigner('share a public key', 0x04, const []),
+      _nearSigner('share a public key', 0x44, const []),
       _nearSigner(
         'meta transaction signed by an ed25519 key [refused]',
-        0x08,
+        0x48,
         _delegate(
           _nearApiJsKey,
           receiver: 'app.testnet',
@@ -191,8 +191,8 @@ class DebugNearPayloads {
           ],
         ),
       ),
-      _nearSigner('an instruction this wallet does not know [refused]', 0x05, const [1]),
-      _nearSigner('a message that is not one [refused]', 0x07, const [1, 2, 3]),
+      _nearSigner('an instruction this wallet does not know [refused]', 0x45, const [1]),
+      _nearSigner('a message that is not one [refused]', 0x47, const [1, 2, 3]),
     ];
   }
 

@@ -53,7 +53,7 @@ void main() {
 
   testWidgets('a transaction opens its review', (tester) async {
     final signer = wallet();
-    await open(tester, nearSignerMessage(0x02, [1]), FakeNearDecoder(asTransaction: transaction(signer)), over: signer);
+    await open(tester, nearSignerMessage(0x42, [1]), FakeNearDecoder(asTransaction: transaction(signer)), over: signer);
 
     expect(find.byType(SignNearTransactionScreen), findsOneWidget);
     expect(find.text('NETWORK NOT STATED'), findsOneWidget);
@@ -64,7 +64,7 @@ void main() {
     final signer = wallet();
     await open(
       tester,
-      nearSignerMessage(0x08, [1]),
+      nearSignerMessage(0x48, [1]),
       FakeNearDecoder(asDelegateAction: transaction(signer, maxBlockHeight: BigInt.from(77))),
       over: signer,
     );
@@ -75,20 +75,20 @@ void main() {
   });
 
   testWidgets('a message opens its review', (tester) async {
-    await open(tester, nearSignerMessage(0x07, [1]), FakeNearDecoder(asMessage: message));
+    await open(tester, nearSignerMessage(0x47, [1]), FakeNearDecoder(asMessage: message));
 
     expect(find.byType(SignNearMessageScreen), findsOneWidget);
     expect(find.text('Login to app'), findsOneWidget);
   });
 
   testWidgets('a public key request opens the key sharing screen', (tester) async {
-    await open(tester, nearSignerMessage(0x04), const FakeNearDecoder());
+    await open(tester, nearSignerMessage(0x44), const FakeNearDecoder());
 
     expect(find.byType(ShareNearKeyScreen), findsOneWidget);
   });
 
   testWidgets('an instruction this wallet does not know is refused with 6D00', (tester) async {
-    await open(tester, nearSignerMessage(0x05, [1]), const FakeNearDecoder());
+    await open(tester, nearSignerMessage(0x45, [1]), const FakeNearDecoder());
 
     expect(find.text('Unknown request'), findsOneWidget);
     expect(find.text('Status 6D00'), findsOneWidget);
@@ -104,22 +104,38 @@ void main() {
   });
 
   testWidgets('a key path outside NEAR\'s is refused with B00B', (tester) async {
-    await open(tester, nearSignerMessage(0x02, [1], [44, 60, 0, 0, 1]), const FakeNearDecoder());
+    await open(tester, nearSignerMessage(0x42, [1], [44, 60, 0, 0, 1]), const FakeNearDecoder());
 
     expect(find.text('Not a NEAR key path'), findsOneWidget);
     expect(find.text('Status B00B'), findsOneWidget);
     expect(answerOnScreen(tester).status, 0xB00B);
   });
 
+  for (final instruction in [0x04, 0x02, 0x07, 0x08, 0x82]) {
+    testWidgets('a request for a classic key (${instruction.toRadixString(16)}) is refused with B00B and says why', (
+      tester,
+    ) async {
+      final holder = wallet();
+      final payload = instruction == 0x04 ? const <int>[] : [1];
+      await open(tester, nearSignerMessage(instruction, payload), const FakeNearDecoder(), over: holder);
+
+      expect(find.text('Classic key asked for'), findsOneWidget);
+      expect(find.textContaining('This wallet holds quantum-safe (ML-DSA-65) keys only.'), findsOneWidget);
+      expect(find.text('Status B00B'), findsOneWidget);
+      expect(answerOnScreen(tester).status, 0xB00B);
+      expect(holder.signedBy, isEmpty);
+    });
+  }
+
   testWidgets('a request cut short is refused with 6A80', (tester) async {
-    await open(tester, Uint8List.fromList([0x02, 0x80, 0, 0]), const FakeNearDecoder());
+    await open(tester, Uint8List.fromList([0x42, 0x80, 0, 0]), const FakeNearDecoder());
 
     expect(find.text('Unreadable request'), findsOneWidget);
     expect(find.text('Status 6A80'), findsOneWidget);
     expect(answerOnScreen(tester).status, 0x6A80);
   });
 
-  for (final (instruction, what) in [(0x02, 'transaction'), (0x07, 'message'), (0x08, 'delegate action')]) {
+  for (final (instruction, what) in [(0x42, 'transaction'), (0x47, 'message'), (0x48, 'delegate action')]) {
     testWidgets('bytes that are no $what are refused with B005 and the decoder\'s reason', (tester) async {
       await open(tester, nearSignerMessage(instruction, [1, 2, 3]), const FakeNearDecoder());
 

@@ -36,7 +36,10 @@ NearSignerRequest nearSignerRequest(
   NearSignerRequestKind kind, {
   List<int> payload = const [],
   int sessionId = 0x0A0B0C0D,
-}) => NearSignerRequest.parse(nearSignerMessage(kind.instruction, payload), sessionId: sessionId);
+}) => NearSignerRequest.parse(
+  nearSignerMessage(kind.instruction | NearSignerRequest.mlDsa65Flag, payload),
+  sessionId: sessionId,
+);
 
 /// An answer as the computer reads it off the codes.
 class ReadAnswer {
@@ -59,7 +62,7 @@ class ReadAnswer {
   /// Reassembles the answer from the looping [frames], as a camera that sees
   /// each of them once does.
   factory ReadAnswer.fromFrames(List<String> frames) {
-    final receiver = NearSignerReceiver();
+    final receiver = NearSignerReceiver(answers: true);
     for (final frame in frames) {
       final outcome = receiver.receive(frame);
       if (outcome is ReceiveComplete) return ReadAnswer(outcome.message);
@@ -101,6 +104,9 @@ class FakeNearDecoder extends NearDecoder {
 
   @override
   NearMessage message(List<int> bytes) => asMessage ?? (throw 'not a message: ${bytes.length} bytes');
+
+  @override
+  String accountOf(List<int> publicKey) => '0uaccountofkey${publicKey.first}';
 }
 
 /// An unlocked wallet whose keys and signatures need no Rust library. An
@@ -147,9 +153,12 @@ class NearTestWallet extends WalletController {
 }
 
 /// Shows [code] to the scanner on screen.
-void showCode(WidgetTester tester, String code) => tester
+void showCode(WidgetTester tester, String code) => showCodes(tester, [code]);
+
+/// Shows [codes] to the scanner on screen in one picture.
+void showCodes(WidgetTester tester, List<String> codes) => tester
     .widget<QuantusScanner>(find.byType(QuantusScanner))
-    .onDetect(BarcodeCapture(barcodes: [Barcode(rawValue: code)]));
+    .onDetect(BarcodeCapture(barcodes: [for (final code in codes) Barcode(rawValue: code)]));
 
 /// Opens [screen] from a home route over [wallet], so a flow that pops to the
 /// first route has somewhere to land.

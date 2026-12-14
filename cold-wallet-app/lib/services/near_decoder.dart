@@ -12,4 +12,8 @@ class NearDecoder {
   NearTransaction delegateAction(List<int> bytes) => decodeNearDelegateAction(delegateAction: bytes);
 
   NearMessage message(List<int> bytes) => decodeNearMessage(payload: bytes);
+
+  /// The account an ML-DSA-65 key stands for on its own (`0u…`), which a
+  /// computer derives from the key it is shown.
+  String accountOf(List<int> publicKey) => nearUniversalAccountId(publicKey: publicKey);
 }

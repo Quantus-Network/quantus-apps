@@ -105,6 +105,7 @@ void main() {
       NearActionKind.deleteAccount,
       NearActionKind.deployContract,
       NearActionKind.stake,
+      NearActionKind.universalStateInit,
     ]) {
       expect(NearDisplay.isDangerous(_action(kind)), isTrue, reason: '$kind');
     }
@@ -123,6 +124,10 @@ void main() {
         ),
       ),
       'This creates vault.alice.testnet',
+    );
+    expect(
+      NearDisplay.accountChangeTitle(_tx(receiver: '0uabc', actions: [_action(NearActionKind.universalStateInit)])),
+      'This creates 0uabc',
     );
     expect(
       NearDisplay.accountChangeTitle(
@@ -207,7 +212,7 @@ void main() {
       const golden =
           'DAAAAExvZ2luIHRvIGFwcAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBCAAAAGFwcC5uZWFyARMAAABodHRwczovL2FwcC5uZWFyL2Ni';
       final message = sample('login message');
-      expect(message.sublist(0, 21), [0x07, ...hex.decode('8000002c8000018d800000008000000080000001')]);
+      expect(message.sublist(0, 21), [0x47, ...hex.decode('8000002c8000018d800000008000000080000001')]);
       expect(base64Encode(message.sublist(21)), golden);
       expect(
         await hashOf([0x9d, 0x01, 0x00, 0x80], message.sublist(21)),
@@ -223,7 +228,7 @@ void main() {
           'bgEAQA0AAABhbGljZS50ZXN0bmV0CwAAAGFwcC50ZXN0bmV0AgAAAAMFAAAAAAAAAAAAAAAAAAAAAgQAAABwaW5nAgAAAHt9AKByThgJAAAAAAAA'
           'AAAAAAAAAAAAAAAACQAAAAAAAADoAwAAAAAAAADFceM+LjbCxyjWF+p3qI4jIMhpfqyLRjrfwBKLloJcvw==';
       final message = sample('signed by an ed25519 key');
-      expect(message[0], 0x08);
+      expect(message[0], 0x48);
       expect(base64Encode([0x6e, 0x01, 0x00, 0x40, ...message.sublist(21)]), golden);
       expect(
         await hashOf([0x6e, 0x01, 0x00, 0x40], message.sublist(21)),

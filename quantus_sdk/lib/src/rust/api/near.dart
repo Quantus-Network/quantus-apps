@@ -8,7 +8,7 @@ import '../lib.dart';
 import 'crypto.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `bytes`, `check_account_id`, `check_actions`, `declared_key`, `decode_wire_delegate`, `decode_wire_message`, `decode_wire`, `discriminant`, `hash`, `noun`, `require_ml_dsa_65_key`, `sign_declared`, `text`
+// These functions are ignored because they are not marked as `pub`: `bytes`, `check_account_id`, `check_actions`, `declared_key`, `decode_wire_delegate`, `decode_wire_message`, `decode_wire`, `discriminant`, `handle_text`, `hash`, `key_only_handle`, `ml_dsa_65_handle`, `noun`, `require_ml_dsa_65_key`, `sign_declared`, `text`, `universal_account_id`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `WireAccessKeyPermission`, `WireAccessKey`, `WireAction`, `WireDelegateAction`, `WireFunctionCallPermission`, `WireMessage`, `WirePublicKey`, `WireTransaction`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_variant`, `deserialize_variant`, `deserialize_variant`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`
 
@@ -69,6 +69,12 @@ String nearPublicKeyText({required List<int> publicKey}) =>
 String nearPublicKeyHandle({required List<int> publicKey}) =>
     RustLib.instance.api.crateApiNearNearPublicKeyHandle(publicKey: publicKey);
 
+/// The account the key stands for on its own: the NEP-655 universal account
+/// (`0u…`) that starts with this key and nothing else. A computer derives the
+/// same id from the key it is shown.
+String nearUniversalAccountId({required List<int> publicKey}) =>
+    RustLib.instance.api.crateApiNearNearUniversalAccountId(publicKey: publicKey);
+
 /// One action of a NEAR transaction, flattened for display. Which fields are
 /// set depends on [`NearAction::kind`]; amounts are yoctoNEAR (24 decimals)
 /// and keys are NEAR text form (`<scheme>:<base58>`).
@@ -79,7 +85,8 @@ class NearAction {
   final NearActionKind kind;
 
   /// `FunctionCall`: the method; `DeleteAccount`: the beneficiary;
-  /// `AddKey` (function-call key): the contract the key may call.
+  /// `AddKey` (function-call key): the contract the key may call;
+  /// `UniversalStateInit`: the account it creates.
   final String? target;
 
   /// `FunctionCall`: raw call arguments (usually JSON).
@@ -88,11 +95,14 @@ class NearAction {
   /// `FunctionCall`: prepaid gas.
   final BigInt? gas;
 
-  /// `Transfer`/`FunctionCall`: attached deposit; `Stake`: staked amount;
-  /// `AddKey` (function-call key): gas allowance, `None` = unlimited.
+  /// `Transfer`/`FunctionCall`/`UniversalStateInit`: attached deposit;
+  /// `Stake`: staked amount; `AddKey` (function-call key): gas allowance,
+  /// `None` = unlimited.
   final BigInt? amount;
 
-  /// `Stake`/`AddKey`/`DeleteKey`: the key concerned.
+  /// `Stake`/`AddKey`/`DeleteKey`: the key concerned;
+  /// `UniversalStateInit`: the handle of the one key the account starts
+  /// with (`ml-dsa-65-hash:<base58>` for an ML-DSA-65 key).
   final String? publicKey;
 
   /// `AddKey`: whether the key gets full access.
@@ -163,7 +173,8 @@ enum NearActionKind {
   stake,
   addKey,
   deleteKey,
-  deleteAccount;
+  deleteAccount,
+  universalStateInit;
 
   static Future<NearActionKind> default_() => RustLib.instance.api.crateApiNearNearActionKindDefault();
 }

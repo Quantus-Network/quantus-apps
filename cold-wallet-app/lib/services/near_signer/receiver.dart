@@ -23,7 +23,7 @@ sealed class ReceiveOutcome {
   const ReceiveOutcome();
 }
 
-/// Not an `NS1:` frame: another QR code in view.
+/// Not a frame of the direction read: another QR code in view.
 class NotAFrame extends ReceiveOutcome {
   const NotAFrame();
 }
@@ -72,8 +72,14 @@ class _Mixed {
 /// whose other fragments are known yields the missing one, which may in turn
 /// resolve earlier mixed frames. After [ReceiveComplete], [progress] stays
 /// until [reset], so the owner can read the session id for the answer, and
-/// more frames of that session are duplicates.
+/// more frames of that session are duplicates. The wallet reads requests; a
+/// computer reads a long answer the same way, with [answers] set.
 class NearSignerReceiver {
+  /// Whether this reads answer frames (`NSR1:`) and not request frames.
+  final bool answers;
+
+  NearSignerReceiver({this.answers = false});
+
   /// Unknown fragment indexes the kept mixed frames may hold in all, per
   /// fragment of the message. Without a budget a hostile screen could declare
   /// 65 535 one-byte fragments and show frames mixing tens of thousands of
@@ -123,7 +129,7 @@ class NearSignerReceiver {
   }
 
   ReceiveOutcome receive(String text) {
-    final frame = NearSignerFrame.parse(text);
+    final frame = NearSignerFrame.parse(text, answer: answers);
     if (frame == null) return const NotAFrame();
     final session = _session;
     if (session == null) {

@@ -5,13 +5,19 @@ import 'package:quantus_cold_wallet/services/near_signer/fountain.dart';
 import 'package:quantus_cold_wallet/services/near_signer/text_codecs.dart';
 
 /// One QR code of a NEAR Signer camera transfer: `NS1:` and the base45 of a
-/// 19-byte header and a fragment. All integers are big-endian.
+/// 19-byte header and a fragment. All integers are big-endian. An answer too
+/// long for one code travels the other way in the same frames under `NSR1:`,
+/// so a reader knows which direction a code belongs to.
 ///
 /// The format is NEAR Signer's (https://github.com/near/near-signer-iOS,
 /// README "Camera transfer", MIT licence), so a computer that shows requests
 /// to that app shows them to this wallet unchanged.
 class NearSignerFrame {
+  /// A request's frames, computer to wallet.
   static const prefix = 'NS1:';
+
+  /// An answer's frames, wallet to computer.
+  static const answerPrefix = 'NSR1:';
   static const maxFragmentSize = 1200;
   static const maxFragmentCount = 65535;
 
@@ -27,6 +33,9 @@ class NearSignerFrame {
   final int sequence;
   final Uint8List data;
 
+  /// Whether the frame is part of an answer.
+  final bool answer;
+
   const NearSignerFrame({
     required this.sessionId,
     required this.length,
@@ -34,16 +43,19 @@ class NearSignerFrame {
     required this.crc,
     required this.sequence,
     required this.data,
+    this.answer = false,
   });
 
   /// K: how many fragments the message takes.
   int get fragmentCount => (length + fragmentSize - 1) ~/ fragmentSize;
 
-  /// Null unless [text] is a well-formed frame within the limits. Any other
-  /// QR code in view gives null.
-  static NearSignerFrame? parse(String text) {
-    if (!text.startsWith(prefix)) return null;
-    final bytes = Base45.decode(text, prefix.length);
+  /// Null unless [text] is a well-formed frame of a request, or of an answer
+  /// when [answer] is set, within the limits. Any other QR code in view gives
+  /// null.
+  static NearSignerFrame? parse(String text, {bool answer = false}) {
+    final lead = answer ? answerPrefix : prefix;
+    if (!text.startsWith(lead)) return null;
+    final bytes = Base45.decode(text, lead.length);
     if (bytes == null || bytes.length < _headerLength || bytes[0] != _type) return null;
     final header = ByteData.sublistView(bytes);
     final frame = NearSignerFrame(
@@ -53,6 +65,7 @@ class NearSignerFrame {
       crc: header.getUint32(11),
       sequence: header.getUint32(15),
       data: Uint8List.sublistView(bytes, _headerLength),
+      answer: answer,
     );
     final valid =
         frame.length >= 1 &&
@@ -74,7 +87,7 @@ class NearSignerFrame {
       ..setUint32(11, crc)
       ..setUint32(15, sequence);
     bytes.setRange(_headerLength, bytes.length, data);
-    return prefix + Base45.encode(bytes);
+    return (answer ? answerPrefix : prefix) + Base45.encode(bytes);
   }
 }
 
@@ -93,11 +106,17 @@ class NearSignerSender {
   final int fragmentSize;
   final int length;
   final int crc;
+  final bool answer;
   final List<Uint8List> _fragments;
 
-  NearSignerSender._(this.sessionId, this.fragmentSize, this.length, this.crc, this._fragments);
+  NearSignerSender._(this.sessionId, this.fragmentSize, this.length, this.crc, this.answer, this._fragments);
 
-  factory NearSignerSender(Uint8List message, {required int sessionId, required int fragmentSize}) {
+  factory NearSignerSender(
+    Uint8List message, {
+    required int sessionId,
+    required int fragmentSize,
+    bool answer = false,
+  }) {
     if (message.isEmpty || message.length > NearSignerFrame.maxMessageLength) {
       throw ArgumentError.value(message.length, 'message', 'must be 1…${NearSignerFrame.maxMessageLength} bytes');
     }
@@ -110,7 +129,7 @@ class NearSignerSender {
       throw ArgumentError.value(count, 'fragments', 'at most ${NearSignerFrame.maxFragmentCount} are possible');
     }
     final padded = Uint8List(count * size)..setRange(0, message.length, message);
-    return NearSignerSender._(sessionId, size, message.length, Crc32.of(message), [
+    return NearSignerSender._(sessionId, size, message.length, Crc32.of(message), answer, [
       for (var index = 0; index < count; index++) Uint8List.sublistView(padded, index * size, (index + 1) * size),
     ]);
   }
@@ -130,6 +149,7 @@ class NearSignerSender {
       crc: crc,
       sequence: sequence,
       data: data,
+      answer: answer,
     );
   }
 }

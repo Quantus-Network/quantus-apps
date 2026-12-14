@@ -4,6 +4,7 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:base_x/base_x.dart';
 import 'package:convert/convert.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -150,5 +151,49 @@ void main() {
     expect(verifies(keypair.signNear(transaction), transaction), isTrue);
     expect(verifies(signNearTransaction(keypair: keypair, transaction: transaction), transaction), isTrue);
     expect(() => keypair.signNear(transaction, kind: NearPayloadKind.delegateAction), throwsA(isA<String>()));
+  });
+
+  test('derives the universal account NEAR Signer derives for a key', () {
+    // The pattern key of NEAR Signer's tests: byte i is i mod 251.
+    final pattern = Uint8List.fromList([for (var i = 0; i < 1952; i++) i % 251]);
+    expect(nearUniversalAccountId(publicKey: pattern), '0u5ywz5wh3sgdf205z3yw5x7fxb5bqessrs2d1431en7yz9w3r13g0');
+    expect(() => nearUniversalAccountId(publicKey: Uint8List(32)), throwsA(isA<String>()));
+  });
+
+  test('decodes and signs the activation of the key\'s universal account', () {
+    final account = nearUniversalAccountId(publicKey: keypair.publicKey);
+    final handle = nearPublicKeyHandle(publicKey: keypair.publicKey);
+    final stateInit = [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      3,
+      ...BaseXCodec('123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz').decode(handle.split(':').last),
+    ];
+    final activation =
+        (_Borsh()
+              ..string(account)
+              ..mlDsa65Key(keypair.publicKey)
+              ..u64(1)
+              ..string(account)
+              .._out.add(Uint8List(32))
+              ..u32(1)
+              .._out.addByte(15)
+              ..u32(stateInit.length)
+              .._out.add(stateInit)
+              .._out.add(Uint8List(16)))
+            .take();
+
+    final action = decodeNearTransaction(transaction: activation).actions.single;
+    expect((action.kind, action.target, action.publicKey), (NearActionKind.universalStateInit, account, handle));
+    expect(action.amount, BigInt.zero);
+    expect(verifies(keypair.signNear(activation), activation), isTrue);
   });
 }

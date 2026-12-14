@@ -172,6 +172,40 @@ void main() {
     expect(find.widgetWithText(QuantusButton, 'Approve and Sign'), findsOneWidget);
   });
 
+  group('activating a universal account', () {
+    const account = '0uhpsyax6hrwrbwqe7qvd1qxyc3363bqnshre3dpnm8reryyybndw0';
+    const handle = 'ml-dsa-65-hash:DzMBaT9uvaXjCNwcSPzGaQjDYMXnsjPJWa12G9FRCbYR';
+    final activation = NearAction(
+      kind: NearActionKind.universalStateInit,
+      target: account,
+      publicKey: handle,
+      amount: BigInt.zero,
+      fullAccess: false,
+      methodNames: const [],
+    );
+
+    testWidgets('by the account itself shows the account and says its key is the signing key', (tester) async {
+      await pump(tester, _tx(signer: account, receiver: account, actions: [activation]));
+
+      expect(find.text('This creates $account'), findsOneWidget);
+      final row = tester.widget<Text>(find.text('1. ACTIVATE ACCOUNT'));
+      expect(row.style?.color, colors.semanticEmber);
+      expect(find.text('NEW ACCOUNT'), findsOneWidget);
+      expect(find.text('ITS ONLY KEY'), findsOneWidget);
+      expect(find.text(handle), findsOneWidget);
+      expect(find.text('This is the key that signs this request.'), findsOneWidget);
+      expect(find.text('0 NEAR'), findsOneWidget);
+    });
+
+    testWidgets('by another account warns that the key decides who controls it', (tester) async {
+      await pump(tester, _tx(signer: 'sponsor.testnet', receiver: account, actions: [activation]));
+
+      expect(find.text('This is the key that signs this request.'), findsNothing);
+      expect(find.textContaining('Whoever holds this key controls the account.'), findsOneWidget);
+      expect(tester.widget<Text>(find.text(handle)).style?.color, colors.semanticEmber);
+    });
+  });
+
   testWidgets('a contract deployment identifies the code by its hash, not just its size', (tester) async {
     final hash = Uint8List.fromList(List<int>.generate(32, (i) => i));
     await pump(
