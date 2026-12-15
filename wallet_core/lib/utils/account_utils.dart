@@ -4,14 +4,15 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 /// Wallet index the active account belongs to, used when adding a sibling
 /// account (transparent/encrypted) to the currently selected wallet.
 int walletIndexForActiveAccount(List<Account> accounts, DisplayAccount? activeDisplayAccount) {
-  if (activeDisplayAccount is RegularAccount) {
+  if (activeDisplayAccount is RegularAccount && !activeDisplayAccount.account.coldBacked) {
     return activeDisplayAccount.account.walletIndex;
   }
   if (activeDisplayAccount is EntrustedDisplayAccount) {
     final parent = accounts.firstWhereOrNull((a) => a.accountId == activeDisplayAccount.account.parentAccountId);
     if (parent != null) return parent.walletIndex;
   }
-  return accounts.isNotEmpty ? accounts.first.walletIndex : 0;
+  final software = accounts.firstWhereOrNull((a) => !a.isHardware);
+  return software?.walletIndex ?? (accounts.isNotEmpty ? accounts.first.walletIndex : 0);
 }
 
 /// Keystone accounts sign off-device via the QR flow. The debug flag forces
@@ -26,7 +27,7 @@ extension AccountSigning on Account {
 List<int> getNonHardwareWalletIndices(List<Account> accounts) {
   final nonHardwareWalletIndices = <int>{};
   for (final account in accounts) {
-    if (account.accountType != AccountType.keystone) {
+    if (!account.isHardware) {
       nonHardwareWalletIndices.add(account.walletIndex);
     }
   }

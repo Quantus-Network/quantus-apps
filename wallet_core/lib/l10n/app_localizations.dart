@@ -89,6 +89,156 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('en'), Locale('id')];
 
+  /// Title for a cold-backed encrypted account
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted cold wallet'**
+  String get zkTitle;
+
+  /// Prompt to scan a viewing package from the cold wallet
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the viewing package from Encrypted account on your cold wallet.'**
+  String get zkImport;
+
+  /// Privacy and fingerprint verification warning before importing viewing data
+  ///
+  /// In en, this message translates to:
+  /// **'Compare this fingerprint with the cold wallet. Only continue if they match. Viewing data links deposits and spends.'**
+  String get zkPrivacy;
+
+  /// Confirmation button after comparing fingerprints
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprints match'**
+  String get zkCompare;
+
+  /// Button to scan the cold wallet's QR reply
+  ///
+  /// In en, this message translates to:
+  /// **'Scan reply'**
+  String get zkScan;
+
+  /// Instruction to scan the mobile request QR on the cold device
+  ///
+  /// In en, this message translates to:
+  /// **'Open Scan Transaction on your cold wallet and scan this QR.'**
+  String get zkRequest;
+
+  /// Action label to sync viewing data or manage a cold-backed encrypted account
+  ///
+  /// In en, this message translates to:
+  /// **'Sync with cold wallet'**
+  String get zkSync;
+
+  /// Notice when deposits are missing nullifiers
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 deposit still needs a spent check. Only checked funds are available.} other{{count} deposits still need a spent check. Only checked funds are available.}}'**
+  String zkMissing(int count);
+
+  /// Status when all indexed deposits have nullifiers
+  ///
+  /// In en, this message translates to:
+  /// **'All indexed deposits checked'**
+  String get zkCurrent;
+
+  /// Notice while the indexer is catching up to the chain head
+  ///
+  /// In en, this message translates to:
+  /// **'Updating history'**
+  String get zkLag;
+
+  /// Button to import the next page of receive and change addresses
+  ///
+  /// In en, this message translates to:
+  /// **'Import more addresses'**
+  String get zkExtend;
+
+  /// Shows the starting index to enter on the cold wallet when extending coverage
+  ///
+  /// In en, this message translates to:
+  /// **'Next export starts at index {index} on both branches.'**
+  String zkIndex(int index);
+
+  /// Section title for preloading nullifiers on a receive address
+  ///
+  /// In en, this message translates to:
+  /// **'Frequent payouts'**
+  String get zkReserve;
+
+  /// Explanation of frequent payout preloading
+  ///
+  /// In en, this message translates to:
+  /// **'Select a receive address to preload checks for future mining payouts.'**
+  String get zkReserveInfo;
+
+  /// Notice when a reserved receive address is low on future nullifiers
+  ///
+  /// In en, this message translates to:
+  /// **'Refill deposit checks'**
+  String get zkRefill;
+
+  /// Button to preload nullifiers for future deposits
+  ///
+  /// In en, this message translates to:
+  /// **'Cover next {count} deposits'**
+  String zkPreload(int count);
+
+  /// Status for a reserved offline payment batch
+  ///
+  /// In en, this message translates to:
+  /// **'Payment pending'**
+  String get zkPending;
+
+  /// Button to resume scanning or submitting a reserved offline payment
+  ///
+  /// In en, this message translates to:
+  /// **'Resume payment'**
+  String get zkResume;
+
+  /// Warning shown during offline payment exchange and while pending
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this proof can submit this batch. Cancelling does not revoke it. Inputs stay reserved until settlement or proof expiry.'**
+  String get zkWarning;
+
+  /// Generic redacted error message for an offline ZK QR exchange
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the exchange. Check the network, account, page and QR type.'**
+  String get zkError;
+
+  /// Progress label for multi-page nullifier reply scanning
+  ///
+  /// In en, this message translates to:
+  /// **'Scan page {page} of {total}'**
+  String zkPage(int page, int total);
+
+  /// Label above the verified spendable balance
+  ///
+  /// In en, this message translates to:
+  /// **'Checked funds'**
+  String get zkVerified;
+
+  /// Toast when the requested preload range is already covered
+  ///
+  /// In en, this message translates to:
+  /// **'This address already has the requested coverage.'**
+  String get zkReserveEmpty;
+
+  /// Toast when an offline proof is accepted by the node
+  ///
+  /// In en, this message translates to:
+  /// **'Payment submitted. Waiting for confirmation.'**
+  String get zkSent;
+
+  /// Batch number label on the offline payment exchange screen
+  ///
+  /// In en, this message translates to:
+  /// **'Batch {batch} of {total}'**
+  String zkBatch(int batch, int total);
+
   /// Title for the error dialog when the wallet is not found
   ///
   /// In en, this message translates to:

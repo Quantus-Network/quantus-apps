@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -924790577;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1600130055;
 
 // Section: executor
 
@@ -1159,6 +1159,69 @@ fn wire__crate__api__near__near_transaction_hash_impl(
         },
     )
 }
+fn wire__crate__api__offline__offline_digest_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "offline_digest",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_data = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Result::<_, ()>::Ok(crate::api::offline::offline_digest(api_data))?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__offline__open_viewing_bytes_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "open_viewing_bytes",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_key = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_aad = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_ciphertext = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok =
+                    crate::api::offline::open_viewing_bytes(api_key, api_aad, api_ciphertext)?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__multisig__predict_multisig_address_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1260,6 +1323,43 @@ fn wire__crate__api__cold_key__reveal_sealed_phrase_impl(
         },
     )
 }
+fn wire__crate__api__offline__review_offline_payment_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "review_offline_payment",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_body = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_expected_fee_bps = <u32>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::offline::review_offline_payment(
+                        api_body,
+                        api_expected_fee_bps,
+                    )?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__cold_key__seal_available_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1327,6 +1427,39 @@ fn wire__crate__api__cold_key__seal_phrase_impl(
         },
     )
 }
+fn wire__crate__api__offline__seal_viewing_bytes_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "seal_viewing_bytes",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_key = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_aad = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_plaintext = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok =
+                    crate::api::offline::seal_viewing_bytes(api_key, api_aad, api_plaintext)?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__cold_key__sealed_account_keys_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1357,6 +1490,50 @@ fn wire__crate__api__cold_key__sealed_account_keys_impl(
                 transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
                     let output_ok =
                         crate::api::cold_key::sealed_account_keys(api_accounts, api_prompt)?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__offline__sealed_offline_payment_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_offline_payment",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_body = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_expected_fee_bps = <u32>::sse_decode(&mut deserializer);
+            let api_bins_dir = <String>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::offline::sealed_offline_payment(
+                        api_account,
+                        api_body,
+                        api_expected_fee_bps,
+                        api_bins_dir,
+                        api_prompt,
+                    )?;
                     Ok(output_ok)
                 })(
                 ))
@@ -1447,6 +1624,88 @@ fn wire__crate__api__cold_key__sealed_sign_near_impl(
                         api_entropy,
                         api_prompt,
                     )?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__offline__sealed_view_page_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_view_page",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_start_receive = <u32>::sse_decode(&mut deserializer);
+            let api_receive = <u16>::sse_decode(&mut deserializer);
+            let api_start_change = <u32>::sse_decode(&mut deserializer);
+            let api_change = <u16>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok = crate::api::offline::sealed_view_page(
+                        api_start_receive,
+                        api_receive,
+                        api_start_change,
+                        api_change,
+                        api_prompt,
+                    )?;
+                    Ok(output_ok)
+                })(
+                ))
+            }
+        },
+    )
+}
+fn wire__crate__api__offline__sealed_view_sync_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sealed_view_sync",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_ranges =
+                <Vec<crate::api::offline::ViewingRange>>::sse_decode(&mut deserializer);
+            let api_prompt = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::cold_key::SealedKeyError>((move || {
+                    let output_ok =
+                        crate::api::offline::sealed_view_sync(api_account, api_ranges, api_prompt)?;
                     Ok(output_ok)
                 })(
                 ))
@@ -1794,6 +2053,51 @@ fn wire__crate__api__near__verify_near_signature_impl(
         },
     )
 }
+fn wire__crate__api__offline__verify_offline_payment_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "verify_offline_payment",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_body = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_expected_fee_bps = <u32>::sse_decode(&mut deserializer);
+            let api_proof = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_change = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_nullifiers = <Vec<Vec<u8>>>::sse_decode(&mut deserializer);
+            let api_bins_dir = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::offline::verify_offline_payment(
+                        api_body,
+                        api_expected_fee_bps,
+                        api_proof,
+                        api_change,
+                        api_nullifiers,
+                        api_bins_dir,
+                    )?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -2042,6 +2346,20 @@ impl SseDecode for Vec<u8> {
     }
 }
 
+impl SseDecode for Vec<crate::api::offline::ViewingRange> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::offline::ViewingRange>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::crypto::WormholeResult> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2136,6 +2454,34 @@ impl SseDecode for crate::api::near::NearTransaction {
             block_hash: var_blockHash,
             hash: var_hash,
             actions: var_actions,
+        };
+    }
+}
+
+impl SseDecode for crate::api::offline::OfflineReview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_batch = <u16>::sse_decode(deserializer);
+        let mut var_batches = <u16>::sse_decode(deserializer);
+        let mut var_recipient = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_amount = <u32>::sse_decode(deserializer);
+        let mut var_changeIndex = <Option<u32>>::sse_decode(deserializer);
+        let mut var_change = <u32>::sse_decode(deserializer);
+        let mut var_fee = <u64>::sse_decode(deserializer);
+        let mut var_remainder = <u64>::sse_decode(deserializer);
+        let mut var_height = <u32>::sse_decode(deserializer);
+        let mut var_inputs = <u8>::sse_decode(deserializer);
+        return crate::api::offline::OfflineReview {
+            batch: var_batch,
+            batches: var_batches,
+            recipient: var_recipient,
+            amount: var_amount,
+            change_index: var_changeIndex,
+            change: var_change,
+            fee: var_fee,
+            remainder: var_remainder,
+            height: var_height,
+            inputs: var_inputs,
         };
     }
 }
@@ -2341,6 +2687,22 @@ impl SseDecode for usize {
     }
 }
 
+impl SseDecode for crate::api::offline::ViewingRange {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_branch = <u8>::sse_decode(deserializer);
+        let mut var_index = <u32>::sse_decode(deserializer);
+        let mut var_first = <u64>::sse_decode(deserializer);
+        let mut var_count = <u16>::sse_decode(deserializer);
+        return crate::api::offline::ViewingRange {
+            branch: var_branch,
+            index: var_index,
+            first: var_first,
+            count: var_count,
+        };
+    }
+}
+
 impl SseDecode for crate::api::crypto::WormholeResult {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2393,21 +2755,41 @@ fn pde_ffi_dispatcher_primary_impl(
         32 => {
             wire__crate__api__near__near_action_kind_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        38 => {
+        40 => {
             wire__crate__api__cold_key__reveal_sealed_phrase_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
-        41 => {
-            wire__crate__api__cold_key__sealed_account_keys_impl(port, ptr, rust_vec_len, data_len)
-        }
-        42 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
+        41 => wire__crate__api__offline__review_offline_payment_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
+        45 => {
+            wire__crate__api__cold_key__sealed_account_keys_impl(port, ptr, rust_vec_len, data_len)
+        }
+        46 => wire__crate__api__offline__sealed_offline_payment_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        47 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        48 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__offline__sealed_view_page_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__offline__sealed_view_sync_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__offline__verify_offline_payment_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
         _ => unreachable!(),
     }
 }
@@ -2448,26 +2830,29 @@ fn pde_ffi_dispatcher_sync_impl(
         33 => wire__crate__api__near__near_public_key_handle_impl(ptr, rust_vec_len, data_len),
         34 => wire__crate__api__near__near_public_key_text_impl(ptr, rust_vec_len, data_len),
         35 => wire__crate__api__near__near_transaction_hash_impl(ptr, rust_vec_len, data_len),
-        36 => {
+        36 => wire__crate__api__offline__offline_digest_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__offline__open_viewing_bytes_impl(ptr, rust_vec_len, data_len),
+        38 => {
             wire__crate__api__multisig__predict_multisig_address_impl(ptr, rust_vec_len, data_len)
         }
-        37 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
+        39 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__offline__seal_viewing_bytes_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2674,6 +3059,35 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::near::NearTransaction>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::offline::OfflineReview {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.batch.into_into_dart().into_dart(),
+            self.batches.into_into_dart().into_dart(),
+            self.recipient.into_into_dart().into_dart(),
+            self.amount.into_into_dart().into_dart(),
+            self.change_index.into_into_dart().into_dart(),
+            self.change.into_into_dart().into_dart(),
+            self.fee.into_into_dart().into_dart(),
+            self.remainder.into_into_dart().into_dart(),
+            self.height.into_into_dart().into_dart(),
+            self.inputs.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::offline::OfflineReview
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::offline::OfflineReview>
+    for crate::api::offline::OfflineReview
+{
+    fn into_into_dart(self) -> crate::api::offline::OfflineReview {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::wormhole::ProofInput {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -2776,6 +3190,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::cold_key::SealedKeyFailure>
     for crate::api::cold_key::SealedKeyFailure
 {
     fn into_into_dart(self) -> crate::api::cold_key::SealedKeyFailure {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::offline::ViewingRange {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.branch.into_into_dart().into_dart(),
+            self.index.into_into_dart().into_dart(),
+            self.first.into_into_dart().into_dart(),
+            self.count.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::offline::ViewingRange
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::offline::ViewingRange>
+    for crate::api::offline::ViewingRange
+{
+    fn into_into_dart(self) -> crate::api::offline::ViewingRange {
         self
     }
 }
@@ -2949,6 +3386,16 @@ impl SseEncode for Vec<u8> {
     }
 }
 
+impl SseEncode for Vec<crate::api::offline::ViewingRange> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::offline::ViewingRange>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::crypto::WormholeResult> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3017,6 +3464,22 @@ impl SseEncode for crate::api::near::NearTransaction {
         <String>::sse_encode(self.block_hash, serializer);
         <Vec<u8>>::sse_encode(self.hash, serializer);
         <Vec<crate::api::near::NearAction>>::sse_encode(self.actions, serializer);
+    }
+}
+
+impl SseEncode for crate::api::offline::OfflineReview {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u16>::sse_encode(self.batch, serializer);
+        <u16>::sse_encode(self.batches, serializer);
+        <Vec<u8>>::sse_encode(self.recipient, serializer);
+        <u32>::sse_encode(self.amount, serializer);
+        <Option<u32>>::sse_encode(self.change_index, serializer);
+        <u32>::sse_encode(self.change, serializer);
+        <u64>::sse_encode(self.fee, serializer);
+        <u64>::sse_encode(self.remainder, serializer);
+        <u32>::sse_encode(self.height, serializer);
+        <u8>::sse_encode(self.inputs, serializer);
     }
 }
 
@@ -3195,6 +3658,16 @@ impl SseEncode for usize {
             .cursor
             .write_u64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for crate::api::offline::ViewingRange {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u8>::sse_encode(self.branch, serializer);
+        <u32>::sse_encode(self.index, serializer);
+        <u64>::sse_encode(self.first, serializer);
+        <u16>::sse_encode(self.count, serializer);
     }
 }
 

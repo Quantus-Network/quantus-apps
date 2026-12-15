@@ -12,8 +12,30 @@ use std::path::{Path, PathBuf};
 
 pub const ZK_CIRCUITS_VERSION: &str = "4.3.0";
 
-fn versioned_bins_dir(base: &Path) -> PathBuf {
+pub(crate) fn versioned_bins_dir(base: &Path) -> PathBuf {
     base.join(format!("v{}", ZK_CIRCUITS_VERSION))
+}
+
+pub(crate) const DIGEST_LOGS_SIZE: usize = 110;
+
+pub(crate) fn wormhole_derivation_path(branch: u8, index: u32) -> Result<String, String> {
+    if branch > 1 || index >= 1 << 31 {
+        return Err("Invalid encrypted account path".to_string());
+    }
+    Ok(format!("m/44'/189189189'/0'/{branch}'/{index}'"))
+}
+
+pub(crate) fn pad_digest_logs(digest: &[u8]) -> Result<[u8; DIGEST_LOGS_SIZE], String> {
+    if digest.len() > DIGEST_LOGS_SIZE {
+        return Err(format!(
+            "Header digest length {} exceeds supported {}",
+            digest.len(),
+            DIGEST_LOGS_SIZE
+        ));
+    }
+    let mut padded = [0u8; DIGEST_LOGS_SIZE];
+    padded[..digest.len()].copy_from_slice(digest);
+    Ok(padded)
 }
 
 // Flat-dir artifacts from pre-versioned installs. Union of 3.0 (`aggregated_*`)
@@ -127,17 +149,20 @@ fn vec_to_32(v: &[u8], name: &str) -> Result<[u8; 32], String> {
         .map_err(|_| format!("{} must be exactly 32 bytes, got {}", name, v.len()))
 }
 
-fn vec_to_digest(v: &[u8], name: &str) -> Result<BytesDigest, String> {
+pub(crate) fn vec_to_digest(v: &[u8], name: &str) -> Result<BytesDigest, String> {
     let arr = vec_to_32(v, name)?;
     arr.try_into()
         .map_err(|e| format!("Failed to convert {} to digest: {:?}", name, e))
 }
 
+pub(crate) fn nullifier_bytes(secret: BytesDigest, transfer_count: u64) -> [u8; 32] {
+    *digest_to_bytes(Nullifier::from_preimage(secret, transfer_count).hash)
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn compute_nullifier(secret: Vec<u8>, transfer_count: u64) -> Result<Vec<u8>, String> {
     let secret_digest = vec_to_digest(&secret, "secret")?;
-    let nullifier = Nullifier::from_preimage(secret_digest, transfer_count);
-    Ok(digest_to_bytes(nullifier.hash).to_vec())
+    Ok(nullifier_bytes(secret_digest, transfer_count).to_vec())
 }
 
 #[flutter_rust_bridge::frb(sync)]
@@ -354,7 +379,6 @@ pub fn generate_proof(
         );
     }
 
-    const DIGEST_LOGS_SIZE: usize = 110;
     let mut digest_padded = [0u8; DIGEST_LOGS_SIZE];
     let copy_len = input.digest.len().min(DIGEST_LOGS_SIZE);
     digest_padded[..copy_len].copy_from_slice(&input.digest[..copy_len]);
@@ -426,15 +450,35 @@ pub fn generate_proof(
     })
 }
 
+pub(crate) fn aggregate_leaf_proofs(
+    leaf_proofs: Vec<
+        plonky2::plonk::proof::ProofWithPublicInputs<
+            qp_zk_circuits_common::circuit::F,
+            qp_zk_circuits_common::circuit::C,
+            { qp_zk_circuits_common::circuit::D },
+        >,
+    >,
+    bins_dir: &Path,
+) -> Result<Vec<u8>, String> {
+    use qp_wormhole_aggregator::private_batch::prover::PrivateBatchProver;
+
+    let bins_path = versioned_bins_dir(bins_dir);
+    let prover = PrivateBatchProver::new_from_binaries_dir(&bins_path)
+        .map_err(|e| format!("Failed to create private-batch prover: {}", e))?;
+
+    let aggregated = prover
+        .aggregate(leaf_proofs)
+        .map_err(|e| format!("Aggregation failed: {}", e))?;
+
+    Ok(aggregated.to_bytes())
+}
+
 pub fn aggregate_proofs(
     proof_bytes_list: Vec<Vec<u8>>,
     bins_dir: String,
 ) -> Result<Vec<u8>, String> {
     use plonky2::plonk::proof::ProofWithPublicInputs;
-    use qp_wormhole_aggregator::private_batch::prover::PrivateBatchProver;
     use qp_zk_circuits_common::circuit::{C, D, F};
-
-    let bins_path = versioned_bins_dir(Path::new(&bins_dir));
 
     let leaf_prover = qp_wormhole_prover::build_fresh();
     let common_data = &leaf_prover.circuit_data.common;
@@ -448,14 +492,7 @@ pub fn aggregate_proofs(
         })
         .collect::<Result<_, _>>()?;
 
-    let prover = PrivateBatchProver::new_from_binaries_dir(&bins_path)
-        .map_err(|e| format!("Failed to create private-batch prover: {}", e))?;
-
-    let aggregated = prover
-        .aggregate(leaf_proofs)
-        .map_err(|e| format!("Aggregation failed: {}", e))?;
-
-    Ok(aggregated.to_bytes())
+    aggregate_leaf_proofs(leaf_proofs, Path::new(&bins_dir))
 }
 
 #[cfg(test)]

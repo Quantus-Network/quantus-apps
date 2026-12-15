@@ -9,6 +9,99 @@ class AppLocalizationsId extends AppLocalizations {
   AppLocalizationsId([String locale = 'id']) : super(locale);
 
   @override
+  String get zkTitle => 'Dompet dingin terenkripsi';
+
+  @override
+  String get zkImport => 'Pindai paket pemantauan dari Akun terenkripsi di dompet dingin Anda.';
+
+  @override
+  String get zkPrivacy =>
+      'Bandingkan sidik jari ini dengan dompet dingin. Lanjutkan hanya jika cocok. Data pemantauan menghubungkan setoran dan pengeluaran.';
+
+  @override
+  String get zkCompare => 'Sidik jari cocok';
+
+  @override
+  String get zkScan => 'Pindai balasan';
+
+  @override
+  String get zkRequest => 'Buka Pindai Transaksi di dompet dingin dan pindai QR ini.';
+
+  @override
+  String get zkSync => 'Sinkronkan dengan dompet dingin';
+
+  @override
+  String zkMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count setoran masih perlu diperiksa. Hanya dana yang sudah diperiksa yang tersedia.',
+      one: '1 setoran masih perlu diperiksa. Hanya dana yang sudah diperiksa yang tersedia.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zkCurrent => 'Semua setoran yang terindeks telah diperiksa';
+
+  @override
+  String get zkLag => 'Memperbarui riwayat';
+
+  @override
+  String get zkExtend => 'Impor alamat tambahan';
+
+  @override
+  String zkIndex(int index) {
+    return 'Ekspor berikutnya mulai dari indeks $index pada kedua cabang.';
+  }
+
+  @override
+  String get zkReserve => 'Pembayaran rutin';
+
+  @override
+  String get zkReserveInfo => 'Pilih alamat penerimaan untuk memuat pemeriksaan pembayaran penambangan berikutnya.';
+
+  @override
+  String get zkRefill => 'Isi ulang pemeriksaan setoran';
+
+  @override
+  String zkPreload(int count) {
+    return 'Cakup $count setoran berikutnya';
+  }
+
+  @override
+  String get zkPending => 'Pembayaran tertunda';
+
+  @override
+  String get zkResume => 'Lanjutkan pembayaran';
+
+  @override
+  String get zkWarning =>
+      'Siapa pun yang memiliki bukti ini dapat mengirim batch ini. Pembatalan tidak mencabut bukti. Dana tetap dicadangkan hingga penyelesaian atau bukti kedaluwarsa.';
+
+  @override
+  String get zkError => 'Pertukaran gagal. Periksa jaringan, akun, halaman, dan jenis QR.';
+
+  @override
+  String zkPage(int page, int total) {
+    return 'Pindai halaman $page dari $total';
+  }
+
+  @override
+  String get zkVerified => 'Dana terverifikasi';
+
+  @override
+  String get zkReserveEmpty => 'Alamat ini sudah memiliki cakupan yang diminta.';
+
+  @override
+  String get zkSent => 'Pembayaran telah dikirim. Menunggu konfirmasi.';
+
+  @override
+  String zkBatch(int batch, int total) {
+    return 'Batch $batch dari $total';
+  }
+
+  @override
   String get walletInitErrorTitle => 'Wallet Bermasalah';
 
   @override

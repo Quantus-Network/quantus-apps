@@ -11,14 +11,13 @@ class _FakeEncryptedAccountService extends Fake implements EncryptedAccountServi
   final String nextAddress;
 
   @override
-  Future<WormholeKeyPair> receiveKeyPair() async =>
-      WormholeKeyPair(address: nextAddress, addressHex: '', rewardsPreimageHex: '', secretHex: '');
+  Future<String> receiveAddress() async => nextAddress;
 }
 
 /// Fails the test if anything asks it for a deposit address.
 class _UnusedEncryptedAccountService extends Fake implements EncryptedAccountService {
   @override
-  Future<WormholeKeyPair> receiveKeyPair() => fail('a transparent account has no deposit address to derive');
+  Future<String> receiveAddress() => fail('a transparent account has no deposit address to derive');
 }
 
 void main() {

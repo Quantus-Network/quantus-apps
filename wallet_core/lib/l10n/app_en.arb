@@ -1,4 +1,135 @@
 {
+    "zkTitle": "Encrypted cold wallet",
+    "@zkTitle": {
+      "description": "Title for a cold-backed encrypted account"
+    },
+    "zkImport": "Scan the viewing package from Encrypted account on your cold wallet.",
+    "@zkImport": {
+      "description": "Prompt to scan a viewing package from the cold wallet"
+    },
+    "zkPrivacy": "Compare this fingerprint with the cold wallet. Only continue if they match. Viewing data links deposits and spends.",
+    "@zkPrivacy": {
+      "description": "Privacy and fingerprint verification warning before importing viewing data"
+    },
+    "zkCompare": "Fingerprints match",
+    "@zkCompare": {
+      "description": "Confirmation button after comparing fingerprints"
+    },
+    "zkScan": "Scan reply",
+    "@zkScan": {
+      "description": "Button to scan the cold wallet's QR reply"
+    },
+    "zkRequest": "Open Scan Transaction on your cold wallet and scan this QR.",
+    "@zkRequest": {
+      "description": "Instruction to scan the mobile request QR on the cold device"
+    },
+    "zkSync": "Sync with cold wallet",
+    "@zkSync": {
+      "description": "Action label to sync viewing data or manage a cold-backed encrypted account"
+    },
+    "zkMissing": "{count, plural, =1{1 deposit still needs a spent check. Only checked funds are available.} other{{count} deposits still need a spent check. Only checked funds are available.}}",
+    "@zkMissing": {
+      "description": "Notice when deposits are missing nullifiers",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
+    "zkCurrent": "All indexed deposits checked",
+    "@zkCurrent": {
+      "description": "Status when all indexed deposits have nullifiers"
+    },
+    "zkLag": "Updating history",
+    "@zkLag": {
+      "description": "Notice while the indexer is catching up to the chain head"
+    },
+    "zkExtend": "Import more addresses",
+    "@zkExtend": {
+      "description": "Button to import the next page of receive and change addresses"
+    },
+    "zkIndex": "Next export starts at index {index} on both branches.",
+    "@zkIndex": {
+      "description": "Shows the starting index to enter on the cold wallet when extending coverage",
+      "placeholders": {
+        "index": {
+          "type": "int"
+        }
+      }
+    },
+    "zkReserve": "Frequent payouts",
+    "@zkReserve": {
+      "description": "Section title for preloading nullifiers on a receive address"
+    },
+    "zkReserveInfo": "Select a receive address to preload checks for future mining payouts.",
+    "@zkReserveInfo": {
+      "description": "Explanation of frequent payout preloading"
+    },
+    "zkRefill": "Refill deposit checks",
+    "@zkRefill": {
+      "description": "Notice when a reserved receive address is low on future nullifiers"
+    },
+    "zkPreload": "Cover next {count} deposits",
+    "@zkPreload": {
+      "description": "Button to preload nullifiers for future deposits",
+      "placeholders": {
+        "count": {
+          "type": "int"
+        }
+      }
+    },
+    "zkPending": "Payment pending",
+    "@zkPending": {
+      "description": "Status for a reserved offline payment batch"
+    },
+    "zkResume": "Resume payment",
+    "@zkResume": {
+      "description": "Button to resume scanning or submitting a reserved offline payment"
+    },
+    "zkWarning": "Anyone with this proof can submit this batch. Cancelling does not revoke it. Inputs stay reserved until settlement or proof expiry.",
+    "@zkWarning": {
+      "description": "Warning shown during offline payment exchange and while pending"
+    },
+    "zkError": "Could not complete the exchange. Check the network, account, page and QR type.",
+    "@zkError": {
+      "description": "Generic redacted error message for an offline ZK QR exchange"
+    },
+    "zkPage": "Scan page {page} of {total}",
+    "@zkPage": {
+      "description": "Progress label for multi-page nullifier reply scanning",
+      "placeholders": {
+        "page": {
+          "type": "int"
+        },
+        "total": {
+          "type": "int"
+        }
+      }
+    },
+    "zkVerified": "Checked funds",
+    "@zkVerified": {
+      "description": "Label above the verified spendable balance"
+    },
+    "zkReserveEmpty": "This address already has the requested coverage.",
+    "@zkReserveEmpty": {
+      "description": "Toast when the requested preload range is already covered"
+    },
+    "zkSent": "Payment submitted. Waiting for confirmation.",
+    "@zkSent": {
+      "description": "Toast when an offline proof is accepted by the node"
+    },
+    "zkBatch": "Batch {batch} of {total}",
+    "@zkBatch": {
+      "description": "Batch number label on the offline payment exchange screen",
+      "placeholders": {
+        "batch": {
+          "type": "int"
+        },
+        "total": {
+          "type": "int"
+        }
+      }
+    },
     "walletInitErrorTitle": "Wallet Error",
     "@walletInitErrorTitle": {
       "description": "Title for the error dialog when the wallet is not found"

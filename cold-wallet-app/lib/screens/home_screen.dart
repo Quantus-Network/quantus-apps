@@ -9,6 +9,7 @@ import 'package:quantus_cold_wallet/screens/accounts_screen.dart';
 import 'package:quantus_cold_wallet/screens/scan_transaction_screen.dart';
 import 'package:quantus_cold_wallet/screens/settings_screen.dart';
 import 'package:quantus_cold_wallet/screens/show_key_screen.dart';
+import 'package:quantus_cold_wallet/screens/zk_screen.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 import 'package:quantus_cold_wallet/components/cold_icon.dart';
 
@@ -108,6 +109,11 @@ class HomeScreen extends ConsumerWidget {
             ),
         ],
         [
+          AnchoredMenuItem(
+            label: 'Encrypted account',
+            subtitle: 'Share viewing package',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ZkExportScreen())),
+          ),
           AnchoredMenuItem(
             label: 'Manage accounts',
             isMuted: true,

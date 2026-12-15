@@ -7,6 +7,7 @@ import 'api/cold_key.dart';
 import 'api/crypto.dart';
 import 'api/multisig.dart';
 import 'api/near.dart';
+import 'api/offline.dart';
 import 'api/ur.dart';
 import 'api/wormhole.dart';
 import 'dart:async';
@@ -96,6 +97,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ViewingRange> dco_decode_list_viewing_range(dynamic raw);
+
+  @protected
   List<WormholeResult> dco_decode_list_wormhole_result(dynamic raw);
 
   @protected
@@ -109,6 +113,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   NearTransaction dco_decode_near_transaction(dynamic raw);
+
+  @protected
+  OfflineReview dco_decode_offline_review(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -160,6 +167,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
+
+  @protected
+  ViewingRange dco_decode_viewing_range(dynamic raw);
 
   @protected
   WormholeResult dco_decode_wormhole_result(dynamic raw);
@@ -235,6 +245,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<ViewingRange> sse_decode_list_viewing_range(SseDeserializer deserializer);
+
+  @protected
   List<WormholeResult> sse_decode_list_wormhole_result(SseDeserializer deserializer);
 
   @protected
@@ -248,6 +261,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   NearTransaction sse_decode_near_transaction(SseDeserializer deserializer);
+
+  @protected
+  OfflineReview sse_decode_offline_review(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -299,6 +315,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
+
+  @protected
+  ViewingRange sse_decode_viewing_range(SseDeserializer deserializer);
 
   @protected
   WormholeResult sse_decode_wormhole_result(SseDeserializer deserializer);
@@ -376,6 +395,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_viewing_range(List<ViewingRange> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_wormhole_result(List<WormholeResult> self, SseSerializer serializer);
 
   @protected
@@ -389,6 +411,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_near_transaction(NearTransaction self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_offline_review(OfflineReview self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
@@ -440,6 +465,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_viewing_range(ViewingRange self, SseSerializer serializer);
 
   @protected
   void sse_encode_wormhole_result(WormholeResult self, SseSerializer serializer);

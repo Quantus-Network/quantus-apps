@@ -437,6 +437,7 @@ class SubstrateService {
     // and would otherwise leak balances into the next wallet session.
     await WormholeUtxoService.clearAllCaches();
     await EncryptedAccountService.clearAllPersistedState();
+    await ViewingBookStore.clearAllFiles();
   }
 
   Future<String> generateMnemonic() async {

@@ -40,6 +40,19 @@ bool isAcceptableUrPart(String part) {
   return sequence.index >= 1 && sequence.index <= sequence.total && sequence.total <= maxUrScanParts;
 }
 
+/// Minimum payload bytes per UR frame needed so a payload of [payloadBytes]
+/// stays within the 256-frame scan limit (accounting for CBOR byte-string
+/// framing overhead). Pure Dart so UI/tests can clamp user density settings
+/// without initializing FFI; [encodeUrForQr] enforces the authoritative Rust
+/// limit at encode time.
+int minUrFragmentLength(int payloadBytes) {
+  if (payloadBytes <= 0) return 1;
+  // Reserve 2 frames of headroom below the 256-part scan cap and 64 bytes for
+  // CBOR framing so real multi-part UR encoding never trips maxUrScanParts.
+  const safeMaxParts = 254;
+  return (payloadBytes + 64 + safeMaxParts - 1) ~/ safeMaxParts;
+}
+
 /// Encodes [data] as UR parts that each fit in a single QR code.
 ///
 /// [maxFragmentLength] bounds the payload bytes per frame, but the QR limit is

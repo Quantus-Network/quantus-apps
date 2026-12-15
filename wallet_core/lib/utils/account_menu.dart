@@ -20,6 +20,7 @@ const multisigMenu = [
 /// address and can be renamed; a local one also shows its wallet's recovery
 /// phrase. Disconnect comes last, where [disconnectPlanOf] allows it.
 List<AccountMenuItem> accountMenuOf(Account account, List<Account> accounts) {
+  if (account.coldBacked) return const [AccountMenuItem.showAddress, AccountMenuItem.disconnect];
   if (account.accountType == AccountType.encrypted) return const [AccountMenuItem.innerHash];
   return [
     AccountMenuItem.showAddress,
@@ -91,6 +92,7 @@ DisconnectPlan? disconnectPlanOf(Account account, List<Account> accounts) {
   if (!accounts.any((a) => a.accountId == account.accountId)) {
     throw ArgumentError.value(account.accountId, 'account', 'is not among the accounts');
   }
+  if (account.isHardware) return DisconnectHardware(account);
   switch (account.accountType) {
     case AccountType.keystone:
       return DisconnectHardware(account);

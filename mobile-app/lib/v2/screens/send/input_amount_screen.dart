@@ -10,7 +10,9 @@ import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/shared/constants/e2e_keys.dart';
 import 'package:resonance_network_wallet/v2/components/link_button.dart';
+import 'package:resonance_network_wallet/v2/components/zk_sync_banner.dart';
 import 'package:resonance_network_wallet/v2/screens/send/review_send_screen.dart';
+import 'package:wallet_core/send/encrypted_send_strategy.dart';
 import 'package:wallet_core/send/send_screen_logic.dart';
 import 'package:wallet_core/send/send_strategy.dart';
 import 'package:wallet_core/utils/amount_input_logic.dart';
@@ -221,6 +223,8 @@ class _InputAmountScreenState extends ConsumerState<InputAmountScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _recipientCard(colors, text, strings),
+                  if (widget.strategy case EncryptedSendStrategy(:final account) when account.coldBacked)
+                    ZkSyncBanner(account: account),
                   Expanded(child: _amountCenter(colors, text)),
                 ],
               ),

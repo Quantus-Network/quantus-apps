@@ -94,7 +94,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
         onTap: () => AccountMenuScreen.openInnerHash(context, account),
       ),
       AccountMenuItem.showAddress => AnchoredMenuItem(
-        label: l10n.accountMenuShowAddress,
+        label: account.coldBacked ? l10n.zkSync : l10n.accountMenuShowAddress,
         onTap: () => AccountMenuScreen.openAddressDetails(context, account),
       ),
       AccountMenuItem.rename => AnchoredMenuItem(
@@ -287,6 +287,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
   String _walletDisplayName(AppLocalizations l10n, WalletGroup wallet) {
     final custom = ref.watch(walletNameProvider(wallet.walletIndex));
     if (custom != null && custom.isNotEmpty) return custom;
+    if (wallet.encryptedAccount?.coldBacked == true) return l10n.zkTitle;
     return switch (wallet.kind) {
       WalletKind.software => l10n.accountsSheetWallet(wallet.number),
       WalletKind.keystone => l10n.accountsSheetKeystoneWallet(wallet.number),

@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'package:convert/convert.dart';
 import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 import 'package:path_provider/path_provider.dart';
+import 'package:polkadart/polkadart.dart' show StateApi;
+import 'package:quantus_sdk/generated/bell/pallets/wormhole.dart' as pallet;
+import 'package:quantus_sdk/src/models/zk_message.dart';
 import 'package:quantus_sdk/src/rust/api/wormhole.dart' as wormhole_ffi;
 import 'package:quantus_sdk/src/services/hd_wallet_service.dart';
 import 'package:quantus_sdk/src/services/network/redundant_endpoint.dart';
@@ -566,6 +569,72 @@ class WormholeUtxoService {
   }
 
   // --- RPC ---
+
+  Future<void> checkNetwork(String genesis) async {
+    zkCheck(await _rpc('chain_getBlockHash', [0]) == '0x$genesis', 'Wrong viewing network');
+  }
+
+  pallet.Queries get _storageKeys => pallet.Queries(StateApi(_rpcEndpoint.providerFor(_rpcEndpoint.bestEndpointUrl)));
+
+  Future<Map<String, String?>> _storageAt(Iterable<String> keys, String hash) async {
+    final remaining = keys.toSet();
+    final results = await _rpc('state_queryStorageAt', [remaining.toList(), hash]) as List;
+    final block = results.single as Map;
+    zkCheck(block['block'] == hash, 'Mismatched storage block');
+    final values = <String, String?>{};
+    for (final item in block['changes'] as List) {
+      final key = item[0] as String;
+      zkCheck(remaining.remove(key), 'Unexpected storage key');
+      values[key] = item[1] as String?;
+    }
+    zkCheck(remaining.isEmpty, 'Incomplete storage response');
+    return values;
+  }
+
+  Future<({int height, ZkCoverage coverage})> scanViewingBook(ZkBook book) async {
+    await checkNetwork(book.genesis);
+    final hash = await _rpc('chain_getBlockHash', []) as String;
+    final header = await _rpc('chain_getHeader', [hash]) as Map;
+    final height = int.parse(header['number'] as String);
+    final queries = _storageKeys;
+    final addresses = book.values.keys.toList();
+    final counters = <String, BigInt>{};
+    for (int i = 0; i < addresses.length; i += 100) {
+      final keys = {
+        for (final address in addresses.skip(i).take(100))
+          '0x${hex.encode(queries.transferCountKey(getAccountId32(address)))}': address,
+      };
+      final values = await _storageAt(keys.keys, hash);
+      for (final MapEntry(key: key, value: data) in values.entries) {
+        final address = keys[key]!;
+        if (data == null) {
+          counters[address] = BigInt.zero;
+        } else {
+          zkCheck(data.length == 18 && data.startsWith('0x'), 'Invalid transfer count');
+          counters[address] = ZkReader(Uint8List.fromList(hex.decode(data.substring(2)))).u64();
+        }
+      }
+    }
+    final coverage = ZkCoverage(book, counters);
+    if (counters.values.any((n) => n > BigInt.zero)) {
+      coverage.updating = await queryIndexedHeight() < height;
+    }
+    return (height: height, coverage: coverage);
+  }
+
+  Future<void> checkUnspent(List<Uint8List> nullifiers) async {
+    final queries = _storageKeys;
+    final keys = {for (final n in nullifiers) '0x${hex.encode(queries.usedNullifiersKey(n))}'};
+    zkCheck(keys.length == nullifiers.length && keys.isNotEmpty, 'Invalid deposit selection');
+    final hash = await _rpc('chain_getBlockHash', []) as String;
+    final values = await _storageAt(keys, hash);
+    zkCheck(values.values.every((data) => data == null || data == '0x00'), 'Deposit spent or invalid response');
+  }
+
+  Future<Map<String, WormholeSpend>> viewingSpends(List<WormholeUtxo> received) => checkNullifiersSpent([
+    for (final u in received)
+      (u.nullifierHex, _addressHash(Uint8List.fromList(hex.decode(u.nullifierHex.substring(2))))),
+  ]);
 
   Future<dynamic> _rpc(String method, List<dynamic> params) async {
     final body = jsonEncode({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params});

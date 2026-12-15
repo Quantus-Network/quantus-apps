@@ -9,6 +9,99 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get zkTitle => 'Encrypted cold wallet';
+
+  @override
+  String get zkImport => 'Scan the viewing package from Encrypted account on your cold wallet.';
+
+  @override
+  String get zkPrivacy =>
+      'Compare this fingerprint with the cold wallet. Only continue if they match. Viewing data links deposits and spends.';
+
+  @override
+  String get zkCompare => 'Fingerprints match';
+
+  @override
+  String get zkScan => 'Scan reply';
+
+  @override
+  String get zkRequest => 'Open Scan Transaction on your cold wallet and scan this QR.';
+
+  @override
+  String get zkSync => 'Sync with cold wallet';
+
+  @override
+  String zkMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count deposits still need a spent check. Only checked funds are available.',
+      one: '1 deposit still needs a spent check. Only checked funds are available.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get zkCurrent => 'All indexed deposits checked';
+
+  @override
+  String get zkLag => 'Updating history';
+
+  @override
+  String get zkExtend => 'Import more addresses';
+
+  @override
+  String zkIndex(int index) {
+    return 'Next export starts at index $index on both branches.';
+  }
+
+  @override
+  String get zkReserve => 'Frequent payouts';
+
+  @override
+  String get zkReserveInfo => 'Select a receive address to preload checks for future mining payouts.';
+
+  @override
+  String get zkRefill => 'Refill deposit checks';
+
+  @override
+  String zkPreload(int count) {
+    return 'Cover next $count deposits';
+  }
+
+  @override
+  String get zkPending => 'Payment pending';
+
+  @override
+  String get zkResume => 'Resume payment';
+
+  @override
+  String get zkWarning =>
+      'Anyone with this proof can submit this batch. Cancelling does not revoke it. Inputs stay reserved until settlement or proof expiry.';
+
+  @override
+  String get zkError => 'Could not complete the exchange. Check the network, account, page and QR type.';
+
+  @override
+  String zkPage(int page, int total) {
+    return 'Scan page $page of $total';
+  }
+
+  @override
+  String get zkVerified => 'Checked funds';
+
+  @override
+  String get zkReserveEmpty => 'This address already has the requested coverage.';
+
+  @override
+  String get zkSent => 'Payment submitted. Waiting for confirmation.';
+
+  @override
+  String zkBatch(int batch, int total) {
+    return 'Batch $batch of $total';
+  }
+
+  @override
   String get walletInitErrorTitle => 'Wallet Error';
 
   @override
