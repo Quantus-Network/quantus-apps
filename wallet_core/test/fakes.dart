@@ -354,6 +354,12 @@ class FakeSenoti {
     for (final r in requests)
       if (r.url.path.endsWith('/swap-outcomes')) jsonDecode(r.body) as Map<String, dynamic>,
   ];
+
+  /// The bodies of the swap support receipts asked for, in order.
+  List<Map<String, dynamic>> get swapSupportReports => [
+    for (final r in requests)
+      if (r.url.path.endsWith('/swap-support-reports')) jsonDecode(r.body) as Map<String, dynamic>,
+  ];
 }
 
 class FakePushRegistration implements PushRegistration {

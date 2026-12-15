@@ -42,6 +42,10 @@ class AppConstants {
   // Our proxy in front of the NEAR Intents 1Click swap API (1click.chaindefuser.com); it adds the partner key and the app fee.
   static const String oneClickEndpoint = 'https://oneclick.quantus.com';
 
+  /// Official NEAR Intents / 1Click support form and transaction explorer.
+  static const String oneClickSupportUrl = 'https://near.com/support';
+  static const String nearIntentsExplorerBaseUrl = 'https://explorer.near-intents.org';
+
   /// NEAR JSON-RPC, for reading swap token logos off the token contracts.
   static const String nearRpcEndpoint = 'https://free.rpc.fastnear.com';
 

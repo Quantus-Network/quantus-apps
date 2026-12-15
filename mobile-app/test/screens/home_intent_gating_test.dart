@@ -308,7 +308,7 @@ void main() {
       QuantusButton button(String label) =>
           tester.widget<QuantusButton>(find.ancestor(of: find.text(label), matching: find.byType(QuantusButton)));
       expect(button('Start a New Swap').isDisabled, isTrue);
-      expect(find.text('Contact Support'), findsOneWidget);
+      expect(button('Support with this swap').isDisabled, isFalse);
 
       await tester.tap(find.byType(AppBackButton));
       await tester.pump();
