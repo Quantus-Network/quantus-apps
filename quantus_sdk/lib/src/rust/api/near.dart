@@ -8,13 +8,22 @@ import '../lib.dart';
 import 'crypto.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `bytes`, `check_account_id`, `decode_wire`, `require_ml_dsa_65_key`, `sign_declared_transaction`, `text`
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `WireAccessKeyPermission`, `WireAccessKey`, `WireAction`, `WireFunctionCallPermission`, `WirePublicKey`, `WireTransaction`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_variant`, `deserialize_variant`, `deserialize_variant`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`
+// These functions are ignored because they are not marked as `pub`: `bytes`, `check_account_id`, `check_actions`, `declared_key`, `decode_wire_delegate`, `decode_wire_message`, `decode_wire`, `discriminant`, `handle_text`, `hash`, `key_only_handle`, `ml_dsa_65_handle`, `noun`, `require_ml_dsa_65_key`, `sign_declared`, `text`, `universal_account_id`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `WireAccessKeyPermission`, `WireAccessKey`, `WireAction`, `WireDelegateAction`, `WireFunctionCallPermission`, `WireMessage`, `WirePublicKey`, `WireTransaction`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `assert_receiver_is_total_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_reader`, `deserialize_variant`, `deserialize_variant`, `deserialize_variant`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`, `serialize`
 
 /// Decode a borsh `TransactionV0`. Refuses trailing bytes.
 NearTransaction decodeNearTransaction({required List<int> transaction}) =>
     RustLib.instance.api.crateApiNearDecodeNearTransaction(transaction: transaction);
+
+/// Decode a borsh NEP-366 `DelegateAction`. Its sender is the signer.
+/// Refuses trailing bytes and a delegate action inside another.
+NearTransaction decodeNearDelegateAction({required List<int> delegateAction}) =>
+    RustLib.instance.api.crateApiNearDecodeNearDelegateAction(delegateAction: delegateAction);
+
+/// Decode a borsh NEP-413 `Payload`. Refuses trailing bytes.
+NearMessage decodeNearMessage({required List<int> payload}) =>
+    RustLib.instance.api.crateApiNearDecodeNearMessage(payload: payload);
 
 /// SHA-256 of the transaction bytes: the message NEAR signs and verifies.
 Uint8List nearTransactionHash({required List<int> transaction}) =>
@@ -25,6 +34,18 @@ Uint8List nearTransactionHash({required List<int> transaction}) =>
 /// `signature ‖ public_key` (3309 + 1952 bytes).
 Uint8List signNearTransaction({required Keypair keypair, required List<int> transaction, U8Array32? entropy}) =>
     RustLib.instance.api.crateApiNearSignNearTransaction(keypair: keypair, transaction: transaction, entropy: entropy);
+
+/// Sign what `kind` says `payload` is, for NEAR. Refuses unless `payload`
+/// decodes as that, `keypair` is ML-DSA-65, *and* is the key a transaction
+/// or delegate action declares. Returns `signature ‖ public_key`
+/// (3309 + 1952 bytes).
+Uint8List signNearPayload({
+  required Keypair keypair,
+  required NearPayloadKind kind,
+  required List<int> payload,
+  U8Array32? entropy,
+}) =>
+    RustLib.instance.api.crateApiNearSignNearPayload(keypair: keypair, kind: kind, payload: payload, entropy: entropy);
 
 /// Whether `signature` is a valid pure ML-DSA-65 signature by `public_key`
 /// over the transaction, as the NEAR runtime checks it.
@@ -48,6 +69,12 @@ String nearPublicKeyText({required List<int> publicKey}) =>
 String nearPublicKeyHandle({required List<int> publicKey}) =>
     RustLib.instance.api.crateApiNearNearPublicKeyHandle(publicKey: publicKey);
 
+/// The account the key stands for on its own: the NEP-655 universal account
+/// (`0u…`) that starts with this key and nothing else. A computer derives the
+/// same id from the key it is shown.
+String nearUniversalAccountId({required List<int> publicKey}) =>
+    RustLib.instance.api.crateApiNearNearUniversalAccountId(publicKey: publicKey);
+
 /// One action of a NEAR transaction, flattened for display. Which fields are
 /// set depends on [`NearAction::kind`]; amounts are yoctoNEAR (24 decimals)
 /// and keys are NEAR text form (`<scheme>:<base58>`).
@@ -58,7 +85,8 @@ class NearAction {
   final NearActionKind kind;
 
   /// `FunctionCall`: the method; `DeleteAccount`: the beneficiary;
-  /// `AddKey` (function-call key): the contract the key may call.
+  /// `AddKey` (function-call key): the contract the key may call;
+  /// `UniversalStateInit`: the account it creates.
   final String? target;
 
   /// `FunctionCall`: raw call arguments (usually JSON).
@@ -67,11 +95,14 @@ class NearAction {
   /// `FunctionCall`: prepaid gas.
   final BigInt? gas;
 
-  /// `Transfer`/`FunctionCall`: attached deposit; `Stake`: staked amount;
-  /// `AddKey` (function-call key): gas allowance, `None` = unlimited.
+  /// `Transfer`/`FunctionCall`/`UniversalStateInit`: attached deposit;
+  /// `Stake`: staked amount; `AddKey` (function-call key): gas allowance,
+  /// `None` = unlimited.
   final BigInt? amount;
 
-  /// `Stake`/`AddKey`/`DeleteKey`: the key concerned.
+  /// `Stake`/`AddKey`/`DeleteKey`: the key concerned;
+  /// `UniversalStateInit`: the handle of the one key the account starts
+  /// with (`ml-dsa-65-hash:<base58>` for an ML-DSA-65 key).
   final String? publicKey;
 
   /// `AddKey`: whether the key gets full access.
@@ -142,12 +173,66 @@ enum NearActionKind {
   stake,
   addKey,
   deleteKey,
-  deleteAccount;
+  deleteAccount,
+  universalStateInit;
 
   static Future<NearActionKind> default_() => RustLib.instance.api.crateApiNearNearActionKindDefault();
 }
 
-/// A decoded NEAR transaction, ready to display.
+/// A decoded NEP-413 message, ready to display. Its fields are free text the
+/// requesting app chose, so none of them is an account id this device checked.
+class NearMessage {
+  final String message;
+
+  /// The 32 bytes the requesting app chose so the signature cannot be
+  /// replayed.
+  final Uint8List nonce;
+
+  /// Who the message is for, as the requesting app named it: an account id
+  /// or a domain.
+  final String recipient;
+  final String? callbackUrl;
+
+  /// SHA-256 of the NEP-413 tag and the payload bytes: what gets signed.
+  final Uint8List hash;
+
+  const NearMessage({
+    required this.message,
+    required this.nonce,
+    required this.recipient,
+    this.callbackUrl,
+    required this.hash,
+  });
+
+  @override
+  int get hashCode => message.hashCode ^ nonce.hashCode ^ recipient.hashCode ^ callbackUrl.hashCode ^ hash.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NearMessage &&
+          runtimeType == other.runtimeType &&
+          message == other.message &&
+          nonce == other.nonce &&
+          recipient == other.recipient &&
+          callbackUrl == other.callbackUrl &&
+          hash == other.hash;
+}
+
+/// What a NEAR request asks this device to sign.
+enum NearPayloadKind {
+  /// A borsh `TransactionV0`.
+  transaction,
+
+  /// A borsh NEP-366 `DelegateAction`, the body of a meta transaction.
+  delegateAction,
+
+  /// A borsh NEP-413 `Payload`, an off-chain message.
+  message,
+}
+
+/// A decoded NEAR transaction, or the NEP-366 delegate action of a meta
+/// transaction, ready to display.
 class NearTransaction {
   final String signerId;
 
@@ -163,11 +248,16 @@ class NearTransaction {
   final BigInt nonce;
   final String receiverId;
 
-  /// Base58, as NEAR tooling prints it.
+  /// Base58, as NEAR tooling prints it. Empty for a delegate action, which
+  /// names no block.
   final String blockHash;
 
-  /// SHA-256 of the transaction bytes: what gets signed, and the id the
-  /// NEAR RPC reports (as base58) once submitted.
+  /// A delegate action only: the last block height a relayer may submit it
+  /// at.
+  final BigInt? maxBlockHeight;
+
+  /// What gets signed. For a transaction, SHA-256 of its bytes, which is
+  /// also the id the NEAR RPC reports (as base58) once submitted.
   final Uint8List hash;
   final List<NearAction> actions;
 
@@ -179,6 +269,7 @@ class NearTransaction {
     required this.nonce,
     required this.receiverId,
     required this.blockHash,
+    this.maxBlockHeight,
     required this.hash,
     required this.actions,
   });
@@ -192,6 +283,7 @@ class NearTransaction {
       nonce.hashCode ^
       receiverId.hashCode ^
       blockHash.hashCode ^
+      maxBlockHeight.hashCode ^
       hash.hashCode ^
       actions.hashCode;
 
@@ -207,6 +299,7 @@ class NearTransaction {
           nonce == other.nonce &&
           receiverId == other.receiverId &&
           blockHash == other.blockHash &&
+          maxBlockHeight == other.maxBlockHeight &&
           hash == other.hash &&
           actions == other.actions;
 }

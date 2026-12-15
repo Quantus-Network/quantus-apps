@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -924790577;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 631816465;
 
 // Section: executor
 
@@ -382,6 +382,66 @@ fn wire__crate__api__wormhole__decode_leaf_transfer_count_impl(
             deserializer.end();
             transform_result_sse::<_, String>((move || {
                 let output_ok = crate::api::wormhole::decode_leaf_transfer_count(api_leaf_data)?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__near__decode_near_delegate_action_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "decode_near_delegate_action",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_delegate_action = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::near::decode_near_delegate_action(api_delegate_action)?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__near__decode_near_message_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "decode_near_message",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_payload = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::near::decode_near_message(api_payload)?;
                 Ok(output_ok)
             })())
         },
@@ -1159,6 +1219,36 @@ fn wire__crate__api__near__near_transaction_hash_impl(
         },
     )
 }
+fn wire__crate__api__near__near_universal_account_id_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "near_universal_account_id",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_public_key = <Vec<u8>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::near::near_universal_account_id(api_public_key)?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__multisig__predict_multisig_address_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -1434,7 +1524,8 @@ fn wire__crate__api__cold_key__sealed_sign_near_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_account = <crate::api::cold_key::AccountPath>::sse_decode(&mut deserializer);
             let api_address = <String>::sse_decode(&mut deserializer);
-            let api_transaction = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_kind = <crate::api::near::NearPayloadKind>::sse_decode(&mut deserializer);
+            let api_payload = <Vec<u8>>::sse_decode(&mut deserializer);
             let api_entropy = <Option<[u8; 32]>>::sse_decode(&mut deserializer);
             let api_prompt = <String>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -1443,7 +1534,8 @@ fn wire__crate__api__cold_key__sealed_sign_near_impl(
                     let output_ok = crate::api::cold_key::sealed_sign_near(
                         api_account,
                         api_address,
-                        api_transaction,
+                        api_kind,
+                        api_payload,
                         api_entropy,
                         api_prompt,
                     )?;
@@ -1588,6 +1680,44 @@ fn wire__crate__api__crypto__sign_message_with_pubkey_impl(
                     api_entropy,
                     api_spec_version,
                 ))?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__near__sign_near_payload_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "sign_near_payload",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_keypair = <crate::api::crypto::Keypair>::sse_decode(&mut deserializer);
+            let api_kind = <crate::api::near::NearPayloadKind>::sse_decode(&mut deserializer);
+            let api_payload = <Vec<u8>>::sse_decode(&mut deserializer);
+            let api_entropy = <Option<[u8; 32]>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let output_ok = crate::api::near::sign_near_payload(
+                    &api_keypair,
+                    api_kind,
+                    api_payload,
+                    api_entropy,
+                )?;
                 Ok(output_ok)
             })())
         },
@@ -2109,7 +2239,39 @@ impl SseDecode for crate::api::near::NearActionKind {
             5 => crate::api::near::NearActionKind::AddKey,
             6 => crate::api::near::NearActionKind::DeleteKey,
             7 => crate::api::near::NearActionKind::DeleteAccount,
+            8 => crate::api::near::NearActionKind::UniversalStateInit,
             _ => unreachable!("Invalid variant for NearActionKind: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::api::near::NearMessage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_message = <String>::sse_decode(deserializer);
+        let mut var_nonce = <Vec<u8>>::sse_decode(deserializer);
+        let mut var_recipient = <String>::sse_decode(deserializer);
+        let mut var_callbackUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_hash = <Vec<u8>>::sse_decode(deserializer);
+        return crate::api::near::NearMessage {
+            message: var_message,
+            nonce: var_nonce,
+            recipient: var_recipient,
+            callback_url: var_callbackUrl,
+            hash: var_hash,
+        };
+    }
+}
+
+impl SseDecode for crate::api::near::NearPayloadKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::near::NearPayloadKind::Transaction,
+            1 => crate::api::near::NearPayloadKind::DelegateAction,
+            2 => crate::api::near::NearPayloadKind::Message,
+            _ => unreachable!("Invalid variant for NearPayloadKind: {}", inner),
         };
     }
 }
@@ -2124,6 +2286,7 @@ impl SseDecode for crate::api::near::NearTransaction {
         let mut var_nonce = <u64>::sse_decode(deserializer);
         let mut var_receiverId = <String>::sse_decode(deserializer);
         let mut var_blockHash = <String>::sse_decode(deserializer);
+        let mut var_maxBlockHeight = <Option<u64>>::sse_decode(deserializer);
         let mut var_hash = <Vec<u8>>::sse_decode(deserializer);
         let mut var_actions = <Vec<crate::api::near::NearAction>>::sse_decode(deserializer);
         return crate::api::near::NearTransaction {
@@ -2134,6 +2297,7 @@ impl SseDecode for crate::api::near::NearTransaction {
             nonce: var_nonce,
             receiver_id: var_receiverId,
             block_hash: var_blockHash,
+            max_block_height: var_maxBlockHeight,
             hash: var_hash,
             actions: var_actions,
         };
@@ -2365,49 +2529,49 @@ fn pde_ffi_dispatcher_primary_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__wormhole__aggregate_proofs_impl(port, ptr, rust_vec_len, data_len),
-        14 => {
+        16 => {
             wire__crate__api__cold_key__delete_sealed_phrase_impl(port, ptr, rust_vec_len, data_len)
         }
-        15 => {
+        17 => {
             wire__crate__api__cold_key__derive_account_keys_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__crypto__derive_wormhole_addresses_impl(
+        19 => wire__crate__api__crypto__derive_wormhole_addresses_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        18 => {
+        20 => {
             wire__crate__api__crypto__derive_wormhole_batch_impl(port, ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__api__wormhole__ensure_circuit_binaries_impl(
+        22 => wire__crate__api__wormhole__ensure_circuit_binaries_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => wire__crate__api__wormhole__generate_proof_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__cold_key__has_sealed_phrase_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__crypto__init_app_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__near__near_action_default_impl(port, ptr, rust_vec_len, data_len),
-        32 => {
+        27 => wire__crate__api__wormhole__generate_proof_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__cold_key__has_sealed_phrase_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__crypto__init_app_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__near__near_action_default_impl(port, ptr, rust_vec_len, data_len),
+        34 => {
             wire__crate__api__near__near_action_kind_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        38 => {
+        41 => {
             wire__crate__api__cold_key__reveal_sealed_phrase_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
-        41 => {
+        42 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
+        44 => {
             wire__crate__api__cold_key__sealed_account_keys_impl(port, ptr, rust_vec_len, data_len)
         }
-        42 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
+        45 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2432,42 +2596,46 @@ fn pde_ffi_dispatcher_sync_impl(
         11 => {
             wire__crate__api__wormhole__decode_leaf_transfer_count_impl(ptr, rust_vec_len, data_len)
         }
-        12 => wire__crate__api__near__decode_near_transaction_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__ur__decode_ur_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__crypto__derive_wormhole_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__ur__encode_ur_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__crypto__first_hash_to_address_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__crypto__generate_derived_keypair_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__crypto__generate_keypair_impl(ptr, rust_vec_len, data_len),
-        24 => {
+        12 => wire__crate__api__near__decode_near_delegate_action_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__near__decode_near_message_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__near__decode_near_transaction_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__ur__decode_ur_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__crypto__derive_wormhole_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__ur__encode_ur_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__crypto__first_hash_to_address_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__crypto__generate_derived_keypair_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__crypto__generate_keypair_impl(ptr, rust_vec_len, data_len),
+        26 => {
             wire__crate__api__crypto__generate_keypair_from_seed_impl(ptr, rust_vec_len, data_len)
         }
-        28 => wire__crate__api__ur__is_complete_ur_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__ur__max_ur_part_chars_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__ur__max_ur_parts_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__near__near_public_key_handle_impl(ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__near__near_public_key_text_impl(ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__near__near_transaction_hash_impl(ptr, rust_vec_len, data_len),
-        36 => {
+        30 => wire__crate__api__ur__is_complete_ur_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__ur__max_ur_part_chars_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__ur__max_ur_parts_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__near__near_public_key_handle_impl(ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__near__near_public_key_text_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__near__near_transaction_hash_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__near__near_universal_account_id_impl(ptr, rust_vec_len, data_len),
+        39 => {
             wire__crate__api__multisig__predict_multisig_address_impl(ptr, rust_vec_len, data_len)
         }
-        37 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
+        40 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__near__sign_near_payload_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2630,6 +2798,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::near::NearActionKind {
             Self::AddKey => 5.into_dart(),
             Self::DeleteKey => 6.into_dart(),
             Self::DeleteAccount => 7.into_dart(),
+            Self::UniversalStateInit => 8.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2646,6 +2815,49 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::near::NearActionKind>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::near::NearMessage {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.message.into_into_dart().into_dart(),
+            self.nonce.into_into_dart().into_dart(),
+            self.recipient.into_into_dart().into_dart(),
+            self.callback_url.into_into_dart().into_dart(),
+            self.hash.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::near::NearMessage {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::near::NearMessage>
+    for crate::api::near::NearMessage
+{
+    fn into_into_dart(self) -> crate::api::near::NearMessage {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::near::NearPayloadKind {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Transaction => 0.into_dart(),
+            Self::DelegateAction => 1.into_dart(),
+            Self::Message => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::near::NearPayloadKind
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::near::NearPayloadKind>
+    for crate::api::near::NearPayloadKind
+{
+    fn into_into_dart(self) -> crate::api::near::NearPayloadKind {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::near::NearTransaction {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -2656,6 +2868,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::near::NearTransaction {
             self.nonce.into_into_dart().into_dart(),
             self.receiver_id.into_into_dart().into_dart(),
             self.block_hash.into_into_dart().into_dart(),
+            self.max_block_height.into_into_dart().into_dart(),
             self.hash.into_into_dart().into_dart(),
             self.actions.into_into_dart().into_dart(),
         ]
@@ -2996,6 +3209,35 @@ impl SseEncode for crate::api::near::NearActionKind {
                 crate::api::near::NearActionKind::AddKey => 5,
                 crate::api::near::NearActionKind::DeleteKey => 6,
                 crate::api::near::NearActionKind::DeleteAccount => 7,
+                crate::api::near::NearActionKind::UniversalStateInit => 8,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::api::near::NearMessage {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.message, serializer);
+        <Vec<u8>>::sse_encode(self.nonce, serializer);
+        <String>::sse_encode(self.recipient, serializer);
+        <Option<String>>::sse_encode(self.callback_url, serializer);
+        <Vec<u8>>::sse_encode(self.hash, serializer);
+    }
+}
+
+impl SseEncode for crate::api::near::NearPayloadKind {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::near::NearPayloadKind::Transaction => 0,
+                crate::api::near::NearPayloadKind::DelegateAction => 1,
+                crate::api::near::NearPayloadKind::Message => 2,
                 _ => {
                     unimplemented!("");
                 }
@@ -3015,6 +3257,7 @@ impl SseEncode for crate::api::near::NearTransaction {
         <u64>::sse_encode(self.nonce, serializer);
         <String>::sse_encode(self.receiver_id, serializer);
         <String>::sse_encode(self.block_hash, serializer);
+        <Option<u64>>::sse_encode(self.max_block_height, serializer);
         <Vec<u8>>::sse_encode(self.hash, serializer);
         <Vec<crate::api::near::NearAction>>::sse_encode(self.actions, serializer);
     }

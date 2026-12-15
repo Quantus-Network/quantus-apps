@@ -7,7 +7,7 @@
 //! prompts never block the UI thread.
 
 use crate::api::crypto::{address_of, dispatch, DilithiumScheme};
-use crate::api::near::{sign_declared_transaction, ML_DSA_65_ONLY};
+use crate::api::near::{sign_declared, NearPayloadKind, ML_DSA_65_ONLY};
 use crate::sealed_secret::{self, Failure, Refusal, SensitiveVec};
 use crate::signing_context;
 use qp_rusty_crystals_hdwallet::{mnemonic_to_seed, SensitiveBytes32, SensitiveBytes64};
@@ -142,7 +142,8 @@ fn sign_near_at(
     seed: &SensitiveBytes64,
     account: &AccountPath,
     address: &str,
-    transaction: &[u8],
+    kind: NearPayloadKind,
+    payload: &[u8],
     entropy: Option<[u8; 32]>,
 ) -> Result<Vec<u8>, SealedKeyError> {
     if account.scheme != DilithiumScheme::MlDsa65 {
@@ -152,7 +153,7 @@ fn sign_near_at(
         .map_err(invalid)?;
     let public_key = keypair.public().to_bytes();
     require_account(&public_key, address)?;
-    sign_declared_transaction(keypair.secret(), &public_key, transaction, entropy).map_err(invalid)
+    sign_declared(kind, keypair.secret(), &public_key, payload, entropy).map_err(invalid)
 }
 
 /// Public keys from a phrase the caller holds (creation, import, restore). Never prompts.
@@ -205,17 +206,18 @@ pub fn sealed_sign_extrinsic(
     sign_extrinsic_at(&seed, &account, &address, &message, spec_version, entropy)
 }
 
-/// `signature ‖ public_key` over a borsh NEAR `TransactionV0`, refused unless `account` is `address` and declared. One prompt.
+/// `signature ‖ public_key` over what `kind` says `payload` is for NEAR, refused unless it decodes as that, `account` is `address`, and it is the key a transaction or delegate action declares. One prompt.
 pub fn sealed_sign_near(
     account: AccountPath,
     address: String,
-    transaction: Vec<u8>,
+    kind: NearPayloadKind,
+    payload: Vec<u8>,
     entropy: Option<[u8; 32]>,
     prompt: String,
 ) -> Result<Vec<u8>, SealedKeyError> {
     let mut seed = SensitiveBytes64::zeroed();
     sealed_seed(&prompt, &mut seed)?;
-    sign_near_at(&seed, &account, &address, &transaction, entropy)
+    sign_near_at(&seed, &account, &address, kind, &payload, entropy)
 }
 
 /// The sealed phrase itself, for the screen that shows it. One prompt.
@@ -235,7 +237,10 @@ mod tests {
         generate_derived_keypair, set_default_ss58_prefix, sign_message_with_pubkey, to_account_id,
         verify_message,
     };
-    use crate::api::near::{sign_near_transaction, tests::tx_for};
+    use crate::api::near::{
+        sign_near_payload,
+        tests::{delegate_for, tx_for},
+    };
     use crate::sealed_secret::backend::device;
 
     const PHRASE: &str = "orchard answer curve patient visual flower maze noise retreat penalty cage small earth domain scan pitch bottom crunch theme club client swap slice raven";
@@ -293,18 +298,41 @@ mod tests {
 
         let kp65 = generate_derived_keypair(PHRASE.to_string(), PATH_65, DilithiumScheme::MlDsa65)
             .unwrap();
-        let tx = tx_for(&kp65);
-        assert_eq!(
-            sign_near_at(
-                &seed,
-                &account(PATH_65, DilithiumScheme::MlDsa65),
-                ADDRESS_65,
-                &tx,
-                None
-            )
-            .unwrap(),
-            sign_near_transaction(&kp65, tx, None).unwrap()
-        );
+        let ml65 = account(PATH_65, DilithiumScheme::MlDsa65);
+        let message = borsh::to_vec(&(
+            "Login to app".to_string(),
+            [1u8; 32],
+            "app.near".to_string(),
+            None::<String>,
+        ))
+        .unwrap();
+        for (kind, payload) in [
+            (NearPayloadKind::Transaction, tx_for(&kp65)),
+            (NearPayloadKind::DelegateAction, delegate_for(&kp65)),
+            (NearPayloadKind::Message, message),
+        ] {
+            assert_eq!(
+                sign_near_at(&seed, &ml65, ADDRESS_65, kind, &payload, None).unwrap(),
+                sign_near_payload(&kp65, kind, payload.clone(), None).unwrap()
+            );
+            assert_eq!(
+                sign_near_at(&seed, &ml65, ADDRESS_87, kind, &payload, None)
+                    .unwrap_err()
+                    .failure,
+                SealedKeyFailure::WrongAccount
+            );
+            // Signed only as the kind the review showed.
+            let other = match kind {
+                NearPayloadKind::Transaction => NearPayloadKind::DelegateAction,
+                _ => NearPayloadKind::Transaction,
+            };
+            assert_eq!(
+                sign_near_at(&seed, &ml65, ADDRESS_65, other, &payload, None)
+                    .unwrap_err()
+                    .failure,
+                SealedKeyFailure::Invalid
+            );
+        }
     }
 
     #[test]

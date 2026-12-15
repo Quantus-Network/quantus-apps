@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:convert/convert.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:quantus_cold_wallet/services/signing_scan.dart';
 
 /// One NEAR transaction the signer can be asked to review.
 class DebugNearCall {
@@ -9,6 +11,15 @@ class DebugNearCall {
   final NearSigningRequest request;
 
   const DebugNearCall({required this.label, required this.request});
+}
+
+/// One request a computer can make over NEAR Signer's camera protocol, as the
+/// scan of its codes ends up.
+class DebugNearSignerCall {
+  final String label;
+  final NearSignerScan scan;
+
+  const DebugNearSignerCall({required this.label, required this.scan});
 }
 
 /// Sample NEAR signing requests for the simulator, built with a minimal borsh
@@ -26,6 +37,11 @@ class DebugNearPayloads {
   static final Uint8List _blockHash = Uint8List.fromList(List.filled(32, 0x22));
   static final Uint8List _ed25519Key = Uint8List.fromList(List.filled(32, 0x11));
   static final Uint8List _foreignMlDsaKey = Uint8List.fromList(List.filled(1952, 0x42));
+
+  /// The ed25519 key of the delegate action near-api-js's tests sign.
+  static final Uint8List _nearApiJsKey = Uint8List.fromList(
+    hex.decode('c571e33e2e36c2c728d617ea77a88e2320c8697eac8b463adfc0128b96825cbf'),
+  );
 
   static List<DebugNearCall> samples(Uint8List? signingKey) {
     final key = signingKey ?? _foreignMlDsaKey;
@@ -117,6 +133,115 @@ class DebugNearPayloads {
         request: _testnet(_tx(_foreignMlDsaKey, receiver: 'bob.testnet', actions: [_transfer(_near)])),
       ),
     ];
+  }
+
+  /// What a computer that speaks NEAR Signer's camera protocol can ask for.
+  static List<DebugNearSignerCall> nearSignerSamples(Uint8List? signingKey) {
+    final key = signingKey ?? _foreignMlDsaKey;
+    final ftTransfer = _functionCall(
+      'ft_transfer',
+      args: {'receiver_id': 'bob.testnet', 'amount': '1000000', 'memo': null},
+      gas: _tgas * BigInt.from(30),
+      deposit: BigInt.one,
+    );
+    return [
+      _nearSigner(
+        'sign a login message [NEP-413]',
+        0x47,
+        _message('Login to app', recipient: 'app.near', callbackUrl: 'https://app.near/cb'),
+      ),
+      _nearSigner(
+        'sign an order as a message [NEP-413]',
+        0x47,
+        _message(
+          jsonEncode({
+            'signer_id': 'alice.near',
+            'deadline': '2026-12-31T00:00:00Z',
+            'intents': [
+              {
+                'intent': 'transfer',
+                'receiver_id': 'bob.near',
+                'tokens': {'nep141:usdc.near': '1000000'},
+              },
+            ],
+          }),
+          recipient: 'intents.near',
+        ),
+      ),
+      _nearSigner(
+        'meta transaction: ft_transfer through a relayer [NEP-366]',
+        0x48,
+        _delegate(key, receiver: 'token.rhea.testnet', actions: [ftTransfer]),
+      ),
+      _nearSigner(
+        'send 1.5 NEAR',
+        0x42,
+        _tx(key, receiver: 'bob.testnet', actions: [_transfer(_near * BigInt.from(15) ~/ BigInt.from(10))]),
+      ),
+      _nearSigner('share a public key', 0x44, const []),
+      _nearSigner(
+        'meta transaction signed by an ed25519 key [refused]',
+        0x48,
+        _delegate(
+          _nearApiJsKey,
+          receiver: 'app.testnet',
+          actions: [
+            _transfer(BigInt.from(5)),
+            _functionCall('ping', args: const {}, gas: _tgas * BigInt.from(10), deposit: BigInt.zero),
+          ],
+        ),
+      ),
+      _nearSigner('an instruction this wallet does not know [refused]', 0x45, const [1]),
+      _nearSigner('a message that is not one [refused]', 0x47, const [1, 2, 3]),
+    ];
+  }
+
+  /// The message of a request: its instruction, the key path
+  /// `m/44'/397'/0'/0'/1'` and what it carries.
+  static DebugNearSignerCall _nearSigner(String label, int instruction, List<int> payload) {
+    final path = ByteData(20);
+    for (final (level, index) in [44, 397, 0, 0, 1].indexed) {
+      path.setUint32(level * 4, 0x80000000 + index);
+    }
+    return DebugNearSignerCall(
+      label: 'NEAR Signer: $label',
+      scan: NearSignerScan(
+        sessionId: 0x5EED0000 + instruction,
+        message: Uint8List.fromList([instruction, ...path.buffer.asUint8List(), ...payload]),
+      ),
+    );
+  }
+
+  /// borsh NEP-413 `Payload`: message, 32-byte nonce, recipient, optional callback URL.
+  static Uint8List _message(String message, {required String recipient, String? callbackUrl}) {
+    final w = _Borsh()
+      ..string(message)
+      ..bytes(List.filled(32, 0x01))
+      ..string(recipient);
+    if (callbackUrl == null) {
+      w.u8(0);
+    } else {
+      w
+        ..u8(1)
+        ..string(callbackUrl);
+    }
+    return w.take();
+  }
+
+  /// borsh NEP-366 `DelegateAction`: sender, receiver, actions, nonce, last block height, public key.
+  static Uint8List _delegate(Uint8List publicKey, {required String receiver, required List<List<int>> actions}) {
+    final w = _Borsh()
+      ..string('alice.testnet')
+      ..string(receiver)
+      ..u32(actions.length);
+    for (final action in actions) {
+      w.bytes(action);
+    }
+    w
+      ..u64(BigInt.from(9))
+      ..u64(BigInt.from(1000))
+      ..publicKey(publicKey);
+    return w.take();
   }
 
   static NearSigningRequest _testnet(Uint8List tx) => NearSigningRequest(network: 'testnet', transaction: tx);

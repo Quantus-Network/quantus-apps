@@ -2,22 +2,37 @@ import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:quantus_cold_wallet/components/near_signer_answer_panel.dart';
 import 'package:quantus_cold_wallet/components/step_header.dart';
 import 'package:quantus_cold_wallet/components/ur_qr_panel.dart';
 import 'package:quantus_cold_wallet/providers/ur_qr_providers.dart';
+import 'package:quantus_cold_wallet/services/near_signer/messages.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 
-/// Step 3 of signing (Figma Cold Wallet / Transmitting): [signed] as an
-/// animated UR QR for the phone to scan. This device cannot tell when the
-/// phone has every frame, so signing ends when the user taps Done; back
-/// returns to the review.
+/// Step 3 of signing (Figma Cold Wallet / Transmitting): the answer as an
+/// animated QR for whoever asked to scan. This device cannot tell when they
+/// have every frame, so signing ends when the user taps Done; back returns to
+/// the review.
 class SignatureQrView extends StatelessWidget {
-  final Uint8List signed;
+  final String title;
+  final String subtitle;
+  final Widget code;
 
-  const SignatureQrView({super.key, required this.signed});
+  /// [signed] as a UR code for the Quantus hot wallet.
+  SignatureQrView({super.key, required Uint8List signed})
+    : title = 'Show the signature',
+      subtitle =
+          'Hold your phone up to this screen. The code keeps repeating until your phone has the whole signature.',
+      code = UrQrPanel(payload: UrPayload(signed));
 
-  static Future<void> push(BuildContext context, Uint8List signed) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => SignatureQrView(signed: signed)));
+  /// [answer], which carries [what], for the computer behind a NEAR Signer
+  /// request.
+  SignatureQrView.nearSigner(NearSignerResponse answer, {super.key, required String what})
+    : title = 'Show the $what',
+      subtitle =
+          "Hold this screen up to your computer's camera. The code keeps repeating until your computer has the "
+          'whole $what.',
+      code = NearSignerAnswerPanel(answer: answer);
 
   @override
   Widget build(BuildContext context) {
@@ -27,16 +42,9 @@ class SignatureQrView extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const StepHeader(
-              step: 3,
-              total: 3,
-              title: 'Show the signature',
-              subtitle:
-                  'Hold your phone up to this screen. The code keeps repeating until your phone has the whole '
-                  'signature.',
-            ),
+            StepHeader(step: 3, total: 3, title: title, subtitle: subtitle),
             const SizedBox(height: 24),
-            UrQrPanel(payload: UrPayload(signed)),
+            code,
             const SizedBox(height: 24),
           ],
         ),

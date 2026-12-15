@@ -126,9 +126,19 @@ class FakeColdKeys extends ColdKeyService {
     return Uint8List.fromList([0x51, ...key.publicKey.take(31)]);
   }
 
+  /// What each NEAR signature was asked to be over.
+  final nearSigned = <NearPayloadKind>[];
+
   @override
-  Future<Uint8List> signNear(ColdAccount account, String address, List<int> transaction, String prompt) async {
+  Future<Uint8List> signNear(
+    ColdAccount account,
+    String address,
+    NearPayloadKind kind,
+    List<int> payload,
+    String prompt,
+  ) async {
     final phrase = await _open(prompt);
+    nearSigned.add(kind);
     final key = keyFor(phrase, account);
     if (key.address != address) {
       throw const SealedKeyError(failure: SealedKeyFailure.wrongAccount, detail: 'address mismatch');
