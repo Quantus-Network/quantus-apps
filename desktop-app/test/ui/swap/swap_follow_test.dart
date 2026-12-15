@@ -732,6 +732,35 @@ void main() {
       expect(opened, isEmpty);
     });
 
+    testOnMac('a receipt answered while the dismissed support dialog is leaving closes nothing under it', (
+      tester,
+    ) async {
+      final uploadHold = Completer<void>();
+      final senoti = FakeSenoti()..hold = uploadHold;
+      await _open(
+        tester,
+        swap: fakeActiveSwap(status: SwapStatus.failed),
+        opened: [],
+        senoti: senoti,
+      );
+      await _openSwap(tester);
+      tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures();
+
+      await _press(tester, _inPanel(find.text(_l10n.swapSupportButton)));
+      await tester.tap(find.byKey(SwapSupportDialog.submitKey));
+      await tester.pump();
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      expect(find.byType(SwapSupportDialog), findsOne);
+      uploadHold.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SwapSupportDialog), findsNothing);
+      expect(find.byType(SwapDetail), findsOne);
+    });
+
     testOnMac('✕ and Esc close the panel and leave the swap followed, its row in place', (tester) async {
       final settings = await _open(tester, swap: fakeActiveSwap(swapOut: false, status: SwapStatus.pendingDeposit));
 

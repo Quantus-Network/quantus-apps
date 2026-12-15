@@ -1,9 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wallet_core/providers/controllers/swap_support_controller.dart';
+import 'package:wallet_core/providers/senoti_client_provider.dart';
+import 'package:wallet_core/providers/swap_providers.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/swap/swap_support.dart';
 
 import '../fakes.dart';
@@ -302,6 +307,71 @@ void main() {
 
       expect(await submitSwapSupportReceipt(senoti: senoti.client, swap: swap, report: report), isFalse);
       expect(senoti.requests, isEmpty);
+    });
+  });
+
+  group('SwapSupportController', () {
+    final swap = sampleSwap();
+    late FakeSenoti senoti;
+    late ProviderContainer container;
+    late List<Uri> opened;
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      senoti = FakeSenoti();
+      opened = [];
+      container = ProviderContainer(
+        overrides: [
+          senotiClientProvider.overrideWithValue(senoti.client),
+          swapServiceProvider.overrideWithValue(SwapService()),
+          numberFormattingServiceProvider.overrideWithValue(fmt),
+        ],
+      );
+      addTearDown(container.dispose);
+    });
+
+    Future<bool> submit() => container
+        .read(swapSupportProvider(swap).notifier)
+        .submit(app: 'desktop', appVersion: '1.4.0', note: 'Stuck', openForm: (formUri) async => opened.add(formUri));
+
+    test('records the receipt for the app, then opens the pre-filled form', () async {
+      container.listen(swapSupportProvider(swap), (_, _) {});
+
+      expect(await submit(), isTrue);
+
+      final receipt = senoti.swapSupportReports.single;
+      expect(receipt['app'], 'desktop');
+      expect(receipt['app_version'], '1.4.0');
+      expect(receipt['user_note'], 'Stuck');
+      expect(opened.single.path, '/support');
+      expect(container.read(swapSupportProvider(swap)), isFalse);
+    });
+
+    test('a second request while one is under way does nothing', () async {
+      container.listen(swapSupportProvider(swap), (_, _) {});
+      senoti.hold = Completer<void>();
+
+      final first = submit();
+      expect(container.read(swapSupportProvider(swap)), isTrue);
+      expect(await submit(), isFalse);
+      senoti.hold!.complete();
+
+      expect(await first, isTrue);
+      expect(senoti.swapSupportReports, hasLength(1));
+      expect(opened, hasLength(1));
+    });
+
+    test('opens nothing once its sheet closed while the receipt was on its way', () async {
+      final sheet = container.listen(swapSupportProvider(swap), (_, _) {});
+      senoti.hold = Completer<void>();
+
+      final request = submit();
+      sheet.close();
+      await container.pump();
+      senoti.hold!.complete();
+
+      expect(await request, isFalse);
+      expect(opened, isEmpty);
     });
   });
 }

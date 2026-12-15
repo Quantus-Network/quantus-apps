@@ -2274,7 +2274,7 @@ SwapQuote fakeSwapQuote({
   recipient: swapOut ? swapRecipient : account.accountId,
   deadline: deadline ?? clock.now().add(const Duration(minutes: 20)),
   timeEstimate: const Duration(minutes: 3),
-  correlationId: 'c',
+  correlationId: '8f0c5c1e-3b7a-4d2e-9a61-5e2f7c4b9d10',
   signature: 's',
   depositAddress: depositAddress,
   depositMemo: depositMemo,

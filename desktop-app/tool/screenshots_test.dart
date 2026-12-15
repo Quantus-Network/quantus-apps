@@ -2465,6 +2465,13 @@ void _swapScenes() {
     await _openFollowing(tester, () => fakeActiveSwap(account: _root, status: SwapStatus.failed));
   });
 
+  _scene('swap_support', (tester) async {
+    await _openFollowing(tester, () => fakeActiveSwap(account: _root, status: SwapStatus.failed));
+    final support = find.widgetWithText(ToolbarAction, lookupAppLocalizations(const Locale('en')).swapSupportButton);
+    await tester.ensureVisible(support);
+    await _tapAndSettle(tester, support);
+  });
+
   _scene('swap_expired', (tester) async {
     await _openFollowing(
       tester,

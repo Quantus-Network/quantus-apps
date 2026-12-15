@@ -1,4 +1,3 @@
-import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -7,9 +6,8 @@ import 'package:resonance_network_wallet/shared/utils/open_external_url.dart';
 import 'package:resonance_network_wallet/v2/components/copy_icon_button.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_summary.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:wallet_core/providers/controllers/swap_support_controller.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
-import 'package:wallet_core/providers/senoti_client_provider.dart';
-import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/swap/swap_support.dart';
 
@@ -30,7 +28,6 @@ class _SwapSupportSheet extends ConsumerStatefulWidget {
 
 class _SwapSupportSheetState extends ConsumerState<_SwapSupportSheet> {
   final _noteController = TextEditingController();
-  bool _submitting = false;
 
   @override
   void dispose() {
@@ -39,33 +36,15 @@ class _SwapSupportSheetState extends ConsumerState<_SwapSupportSheet> {
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
-    setState(() => _submitting = true);
-    final swapService = ref.read(swapServiceProvider);
-    final fmt = ref.read(numberFormattingServiceProvider);
-    final senoti = ref.read(senotiClientProvider);
-    final note = _noteController.text;
-    try {
-      final signedQuote = await findSignedQuoteForSwap(swapService, widget.swap);
-      if (!mounted) return;
-      final report = buildSwapSupportReport(
-        swap: widget.swap,
-        fmt: fmt,
-        app: 'mobile',
-        appVersion: '$appVersion+$appBuildNumber',
-        now: clock.now(),
-        userNote: note,
-        signedQuote: signedQuote,
-      );
-      await submitSwapSupportReceipt(senoti: senoti, swap: widget.swap, report: report);
-      if (!mounted) return;
-      await openUrl(report.formUri.toString(), mode: LaunchMode.inAppBrowserView);
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.pop(context);
-      }
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
+    final opened = await ref
+        .read(swapSupportProvider(widget.swap).notifier)
+        .submit(
+          app: 'mobile',
+          appVersion: '$appVersion+$appBuildNumber',
+          note: _noteController.text,
+          openForm: (formUri) => openUrl(formUri.toString(), mode: LaunchMode.inAppBrowserView),
+        );
+    if (opened && mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
   }
 
   @override
@@ -73,12 +52,10 @@ class _SwapSupportSheetState extends ConsumerState<_SwapSupportSheet> {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
     final text = context.themeTextV3;
-    final fmt = ref.watch(numberFormattingServiceProvider);
+    final submitting = ref.watch(swapSupportProvider(widget.swap));
     final order = widget.swap.order;
     final quote = order.quote;
-    final pair =
-        '${formatSwapAmount(l10n, fmt, quote.amountIn, quote.fromToken, exact: true)} → '
-        '${formatSwapAmount(l10n, fmt, quote.amountOut, quote.toToken)}';
+    final pair = swapSupportPair(l10n, ref.watch(numberFormattingServiceProvider), quote);
 
     return BottomSheetContainer(
       title: l10n.swapSupportSheetTitle,
@@ -148,12 +125,12 @@ class _SwapSupportSheetState extends ConsumerState<_SwapSupportSheet> {
           QuantusTextField(
             controller: _noteController,
             hint: l10n.swapSupportNoteHint,
-            enabled: !_submitting,
+            enabled: !submitting,
             maxLines: 3,
             textCapitalization: TextCapitalization.sentences,
           ),
           const SizedBox(height: 20),
-          QuantusButton.simple(label: l10n.swapSupportContinue, onTap: _submit, isLoading: _submitting),
+          QuantusButton.simple(label: l10n.swapSupportContinue, onTap: _submit, isLoading: submitting),
           const SizedBox(height: 8),
           Text(
             l10n.commonSupportScamWarning,

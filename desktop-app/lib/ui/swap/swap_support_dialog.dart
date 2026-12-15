@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:quantus_desktop_wallet/generated/version.g.dart';
@@ -12,9 +11,8 @@ import 'package:quantus_desktop_wallet/ui/components/dialog_frame.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/providers/controllers/swap_support_controller.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
-import 'package:wallet_core/providers/senoti_client_provider.dart';
-import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/swap/swap_support.dart';
 
@@ -51,7 +49,6 @@ class SwapSupportDialog extends ConsumerStatefulWidget {
 
 class _SwapSupportDialogState extends ConsumerState<SwapSupportDialog> {
   final _noteController = TextEditingController();
-  bool _submitting = false;
 
   @override
   void dispose() {
@@ -60,32 +57,15 @@ class _SwapSupportDialogState extends ConsumerState<SwapSupportDialog> {
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
-    setState(() => _submitting = true);
-    final swapService = ref.read(swapServiceProvider);
-    final fmt = ref.read(numberFormattingServiceProvider);
-    final senoti = ref.read(senotiClientProvider);
-    final openExternalUrl = ref.read(openExternalUrlProvider);
-    final note = _noteController.text;
-    try {
-      final signedQuote = await findSignedQuoteForSwap(swapService, widget.swap);
-      if (!mounted) return;
-      final report = buildSwapSupportReport(
-        swap: widget.swap,
-        fmt: fmt,
-        app: 'desktop',
-        appVersion: appVersion,
-        now: clock.now(),
-        userNote: note,
-        signedQuote: signedQuote,
-      );
-      await submitSwapSupportReceipt(senoti: senoti, swap: widget.swap, report: report);
-      if (!mounted) return;
-      await openExternalUrl(report.formUri);
-      if (mounted) Navigator.of(context).pop();
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
+    final opened = await ref
+        .read(swapSupportProvider(widget.swap).notifier)
+        .submit(
+          app: 'desktop',
+          appVersion: appVersion,
+          note: _noteController.text,
+          openForm: ref.read(openExternalUrlProvider),
+        );
+    if (opened && mounted && ModalRoute.of(context)?.isCurrent == true) Navigator.of(context).pop();
   }
 
   @override
@@ -93,12 +73,10 @@ class _SwapSupportDialogState extends ConsumerState<SwapSupportDialog> {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
     final text = context.themeTextV3;
-    final fmt = ref.watch(numberFormattingServiceProvider);
+    final submitting = ref.watch(swapSupportProvider(widget.swap));
     final order = widget.swap.order;
     final quote = order.quote;
-    final pair =
-        '${formatSwapAmount(l10n, fmt, quote.amountIn, quote.fromToken, exact: true)} → '
-        '${formatSwapAmount(l10n, fmt, quote.amountOut, quote.toToken)}';
+    final pair = swapSupportPair(l10n, ref.watch(numberFormattingServiceProvider), quote);
     final mono = text.dataAddress.copyWith(height: 1.3, letterSpacing: 0.3, color: colors.textContent);
 
     return DialogFrame(
@@ -115,7 +93,7 @@ class _SwapSupportDialogState extends ConsumerState<SwapSupportDialog> {
         SheetButton(
           key: SwapSupportDialog.submitKey,
           label: l10n.swapSupportContinue,
-          isLoading: _submitting,
+          isLoading: submitting,
           onTap: () => unawaited(_submit()),
         ),
       ],
@@ -149,7 +127,7 @@ class _SwapSupportDialogState extends ConsumerState<SwapSupportDialog> {
         QuantusTextField(
           controller: _noteController,
           hint: l10n.swapSupportNoteHint,
-          enabled: !_submitting,
+          enabled: !submitting,
           maxLines: 3,
           textStyle: text.body,
           fillColor: colors.bgVoid,

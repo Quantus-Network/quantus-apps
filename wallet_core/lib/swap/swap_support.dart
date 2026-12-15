@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/l10n/app_localizations.dart';
+import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/swap/swap_progress.dart';
 
 /// Maximum characters accepted by the `description` field on near.com/support
@@ -27,6 +29,12 @@ const swapSupportReceiptTimeout = Duration(seconds: 8);
 /// Link to [swap] on the NEAR Intents explorer, keyed by its deposit address.
 String swapExplorerUrl(ActiveSwap swap) =>
     '${AppConstants.nearIntentsExplorerBaseUrl}/transactions/${Uri.encodeComponent(swap.order.depositAddress)}';
+
+/// What [quote] swaps, as its support sheet names it: the exact amount paid
+/// and the amount quoted for it.
+String swapSupportPair(AppLocalizations l10n, NumberFormattingService fmt, SwapQuote quote) =>
+    '${formatSwapAmount(l10n, fmt, quote.amountIn, quote.fromToken, exact: true)} → '
+    '${formatSwapAmount(l10n, fmt, quote.amountOut, quote.toToken)}';
 
 /// Prepared 1Click support form link and matching Senoti receipt for one swap.
 @immutable
