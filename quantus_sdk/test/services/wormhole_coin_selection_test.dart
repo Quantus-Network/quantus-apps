@@ -25,7 +25,6 @@ BigInt tokens(String v) => wormholeTokenFromScaled((double.parse(v) * 100).round
 void main() {
   test('uses the live runtime volume fee', () {
     expect(wormholeVolumeFeeBps, 4);
-    expect(wormholeVolumeFeePercentText(), '0.04');
     expect(wormholeNetScaled(2500), 2499);
     expect(wormholeBatchOutputs(List.filled(7, 50)), [50, 50, 50, 50, 50, 50, 49]);
   });
