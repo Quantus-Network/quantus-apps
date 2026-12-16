@@ -9,11 +9,6 @@ import 'package:quantus_sdk/src/services/wormhole_utxo_service.dart';
 /// regenerated bindings (`melos run generate`), never a hand-edited value.
 final int wormholeVolumeFeeBps = wormhole_pallet.Constants().volumeFeeRateBps;
 
-String wormholeVolumeFeePercentText() {
-  final percent = wormholeVolumeFeeBps / 100;
-  return percent == percent.truncateToDouble() ? percent.toInt().toString() : percent.toString();
-}
-
 /// Scaled-down → token multiplier (`SCALE_DOWN_FACTOR` in the Rust wormhole
 /// API). Proofs commit to amounts in scaled-down units (0.01 tokens) and the
 /// chain dispatches `outputAmount * scaleFactor` token units. The wormhole
