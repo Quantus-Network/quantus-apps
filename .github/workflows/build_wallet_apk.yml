@@ -122,12 +122,7 @@ jobs:
           set -euo pipefail
           git fetch --quiet --depth=1 origin "$GITHUB_SHA"
           RECORDED=$(git show "$GITHUB_SHA:$DIR/build_commits.txt" | awk -v version="$VERSION" '$1 == version { print $2 }')
-          if [ -z "$RECORDED" ]; then
-            echo "::warning::$DIR/build_commits.txt on main has no commit for $VERSION. Check that $COMMIT is the one its App Store build was made from."
-          elif [ "$RECORDED" != "$COMMIT" ]; then
-            echo "Error: $VERSION was built from $RECORDED according to $DIR/build_commits.txt, not from $COMMIT" >&2
-            exit 1
-          fi
+          [ "$RECORDED" = "$COMMIT" ] || { echo "Error: $DIR/build_commits.txt on main has ${RECORDED:-no commit} for $VERSION, not $COMMIT" >&2; exit 1; }
           RELEASED=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq "any(.[]; .tagName == \"$TAG\")")
           [ "$RELEASED" = false ] || { echo "Error: $TAG is already released. Bump the version in $DIR/pubspec.yaml for a new release." >&2; exit 1; }
           TAG_COMMIT=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
@@ -164,11 +159,9 @@ jobs:
           components: rust-src
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
 
-      - name: Bootstrap workspace from lockfiles
-        run: |
-          set -euo pipefail
-          dart pub get --enforce-lockfile
-          dart run melos bootstrap --enforce-lockfile
+      - name: Get packages from the lockfile
+        working-directory: ${{ steps.meta.outputs.dir }}
+        run: flutter pub get --enforce-lockfile
 
       - name: Write mobile-app build secrets
         if: inputs.app == 'mobile'

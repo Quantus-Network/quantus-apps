@@ -1,5 +1,5 @@
-# Publishes one wallet's signed APK, built from the commit its App Store build
-# was made from. <app>/build_commits.txt lists that commit for each version.
+# Publishes one wallet's signed APK, built from the commit that set its build
+# number. <app>/build_commits.txt lists that commit for each version.
 name: Release Wallet APK
 run-name: Release ${{ inputs.app }} APK from ${{ inputs.commit }}
 
@@ -14,7 +14,7 @@ on:
           - mobile
           - cold
       commit:
-        description: "Full hash of the commit the version was built from (see build_commits.txt in the app folder)"
+        description: "Full hash of the commit that set the build number (see build_commits.txt in the app folder)"
         required: true
         type: string
 

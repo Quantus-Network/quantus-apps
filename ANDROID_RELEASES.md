@@ -4,18 +4,15 @@ This page explains how the wallet APKs on GitHub Releases are built and signed. 
 
 ## Release an APK
 
-The GitHub APK is built from the same commit as the App Store build of that version.
+Every build number has one commit. The App Store, Play and GitHub builds of that number are all made from it.
 
-1. Raise the version (`sh scripts/bump_version.sh mobile-app` or `cold-wallet-app`), commit and push.
-2. Run `./upload_ios_build.sh` in the app folder. It builds through `scripts/record_build.sh`, which stops if the build is not exactly a pushed commit, and adds a line `<version> <commit>` to the app's `build_commits.txt`.
-3. Commit and push `build_commits.txt`.
-4. Run the **Release Wallet APK** workflow from `main` with the app and that commit hash, and approve the signing job.
-
-The commit must be on `main`, and it must match the line in `build_commits.txt` on `main`. A version without a line gives a warning on the run instead: check the hash before you approve the signing.
+1. Set the next build number, from the root of the repository: `sh scripts/bump_release.sh mobile-app` or `cold-wallet-app`. Add `--major`, `--minor` or `--patch` to raise the version too. It commits the version, then adds a line `<version> <commit>` to the app's `build_commits.txt` in a second commit. Push both to `main`.
+2. Make the store builds with `upload_ios_build.sh` and `upload_android.sh` in the app folder. They run `scripts/check_build.sh` before and after building, which refuses a version without a record, and any file that is not as in the recorded commit. Only the folders of the other apps may differ. After any other change, set a new build number.
+3. Run the **Release Wallet APK** workflow from `main` with the app and the commit hash from `build_commits.txt`, and approve the signing job. It takes only a commit that is on `main` and is the recorded one for its version.
 
 GitHub does not let the workflow tag a commit whose workflow files differ from those on `main`. The run then stops before building and prints the `git push` command that creates the tag. Push it, then run the workflow again.
 
-`Create Wallet Android Build` builds the latest commit of the branch it runs on, for test builds.
+`Create Wallet Android Build` builds the latest commit of the branch it runs on, for test builds. It publishes nothing.
 
 ## What ties a release to the code
 

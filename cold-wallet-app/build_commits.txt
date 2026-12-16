@@ -1,1 +1,2 @@
-# <version> <commit its App Store build was made from>
+# <version> <commit that set it>
+1.3.1+25 65a996a1dbb1b9c07499ddb9d45dc33049c0e184

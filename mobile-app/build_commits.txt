@@ -1,1 +1,1 @@
-# <version> <commit its App Store build was made from>
+# <version> <commit that set it>

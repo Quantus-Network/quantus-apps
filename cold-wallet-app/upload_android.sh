@@ -44,8 +44,10 @@ done
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 
+sh ../scripts/check_build.sh .
 echo "Building release app bundle..."
 flutter build appbundle --release
+sh ../scripts/check_build.sh .
 
 if [ ! -f "$AAB_PATH" ]; then
   echo "error: AAB not found at $AAB_PATH" >&2
