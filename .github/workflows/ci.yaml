@@ -97,25 +97,3 @@ jobs:
   #       run: |
   #         cd mobile-app
   #         flutter build ios --debug --no-codesign
-
-  # build_macos:
-  #   name: Build macOS
-  #   needs: analyze
-  #   runs-on: macos-latest
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: subosito/flutter-action@v2
-  #       with:
-  #         channel: 'stable'
-  #     - name: Install Rust toolchain
-  #       uses: dtolnay/rust-toolchain@nightly
-  #       with:
-  #         toolchain: nightly-2024-12-24
-  #     - name: Install Melos
-  #       run: dart pub global activate melos
-  #     - name: Bootstrap Melos
-  #       run: melos bootstrap
-  #     - name: Build macOS App
-  #       run: |
-  #         cd miner-app
-  #         flutter build macos --debug 
