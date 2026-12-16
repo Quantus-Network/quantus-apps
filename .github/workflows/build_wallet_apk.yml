@@ -57,7 +57,7 @@ jobs:
               echo "Error: signed release builds come from main only, not $GITHUB_REF. Use build_mode debug." >&2
               exit 1
             fi
-            STATUS=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...$GITHUB_SHA" --jq .status)
+            STATUS=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...$GITHUB_SHA" --jq .status) || { echo "Error: could not compare $COMMIT with main. Is it a commit of this repository?" >&2; exit 1; }
             case "$STATUS" in
               ahead|identical) ;;
               *) echo "Error: $COMMIT is not on main" >&2; exit 1 ;;
