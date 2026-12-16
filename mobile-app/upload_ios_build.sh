@@ -17,7 +17,7 @@ echo "Cleaning build folder"
 rm -rf build
 
 echo "Building the app"
-flutter build ipa --release
+sh ../scripts/record_build.sh . flutter build ipa --release
 
 echo "Opening Transporter"
 open -a "Transporter" "build/ios/ipa/Quantus.ipa"

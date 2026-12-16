@@ -47,6 +47,7 @@ jobs:
       attestations: write
     with:
       app: ${{ matrix.app }}
+      commit: ${{ github.sha }}
       build_mode: ${{ inputs.build_mode }}
       create_release: ${{ inputs.create_release }}
     secrets: inherit

@@ -17,7 +17,7 @@ echo "Flutter clean"
 flutter clean
 
 echo "Building the app"
-flutter build ipa --release
+sh ../scripts/record_build.sh . flutter build ipa --release
 
 # The IPA name comes from the Xcode product name (Runner.ipa for this project);
 # glob it instead of hardcoding so a rename doesn't silently break the script.

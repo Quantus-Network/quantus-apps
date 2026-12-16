@@ -40,9 +40,19 @@ set -- "$WORK"/dist/*.apk
 [ $# -eq 1 ] && [ -f "$1" ] || fail "expected exactly one APK in release $TAG"
 APK=$1
 
-gh attestation verify "$APK" --repo "$REPO" \
-  --signer-workflow "$REPO/.github/workflows/build_wallet_apk.yml" \
-  --source-ref refs/heads/main --source-digest "$COMMIT" --deny-self-hosted-runners
+# The attestation names the workflow's commit. build-info.txt, attested together
+# with the APK, names the commit it was built from. Releases without a
+# workflow_commit line were built from the workflow's own commit.
+BUILD_INFO="$WORK/dist/build-info.txt"
+WORKFLOW_COMMIT=$(sed -n 's/^workflow_commit=//p' "$BUILD_INFO")
+verify_attestation() {
+  gh attestation verify "$1" --bundle "$APK.sigstore.json" --repo "$REPO" \
+    --signer-workflow "$REPO/.github/workflows/build_wallet_apk.yml" \
+    --source-ref refs/heads/main --source-digest "${WORKFLOW_COMMIT:-$COMMIT}" --deny-self-hosted-runners
+}
+verify_attestation "$APK"
+[ -z "$WORKFLOW_COMMIT" ] || verify_attestation "$BUILD_INFO"
+grep -qxF "commit=$COMMIT" "$BUILD_INFO" || fail "build-info.txt does not name commit $COMMIT"
 gh release verify-asset "$TAG" "$APK" --repo "$REPO"
 
 git -C "$ROOT" cat-file -e "$COMMIT^{commit}" 2>/dev/null || git -C "$ROOT" fetch --quiet "$REPO_URL" "$COMMIT"
