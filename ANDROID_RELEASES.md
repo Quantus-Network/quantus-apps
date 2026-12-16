@@ -8,7 +8,7 @@ Every build number has one commit. The App Store, Play and GitHub builds of that
 
 1. Set the next build number, from the root of the repository: `sh scripts/bump_release.sh mobile-app` or `cold-wallet-app`. Add `--major`, `--minor` or `--patch` to raise the version too. It commits the version, then adds a line `<version> <commit>` to the app's `build_commits.txt` in a second commit. Push both to `main`.
 2. Make the store builds with `upload_ios_build.sh` and `upload_android.sh` in the app folder. They run `scripts/check_build.sh` before and after building, which refuses a version without a record, and any file that is not as in the recorded commit. Only the folders of the other apps may differ. After any other change, set a new build number.
-3. Run the **Release Wallet APK** workflow from `main` with the app and the commit hash from `build_commits.txt`, and approve the signing job. It takes only a commit that is on `main` and is the recorded one for its version.
+3. Run the **Release Wallet APK** workflow from `main` with the app, and approve the signing job. It builds the latest commit in `build_commits.txt`, or an earlier one when given its hash. The commit must be on `main` and be the recorded one for its version.
 
 GitHub does not let the workflow tag a commit whose workflow files differ from those on `main`. The run then stops before building and prints the `git push` command that creates the tag. Push it, then run the workflow again.
 

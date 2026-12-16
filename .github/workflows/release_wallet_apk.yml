@@ -1,7 +1,8 @@
 # Publishes one wallet's signed APK, built from the commit that set its build
-# number. <app>/build_commits.txt lists that commit for each version.
+# number. <app>/build_commits.txt lists that commit for each version; the latest
+# one is released unless another is given.
 name: Release Wallet APK
-run-name: Release ${{ inputs.app }} APK from ${{ inputs.commit }}
+run-name: Release ${{ inputs.app }} APK from ${{ inputs.commit || 'the latest build number' }}
 
 on:
   workflow_dispatch:
@@ -14,8 +15,8 @@ on:
           - mobile
           - cold
       commit:
-        description: "Full hash of the commit that set the build number (see build_commits.txt in the app folder)"
-        required: true
+        description: "Full commit hash from build_commits.txt in the app folder. Leave empty for the latest build number."
+        required: false
         type: string
 
 permissions:
@@ -26,8 +27,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  commit:
+    name: Find the commit
+    runs-on: ubuntu-24.04
+    outputs:
+      commit: ${{ steps.find.outputs.commit }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Find the commit
+        id: find
+        env:
+          GIVEN: ${{ inputs.commit }}
+          RECORD: ${{ inputs.app == 'mobile' && 'mobile-app' || 'cold-wallet-app' }}/build_commits.txt
+        run: |
+          set -euo pipefail
+          COMMIT=${GIVEN:-$(awk '!/^#/ { commit = $2 } END { print commit }' "$RECORD")}
+          [ -n "$COMMIT" ] || { echo "Error: $RECORD has no commit yet. Set a build number with scripts/bump_release.sh." >&2; exit 1; }
+          echo "::notice::Releasing $COMMIT"
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+
   wallet:
     name: ${{ inputs.app }} wallet
+    needs: commit
     uses: ./.github/workflows/build_wallet_apk.yml
     permissions:
       contents: write
@@ -35,7 +60,7 @@ jobs:
       attestations: write
     with:
       app: ${{ inputs.app }}
-      commit: ${{ inputs.commit }}
+      commit: ${{ needs.commit.outputs.commit }}
       build_mode: release
       create_release: true
     secrets: inherit
