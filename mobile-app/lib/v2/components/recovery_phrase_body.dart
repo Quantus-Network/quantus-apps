@@ -50,7 +50,7 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
     final notify = widget.onPhraseExposed;
     if (widget.simulated) {
       notify?.call();
-      context.showSuccessToaster(message: 'Test copy · clipboard unchanged');
+      await context.showCopyToaster(message: l10n.recoveryPhraseBodyCopiedMessage);
       return;
     }
     try {

@@ -99,16 +99,15 @@ final backupReminderTextProvider = Provider.family<String, BackupPrompt>((ref, p
 });
 
 final backupLabelProvider = Provider.family<String?, BackupPrompt>((ref, prompt) {
-  final l10n = ref.watch(l10nProvider);
+  if (prompt.simulated) return null;
   final index = prompt.walletIndex;
-  if (kDebugMode && prompt.simulated) return 'TEST · ${l10n.settingsSelectWalletItem(index + 1)}';
   final accounts = ref.watch(accountsProvider).value ?? const [];
   final wallets = groupWallets(accounts: accounts, multisigs: const []).wallets;
   final active = ref.watch(activeAccountProvider).value;
   if (wallets.length == 1 && active is RegularAccount && active.account.walletIndex == index) return null;
   final wallet = wallets.where((w) => w.walletIndex == index).firstOrNull;
   if (wallet == null) return null;
-  return ref.watch(walletNameProvider(index)) ?? l10n.accountsSheetWallet(wallet.number);
+  return ref.watch(walletNameProvider(index)) ?? ref.watch(l10nProvider).accountsSheetWallet(wallet.number);
 });
 
 typedef BackupResponder = Future<bool> Function(BackupAction action);

@@ -158,7 +158,7 @@ void main() {
       await tester.tap(control);
       await tester.pumpAndSettle();
     }
-    expect(find.text('Is your recovery phrase backed up? · TEST · Wallet 1'), findsOneWidget);
+    expect(find.text('Is your recovery phrase backed up?'), findsOneWidget);
     expect(container.read(backupReminderProvider), isNull);
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.byType(AppBackButton));

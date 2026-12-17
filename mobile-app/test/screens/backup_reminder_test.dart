@@ -90,6 +90,7 @@ void main() {
     final c = await open(tester);
     expect(find.text('Back up your recovery phrase · Wallet 2'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
+    expect(find.text('Wallet 2'), findsOneWidget);
     expect(find.text('Remind me later'), findsOneWidget);
     expect(find.textContaining('already secured'), findsNothing);
     await tester.tap(find.byType(AppBackButton));
@@ -203,19 +204,32 @@ void main() {
   testWidgets('the preview uses the recovery flow without real words or storage', (tester) async {
     final c = await open(tester, harness: true);
     await tap(tester, find.text('Balance exceeds 0 QTC for the first time'));
-    expect(find.text('Back up your recovery phrase · TEST · Wallet 1'), findsOneWidget);
+    expect(find.text('Back up your recovery phrase'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
+    expect(find.text('Recovery Phrase'), findsOneWidget);
     expect(find.textContaining('already secured'), findsNothing);
     await tap(tester, find.text('Remind me later'));
     expect(find.byType(BackupReminderBanner), findsNothing);
     final hundred = find.text('Balance exceeds 100 QTC for the first time');
     await tap(tester, hundred);
-    expect(find.text('Is your recovery phrase backed up? · TEST · Wallet 1'), findsOneWidget);
+    expect(find.text('Is your recovery phrase backed up?'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     expect(find.textContaining('already secured'), findsOneWidget);
     await tap(tester, find.text('Show my recovery phrase'));
+    expect(find.text('Recovery Phrase'), findsOneWidget);
     await tap(tester, find.text('Tap to reveal'));
-    expect(find.text('test1'), findsOneWidget);
+    expect(find.text('word1'), findsOneWidget);
+    final messenger = tester.binding.defaultBinaryMessenger;
+    var clipboardWrites = 0;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') clipboardWrites++;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tap(tester, find.text('Copy'));
+    expect(clipboardWrites, 0);
+    expect(ToastController.instance.value?.message, 'Recovery phrase copied to clipboard');
+    ToastController.instance.dismiss();
     await tap(tester, find.text('Done'));
     expect(c.read(backupHarnessProvider)?.history.milestones[BackupMilestone.hundred], BackupStatus.confirmed);
     await tap(tester, hundred);
@@ -244,7 +258,7 @@ void main() {
         expect(find.byType(BackupReminderBanner), findsNothing);
       } else {
         final text = amount == '0 QTC' ? 'Back up your recovery phrase' : 'Is your recovery phrase backed up?';
-        expect(find.text('$text · TEST · Wallet 1').hitTestable(), findsOneWidget);
+        expect(find.text(text).hitTestable(), findsOneWidget);
         expect(find.text('No reminder'), findsNothing);
       }
     }

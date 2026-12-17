@@ -26,7 +26,7 @@ class BackupDebugPanel extends ConsumerWidget {
       spacing: 10,
       children: [
         Text(
-          'Each test starts with earlier reminders cleared. Only test words are shown.',
+          'Earlier reminders are cleared. This preview uses placeholder words and leaves the clipboard unchanged.',
           style: text.body.copyWith(color: colors.textMuted),
         ),
         if (simulation?.prompt case final prompt?)

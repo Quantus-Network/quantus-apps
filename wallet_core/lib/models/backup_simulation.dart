@@ -35,7 +35,7 @@ class BackupScenario {
 class BackupSimulation {
   const BackupSimulation({required this.scenario, required this.balance, required this.history, required this.now});
 
-  static final words = List.generate(24, (i) => 'test${i + 1}');
+  static final words = List.generate(24, (i) => 'word${i + 1}');
   final BackupScenario scenario;
   final BackupBalance balance;
   final BackupHistory history;

@@ -590,8 +590,9 @@ void main() {
     final hundred = _inSheet(find.text('Balance exceeds 100 QTC for the first time'));
     await tester.ensureVisible(hundred);
     await _tap(tester, hundred);
-    expect(_inSheet(find.text('Is your recovery phrase backed up? · TEST · Wallet 1')), findsOneWidget);
+    expect(_inSheet(find.text('Is your recovery phrase backed up?')), findsOneWidget);
     await _tap(tester, _inSheet(find.text('Review…')));
+    expect(_inSheet(find.text('Recovery Phrase')), findsOneWidget);
     await _tap(tester, find.byKey(SettingsSheet.continueKey));
     expect(find.textContaining('cameras'), findsOneWidget);
     await _tap(tester, find.byKey(SettingsSheet.copyKey));
@@ -599,6 +600,7 @@ void main() {
     await _tap(tester, find.byKey(SettingsSheet.doneKey));
     expect(_inSheet(find.text('No reminder')), findsOneWidget);
     await _tap(tester, _inSheet(find.text('Balance exceeds 0 QTC for the first time')));
+    expect(_inSheet(find.text('Back up your recovery phrase')), findsOneWidget);
     await _tap(tester, _inSheet(find.text('Back Up…')));
     await _tap(tester, find.byKey(SettingsSheet.remindLaterKey));
     expect(_inSheet(find.text('No reminder')), findsOneWidget);
