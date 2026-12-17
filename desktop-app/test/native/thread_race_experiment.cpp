@@ -1,25 +1,77 @@
 // Throwaway experiment.
 #include <windows.h>
 #include <winternl.h>
+#include <aclapi.h>
+#include <sddl.h>
+#include <tlhelp32.h>
 #include <cstdio>
 #include <map>
 #include <string>
 extern "C" NTSTATUS NTAPI NtSetSecurityObject(HANDLE, SECURITY_INFORMATION, PSECURITY_DESCRIPTOR);
-extern "C" NTSTATUS NTAPI RtlGetLastNtStatus();
+extern "C" NTSTATUS NTAPI NtQueryObject(HANDLE, OBJECT_INFORMATION_CLASS, PVOID, ULONG, PULONG);
+extern "C" NTSTATUS NTAPI NtQueryInformationThread(HANDLE, THREADINFOCLASS, PVOID, ULONG, PULONG);
+
+static ACCESS_MASK Granted(HANDLE handle) {
+  PUBLIC_OBJECT_BASIC_INFORMATION info = {};
+  NtQueryObject(handle, ObjectBasicInformation, &info, sizeof(info), nullptr);
+  return info.GrantedAccess;
+}
+
+static void Rules(const char* what, HANDLE thread) {
+  PSECURITY_DESCRIPTOR sd = nullptr;
+  LPWSTR text = nullptr;
+  DWORD error = ::GetSecurityInfo(thread, SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION, nullptr, nullptr, nullptr, nullptr, &sd);
+  if (error == 0) ::ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, SDDL_REVISION_1, DACL_SECURITY_INFORMATION | OWNER_SECURITY_INFORMATION | LABEL_SECURITY_INFORMATION, &text, nullptr);
+  std::printf("DIAG %s rules: error %lu %ls\n", what, error, text ? text : L"-");
+}
+
+static void Where(const char* what, DWORD id) {
+  HANDLE thread = ::OpenThread(THREAD_QUERY_INFORMATION, FALSE, id);
+  DWORD error = thread ? 0 : ::GetLastError();
+  PVOID start = nullptr;
+  if (thread) NtQueryInformationThread(thread, (THREADINFOCLASS)9, &start, sizeof(start), nullptr);
+  HMODULE module = nullptr;
+  wchar_t name[MAX_PATH] = L"?";
+  if (start && ::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)start, &module)) ::GetModuleFileNameW(module, name, MAX_PATH);
+  FILETIME created = {}, e, k, u;
+  if (thread) ::GetThreadTimes(thread, &created, &e, &k, &u);
+  std::printf("DIAG %s: thread %lu%s open error %lu start %ls+%llx created %lu.%lu\n", what, id, id == ::GetCurrentThreadId() ? " (current)" : "", error, name,
+              (unsigned long long)((char*)start - (char*)module), created.dwHighDateTime, created.dwLowDateTime);
+  if (thread) ::CloseHandle(thread);
+}
 
 static void Diagnose(HANDLE thread, PACL acl, DWORD error) {
-  NTSTATUS last = RtlGetLastNtStatus();
-  DWORD exit_code = 0;
-  BOOL got = ::GetExitCodeThread(thread, &exit_code);
-  DWORD wait_now = ::WaitForSingleObject(thread, 0);
+  constexpr DWORD rights = READ_CONTROL | WRITE_DAC | THREAD_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
+  DWORD id = ::GetThreadId(thread);
   SECURITY_DESCRIPTOR sd;
   ::InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION);
   ::SetSecurityDescriptorDacl(&sd, TRUE, acl, FALSE);
-  NTSTATUS direct = NtSetSecurityObject(thread, DACL_SECURITY_INFORMATION, &sd);
-  DWORD wait_later = ::WaitForSingleObject(thread, 1000);
-  NTSTATUS after = NtSetSecurityObject(thread, DACL_SECURITY_INFORMATION, &sd);
-  std::printf("DIAG error %lu last-status %08lx exit(%d) %lu wait0 %lu direct %08lx wait1000 %lu after %08lx\n", error,
-              (unsigned long)last, got, exit_code, wait_now, (unsigned long)direct, wait_later, (unsigned long)after);
+  std::printf("DIAG ---- error %lu granted %08lx asked %08lx ended %d direct %08lx\n", error, Granted(thread), rights,
+              ::WaitForSingleObject(thread, 0) == WAIT_OBJECT_0, (unsigned long)NtSetSecurityObject(thread, DACL_SECURITY_INFORMATION, &sd));
+  Rules("failing handle", thread);
+  Where("failing thread", id);
+  FILETIME created = {}, e, k, u, now;
+  ::GetProcessTimes(::GetCurrentProcess(), &created, &e, &k, &u);
+  ::GetSystemTimePreciseAsFileTime(&now);
+  std::printf("DIAG process created %lu.%lu now %lu.%lu\n", created.dwHighDateTime, created.dwLowDateTime, now.dwHighDateTime, now.dwLowDateTime);
+  for (int i = 0; i < 3; i++) {
+    HANDLE again = ::OpenThread(rights, FALSE, id);
+    DWORD open_error = again ? 0 : ::GetLastError();
+    std::printf("DIAG reopen %d: error %lu granted %08lx\n", i, open_error, again ? Granted(again) : 0);
+    if (again) {
+      Rules("reopened", again);
+      std::printf("DIAG reopen %d: direct %08lx\n", i, (unsigned long)NtSetSecurityObject(again, DACL_SECURITY_INFORMATION, &sd));
+      ::CloseHandle(again);
+    }
+    ::Sleep(50);
+  }
+  HANDLE snapshot = ::CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+  THREADENTRY32 entry = {};
+  entry.dwSize = sizeof(entry);
+  for (BOOL more = ::Thread32First(snapshot, &entry); more; more = ::Thread32Next(snapshot, &entry)) {
+    if (entry.th32OwnerProcessID == ::GetCurrentProcessId()) Where("all threads", entry.th32ThreadID);
+  }
+  ::CloseHandle(snapshot);
 }
 #define EXPERIMENT_DIAGNOSE(thread, acl, error) Diagnose(thread, acl, error)
 #include "../../windows/runner/process_protection.cpp"
@@ -103,7 +155,7 @@ int wmain(int argc, wchar_t** argv) {
 
   // 2. Threads ending while their rules are set.
   std::map<std::string, int> seen;
-  for (int i = 0; i < 100000; i++) {
+  for (int i = 0; i < 1000; i++) {
     HANDLE thread = ::CreateThread(nullptr, 0, Quick, nullptr, 0, &id);
     HANDLE again = ::OpenThread(kRights, FALSE, id);
     if (again == nullptr) {
@@ -127,14 +179,14 @@ int wmain(int argc, wchar_t** argv) {
   ULONGLONG start = ::GetTickCount64();
   std::map<DWORD, int> plain, usual;
   int runs = 0;
-  for (; runs < 3000 && ::GetTickCount64() - start < 120000; runs++) plain[RunSelf(L"protect", false)]++;
+  for (; runs < 20000 && ::GetTickCount64() - start < 200000; runs++) plain[RunSelf(L"protect", false)]++;
   for (const auto& [code, count] : plain) std::printf("plain: exit %lu: %d\n", code, count);
   if (!ProtectProcessFromSameUser(&failure)) {
     std::printf("SELF %ls error %lu\n", failure.step, failure.error);
     return 1;
   }
   start = ::GetTickCount64();
-  for (runs = 0; runs < 3000 && ::GetTickCount64() - start < 120000; runs++) usual[RunSelf(L"protect", true)]++;
+  for (runs = 0; runs < 20000 && ::GetTickCount64() - start < 200000; runs++) usual[RunSelf(L"protect", true)]++;
   for (const auto& [code, count] : usual) std::printf("usual: exit %lu: %d\n", code, count);
   return 0;
 }
