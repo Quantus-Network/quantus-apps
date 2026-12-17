@@ -19,7 +19,7 @@ class BackupReminder extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = ref.watch(l10nProvider);
-    final wallet = ref.watch(backupLabelProvider(prompt));
+    final message = ref.watch(backupReminderTextProvider(prompt));
     final colors = context.colorsV3;
     final text = context.themeTextV3;
 
@@ -32,15 +32,12 @@ class BackupReminder extends ConsumerWidget {
           Icon(CupertinoIcons.exclamationmark_triangle_fill, size: 13, color: colors.semanticSand),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              wallet == null ? l10n.homeBackupReminder : '${l10n.homeBackupReminder} · $wallet',
-              style: text.body.copyWith(color: colors.textContent),
-            ),
+            child: Text(message, style: text.body.copyWith(color: colors.textContent)),
           ),
           const SizedBox(width: 12),
           SheetButton(
             key: backUpKey,
-            label: l10n.desktopBackupReminderButton,
+            label: prompt.canAcknowledge ? l10n.desktopBackupReviewButton : l10n.desktopBackupReminderButton,
             kind: SheetButtonKind.secondary,
             onTap: () => ref.read(accountManagerProvider).openRecoveryPhrase(prompt.walletIndex, prompt: prompt),
           ),

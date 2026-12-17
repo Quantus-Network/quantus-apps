@@ -127,6 +127,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBackupReminder => 'Back up your recovery phrase';
 
   @override
+  String get homeBackupFollowUp => 'Is your recovery phrase backed up?';
+
+  @override
   String get backupResponsibility => 'With great power comes great responsibility';
 
   @override
@@ -3784,6 +3787,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopBackupReminderButton => 'Back Up…';
+
+  @override
+  String get desktopBackupReviewButton => 'Review…';
 
   @override
   String get desktopRecoveryAlreadyBackedUp => 'Already Backed Up';

@@ -98,7 +98,7 @@ void main() {
 
   testWidgets('an inactive wallet opens its own first prompt and Back consumes nothing', (tester) async {
     final c = await open(tester);
-    expect(find.textContaining('Wallet 2'), findsOneWidget);
+    expect(find.text('Back up your recovery phrase · Wallet 2'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     expect(find.text('Remind me later'), findsOneWidget);
     expect(find.textContaining('already secured'), findsNothing);
@@ -218,6 +218,8 @@ void main() {
     await tap(tester, find.text('Remind me later'));
     expect(find.byType(BackupReminderBanner), findsNothing);
     await tap(tester, find.text('+24 hours'));
+    final followUp = find.text('Is your recovery phrase backed up? · TEST · Wallet 1');
+    expect(followUp, findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     expect(find.textContaining('already secured'), findsOneWidget);
     await tap(tester, find.text('Show my recovery phrase'));
@@ -225,7 +227,10 @@ void main() {
     expect(find.text('test1'), findsOneWidget);
     await tap(tester, find.text('Done'));
     expect(c.read(backupHarnessProvider)?.history.confirmedAt, isNotNull);
+    await tap(tester, find.text('+6 months'));
+    expect(followUp, findsOneWidget);
     await tap(tester, find.text('Import with 101 QTC'));
+    expect(followUp, findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     await tap(tester, find.textContaining('already secured'));
     expect(find.byType(BackupReminderBanner), findsNothing);

@@ -752,6 +752,7 @@ void main() {
       final reminder = _inPane(find.byType(BackupReminder));
       expect(reminder, findsOneWidget);
       expect(_inPane(find.textContaining('Back up your recovery phrase')), findsOneWidget);
+      expect(_inPane(find.text('Back Up…')), findsOneWidget);
       expect(tester.getRect(reminder).top, greaterThan(tester.getRect(find.byType(BalanceCard)).bottom));
     });
 

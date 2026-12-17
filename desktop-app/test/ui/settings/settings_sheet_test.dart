@@ -638,6 +638,8 @@ void main() {
       expect(device.storage.confirmedWallets, isEmpty);
       await tester.pump(const Duration(hours: 24));
       await tester.pumpAndSettle();
+      expect(find.text('Is your recovery phrase backed up?'), findsOneWidget);
+      expect(find.text('Review…'), findsOneWidget);
       await _tap(tester, find.byKey(BackupReminder.backUpKey));
       expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsOneWidget);
     });

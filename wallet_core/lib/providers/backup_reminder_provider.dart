@@ -87,6 +87,13 @@ final backupReminderProvider = Provider<BackupPrompt?>((ref) {
   );
 });
 
+final backupReminderTextProvider = Provider.family<String, BackupPrompt>((ref, prompt) {
+  final l10n = ref.watch(l10nProvider);
+  final message = prompt.canAcknowledge ? l10n.homeBackupFollowUp : l10n.homeBackupReminder;
+  final wallet = ref.watch(backupLabelProvider(prompt));
+  return wallet == null ? message : '$message · $wallet';
+});
+
 final backupLabelProvider = Provider.family<String?, BackupPrompt>((ref, prompt) {
   final l10n = ref.watch(l10nProvider);
   final index = prompt.walletIndex;

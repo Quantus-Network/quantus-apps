@@ -305,11 +305,17 @@ abstract class AppLocalizations {
   /// **'Error loading balance'**
   String get homeErrorLoadingBalance;
 
-  /// Home banner prompting the user to back up their recovery phrase
+  /// First backup reminder on Home for a newly created wallet
   ///
   /// In en, this message translates to:
   /// **'Back up your recovery phrase'**
   String get homeBackupReminder;
+
+  /// Home banner for repeat backup reminders and imported wallets
+  ///
+  /// In en, this message translates to:
+  /// **'Is your recovery phrase backed up?'**
+  String get homeBackupFollowUp;
 
   /// Headline on a recovery phrase reminder
   ///
@@ -6743,11 +6749,17 @@ abstract class AppLocalizations {
   /// **'Multisigs'**
   String get desktopSidebarMultisigs;
 
-  /// Desktop account pane: the button on the backup reminder that opens Settings on the wallet's recovery phrase
+  /// Desktop button that opens the recovery phrase screen from the first backup reminder
   ///
   /// In en, this message translates to:
   /// **'Back Up…'**
   String get desktopBackupReminderButton;
+
+  /// Desktop button that opens the recovery phrase screen for repeat reminders and imported wallets
+  ///
+  /// In en, this message translates to:
+  /// **'Review…'**
+  String get desktopBackupReviewButton;
 
   /// Desktop Settings: on the recovery phrase caution opened from the backup reminder, the button that records the phrase as backed up without showing it
   ///

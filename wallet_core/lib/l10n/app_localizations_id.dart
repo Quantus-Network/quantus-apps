@@ -128,6 +128,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeBackupReminder => 'Cadangkan recovery phrase Anda';
 
   @override
+  String get homeBackupFollowUp => 'Apakah recovery phrase Anda sudah dicadangkan?';
+
+  @override
   String get backupResponsibility => 'Kekuatan besar membawa tanggung jawab besar';
 
   @override
@@ -3791,6 +3794,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopBackupReminderButton => 'Cadangkan…';
+
+  @override
+  String get desktopBackupReviewButton => 'Tinjau…';
 
   @override
   String get desktopRecoveryAlreadyBackedUp => 'Sudah Dicadangkan';

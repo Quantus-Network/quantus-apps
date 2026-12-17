@@ -155,7 +155,11 @@
     },
     "homeBackupReminder": "Back up your recovery phrase",
     "@homeBackupReminder": {
-      "description": "Home banner prompting the user to back up their recovery phrase"
+      "description": "First backup reminder on Home for a newly created wallet"
+    },
+    "homeBackupFollowUp": "Is your recovery phrase backed up?",
+    "@homeBackupFollowUp": {
+      "description": "Home banner for repeat backup reminders and imported wallets"
     },
     "backupResponsibility": "With great power comes great responsibility",
     "@backupResponsibility": {
@@ -5570,7 +5574,11 @@
     },
     "desktopBackupReminderButton": "Back Up…",
     "@desktopBackupReminderButton": {
-      "description": "Desktop account pane: the button on the backup reminder that opens Settings on the wallet's recovery phrase"
+      "description": "Desktop button that opens the recovery phrase screen from the first backup reminder"
+    },
+    "desktopBackupReviewButton": "Review…",
+    "@desktopBackupReviewButton": {
+      "description": "Desktop button that opens the recovery phrase screen for repeat reminders and imported wallets"
     },
     "desktopRecoveryAlreadyBackedUp": "Already Backed Up",
     "@desktopRecoveryAlreadyBackedUp": {
