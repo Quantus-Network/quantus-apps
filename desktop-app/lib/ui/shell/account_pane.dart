@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_inspector.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_panel.dart';
@@ -230,7 +231,15 @@ class _AccountPaneState extends ConsumerState<AccountPane> {
                   ).any((action) => action.kind == AccountActionKind.receive),
                 ),
               ),
-              if (backupPrompt != null) _spaced(BackupReminder(prompt: backupPrompt)),
+              if (backupPrompt != null)
+                _spaced(
+                  BackupReminder(
+                    prompt: backupPrompt,
+                    onTap: () => ref
+                        .read(accountManagerProvider)
+                        .openRecoveryPhrase(backupPrompt.walletIndex, prompt: backupPrompt),
+                  ),
+                ),
               if (showsInProgress)
                 _spaced(
                   InProgressPanel(

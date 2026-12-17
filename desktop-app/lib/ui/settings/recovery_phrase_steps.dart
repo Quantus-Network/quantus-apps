@@ -98,10 +98,12 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
     final request = ++_request;
     final saved = await backupResponder(ref.read, widget.walletIndex, simulated: widget.prompt!.simulated)(action);
     if (!mounted || request != _request) return;
-    if (saved) {
-      Navigator.of(context).pop();
-    } else {
+    if (!saved) {
       setState(() => _error = ref.read(l10nProvider).backupSaveFailed);
+    } else if (widget.prompt!.simulated) {
+      widget.onCancel();
+    } else {
+      Navigator.of(context).pop();
     }
   }
 

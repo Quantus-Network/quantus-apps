@@ -108,10 +108,8 @@ class FakeSettingsService extends Fake implements SettingsService {
   @override
   void setRecoveryPhraseViewed(int walletIndex) => viewedPhrases.add(walletIndex);
 
-  /// How the wallets came to exist: unknown, as for a wallet made before it
-  /// was recorded.
   @override
-  WalletOrigin? getWalletOrigin(int walletIndex) => null;
+  WalletOrigin? getWalletOrigin(int walletIndex) => WalletOrigin.created;
 
   @override
   bool? getBool(String key) => bools[key];
@@ -507,6 +505,7 @@ class FakeWalletStorage extends FakeSettingsService {
       ..addAll(remaining);
     await removeWalletGate;
     names.remove(walletIndex);
+    origins.remove(walletIndex);
     mnemonics.remove(walletIndex);
   }
 
@@ -1650,6 +1649,7 @@ class FakeWalletDevice {
   void _wipeStorage() => storage
     ..accounts.clear()
     ..mnemonics.clear()
+    ..origins.clear()
     ..pendingScans.clear()
     ..bools.clear()
     ..strings.clear()
@@ -1677,6 +1677,9 @@ class FakeWalletDevice {
   /// Puts a software wallet with [accounts] on the device.
   void store(List<Account> accounts, {String? mnemonic = 'a stored recovery phrase'}) {
     storage.accounts.addAll(accounts);
+    for (final account in accounts.where((a) => a.accountType == AccountType.local)) {
+      storage.origins[account.walletIndex] = WalletOrigin.created;
+    }
     storage.activeAccount = RegularAccount(accounts.first);
     if (mnemonic != null) storage.mnemonics[accounts.first.walletIndex] = mnemonic;
   }

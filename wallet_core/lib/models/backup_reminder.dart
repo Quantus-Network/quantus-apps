@@ -9,10 +9,10 @@ enum BackupMilestone {
   ten(10),
   hundred(100),
   thousand(1000),
-  usd(null);
+  usd(10000);
 
-  const BackupMilestone(this.qtc);
-  final int? qtc;
+  const BackupMilestone(this.threshold);
+  final int threshold;
 }
 
 enum BackupStatus { pending, covered, deferred, confirmed }
@@ -25,17 +25,15 @@ DateTime sixMonthsAfter(DateTime date) {
 }
 
 class BackupBalance {
-  const BackupBalance({required this.amount, required this.imported, this.usdPrice, this.refreshing = false});
+  const BackupBalance({required this.amount, this.usdPrice, this.refreshing = false});
 
   static final unit = NumberFormattingService.scaleFactorBigInt;
   final BigInt amount;
-  final bool imported;
   final Decimal? usdPrice;
   final bool refreshing;
 
   static Map<int, BackupBalance> byWallet({
     required Iterable<({int wallet, BigInt amount})> accounts,
-    required bool Function(int) imported,
     required Decimal? usdPrice,
     Set<int> refreshing = const {},
   }) {
@@ -45,27 +43,20 @@ class BackupBalance {
     }
     return {
       for (final entry in totals.entries)
-        entry.key: BackupBalance(
-          amount: entry.value,
-          imported: imported(entry.key),
-          usdPrice: usdPrice,
-          refreshing: refreshing.contains(entry.key),
-        ),
+        entry.key: BackupBalance(amount: entry.value, usdPrice: usdPrice, refreshing: refreshing.contains(entry.key)),
     };
   }
 
-  bool get eligible => amount > (imported ? unit * BigInt.from(100) : BigInt.zero);
+  bool get eligible => amount > BigInt.zero;
 
   Iterable<BackupMilestone> get reached sync* {
     // A transfer between siblings must not count both the old and the new balance.
     if (!eligible || refreshing) return;
     for (final milestone in BackupMilestone.values) {
-      final qtc = milestone.qtc;
-      if (qtc != null) {
-        if (imported && qtc < 100) continue;
-        if (amount > unit * BigInt.from(qtc)) yield milestone;
-      } else if (usdPrice != null &&
-          Decimal.fromBigInt(amount) * usdPrice! > Decimal.fromBigInt(unit) * Decimal.fromInt(10000)) {
+      final limit = unit * BigInt.from(milestone.threshold);
+      if (milestone != BackupMilestone.usd) {
+        if (amount > limit) yield milestone;
+      } else if (usdPrice != null && Decimal.fromBigInt(amount) * usdPrice! > Decimal.fromBigInt(limit)) {
         yield milestone;
       }
     }
@@ -89,7 +80,7 @@ class BackupHistory {
     return hasPending || (next != null && !now.isBefore(next));
   }
 
-  bool canAcknowledge(BackupBalance balance) => balance.imported || confirmedAt != null || remindAt != null;
+  bool get canAcknowledge => confirmedAt != null || remindAt != null;
 
   BackupHistory observe(BackupBalance balance, DateTime now) {
     final added = {
@@ -112,7 +103,7 @@ class BackupHistory {
     // A backup from Settings before the first deposit covers the introductory reminder.
     if (!later && updated.isEmpty) updated[BackupMilestone.funded] = result;
     final pending = BackupMilestone.values.where((level) => updated[level] == BackupStatus.pending);
-    final highest = pending.where((level) => level.qtc != null).lastOrNull;
+    final highest = pending.where((level) => level != BackupMilestone.usd).lastOrNull;
     for (final level in pending) {
       updated[level] = level == highest || level == BackupMilestone.usd ? result : BackupStatus.covered;
     }
@@ -159,7 +150,7 @@ BackupPrompt? nextBackupPrompt({
     if (balance == null || !balance.eligible) continue;
     final history = histories[index]!;
     if (history.isDue(now)) {
-      return (walletIndex: index, canAcknowledge: history.canAcknowledge(balance), simulated: simulated);
+      return (walletIndex: index, canAcknowledge: history.canAcknowledge, simulated: simulated);
     }
   }
   return null;

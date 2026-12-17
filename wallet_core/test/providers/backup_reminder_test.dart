@@ -40,6 +40,7 @@ void main() {
   setUp(() {
     settings = FakeSettingsService()
       ..accounts.add(_main)
+      ..origins.addAll({0: WalletOrigin.created, 1: WalletOrigin.created})
       ..activeAccount = const RegularAccount(_main);
     balances = {};
     prices = StreamController.broadcast();
@@ -68,15 +69,15 @@ void main() {
     await pumpEventQueue();
   }
 
-  for (final level in BackupMilestone.values.where((m) => m.qtc != null)) {
-    test('strict boundary at ${level.qtc} QTC, down to the smallest unit', () {
-      final limit = _qtc(level.qtc!);
-      expect(BackupBalance(amount: limit, imported: false).reached, isNot(contains(level)));
-      expect(BackupBalance(amount: limit + BigInt.one, imported: false).reached, contains(level));
+  for (final level in BackupMilestone.values.where((m) => m != BackupMilestone.usd)) {
+    test('strict boundary at ${level.threshold} QTC, down to the smallest unit', () {
+      final limit = _qtc(level.threshold);
+      expect(BackupBalance(amount: limit).reached, isNot(contains(level)));
+      expect(BackupBalance(amount: limit + BigInt.one).reached, contains(level));
     });
   }
 
-  test('created and legacy wallets start with a single first prompt, even for a large deposit', () async {
+  test('created wallets start with a single first prompt, even for a large deposit', () async {
     balances['main'] = _qtc(150);
     final container = await start();
     expect(container.read(backupReminderProvider), (walletIndex: 0, canAcknowledge: false, simulated: false));
@@ -110,28 +111,51 @@ void main() {
     expect(again.read(backupHistoryProvider(0)).milestones[BackupMilestone.hundred], BackupStatus.deferred);
   });
 
-  test('imported wallets need more than 100 QTC even for USD and time reminders', () async {
-    settings.origins[0] = WalletOrigin.imported;
-    balances['main'] = _qtc(100);
+  for (final origin in [WalletOrigin.imported, null]) {
+    test('wallet of origin $origin ignores pending and overdue reminders, even above all thresholds', () async {
+      if (origin == null) {
+        settings.origins.remove(0);
+      } else {
+        settings.origins[0] = origin;
+      }
+      final key = SettingsService.backupHistoryKey(0);
+      final old = BackupHistory(
+        milestones: const {BackupMilestone.hundred: BackupStatus.pending},
+        remindAt: DateTime.utc(2020),
+      ).encode();
+      settings.storedStrings[key] = old;
+      balances['main'] = _qtc(10001);
+      final c = await start();
+      prices.add(Decimal.one);
+      await pumpEventQueue();
+      expect(c.read(backupReminderProvider), isNull);
+      expect(c.read(backupAccountsProvider), isEmpty);
+      expect(c.exists(backupHistoryProvider(0)), isFalse);
+      expect(settings.storedStrings[key], old);
+    });
+  }
+
+  test('an imported wallet and its encrypted balance never hide a created wallet', () async {
+    settings.accounts.addAll([_other, _encrypted]);
+    settings.origins[1] = WalletOrigin.imported;
+    settings.activeAccount = const RegularAccount(_other);
+    balances.addAll({'second': _qtc(10001), 'encrypted': _qtc(10001)});
     final c = await start();
-    prices.add(Decimal.fromInt(101));
-    await pumpEventQueue();
+    expect(c.read(backupAccountsProvider), [_main]);
+    expect(c.read(backupReminderProvider), isNull);
+    await update(c, 1);
+    expect(c.read(backupReminderProvider)?.walletIndex, 0);
+    expect(settings.storedStrings, isNot(contains(SettingsService.backupHistoryKey(1))));
+  });
+
+  test('crossing 50 QTC after the 10 QTC reminder does not trigger a reminder', () async {
+    balances['main'] = _qtc(11);
+    final c = await start();
+    await c.read(backupHistoryProvider(0).notifier).respond(BackupAction.confirm);
+    await update(c, 51);
     expect(c.read(backupReminderProvider), isNull);
     await update(c, 101);
     expect(c.read(backupReminderProvider)?.canAcknowledge, isTrue);
-    expect(c.read(backupHistoryProvider(0)).milestones.keys, [BackupMilestone.hundred, BackupMilestone.usd]);
-    await c.read(backupHistoryProvider(0).notifier).respond(BackupAction.confirm);
-    await update(c, 99);
-    final due = c.read(backupHistoryProvider(0)).nextReminder!;
-    await withClock(Clock.fixed(due), () async {
-      final restarted = await start();
-      expect(restarted.read(backupReminderProvider), isNull);
-      await update(restarted, 100);
-      expect(restarted.read(backupReminderProvider), isNull);
-      await update(restarted, 101);
-      expect(restarted.read(backupReminderProvider)?.canAcknowledge, isTrue);
-      expect(restarted.read(backupHistoryProvider(0)).hasPending, isFalse);
-    });
   });
 
   test('USD has an independent exact threshold, including a late price and price-only changes', () async {
@@ -266,34 +290,39 @@ void main() {
   });
 
   for (final scenario in BackupScenario.values) {
-    testWidgets('debug scenario ${scenario.name} uses no wallet or storage', (tester) async {
+    test('debug preview: ${scenario.label}', () {
       final c = ProviderContainer();
       addTearDown(c.dispose);
       c.read(backupHarnessProvider.notifier).run(scenario);
-      if (scenario == BackupScenario.duringSwap) {
-        expect(c.read(backupReminderProvider), isNull);
-        await tester.pump(const Duration(seconds: 10));
-      }
       final simulation = c.read(backupHarnessProvider)!;
-      expect(simulation.actual, scenario.expected);
-      expect(simulation.report, startsWith('PASS'));
-      expect(c.read(backupReminderProvider), simulation.prompt);
+      expect(simulation.balance.amount, _qtc(scenario.threshold) + BigInt.one);
+      final pending = simulation.history.milestones.entries.where((e) => e.value == BackupStatus.pending);
+      if (scenario.threshold == 50) {
+        expect(pending, isEmpty);
+        expect(simulation.prompt, isNull);
+      } else {
+        expect(pending.single.key.threshold, scenario.threshold);
+        expect(simulation.prompt, (walletIndex: 0, canAcknowledge: scenario.threshold != 0, simulated: true));
+      }
       expect(c.exists(settingsServiceProvider), isFalse);
     });
   }
 
-  test('a simulation never writes over a real wallet, even when both have the same index', () async {
+  test('a simulation leaves live reminders and wallet history alone, even at the same index', () async {
     balances['main'] = _qtc(11);
     final c = await start();
     final original = Map.of(settings.storedStrings);
+    final live = c.read(backupReminderProvider);
+    c.listen(backupHarnessProvider, (_, _) {});
     final harness = c.read(backupHarnessProvider.notifier);
-    harness.run(BackupScenario.largeImport);
-    expect(c.read(backupReminderProvider)?.simulated, isTrue);
+    final hundred = BackupScenario.values.singleWhere((s) => s.threshold == 100);
+    harness.run(hundred);
+    expect(c.read(backupHarnessProvider)?.prompt?.canAcknowledge, isTrue);
+    expect(c.read(backupReminderProvider), live);
     await backupResponder(c.read, 0, simulated: true)(BackupAction.confirm);
-    harness.notifyAmount('1001');
-    await pumpEventQueue();
-    expect(c.read(backupHarnessProvider)?.history.milestones[BackupMilestone.thousand], BackupStatus.pending);
-    harness.exit();
+    expect(c.read(backupHarnessProvider)?.prompt, isNull);
+    harness.run(hundred);
+    expect(c.read(backupHarnessProvider)?.history.milestones[BackupMilestone.hundred], BackupStatus.pending);
     await pumpEventQueue();
     expect(settings.storedStrings, original);
     expect(c.read(backupReminderProvider), (walletIndex: 0, canAcknowledge: false, simulated: false));

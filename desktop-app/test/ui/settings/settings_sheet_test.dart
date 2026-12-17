@@ -574,47 +574,53 @@ void main() {
     expect(tester.getRect(icon).left, moreOrLessEquals(sheet.left + ShellSheetView.padding, epsilon: 0.5));
   });
 
-  testOnMac('the debug scenario goes through the account pane without touching the real phrase or clipboard', (
-    tester,
-  ) async {
+  testOnMac('the debug preview leaves the real reminder, phrase and clipboard alone', (tester) async {
     final clipboard = FakeSensitiveClipboard();
     final approval = FakeUserApproval();
     final device = await _openSettings(tester, clipboard: clipboard, approval: approval);
     final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
     final before = Map.of(device.storage.strings);
     final reads = device.storage.mnemonicReads;
-    for (final label in ['Nudge Testing', 'Deposit to an inactive wallet', 'Show on Home']) {
-      await tester.ensureVisible(find.text(label));
-      await _tap(tester, find.text(label));
+    for (final label in ['Nudge Testing', 'Balance exceeds 50 QTC for the first time']) {
+      await tester.ensureVisible(_inSheet(find.text(label)));
+      await _tap(tester, _inSheet(find.text(label)));
     }
-    expect(find.textContaining('TEST · Wallet 2'), findsOneWidget);
-    await _tap(tester, find.byKey(BackupReminder.backUpKey));
+    expect(_inSheet(find.text('No reminder')), findsOneWidget);
+    expect(_inSheet(find.byType(BackupReminder)), findsNothing);
+    final hundred = _inSheet(find.text('Balance exceeds 100 QTC for the first time'));
+    await tester.ensureVisible(hundred);
+    await _tap(tester, hundred);
+    expect(_inSheet(find.text('Is your recovery phrase backed up? · TEST · Wallet 1')), findsOneWidget);
+    await _tap(tester, _inSheet(find.text('Review…')));
     await _tap(tester, find.byKey(SettingsSheet.continueKey));
     expect(find.textContaining('cameras'), findsOneWidget);
     await _tap(tester, find.byKey(SettingsSheet.copyKey));
+    expect(container.read(backupHarnessProvider)?.history.hasPending, isFalse);
     await _tap(tester, find.byKey(SettingsSheet.doneKey));
-    expect(container.read(backupHarnessProvider)?.history.confirmedAt, isNotNull);
-    expect(find.byType(BackupReminder), findsNothing);
+    expect(_inSheet(find.text('No reminder')), findsOneWidget);
+    await _tap(tester, _inSheet(find.text('Balance exceeds 0 QTC for the first time')));
+    await _tap(tester, _inSheet(find.text('Back Up…')));
+    await _tap(tester, find.byKey(SettingsSheet.remindLaterKey));
+    expect(_inSheet(find.text('No reminder')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(container.exists(backupHarnessProvider), isFalse);
     expect(clipboard.copied, isEmpty);
     expect(approval.reasons, isEmpty);
     expect(device.storage.mnemonicReads, reads);
     expect(device.storage.strings, before);
-    container.read(backupHarnessProvider.notifier).exit();
-    await tester.pumpAndSettle();
-    expect(find.byType(BackupReminder), findsOneWidget);
+    expect(find.text('Back up your recovery phrase'), findsOneWidget);
   });
 
   group('from the backup reminder', () {
-    /// Puts a wallet whose phrase was never seen on the device, holding more
-    /// than the reminder's threshold, and opens Settings from its reminder.
     Future<FakeWalletDevice> openFromReminder(
       WidgetTester tester, {
       FakeUserApproval? approval,
-      bool imported = false,
+      bool followUp = false,
     }) async {
       final device = FakeWalletDevice()..store([mainAccount], mnemonic: _words.join(' '));
-      if (imported) {
-        device.storage.origins[0] = WalletOrigin.imported;
+      if (followUp) {
+        device.storage.viewedPhrases.add(0);
         device.balance = oneToken * BigInt.from(101);
       }
       await pumpShell(
@@ -644,11 +650,14 @@ void main() {
       expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsOneWidget);
     });
 
-    testOnMac('a funded imported wallet offers Already Backed Up', (tester) async {
-      await openFromReminder(tester, imported: true);
-      expect(_inSheet(find.text('With great power comes great responsibility')), findsOneWidget);
-      expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsOneWidget);
-      expect(_inSheet(find.text('Already Backed Up')), findsOneWidget);
+    testOnMac('a funded imported wallet never shows a reminder', (tester) async {
+      final device = FakeWalletDevice()
+        ..store([mainAccount])
+        ..balance = oneToken * BigInt.from(10001);
+      device.storage.origins[0] = WalletOrigin.imported;
+      await pumpShell(tester, overrides: device.overrides);
+      expect(find.byType(BackupReminder), findsNothing);
+      expect(device.storage.strings, isNot(contains(SettingsService.backupHistoryKey(0))));
     });
 
     testOnMac('opened from the Settings list or the account menu, the caution does not offer it', (tester) async {
@@ -670,7 +679,8 @@ void main() {
       tester,
     ) async {
       final approval = FakeUserApproval();
-      final device = await openFromReminder(tester, approval: approval, imported: true);
+      final device = await openFromReminder(tester, approval: approval, followUp: true);
+      expect(_inSheet(find.text('Already Backed Up')), findsOneWidget);
       final reads = device.storage.mnemonicReads;
 
       await _tap(tester, find.byKey(SettingsSheet.alreadyBackedUpKey));

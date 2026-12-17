@@ -7,19 +7,16 @@ import 'package:wallet_core/providers/controllers/backup_harness_controller.dart
 import 'package:wallet_core/ui/components/backup_debug_panel.dart';
 
 class BackupDebugScreen extends ConsumerWidget {
-  const BackupDebugScreen({super.key, this.fromWelcome = false});
-
-  final bool fromWelcome;
+  const BackupDebugScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final prompt = ref.watch(backupHarnessProvider)?.prompt;
     return ScaffoldBase(
       appBar: const V2AppBar(title: BackupDebugPanel.title),
       mainContent: SingleChildScrollView(
         child: BackupDebugPanel(
-          preview: prompt == null ? null : BackupReminderBanner(prompt: prompt),
-          onShowWallet: fromWelcome ? null : () => Navigator.popUntil(context, (route) => route.isFirst),
+          simulation: ref.watch(backupHarnessProvider),
+          preview: (prompt) => BackupReminderBanner(prompt: prompt),
         ),
       ),
     );

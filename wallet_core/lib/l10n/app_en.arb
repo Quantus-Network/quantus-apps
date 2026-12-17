@@ -159,7 +159,7 @@
     },
     "homeBackupFollowUp": "Is your recovery phrase backed up?",
     "@homeBackupFollowUp": {
-      "description": "Home banner for repeat backup reminders and imported wallets"
+      "description": "Home banner for repeat backup reminders"
     },
     "backupResponsibility": "With great power comes great responsibility",
     "@backupResponsibility": {
@@ -5578,7 +5578,7 @@
     },
     "desktopBackupReviewButton": "Review…",
     "@desktopBackupReviewButton": {
-      "description": "Desktop button that opens the recovery phrase screen for repeat reminders and imported wallets"
+      "description": "Desktop button that opens the recovery phrase screen for repeat reminders"
     },
     "desktopRecoveryAlreadyBackedUp": "Already Backed Up",
     "@desktopRecoveryAlreadyBackedUp": {

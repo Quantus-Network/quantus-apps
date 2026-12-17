@@ -19,12 +19,16 @@ import 'package:wallet_core/utils/provider_reader.dart';
 
 final backupAccountsProvider = Provider<List<Account>>((ref) {
   final accounts = ref.watch(accountsProvider).value ?? const [];
-  return accounts.where((account) => account.accountType == AccountType.local || isEncryptedAccount(account)).toList();
+  return [
+    for (final account in accounts)
+      if ((account.accountType == AccountType.local || isEncryptedAccount(account)) &&
+          ref.watch(walletOriginProvider(account.walletIndex)) == WalletOrigin.created)
+        account,
+  ];
 });
 
 final backupBalancesProvider = Provider<Map<int, BackupBalance>>((ref) {
   if (!ref.watch(appInForegroundProvider)) return {};
-  if (kDebugMode && ref.watch(backupHarnessProvider.select((test) => test != null))) return {};
   final amounts = <({int wallet, BigInt amount})>[];
   final refreshing = <int>{};
   for (final account in ref.watch(backupAccountsProvider)) {
@@ -43,7 +47,6 @@ final backupBalancesProvider = Provider<Map<int, BackupBalance>>((ref) {
   }
   return BackupBalance.byWallet(
     accounts: amounts,
-    imported: (index) => ref.watch(walletOriginProvider(index)) == WalletOrigin.imported,
     usdPrice: amounts.any((a) => a.amount > BigInt.zero) ? ref.watch(tokenUsdPriceProvider).value : null,
     refreshing: refreshing,
   );
@@ -55,17 +58,18 @@ final backupHistoryProvider = StateNotifierProvider.family<BackupReminderControl
     ref.watch(walletSessionProvider),
     index,
   );
-  ref.listen(backupBalancesProvider.select((balances) => balances[index]), (_, balance) {
-    if (balance != null) controller.observe(balance);
-  }, fireImmediately: true);
+  final subscription = ref.listen(backupBalancesProvider.select((balances) => balances[index]), (_, balance) {
+    if (balance == null) return;
+    // Home can resume this listener while Flutter is rebuilding the route.
+    scheduleMicrotask(() {
+      if (ref.mounted) controller.observe(balance);
+    });
+  });
+  if (subscription.read() case final balance?) controller.observe(balance);
   return controller;
 });
 
 final backupReminderProvider = Provider<BackupPrompt?>((ref) {
-  if (kDebugMode) {
-    final simulation = ref.watch(backupHarnessProvider);
-    if (simulation != null) return simulation.prompt;
-  }
   final balances = ref.watch(backupBalancesProvider);
   final histories = {for (final index in balances.keys) index: ref.watch(backupHistoryProvider(index))};
   final now = clock.now().toUtc();
@@ -112,7 +116,7 @@ typedef BackupResponder = Future<bool> Function(BackupAction action);
 BackupResponder backupResponder(ProviderReader read, int walletIndex, {bool simulated = false}) {
   if (kDebugMode && simulated) {
     final harness = read(backupHarnessProvider.notifier);
-    return (action) => harness.respond(walletIndex, action);
+    return harness.respond;
   }
   return read(backupHistoryProvider(walletIndex).notifier).respond;
 }

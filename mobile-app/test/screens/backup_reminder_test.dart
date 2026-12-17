@@ -25,25 +25,15 @@ import '../extensions.dart';
 import '../fakes.dart';
 
 class _Settings extends FakeSettingsService {
-  final stored = <String, String>{};
   late final phrase = Completer<String?>();
   int? readIndex;
   bool failWrites = false;
 
   @override
-  bool recoveryPhraseViewed(int walletIndex) => false;
-
-  @override
-  String? getString(String key) => stored[key];
-
-  @override
   Future<void> setString(String key, String value) async {
     if (failWrites) throw StateError('Failed to persist');
-    stored[key] = value;
+    await super.setString(key, value);
   }
-
-  @override
-  WalletOrigin? getWalletOrigin(int walletIndex) => WalletOrigin.created;
 
   @override
   Future<String?> getMnemonic(int walletIndex) {
@@ -67,7 +57,7 @@ void main() {
   Future<ProviderContainer> open(WidgetTester tester, {bool harness = false}) async {
     await tester.pumpApp(
       harness
-          ? const BackupDebugScreen(fromWelcome: true)
+          ? const BackupDebugScreen()
           : Consumer(
               builder: (context, ref, _) {
                 final prompt = ref.watch(backupReminderProvider);
@@ -199,7 +189,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.longPress(find.image(logo));
     await tester.pumpAndSettle();
-    await tap(tester, find.text('First deposit'));
+    await tap(tester, find.text('Balance exceeds 0 QTC for the first time'));
     expect(find.byType(BackupReminderBanner), findsOneWidget);
     expect(find.text('Show on Home'), findsNothing);
     expect(c.read(backupHarnessProvider), isNotNull);
@@ -210,27 +200,25 @@ void main() {
     expect(empty.stored, isEmpty);
   });
 
-  testWidgets('debug controls exercise the banner and recovery flow without real words or storage', (tester) async {
+  testWidgets('the preview uses the recovery flow without real words or storage', (tester) async {
     final c = await open(tester, harness: true);
-    await tap(tester, find.text('First deposit'));
-    expect(find.textContaining('PASS'), findsOneWidget);
+    await tap(tester, find.text('Balance exceeds 0 QTC for the first time'));
+    expect(find.text('Back up your recovery phrase · TEST · Wallet 1'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
+    expect(find.textContaining('already secured'), findsNothing);
     await tap(tester, find.text('Remind me later'));
     expect(find.byType(BackupReminderBanner), findsNothing);
-    await tap(tester, find.text('+24 hours'));
-    final followUp = find.text('Is your recovery phrase backed up? · TEST · Wallet 1');
-    expect(followUp, findsOneWidget);
+    final hundred = find.text('Balance exceeds 100 QTC for the first time');
+    await tap(tester, hundred);
+    expect(find.text('Is your recovery phrase backed up? · TEST · Wallet 1'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     expect(find.textContaining('already secured'), findsOneWidget);
     await tap(tester, find.text('Show my recovery phrase'));
     await tap(tester, find.text('Tap to reveal'));
     expect(find.text('test1'), findsOneWidget);
     await tap(tester, find.text('Done'));
-    expect(c.read(backupHarnessProvider)?.history.confirmedAt, isNotNull);
-    await tap(tester, find.text('+6 months'));
-    expect(followUp, findsOneWidget);
-    await tap(tester, find.text('Import with 101 QTC'));
-    expect(followUp, findsOneWidget);
+    expect(c.read(backupHarnessProvider)?.history.milestones[BackupMilestone.hundred], BackupStatus.confirmed);
+    await tap(tester, hundred);
     await tap(tester, find.byType(BackupReminderBanner));
     await tap(tester, find.textContaining('already secured'));
     expect(find.byType(BackupReminderBanner), findsNothing);
@@ -240,22 +228,26 @@ void main() {
     expect(settings.stored, isEmpty);
   });
 
-  testWidgets('custom notifications, threshold changes and reset work on a small phone', (tester) async {
+  testWidgets('only six balance tests appear and switching levels replaces the preview on a small phone', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(375, 667);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final c = await open(tester, harness: true);
-    await tap(tester, find.text('Start simulation'));
-    await tap(tester, find.text('Imported'));
-    await tester.enterText(find.byType(QuantusTextField), '100.000000000001');
-    await tap(tester, find.text('Send balance notification'));
-    expect(c.read(backupHarnessProvider)?.prompt?.canAcknowledge, isTrue);
-    await tap(tester, find.byType(BackupReminderBanner));
-    await tap(tester, find.textContaining('already secured'));
-    await tap(tester, find.text('Clear all flags and recheck balances'));
-    expect(c.read(backupHarnessProvider)?.history.hasPending, isTrue);
-    await tap(tester, find.text('Exit simulation'));
-    expect(c.read(backupHarnessProvider), isNull);
+    await open(tester, harness: true);
+    expect(find.byType(QuantusButton), findsNWidgets(6));
+    expect(find.byType(QuantusTextField), findsNothing);
+    for (final amount in ['1,000 QTC', '50 QTC', 'USD 10,000', '100 QTC', '10 QTC', '0 QTC', '50 QTC']) {
+      await tap(tester, find.text('Balance exceeds $amount for the first time'));
+      if (amount == '50 QTC') {
+        expect(find.text('No reminder'), findsOneWidget);
+        expect(find.byType(BackupReminderBanner), findsNothing);
+      } else {
+        final text = amount == '0 QTC' ? 'Back up your recovery phrase' : 'Is your recovery phrase backed up?';
+        expect(find.text('$text · TEST · Wallet 1').hitTestable(), findsOneWidget);
+        expect(find.text('No reminder'), findsNothing);
+      }
+    }
     expect(settings.stored, isEmpty);
   });
 }

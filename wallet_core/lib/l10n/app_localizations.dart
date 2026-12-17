@@ -311,7 +311,7 @@ abstract class AppLocalizations {
   /// **'Back up your recovery phrase'**
   String get homeBackupReminder;
 
-  /// Home banner for repeat backup reminders and imported wallets
+  /// Home banner for repeat backup reminders
   ///
   /// In en, this message translates to:
   /// **'Is your recovery phrase backed up?'**
@@ -6755,7 +6755,7 @@ abstract class AppLocalizations {
   /// **'Back Up…'**
   String get desktopBackupReminderButton;
 
-  /// Desktop button that opens the recovery phrase screen for repeat reminders and imported wallets
+  /// Desktop button that opens the recovery phrase screen for repeat reminders
   ///
   /// In en, this message translates to:
   /// **'Review…'**

@@ -15,10 +15,12 @@ import 'package:quantus_desktop_wallet/ui/settings/notifications_row.dart';
 import 'package:quantus_desktop_wallet/ui/settings/recovery_phrase_steps.dart';
 import 'package:quantus_desktop_wallet/ui/settings/reset_wallet_step.dart';
 import 'package:quantus_desktop_wallet/ui/settings/wallet_password_step.dart';
+import 'package:quantus_desktop_wallet/ui/shell/backup_reminder.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/backup_reminder_provider.dart';
+import 'package:wallet_core/providers/controllers/backup_harness_controller.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/ui/components/backup_debug_panel.dart';
 import 'package:wallet_core/services/user_approval.dart';
@@ -92,21 +94,28 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
 
   void _go(_Step step) => setState(() {
     _step = step;
+    if (step == _Step.list || step == _Step.nudgeTesting) _reminder = null;
     if (step != _Step.phraseWords) _words = null;
     if (step != _Step.list) _isPasswordChanged = false;
   });
 
-  void _openPhraseOf(int walletIndex) => setState(() {
-    _reminder = null;
+  void _openPhraseOf(int walletIndex, {BackupPrompt? prompt}) => setState(() {
+    _reminder = prompt;
     _phraseWallet = walletIndex;
     _step = _Step.phraseCaution;
   });
 
   /// Back one level: from a wallet's caution to the list of wallets when
   /// there is more than one, otherwise to the list of settings.
-  void _back() => _go(
-    _step == _Step.phraseCaution && ref.read(softwareWalletsProvider).length > 1 ? _Step.phraseWallets : _Step.list,
-  );
+  void _back() {
+    if (_reminder?.simulated == true) {
+      _go(_Step.nudgeTesting);
+      return;
+    }
+    _go(
+      _step == _Step.phraseCaution && ref.read(softwareWalletsProvider).length > 1 ? _Step.phraseWallets : _Step.list,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +126,9 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
     final l10n = ref.watch(l10nProvider);
     final words = _words;
     final reminder = _reminder;
+    final simulation = kDebugMode && (_step == _Step.nudgeTesting || reminder?.simulated == true)
+        ? ref.watch(backupHarnessProvider)
+        : null;
     final wallet = reminder == null ? null : ref.watch(backupLabelProvider(reminder));
 
     final (title, body) = switch (_step) {
@@ -143,7 +155,7 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
           walletIndex: _phraseWallet!,
           words: words,
           simulated: reminder?.simulated == true,
-          onDone: () => Navigator.of(context).pop(),
+          onDone: reminder?.simulated == true ? _back : () => Navigator.of(context).pop(),
         ),
       ),
       _Step.phraseWords => throw StateError('The recovery phrase step has no words.'),
@@ -162,7 +174,16 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
       ),
       _Step.reset => (l10n.settingsResetTitle, ResetWalletStep(onCancel: () => _go(_Step.list))),
       _Step.shortcuts => (l10n.settingsKeyboardShortcuts, const KeyboardShortcutsStep()),
-      _Step.nudgeTesting => (BackupDebugPanel.title, BackupDebugPanel(onShowWallet: () => Navigator.of(context).pop())),
+      _Step.nudgeTesting => (
+        BackupDebugPanel.title,
+        BackupDebugPanel(
+          simulation: simulation,
+          preview: (prompt) => BackupReminder(
+            prompt: prompt,
+            onTap: () => _openPhraseOf(prompt.walletIndex, prompt: prompt),
+          ),
+        ),
+      ),
       _Step.network => (l10n.desktopNetworkTitle, NetworkStep(onCancel: () => _go(_Step.list))),
     };
 
