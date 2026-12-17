@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-// scripts/bump_release.sh (raises build number, makes one commit and tags it)
-// and scripts/check_build.sh (verifies sources match that tag on origin/main),
+// scripts/bump_release.sh (and its app-local wrappers) and scripts/check_build.sh,
 // run in a throwaway repository.
 void main() {
   late Directory root;
@@ -58,6 +57,7 @@ void main() {
       file('$app/pubspec.yaml')
         ..createSync(recursive: true)
         ..writeAsStringSync('name: some_app\nversion: 1.2.0+20\n');
+      if (app != 'desktop-app') File('../$app/bump_release.sh').copySync('$repo/$app/bump_release.sh');
       expectPasses(run('sh', ['scripts/generate_version.sh', app]));
     }
     commit('sdk/lib/sdk.dart', '// sdk\n');
@@ -69,7 +69,7 @@ void main() {
   group('bump_release.sh', () {
     test('raises only the build number in one commit and tags it', () {
       final before = git(['rev-parse', 'HEAD']);
-      final result = bump(['mobile-app']);
+      final result = run('./bump_release.sh', [], folder: 'mobile-app');
       expectPasses(result);
 
       final head = git(['rev-parse', 'HEAD']);
@@ -82,7 +82,7 @@ void main() {
     });
 
     test('uses cold-wallet-v prefix and supports --major, --minor, --patch and --version', () {
-      expectPasses(bump(['cold-wallet-app', '--minor']));
+      expectPasses(run('cold-wallet-app/bump_release.sh', ['--minor']));
       expect(git(['rev-parse', 'refs/tags/cold-wallet-v1.3.0+21^{commit}']), git(['rev-parse', 'HEAD']));
 
       expectPasses(bump(['cold-wallet-app', '--patch']));
@@ -99,6 +99,7 @@ void main() {
       final head = git(['rev-parse', 'HEAD']);
       expectRefused(bump(['desktop-app']), 'Unknown phone app');
       expectRefused(bump(['mobile-app', '--huge']), 'Unknown option');
+      expectRefused(run('mobile-app/bump_release.sh', ['cold-wallet-app']), 'Unknown option');
 
       // Tracked modification
       file('sdk/lib/sdk.dart').writeAsStringSync('// edited\n');

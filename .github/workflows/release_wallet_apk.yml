@@ -80,7 +80,7 @@ jobs:
             $2 == ref { direct = $1 }
             END { print (peeled != "" ? peeled : direct) }')
           [ -n "$COMMIT" ] || {
-            echo "Error: tag $TAG not found on origin. Bump and tag with scripts/bump_release.sh, then push main and the tag." >&2
+            echo "Error: tag $TAG not found on origin. Run ./bump_release.sh in $DIR, then push main and the tag." >&2
             exit 1
           }
           echo "::notice::Releasing $TAG ($COMMIT)"

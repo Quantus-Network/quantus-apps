@@ -20,14 +20,14 @@ VERSION=$(sed -n 's/^version: *//p' pubspec.yaml)
 [ -n "$VERSION" ] || fail "Could not read version from pubspec.yaml"
 TAG="${TAG_PREFIX}${VERSION}"
 COMMIT=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}") \
-  || fail "No tag $TAG. Set a new build number with scripts/bump_release.sh."
+  || fail "No tag $TAG. Run ./bump_release.sh in $APP to set a new build number."
 
 differing() {
   git diff --name-only "$COMMIT" -- "$@" && git ls-files --others --exclude-standard --full-name -- "$@"
 }
 # The other apps are no part of this one's build. Everything else counts.
 CHANGED=$(differing ':(top)' ':(top,exclude,glob)*-app/**' && differing .)
-[ -z "$CHANGED" ] || fail "These files are not as in $TAG ($COMMIT). Commit or undo your changes, then set a new build number with scripts/bump_release.sh (or check out $TAG to build it).
+[ -z "$CHANGED" ] || fail "These files are not as in $TAG ($COMMIT). Commit or undo your changes, then run ./bump_release.sh in $APP (or check out $TAG to build it).
 $CHANGED"
 
 git merge-base --is-ancestor "$COMMIT" origin/main 2>/dev/null \

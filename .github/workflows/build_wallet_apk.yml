@@ -122,14 +122,14 @@ jobs:
             $2 == ref { direct = $1 }
             END { print (peeled != "" ? peeled : direct) }')
           [ "$TAG_COMMIT" = "$COMMIT" ] || {
-            echo "Error: tag $TAG on origin points to ${TAG_COMMIT:-nothing}, not $COMMIT. Bump and tag with scripts/bump_release.sh, then push main and the tag." >&2
+            echo "Error: tag $TAG on origin points to ${TAG_COMMIT:-nothing}, not $COMMIT. Run ./bump_release.sh in the app directory, then push main and the tag." >&2
             exit 1
           }
           VIEW_ERR=$(mktemp)
           trap 'rm -f "$VIEW_ERR"' EXIT
           if IS_DRAFT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>"$VIEW_ERR"); then
             if [ "$IS_DRAFT" = false ]; then
-              echo "Error: $TAG is already published. Bump the version with scripts/bump_release.sh for a new release." >&2
+              echo "Error: $TAG is already published. Run ./bump_release.sh in the app directory for a new release." >&2
             else
               echo "Error: a draft release already exists for $TAG (from an earlier failed run). Delete the draft on GitHub, then run this workflow again." >&2
             fi

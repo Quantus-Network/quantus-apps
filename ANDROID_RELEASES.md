@@ -6,7 +6,7 @@ This page explains how the wallet APKs on GitHub Releases are built and signed. 
 
 Every build number has one commit, named by its tag (`wallet-v<version>` or `cold-wallet-v<version>`). The App Store, Play and GitHub builds of that number are all made from that tagged commit.
 
-1. On `main`, raise the build number from the root of the repository: `sh scripts/bump_release.sh mobile-app` or `cold-wallet-app`. Add `--major`, `--minor`, `--patch` or `--version X.Y.Z` to raise the version too. It makes one commit and tags it `wallet-v<version>` or `cold-wallet-v<version>`. Push both together: `git push --atomic origin main refs/tags/<tag>`.
+1. On a clean `main`, enter `mobile-app/` or `cold-wallet-app/` and run `./bump_release.sh`. It raises the build number, makes one commit and tags it `wallet-v<version>` or `cold-wallet-v<version>`. Add `--major`, `--minor`, `--patch` or `--version X.Y.Z` to change the version too. Push both together: `git push --atomic origin main refs/tags/<tag>`.
 2. Make the store builds with `upload_ios_build.sh` and `upload_android.sh` in the app folder. They run `scripts/check_build.sh` before and after building, which refuses unless the tag exists on `origin/main` and every file outside the other apps matches the tagged commit. You can also `git checkout <tag>` to build an earlier tagged version even after later commits land on `main`. After any other change, set a new build number.
 3. Run the **Release Wallet APK** workflow from `main`, choose the app (and optionally an earlier version or tag), and approve the signing job. It resolves the tag on `origin`, checks that its commit is on `main` and not already released, builds, signs, attests and publishes the GitHub Release.
 
