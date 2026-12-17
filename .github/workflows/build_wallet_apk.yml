@@ -1,6 +1,7 @@
 # Builds one wallet APK. Release builds compile without signing keys; a separate
 # job that runs no project build code signs, checks and attests the APK.
-# Called by create_wallet_android_build.yml; not meant to be run directly.
+# Called by create_wallet_android_build.yml and release_wallet_apk.yml; not meant
+# to be run directly.
 name: Build Wallet APK
 
 on:
@@ -8,6 +9,10 @@ on:
     inputs:
       app:
         description: "Which wallet to build: mobile or cold"
+        required: true
+        type: string
+      commit:
+        description: "Full hash of the commit to build; on main for a release build"
         required: true
         type: string
       build_mode:
@@ -24,6 +29,7 @@ permissions:
 
 env:
   ANDROID_BUILD_TOOLS: "36.0.0"
+  COMMIT: ${{ inputs.commit }}
 
 jobs:
   build:
@@ -39,9 +45,29 @@ jobs:
       artifact_name: ${{ steps.meta.outputs.artifact_name }}
       apk_sha256: ${{ steps.record.outputs.apk_sha256 }}
     steps:
-      - name: Checkout repository
+      - name: Check commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.build_mode }}
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "Error: '$COMMIT' is not a full 40-character commit hash" >&2; exit 1; }
+          if [ "$MODE" = release ]; then
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo "Error: signed release builds come from main only, not $GITHUB_REF. Use build_mode debug." >&2
+              exit 1
+            fi
+            STATUS=$(gh api "repos/$GITHUB_REPOSITORY/compare/$COMMIT...$GITHUB_SHA" --jq .status) || { echo "Error: could not compare $COMMIT with main. Is it a commit of this repository?" >&2; exit 1; }
+            case "$STATUS" in
+              ahead|identical) ;;
+              *) echo "Error: $COMMIT is not on main" >&2; exit 1 ;;
+            esac
+          fi
+
+      - name: Checkout the commit to build
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ inputs.commit }}
           persist-credentials: false
 
       - name: Resolve app and check inputs
@@ -62,10 +88,6 @@ jobs:
             debug) BUILD_ARTIFACT="${ARTIFACT}-android-debug" ;;
             *) echo "Error: unknown build mode '$MODE' (expected release or debug)" >&2; exit 1 ;;
           esac
-          if [ "$MODE" = release ] && [ "$GITHUB_REF" != refs/heads/main ]; then
-            echo "Error: signed release builds come from main only, not $GITHUB_REF. Use build_mode debug." >&2
-            exit 1
-          fi
           if [ "$CREATE_RELEASE" = true ] && [ "$MODE" != release ]; then
             echo "Error: create_release needs build_mode release" >&2
             exit 1
@@ -86,6 +108,36 @@ jobs:
             echo "build_artifact=$BUILD_ARTIFACT"
             echo "artifact_name=${ARTIFACT}-android-${MODE}"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Check the release can be published
+        if: inputs.create_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+          REFS=$(git ls-remote --tags origin "refs/tags/$TAG*")
+          TAG_COMMIT=$(printf '%s\n' "$REFS" | awk -v ref="refs/tags/$TAG" '
+            $2 == ref "^{}" { peeled = $1 }
+            $2 == ref { direct = $1 }
+            END { print (peeled != "" ? peeled : direct) }')
+          [ "$TAG_COMMIT" = "$COMMIT" ] || {
+            echo "Error: tag $TAG on origin points to ${TAG_COMMIT:-nothing}, not $COMMIT. Bump and tag with scripts/bump_release.sh, then push main and the tag." >&2
+            exit 1
+          }
+          VIEW_ERR=$(mktemp)
+          trap 'rm -f "$VIEW_ERR"' EXIT
+          if IS_DRAFT=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>"$VIEW_ERR"); then
+            if [ "$IS_DRAFT" = false ]; then
+              echo "Error: $TAG is already published. Bump the version with scripts/bump_release.sh for a new release." >&2
+            else
+              echo "Error: a draft release already exists for $TAG (from an earlier failed run). Delete the draft on GitHub, then run this workflow again." >&2
+            fi
+            exit 1
+          elif ! grep -q 'release not found' "$VIEW_ERR"; then
+            cat "$VIEW_ERR" >&2
+            exit 1
+          fi
 
       - name: Set up Java 17
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
@@ -110,11 +162,9 @@ jobs:
           components: rust-src
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
 
-      - name: Bootstrap workspace from lockfiles
-        run: |
-          set -euo pipefail
-          dart pub get --enforce-lockfile
-          dart run melos bootstrap --enforce-lockfile
+      - name: Get packages from the lockfile
+        working-directory: ${{ steps.meta.outputs.dir }}
+        run: flutter pub get --enforce-lockfile
 
       - name: Write mobile-app build secrets
         if: inputs.app == 'mobile'
@@ -164,7 +214,8 @@ jobs:
             echo "app_dir=$DIR"
             echo "version=$VERSION"
             echo "build_mode=$MODE"
-            echo "commit=$GITHUB_SHA"
+            echo "commit=$COMMIT"
+            echo "workflow_commit=$GITHUB_SHA"
             echo "ref=$GITHUB_REF"
             echo "workflow_run=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
             echo "runner_image=$ImageOS $ImageVersion"
@@ -202,9 +253,17 @@ jobs:
     env:
       APK_NAME: ${{ needs.build.outputs.apk_name }}
     steps:
-      - name: Checkout repository
+      # The release scripts are main's, whichever commit is released.
+      - name: Checkout release scripts
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
+
+      - name: Checkout the built commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.commit }}
+          path: sources
           persist-credentials: false
 
       - name: Download unsigned APK
@@ -259,13 +318,25 @@ jobs:
           DIR: ${{ needs.build.outputs.dir }}
         run: |
           set -euo pipefail
-          scripts/verify_android_apk.sh "$RUNNER_TEMP/dist/$APK_NAME" "$DIR" | tee -a "$GITHUB_OUTPUT"
+          scripts/verify_android_apk.sh "$RUNNER_TEMP/dist/$APK_NAME" "sources/$DIR" | tee -a "$GITHUB_OUTPUT"
 
+      - name: Check build info names the commit
+        run: |
+          set -euo pipefail
+          for line in "commit=$COMMIT" "workflow_commit=$GITHUB_SHA"; do
+            grep -qxF "$line" "$RUNNER_TEMP/unsigned/build-info.txt" || { echo "Error: build-info.txt has no line $line" >&2; exit 1; }
+          done
+          cp "$RUNNER_TEMP/unsigned/build-info.txt" "$RUNNER_TEMP/dist/"
+
+      # GitHub's attestation names the workflow's commit. Attesting build-info.txt
+      # together with the APK ties the APK to the commit it was built from.
       - name: Attest build provenance
         id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/dist/${{ needs.build.outputs.apk_name }}
+          subject-path: |
+            ${{ runner.temp }}/dist/${{ needs.build.outputs.apk_name }}
+            ${{ runner.temp }}/dist/build-info.txt
 
       - name: Write checksums
         id: sums
@@ -275,7 +346,6 @@ jobs:
           set -euo pipefail
           cd "$RUNNER_TEMP/dist"
           cp "$BUNDLE" "$APK_NAME.sigstore.json"
-          cp "$RUNNER_TEMP/unsigned/build-info.txt" build-info.txt
           sha256sum "$APK_NAME" build-info.txt "$APK_NAME.sigstore.json" > SHA256SUMS
           cat SHA256SUMS
           echo "sums_sha256=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -328,7 +398,7 @@ jobs:
           cat > notes.md <<EOF
           ## $TITLE - Android Release
 
-          **Commit:** [\`$GITHUB_SHA\`]($REPO_URL/commit/$GITHUB_SHA)
+          **Commit:** [\`$COMMIT\`]($REPO_URL/commit/$COMMIT)
 
           ### Installation
           1. Download \`$APK_NAME\` below
@@ -339,25 +409,18 @@ jobs:
           - APK SHA-256: \`$APK_SHA256\`
           - Signing certificate SHA-256: \`$CERT_SHA256\`
 
-          GitHub signed a build provenance attestation that ties this APK to the commit above and to this repository's release workflow:
+          GitHub signed one build provenance attestation for this APK and \`build-info.txt\`, which names the commit above. Both must verify against it:
 
           \`\`\`sh
-          gh attestation verify $APK_NAME --repo $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/.github/workflows/build_wallet_apk.yml --source-ref refs/heads/main --source-digest $GITHUB_SHA
+          gh attestation verify $APK_NAME --bundle $APK_NAME.sigstore.json --repo $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/.github/workflows/build_wallet_apk.yml --source-ref refs/heads/main --source-digest $GITHUB_SHA
+          gh attestation verify build-info.txt --bundle $APK_NAME.sigstore.json --repo $GITHUB_REPOSITORY --signer-workflow $GITHUB_REPOSITORY/.github/workflows/build_wallet_apk.yml --source-ref refs/heads/main --source-digest $GITHUB_SHA
+          grep ^commit= build-info.txt
           \`\`\`
 
           To check everything at once, run \`scripts/verify_android_release.sh $TAG\` from a clone of this repository. See [ANDROID_RELEASES.md]($REPO_URL/blob/$GITHUB_SHA/ANDROID_RELEASES.md).
 
           EOF
           cat notes.md
-
-      - name: Create tag at the built commit
-        env:
-          DIR: ${{ needs.build.outputs.dir }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" > /dev/null || {
-            echo "Error: could not create tag $TAG. If it already exists, bump the version in $DIR/pubspec.yaml." >&2
-            exit 1
-          }
 
       - name: Publish release
         env:
@@ -371,8 +434,12 @@ jobs:
       - name: Check published release
         run: |
           set -euo pipefail
-          TAG_COMMIT=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$TAG" | cut -f1)
-          [ "$TAG_COMMIT" = "$GITHUB_SHA" ] || { echo "Error: tag $TAG points to $TAG_COMMIT, expected $GITHUB_SHA" >&2; exit 1; }
+          REFS=$(git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/tags/$TAG*")
+          TAG_COMMIT=$(printf '%s\n' "$REFS" | awk -v ref="refs/tags/$TAG" '
+            $2 == ref "^{}" { peeled = $1 }
+            $2 == ref { direct = $1 }
+            END { print (peeled != "" ? peeled : direct) }')
+          [ "$TAG_COMMIT" = "$COMMIT" ] || { echo "Error: tag $TAG points to ${TAG_COMMIT:-nothing}, expected $COMMIT" >&2; exit 1; }
           DIGEST=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq ".assets[] | select(.name == \"$APK_NAME\") | .digest")
           [ "$DIGEST" = "sha256:$APK_SHA256" ] || { echo "Error: release asset digest '$DIGEST' is not sha256:$APK_SHA256" >&2; exit 1; }
           if [ "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isImmutable --jq .isImmutable)" != true ]; then

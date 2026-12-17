@@ -5,6 +5,7 @@
 set -eu
 
 cd "$(dirname "$0")"
+sh ../scripts/check_build.sh .
 . ./build_defines.sh
 
 # Ensure Xcode export uses Apple's rsync implementation.
@@ -19,5 +20,6 @@ rm -rf build
 echo "Building the app"
 flutter build ipa --release
 
+sh ../scripts/check_build.sh .
 echo "Opening Transporter"
 open -a "Transporter" "build/ios/ipa/Quantus.ipa"
