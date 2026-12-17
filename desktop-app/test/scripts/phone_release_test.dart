@@ -24,7 +24,6 @@ void main() {
   File file(String path) => File('$repo/$path');
   ProcessResult bump(List<String> args) => run('sh', ['scripts/bump_release.sh', ...args]);
   ProcessResult check([String app = 'mobile-app']) => run('sh', ['../scripts/check_build.sh', '.'], folder: app);
-  void pushTag(String tag) => git(['push', '-q', '--atomic', 'origin', 'main', 'refs/tags/$tag']);
 
   void commit(String path, String content) {
     file(path)
@@ -67,18 +66,20 @@ void main() {
   tearDown(() => root.deleteSync(recursive: true));
 
   group('bump_release.sh', () {
-    test('raises only the build number in one commit and tags it', () {
+    test('raises only the build number in one commit, tags it and pushes both to origin', () {
       final before = git(['rev-parse', 'HEAD']);
       final result = run('./bump_release.sh', [], folder: 'mobile-app');
       expectPasses(result);
 
       final head = git(['rev-parse', 'HEAD']);
       expect(git(['rev-parse', 'HEAD~1']), before);
+      expect(git(['rev-parse', 'origin/main']), head);
       expect(git(['rev-parse', 'refs/tags/wallet-v1.2.0+21^{commit}']), head);
+      expect(git(['ls-remote', '--tags', 'origin', 'refs/tags/wallet-v1.2.0+21']), startsWith(head));
       expect(git(['show', '$head:mobile-app/pubspec.yaml']), contains('version: 1.2.0+21'));
       expect(git(['show', '$head:mobile-app/lib/generated/version.g.dart']), contains("appBuildNumber = '21'"));
       expect(git(['status', '--porcelain']), isEmpty);
-      expect(result.stdout, contains('git push --atomic origin main refs/tags/wallet-v1.2.0+21'));
+      expect(result.stdout, contains('Pushed 1.2.0+21 ($head) and tag wallet-v1.2.0+21 to origin.'));
     });
 
     test('uses cold-wallet-v prefix and supports --major, --minor, --patch and --version', () {
@@ -113,11 +114,26 @@ void main() {
       expectRefused(bump(['mobile-app']), 'Working tree is not clean');
       file('mobile-app/lib/stray.dart').deleteSync();
 
-      // Existing tag rolls back version files
+      // Existing local tag rolls back version files
       git(['tag', 'wallet-v1.2.0+21']);
       expectRefused(bump(['mobile-app']), 'already exists');
       expect(file('mobile-app/pubspec.yaml').readAsStringSync(), contains('version: 1.2.0+20'));
       git(['tag', '-d', 'wallet-v1.2.0+21']);
+
+      // Existing remote tag rolls back local commit and tag
+      git(['tag', 'wallet-v1.2.0+21']);
+      git(['push', '-q', 'origin', 'refs/tags/wallet-v1.2.0+21']);
+      git(['tag', '-d', 'wallet-v1.2.0+21']);
+      expectRefused(bump(['mobile-app']), 'rolled back local commit and tag');
+      expect(git(['rev-parse', 'HEAD']), head);
+      expect(git(['tag', '--list', 'wallet-v1.2.0+21']), isEmpty);
+      expect(file('mobile-app/pubspec.yaml').readAsStringSync(), contains('version: 1.2.0+20'));
+      git(['push', '-q', 'origin', ':refs/tags/wallet-v1.2.0+21']);
+
+      // Local main ahead of origin/main
+      commit('sdk/lib/ahead.dart', '// ahead\n');
+      expectRefused(bump(['mobile-app']), "Local main is not origin's main");
+      git(['reset', '-q', '--hard', head]);
 
       // Non-main branch
       git(['checkout', '-q', '-b', 'feature/x']);
@@ -132,14 +148,12 @@ void main() {
   group('check_build.sh', () {
     setUp(() {
       expectPasses(bump(['mobile-app']));
-      pushTag('wallet-v1.2.0+21');
     });
 
     test('passes for the tagged commit on origin/main', () => expectPasses(check()));
 
     test('passes after bumping and editing other apps', () {
       expectPasses(bump(['cold-wallet-app']));
-      pushTag('cold-wallet-v1.2.0+21');
       commit('desktop-app/lib/main.dart', '// desktop\n');
       commit('cold-wallet-app/lib/main.dart', '// cold\n');
 
@@ -195,7 +209,8 @@ void main() {
     });
 
     test('refuses when the tag or commit is not pushed to origin/main', () {
-      expectPasses(bump(['mobile-app']));
+      commit('mobile-app/pubspec.yaml', 'name: some_app\nversion: 1.2.0+22\n');
+      git(['tag', 'wallet-v1.2.0+22']);
       expectRefused(check(), 'not on origin/main');
 
       // Pushing only main without the tag still fails

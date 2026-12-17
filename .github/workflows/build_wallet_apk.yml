@@ -122,7 +122,7 @@ jobs:
             $2 == ref { direct = $1 }
             END { print (peeled != "" ? peeled : direct) }')
           [ "$TAG_COMMIT" = "$COMMIT" ] || {
-            echo "Error: tag $TAG on origin points to ${TAG_COMMIT:-nothing}, not $COMMIT. Run ./bump_release.sh in the app directory, then push main and the tag." >&2
+            echo "Error: tag $TAG on origin points to ${TAG_COMMIT:-nothing}, not $COMMIT. Run ./bump_release.sh in the app directory." >&2
             exit 1
           }
           VIEW_ERR=$(mktemp)

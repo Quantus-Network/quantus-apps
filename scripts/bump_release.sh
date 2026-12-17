@@ -1,7 +1,8 @@
 #!/bin/sh
 # Starts a release of a phone app on main: raises its build number (and with
 # --major, --minor, --patch or --version also its version), commits the change,
-# and tags that commit wallet-v<version> or cold-wallet-v<version>.
+# tags that commit wallet-v<version> or cold-wallet-v<version>, and pushes both
+# to origin.
 #
 #   bump_release.sh mobile-app               # 1.8.0+180 → 1.8.0+181, tag wallet-v1.8.0+181
 #   bump_release.sh mobile-app --patch       # 1.8.0+180 → 1.8.1+181, tag wallet-v1.8.1+181
@@ -30,6 +31,11 @@ if [ -n "$(git status --porcelain)" ]; then
   fail "Working tree is not clean. Commit, stash or remove uncommitted/untracked changes first."
 fi
 
+git fetch -q origin main || fail "Could not fetch origin/main."
+START=$(git rev-parse HEAD)
+[ "$START" = "$(git rev-parse origin/main)" ] \
+  || fail "Local main is not origin's main. Run 'git pull --ff-only' (or push/move your commits) first."
+
 VERSION=$(sh "$(dirname "$0")/bump_version.sh" "$@")
 TAG="${TAG_PREFIX}${VERSION}"
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
@@ -39,6 +45,10 @@ fi
 
 git commit -q -m "$APP: version $VERSION" -- "$APP_DIR/pubspec.yaml" "$APP_DIR/lib/generated/version.g.dart"
 git tag "$TAG"
+if ! git push -q --atomic origin main "refs/tags/$TAG"; then
+  git tag -d "$TAG" >/dev/null 2>&1 || true
+  git reset -q --hard "$START"
+  fail "Could not push main and $TAG to origin; rolled back local commit and tag."
+fi
 COMMIT=$(git rev-parse HEAD)
-echo "$VERSION is commit $COMMIT, tagged $TAG."
-echo "Push with: git push --atomic origin main refs/tags/$TAG"
+echo "Pushed $VERSION ($COMMIT) and tag $TAG to origin."
