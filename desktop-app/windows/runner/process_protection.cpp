@@ -100,7 +100,7 @@ DWORD Protect(HANDLE object, Acl* acl) {
 // token's default rules changed already has them, and refuses this process
 // the right to change them; its rules are checked instead.
 bool ProtectThread(DWORD thread_id, Acl* thread_rules, ProcessProtectionFailure* failure) {
-  ScopedHandle thread(::OpenThread(READ_CONTROL | WRITE_DAC | THREAD_QUERY_LIMITED_INFORMATION, FALSE, thread_id));
+  ScopedHandle thread(::OpenThread(READ_CONTROL | WRITE_DAC | THREAD_QUERY_LIMITED_INFORMATION | SYNCHRONIZE, FALSE, thread_id));
   if (thread.get() != nullptr) {
     // The thread may have ended since the snapshot, and its id gone to a
     // thread of another program.
@@ -113,6 +113,7 @@ bool ProtectThread(DWORD thread_id, Acl* thread_rules, ProcessProtectionFailure*
     }
     DWORD error = Protect(thread.get(), thread_rules);
     if (error != ERROR_SUCCESS) {
+      EXPERIMENT_DIAGNOSE(thread.get(), thread_rules->get(), error);
       return Fail(failure, L"SetSecurityInfo (thread)", error);
     }
     return true;
