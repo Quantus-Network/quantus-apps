@@ -905,6 +905,7 @@ void main() {
       await pumpEventQueue();
       settings.setRecoveryPhraseViewed(1);
       await pumpEventQueue();
+      await settings.setString(SettingsService.backupHistoryKey(1), 'history');
       await settings.setWalletName(1, 'Trading wallet');
       await settings.setPendingAccountScan(1, trading.accountId);
     }
@@ -938,6 +939,7 @@ void main() {
       expect(await current.getMnemonic(1), 'trading phrase');
       expect(current.getWalletOrigin(1), WalletOrigin.imported);
       expect(current.recoveryPhraseViewed(1), isTrue);
+      expect(current.getString(SettingsService.backupHistoryKey(1)), 'history');
       expect(current.getWalletName(1), 'Trading wallet');
       expect(current.pendingAccountScan(1), trading.accountId);
     }
@@ -1040,6 +1042,7 @@ void main() {
         'pending_account_scan_1',
         'wallet_origin_1',
         'recovery_phrase_viewed_1',
+        SettingsService.backupHistoryKey(1),
         'wallet_name_1',
       ]) {
         test('a $how removal of $setting throws and leaves the wallet whole', () async {
@@ -1069,6 +1072,7 @@ void main() {
         'pending_account_scan_1',
         'wallet_origin_1',
         'recovery_phrase_viewed_1',
+        SettingsService.backupHistoryKey(1),
         'wallet_name_1',
       ]) {
         test(
@@ -1196,6 +1200,7 @@ void main() {
         expect(await current.getMnemonic(1), isNull);
         expect(current.getWalletOrigin(1), isNull);
         expect(current.recoveryPhraseViewed(1), isFalse);
+        expect(current.getString(SettingsService.backupHistoryKey(1)), isNull);
         expect(current.getWalletName(1), isNull);
         expect(current.pendingAccountScan(1), isNull);
       }

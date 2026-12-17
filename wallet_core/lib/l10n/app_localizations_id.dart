@@ -128,6 +128,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeBackupReminder => 'Cadangkan recovery phrase Anda';
 
   @override
+  String get homeBackupFollowUp => 'Apakah recovery phrase Anda sudah dicadangkan?';
+
+  @override
+  String get backupResponsibility => 'Kekuatan besar membawa tanggung jawab besar';
+
+  @override
+  String get backupShowPhrase => 'Tampilkan frasa pemulihan saya';
+
+  @override
+  String get backupRemindLater => 'Ingatkan saya nanti';
+
+  @override
+  String get backupPrivacy =>
+      'Apakah ada kamera atau orang di sekitar Anda? Pastikan hanya Anda yang bisa melihat layar ini.';
+
+  @override
+  String get backupSaveFailed => 'Pengingat tidak dapat disimpan. Silakan coba lagi.';
+
+  @override
   String get networkStatusOfflineBanner => 'Offline · menampilkan saldo terakhir';
 
   @override
@@ -1492,7 +1511,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsRecoveryPhraseDone => 'Selesai';
 
   @override
-  String get settingsRecoveryAlreadyBackedUp => 'Saya sudah mencadangkan dompet saya';
+  String get settingsRecoveryAlreadyBackedUp => 'Saya sudah mengamankan frasa pemulihan saya';
 
   @override
   String get settingsResetTitle => 'Reset Dompet';
@@ -3775,6 +3794,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopBackupReminderButton => 'Cadangkan…';
+
+  @override
+  String get desktopBackupReviewButton => 'Tinjau…';
 
   @override
   String get desktopRecoveryAlreadyBackedUp => 'Sudah Dicadangkan';

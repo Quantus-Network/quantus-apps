@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_inspector.dart';
 import 'package:quantus_desktop_wallet/ui/activity/activity_panel.dart';
@@ -18,7 +19,7 @@ import 'package:quantus_desktop_wallet/ui/shell/panel_widths.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
-import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/utils/account_actions.dart';
 
 /// The active account's panels: its balance, with where it is paid; what of
@@ -180,7 +181,7 @@ class _AccountPaneState extends ConsumerState<AccountPane> {
       });
     });
     final account = active.account;
-    final backupWallet = ref.watch(backupReminderWalletIndexProvider);
+    final backupPrompt = ref.watch(backupReminderProvider);
     final view = ref.watch(activityViewProvider).value;
     final inProgress = view?.inProgress ?? const <TransactionEvent>[];
     final multisig = account is MultisigAccount ? account : null;
@@ -230,7 +231,15 @@ class _AccountPaneState extends ConsumerState<AccountPane> {
                   ).any((action) => action.kind == AccountActionKind.receive),
                 ),
               ),
-              if (backupWallet != null) _spaced(BackupReminder(walletIndex: backupWallet)),
+              if (backupPrompt != null)
+                _spaced(
+                  BackupReminder(
+                    prompt: backupPrompt,
+                    onTap: () => ref
+                        .read(accountManagerProvider)
+                        .openRecoveryPhrase(backupPrompt.walletIndex, prompt: backupPrompt),
+                  ),
+                ),
               if (showsInProgress)
                 _spaced(
                   InProgressPanel(

@@ -751,7 +751,8 @@ void main() {
 
       final reminder = _inPane(find.byType(BackupReminder));
       expect(reminder, findsOneWidget);
-      expect(_inPane(find.text('Back up your recovery phrase')), findsOneWidget);
+      expect(_inPane(find.textContaining('Back up your recovery phrase')), findsOneWidget);
+      expect(_inPane(find.text('Back Up…')), findsOneWidget);
       expect(tester.getRect(reminder).top, greaterThan(tester.getRect(find.byType(BalanceCard)).bottom));
     });
 
@@ -771,7 +772,7 @@ void main() {
       await tester.tap(find.byKey(BackupReminder.backUpKey));
       await tester.pumpAndSettle();
 
-      expect(_sheetTitled('Recovery Phrase'), findsOneWidget);
+      expect(_sheetTitled('Wallet 1'), findsOneWidget);
       expect(
         find.descendant(of: find.byType(ShellSheetView), matching: find.byKey(SettingsSheet.continueKey)),
         findsOneWidget,

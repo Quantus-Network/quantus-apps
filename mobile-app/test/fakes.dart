@@ -80,7 +80,18 @@ class FakeSettingsService extends Fake implements SettingsService {
   String? getWalletName(int walletIndex) => null;
 
   @override
-  String? getString(String key) => null;
+  String? getString(String key) => stored[key];
+
+  final stored = <String, String>{};
+
+  @override
+  Future<void> setString(String key, String value) async => stored[key] = value;
+
+  @override
+  bool recoveryPhraseViewed(int walletIndex) => false;
+
+  @override
+  WalletOrigin? getWalletOrigin(int walletIndex) => WalletOrigin.created;
 
   @override
   List<ActiveSwap> getActiveSwaps() => activeSwaps;

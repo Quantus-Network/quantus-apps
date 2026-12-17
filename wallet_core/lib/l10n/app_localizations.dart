@@ -305,11 +305,47 @@ abstract class AppLocalizations {
   /// **'Error loading balance'**
   String get homeErrorLoadingBalance;
 
-  /// Home banner prompting the user to back up their recovery phrase
+  /// First backup reminder on Home for a newly created wallet
   ///
   /// In en, this message translates to:
   /// **'Back up your recovery phrase'**
   String get homeBackupReminder;
+
+  /// Home banner for repeat backup reminders
+  ///
+  /// In en, this message translates to:
+  /// **'Is your recovery phrase backed up?'**
+  String get homeBackupFollowUp;
+
+  /// Headline on a recovery phrase reminder
+  ///
+  /// In en, this message translates to:
+  /// **'With great power comes great responsibility'**
+  String get backupResponsibility;
+
+  /// Starts authentication before showing the recovery phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Show my recovery phrase'**
+  String get backupShowPhrase;
+
+  /// Defers the backup reminder by 24 hours
+  ///
+  /// In en, this message translates to:
+  /// **'Remind me later'**
+  String get backupRemindLater;
+
+  /// Privacy reminder before revealing a recovery phrase
+  ///
+  /// In en, this message translates to:
+  /// **'Are there cameras or people nearby? Make sure only you can see the screen.'**
+  String get backupPrivacy;
+
+  /// Saving a backup reminder response failed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save your reminder. Please try again.'**
+  String get backupSaveFailed;
 
   /// Full-width strip shown when the device is offline; rendered uppercase
   ///
@@ -2822,7 +2858,7 @@ abstract class AppLocalizations {
   /// Secondary action on the recovery phrase caution screen that dismisses the backup reminder without revealing the phrase
   ///
   /// In en, this message translates to:
-  /// **'I already backed up my wallet'**
+  /// **'I\'ve already secured my seed phrase'**
   String get settingsRecoveryAlreadyBackedUp;
 
   /// App bar on reset wallet caution screen
@@ -6713,11 +6749,17 @@ abstract class AppLocalizations {
   /// **'Multisigs'**
   String get desktopSidebarMultisigs;
 
-  /// Desktop account pane: the button on the backup reminder that opens Settings on the wallet's recovery phrase
+  /// Desktop button that opens the recovery phrase screen from the first backup reminder
   ///
   /// In en, this message translates to:
   /// **'Back Up…'**
   String get desktopBackupReminderButton;
+
+  /// Desktop button that opens the recovery phrase screen for repeat reminders
+  ///
+  /// In en, this message translates to:
+  /// **'Review…'**
+  String get desktopBackupReviewButton;
 
   /// Desktop Settings: on the recovery phrase caution opened from the backup reminder, the button that records the phrase as backed up without showing it
   ///

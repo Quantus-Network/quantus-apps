@@ -595,7 +595,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_inSheet(find.text('t01')), findsOneWidget);
-      expect(device.storage.viewedPhrases, {2});
+      expect(device.storage.confirmedWallets, {2});
     });
 
     testOnMac('a wallet\'s Show Recovery Phrase opens Settings on that wallet\'s caution', (tester) async {

@@ -12,7 +12,9 @@ import 'package:quantus_desktop_wallet/services/notification_plugin.dart';
 import 'package:quantus_desktop_wallet/services/own_activity_notifications.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/account_providers.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/connectivity_provider.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
@@ -62,6 +64,7 @@ typedef _Wallet = ({
   FakeSendChain chain,
   FakeNetwork network,
   List<Account> accounts,
+  Map<String, BigInt> balances,
 });
 
 /// A wallet of Main, Savings and an Encrypted account, with the Team
@@ -82,10 +85,12 @@ Future<_Wallet> _open(
   final telemetry = _RecordingTelemetry();
   final network = FakeNetwork();
   final held = [...accounts];
+  final balances = <String, BigInt>{};
   final container = ProviderContainer(
     overrides: [
       ...shellOverrides(
         loadAccounts: () async => [...held],
+        balances: balances,
         settings: _Settings(activeAccount: const RegularAccount(mainAccount), multisigs: multisigs ?? [teamMultisig])
           ..locale = locale,
         chain: chain,
@@ -114,6 +119,7 @@ Future<_Wallet> _open(
     chain: chain,
     network: network,
     accounts: held,
+    balances: balances,
   );
 }
 
@@ -361,6 +367,32 @@ void main() {
       expect(_shown(wallet), [_receivedInMain, _receivedInMain, ('Received 12.5 QTC', 'In Savings')]);
       expect(wallet.notifications.shown.map((n) => n.id).toSet(), hasLength(3), reason: 'none replaces another');
     });
+
+    _test('a transfer between siblings only nudges once an external deposit increases the total', (
+      tester,
+      wallet,
+    ) async {
+      final initial = oneToken * BigInt.from(99);
+      wallet.balances.addAll({'qzMain': initial, 'qzSavings': BigInt.zero});
+      final container = wallet.container;
+      container.listen(backupReminderProvider, (_, _) {});
+      await _settle(tester);
+      expect(container.read(backupReminderProvider)?.canAcknowledge, isFalse);
+      await container.read(backupHistoryProvider(0).notifier).respond(BackupAction.confirm);
+
+      wallet.balances.addAll({'qzMain': initial - _amount, 'qzSavings': _amount});
+      wallet.chain.receive('qzSavings', _transfer(to: 'qzSavings', from: 'qzMain'));
+      await _advance(tester);
+      await _settle(tester);
+      expect(container.read(backupReminderProvider), isNull);
+
+      wallet.balances['qzSavings'] = _amount * BigInt.two;
+      wallet.chain.receive('qzSavings', _transfer(to: 'qzSavings'));
+      await _advance(tester);
+      await _settle(tester);
+      expect(container.read(backupReminderProvider)?.canAcknowledge, isTrue);
+      expect(container.read(backupHistoryProvider(0)).milestones[BackupMilestone.hundred], BackupStatus.pending);
+    }, accounts: const [mainAccount, savingsAccount]);
 
     _test('from another of the wallet\'s own accounts notifies nothing: it is the person\'s own send', (
       tester,

@@ -6,6 +6,7 @@ import 'package:resonance_network_wallet/v2/screens/settings/settings_tappable_r
 import 'package:resonance_network_wallet/v2/screens/swap/swap_debug_screen.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
+import 'package:wallet_core/ui/components/backup_debug_panel.dart';
 
 import '../extensions.dart';
 
@@ -31,6 +32,7 @@ void main() {
       l10n.settingsAccountTypeTitle,
       l10n.settingsHelpTitle,
       l10n.settingsAboutTitle,
+      BackupDebugPanel.title,
       SwapDebugScreen.title,
       ScannerDebugScreen.title,
     ]);

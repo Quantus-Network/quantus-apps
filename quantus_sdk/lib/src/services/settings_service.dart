@@ -322,6 +322,7 @@ class SettingsService {
   List<String> _walletSettingsKeys(int walletIndex) => [
     _walletOriginKey(walletIndex),
     _recoveryPhraseViewedKey(walletIndex),
+    backupHistoryKey(walletIndex),
     _walletNameKey(walletIndex),
   ];
 
@@ -939,6 +940,8 @@ class SettingsService {
   }
 
   String _recoveryPhraseViewedKey(int walletIndex) => 'recovery_phrase_viewed_$walletIndex';
+
+  static String backupHistoryKey(int walletIndex) => 'backup_history_v1_$walletIndex';
 
   bool recoveryPhraseViewed(int walletIndex) {
     return _prefs.getBool(_recoveryPhraseViewedKey(walletIndex)) ?? false;

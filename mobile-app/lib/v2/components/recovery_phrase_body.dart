@@ -15,8 +15,9 @@ class RecoveryPhraseBody extends ConsumerStatefulWidget {
   final bool isGridLoading;
   final bool isPrimaryButtonDisabled;
   final bool isPrimaryButtonLoading;
+  final bool simulated;
 
-  /// Called once, the first time the user reveals or copies the phrase.
+  /// Called on reveal or after a successful copy.
   final VoidCallback? onPhraseExposed;
 
   const RecoveryPhraseBody({
@@ -28,6 +29,7 @@ class RecoveryPhraseBody extends ConsumerStatefulWidget {
     this.isGridLoading = false,
     this.isPrimaryButtonDisabled = false,
     this.isPrimaryButtonLoading = false,
+    this.simulated = false,
     this.onPhraseExposed,
   });
 
@@ -37,23 +39,30 @@ class RecoveryPhraseBody extends ConsumerStatefulWidget {
 
 class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
   bool _isRevealed = false;
-  bool _exposed = false;
-
-  void _markExposed() {
-    if (_exposed) return;
-    _exposed = true;
-    widget.onPhraseExposed?.call();
-  }
 
   void _toggleRevealed() {
     setState(() => _isRevealed = !_isRevealed);
-    if (_isRevealed) _markExposed();
+    if (_isRevealed) widget.onPhraseExposed?.call();
   }
 
-  void _copyToClipboard() {
+  Future<void> _copyToClipboard() async {
     final l10n = ref.read(l10nProvider);
-    context.copySensitiveTextWithToaster(widget.words.join(' '), message: l10n.recoveryPhraseBodyCopiedMessage);
-    _markExposed();
+    final notify = widget.onPhraseExposed;
+    if (widget.simulated) {
+      notify?.call();
+      await context.showCopyToaster(message: l10n.recoveryPhraseBodyCopiedMessage);
+      return;
+    }
+    try {
+      await context.copySensitiveTextWithToaster(
+        widget.words.join(' '),
+        message: l10n.recoveryPhraseBodyCopiedMessage,
+        onCopied: notify,
+      );
+    } catch (error) {
+      quantusPrint('Copying the recovery phrase failed: ${error.runtimeType}');
+      if (mounted) context.showErrorToaster(message: l10n.desktopRecoveryPhraseCopyFailed);
+    }
   }
 
   @override
@@ -67,6 +76,8 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
       mainContent: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(l10n.backupPrivacy, style: text.body.copyWith(color: colors.textContent)),
+          const SizedBox(height: 12),
           Text(l10n.recoveryPhraseBodyInstructions, style: text.body.copyWith(color: colors.textMuted)),
           const SizedBox(height: 24),
           Expanded(

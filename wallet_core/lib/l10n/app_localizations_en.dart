@@ -127,6 +127,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBackupReminder => 'Back up your recovery phrase';
 
   @override
+  String get homeBackupFollowUp => 'Is your recovery phrase backed up?';
+
+  @override
+  String get backupResponsibility => 'With great power comes great responsibility';
+
+  @override
+  String get backupShowPhrase => 'Show my recovery phrase';
+
+  @override
+  String get backupRemindLater => 'Remind me later';
+
+  @override
+  String get backupPrivacy => 'Are there cameras or people nearby? Make sure only you can see the screen.';
+
+  @override
+  String get backupSaveFailed => 'Couldn’t save your reminder. Please try again.';
+
+  @override
   String get networkStatusOfflineBanner => 'Offline · showing last known balances';
 
   @override
@@ -1486,7 +1504,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsRecoveryPhraseDone => 'Done';
 
   @override
-  String get settingsRecoveryAlreadyBackedUp => 'I already backed up my wallet';
+  String get settingsRecoveryAlreadyBackedUp => 'I\'ve already secured my seed phrase';
 
   @override
   String get settingsResetTitle => 'Reset Wallet';
@@ -3769,6 +3787,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopBackupReminderButton => 'Back Up…';
+
+  @override
+  String get desktopBackupReviewButton => 'Review…';
 
   @override
   String get desktopRecoveryAlreadyBackedUp => 'Already Backed Up';

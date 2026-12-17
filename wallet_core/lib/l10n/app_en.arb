@@ -155,7 +155,31 @@
     },
     "homeBackupReminder": "Back up your recovery phrase",
     "@homeBackupReminder": {
-      "description": "Home banner prompting the user to back up their recovery phrase"
+      "description": "First backup reminder on Home for a newly created wallet"
+    },
+    "homeBackupFollowUp": "Is your recovery phrase backed up?",
+    "@homeBackupFollowUp": {
+      "description": "Home banner for repeat backup reminders"
+    },
+    "backupResponsibility": "With great power comes great responsibility",
+    "@backupResponsibility": {
+      "description": "Headline on a recovery phrase reminder"
+    },
+    "backupShowPhrase": "Show my recovery phrase",
+    "@backupShowPhrase": {
+      "description": "Starts authentication before showing the recovery phrase"
+    },
+    "backupRemindLater": "Remind me later",
+    "@backupRemindLater": {
+      "description": "Defers the backup reminder by 24 hours"
+    },
+    "backupPrivacy": "Are there cameras or people nearby? Make sure only you can see the screen.",
+    "@backupPrivacy": {
+      "description": "Privacy reminder before revealing a recovery phrase"
+    },
+    "backupSaveFailed": "Couldn’t save your reminder. Please try again.",
+    "@backupSaveFailed": {
+      "description": "Saving a backup reminder response failed"
     },
     "networkStatusOfflineBanner": "Offline · showing last known balances",
     "@networkStatusOfflineBanner": {
@@ -2089,7 +2113,7 @@
     "@settingsRecoveryPhraseDone": {
       "description": "Done button on recovery phrase screen"
     },
-    "settingsRecoveryAlreadyBackedUp": "I already backed up my wallet",
+    "settingsRecoveryAlreadyBackedUp": "I've already secured my seed phrase",
     "@settingsRecoveryAlreadyBackedUp": {
       "description": "Secondary action on the recovery phrase caution screen that dismisses the backup reminder without revealing the phrase"
     },
@@ -5550,7 +5574,11 @@
     },
     "desktopBackupReminderButton": "Back Up…",
     "@desktopBackupReminderButton": {
-      "description": "Desktop account pane: the button on the backup reminder that opens Settings on the wallet's recovery phrase"
+      "description": "Desktop button that opens the recovery phrase screen from the first backup reminder"
+    },
+    "desktopBackupReviewButton": "Review…",
+    "@desktopBackupReviewButton": {
+      "description": "Desktop button that opens the recovery phrase screen for repeat reminders"
     },
     "desktopRecoveryAlreadyBackedUp": "Already Backed Up",
     "@desktopRecoveryAlreadyBackedUp": {

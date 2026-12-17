@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
+import 'package:wallet_core/providers/controllers/backup_harness_controller.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
@@ -81,7 +83,8 @@ class LogoutService {
     _ref.read(pendingMultisigCancellationsProvider.notifier).clear();
     _ref.read(accountsProvider.notifier).reset();
     _ref.read(activeAccountProvider.notifier).reset();
-    _ref.invalidate(recoveryPhraseViewedProvider);
+    _ref.invalidate(backupHistoryProvider);
+    _ref.invalidate(backupHarnessProvider);
     _ref.invalidate(walletOriginProvider);
     // Drop encrypted-account Riverpod state so the next session doesn't show
     // the previous wallet's balance while disk caches are already wiped above.
