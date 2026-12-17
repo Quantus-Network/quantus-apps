@@ -168,4 +168,56 @@ void main() {
       );
     });
   });
+
+  group('SenotiAuthClient.submitSwapSupportReport', () {
+    late List<http.Request> requests;
+    var answer = 202;
+    var answerBody = '';
+
+    SenotiAuthClient client() => SenotiAuthClient(
+      'https://senoti.test/api',
+      client: MockClient((request) async {
+        requests.add(request);
+        return http.Response(answerBody, answer);
+      }),
+    );
+
+    const sampleReport = {
+      'app': 'mobile',
+      'deposit_address': '0xdeposit',
+      'correlation_id': 'corr-1',
+      'description': 'Stuck swap',
+    };
+
+    setUp(() {
+      requests = [];
+      answer = 202;
+      answerBody = '';
+    });
+
+    test('posts the swap support receipt to /swap-support-reports', () async {
+      await client().submitSwapSupportReport(sampleReport);
+
+      expect(requests.single.method, 'POST');
+      expect(requests.single.url, Uri.parse('https://senoti.test/api/swap-support-reports'));
+      expect(requests.single.headers['content-type'], startsWith('application/json'));
+      expect(jsonDecode(requests.single.body), sampleReport);
+    });
+
+    test('throws with the service status and body when rejected', () async {
+      answer = 400;
+      answerBody = 'deposit_address is required';
+
+      await expectLater(
+        client().submitSwapSupportReport(sampleReport),
+        throwsA(
+          isA<Exception>().having(
+            (e) => '$e',
+            'message',
+            allOf(contains('400'), contains('deposit_address is required')),
+          ),
+        ),
+      );
+    });
+  });
 }

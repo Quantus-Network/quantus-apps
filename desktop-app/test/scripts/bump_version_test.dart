@@ -60,6 +60,18 @@ void main() {
       expectBumpedTo(bump(['--version', '0.1.0']), '0.1.0', '3');
     });
 
+    test('--major, --minor and --patch raise that part and the build number', () {
+      for (final (part, version) in [('--patch', '0.1.1'), ('--minor', '0.2.0'), ('--major', '1.0.0')]) {
+        File('${app.path}/pubspec.yaml').writeAsStringSync(_pubspec);
+        expectBumpedTo(bump([part]), version, '3');
+      }
+    });
+
+    test('refuses more than one way to set the version', () {
+      expectRefused(bump(['--major', '--patch']));
+      expectRefused(bump(['--version', '0.2.0', '--minor']));
+    });
+
     test('refuses a version lower than the current one', () {
       expectRefused(bump(['--version', '0.0.9']));
     });

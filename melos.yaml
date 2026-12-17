@@ -2,7 +2,6 @@ name: quantus_workspace
 packages:
   - mobile-app
   - desktop-app
-  - miner-app
   - cold-wallet-app
   - quantus_sdk
   - wallet_core

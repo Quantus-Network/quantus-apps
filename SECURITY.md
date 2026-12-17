@@ -60,7 +60,7 @@ security@quantus.com.
 
 ## Scope
 
-**In scope:** the Quantus mobile wallet, cold-wallet app, miner app, and Dart SDK in this repository — anything that could lead to exposure of keys or seeds, loss of funds, or a failed or incorrect transaction.
+**In scope:** the Quantus mobile wallet, cold-wallet app, and Dart SDK in this repository — anything that could lead to exposure of keys or seeds, loss of funds, or a failed or incorrect transaction.
 
 **Out of scope:** issues in third-party services or nodes we do not operate;
 reports generated solely by automated scanners without a demonstrated impact;

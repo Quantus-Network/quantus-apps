@@ -124,27 +124,6 @@ class HdWalletService {
     return results.map(WormholeKeyPair.fromResult).toList();
   }
 
-  /// Compute the on-chain wormhole address for a rewards preimage (first_hash hex).
-  String preimageToAddress(String preimageHex) => crypto.firstHashToAddress(firstHashHex: preimageHex);
-
-  /// Normalize a rewards preimage to the `0x…` hex form consumed by the node's
-  /// `--rewards-inner-hash` flag. Accepts a 64-character hex string (with or
-  /// without `0x`) or the legacy SS58-encoded form. Returns null if invalid.
-  String? normalizePreimageToHex(String preimage) {
-    final trimmed = preimage.trim();
-    final hexMatch = RegExp(r'^(0x)?([0-9a-fA-F]{64})$').firstMatch(trimmed);
-    if (hexMatch != null) return '0x${hexMatch.group(2)!.toLowerCase()}';
-    try {
-      final pubkey = Address.decode(trimmed).pubkey;
-      if (pubkey.length != 32) return null;
-      return '0x${hex.encode(pubkey)}';
-    } catch (_) {
-      return null;
-    }
-  }
-
-  bool validatePreimage(String preimage) => normalizePreimageToHex(preimage) != null;
-
   String computeNullifier({required String secretHex, required BigInt transferCount}) {
     final secretBytes = hex.decode(secretHex.replaceFirst('0x', ''));
     final nullifierBytes = wormhole_ffi.computeNullifier(secret: secretBytes, transferCount: transferCount);
