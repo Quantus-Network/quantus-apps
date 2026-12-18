@@ -676,6 +676,10 @@ class _FakeHdWalletService extends Fake implements HdWalletService {
   String addressOf(Keypair keypair) => utf8.decode(keypair.publicKey);
 }
 
+/// What the Rust library throws for a phrase with a word outside the word
+/// list or a wrong checksum.
+class FakeHdLatticeError extends Fake implements HdLatticeError {}
+
 class _FakeSubstrateService extends Fake implements SubstrateService {
   _FakeSubstrateService(this.chain, {this.device});
 
@@ -1629,8 +1633,9 @@ class FakeWalletDevice {
   /// What generating a recovery phrase answers.
   Future<String> Function() generateMnemonic = () async => 'created wallet recovery phrase';
 
-  /// When set, making keys from any recovery phrase fails with this, as a
-  /// phrase with a word outside the word list or a bad checksum does.
+  /// When set, making keys from any recovery phrase fails with this: a
+  /// [FakeHdLatticeError] as a phrase with a word outside the word list or a
+  /// bad checksum does.
   Object? keyError;
 
   /// What the chain scan for a wallet's accounts answers.

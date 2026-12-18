@@ -100,6 +100,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importWalletValidationError => 'Recovery phrase must be 12 or 24 words';
 
   @override
+  String get importWalletInvalidPhrase => 'This recovery phrase is not valid. Check the words and their order.';
+
+  @override
   String get importWalletScanFailedTitle => 'Account scan failed';
 
   @override
@@ -3416,7 +3419,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopImportFinding => 'Finding this wallet\'s accounts';
 
   @override
-  String get desktopImportFailed => 'Couldn\'t import the wallet';
+  String get importWalletFailed => 'Couldn\'t import the wallet';
 
   @override
   String get desktopImportDone => 'Wallet imported';

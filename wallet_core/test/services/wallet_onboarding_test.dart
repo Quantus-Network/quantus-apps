@@ -69,11 +69,44 @@ void main() {
       await expectLater(
         importSoftwareWallet(ref, mnemonic: 'abandon abandon about', walletIndex: 0, onScanFailed: _neverAsked),
         throwsA(
-          isA<InvalidRecoveryPhraseException>()
-              .having((e) => e.message, 'message', 'Recovery phrase must be 12 or 24 words')
-              // What the mobile app shows, unchanged from the plain Exception this replaced.
-              .having((e) => '$e', 'as text', 'Exception: Recovery phrase must be 12 or 24 words'),
+          isA<InvalidRecoveryPhraseException>().having(
+            (e) => e.message,
+            'message',
+            'Recovery phrase must be 12 or 24 words',
+          ),
         ),
+      );
+
+      expect(bed.settings.mnemonics, isEmpty);
+      expect(bed.settings.accounts, isEmpty);
+    });
+
+    testWidgets('rejects a phrase that makes no keys with a clear message, and saves nothing', (tester) async {
+      final bed = WalletTestBed()..hdWallet.keyError = FakeHdLatticeError();
+      final ref = await pumpRef(tester, overrides: bed.overrides);
+
+      await expectLater(
+        importSoftwareWallet(ref, mnemonic: _twelveWords, walletIndex: 0, onScanFailed: _neverAsked),
+        throwsA(
+          isA<InvalidRecoveryPhraseException>().having(
+            (e) => e.message,
+            'message',
+            'This recovery phrase is not valid. Check the words and their order.',
+          ),
+        ),
+      );
+
+      expect(bed.settings.mnemonics, isEmpty);
+      expect(bed.settings.accounts, isEmpty);
+    });
+
+    testWidgets('passes on any other failure to make keys as it is', (tester) async {
+      final bed = WalletTestBed()..hdWallet.keyError = StateError('the library is not loaded');
+      final ref = await pumpRef(tester, overrides: bed.overrides);
+
+      await expectLater(
+        importSoftwareWallet(ref, mnemonic: _twelveWords, walletIndex: 0, onScanFailed: _neverAsked),
+        throwsStateError,
       );
 
       expect(bed.settings.mnemonics, isEmpty);

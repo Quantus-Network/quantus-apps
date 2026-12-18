@@ -219,16 +219,26 @@ String derivedAddress(String mnemonic, String path) => 'qz(${mnemonic.split(' ')
 
 /// Key derivation without the Rust library: the "key" is its own address.
 class FakeHdWalletService extends Fake implements HdWalletService {
+  /// When set, making keys fails with this.
+  Object? keyError;
+
   @override
-  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) => Keypair(
-    publicKey: Uint8List.fromList(utf8.encode(derivedAddress(mnemonic, path))),
-    secretKey: Uint8List(0),
-    scheme: scheme,
-  );
+  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) {
+    if (keyError case final error?) throw error;
+    return Keypair(
+      publicKey: Uint8List.fromList(utf8.encode(derivedAddress(mnemonic, path))),
+      secretKey: Uint8List(0),
+      scheme: scheme,
+    );
+  }
 
   @override
   String addressOf(Keypair keypair) => utf8.decode(keypair.publicKey);
 }
+
+/// What the Rust library throws for a phrase with a word outside the word
+/// list or a wrong checksum.
+class FakeHdLatticeError extends Fake implements HdLatticeError {}
 
 class FakeSubstrateService extends Fake implements SubstrateService {
   FakeSubstrateService({required this.mnemonic});

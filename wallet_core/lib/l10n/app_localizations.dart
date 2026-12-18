@@ -263,6 +263,12 @@ abstract class AppLocalizations {
   /// **'Recovery phrase must be 12 or 24 words'**
   String get importWalletValidationError;
 
+  /// Import: the recovery phrase has a word outside the word list or a wrong checksum, so it makes no keys; nothing was stored
+  ///
+  /// In en, this message translates to:
+  /// **'This recovery phrase is not valid. Check the words and their order.'**
+  String get importWalletInvalidPhrase;
+
   /// Title of the dialog shown when looking up the imported wallet's accounts fails
   ///
   /// In en, this message translates to:
@@ -6119,11 +6125,11 @@ abstract class AppLocalizations {
   /// **'Finding this wallet\'s accounts'**
   String get desktopImportFinding;
 
-  /// Desktop Import Wallet sheet: under the phrase when saving the wallet failed; the phrase stays to try again
+  /// Import Wallet, mobile screen and desktop sheet: under the phrase when the import failed for a reason other than the phrase; the phrase stays to try again
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t import the wallet'**
-  String get desktopImportFailed;
+  String get importWalletFailed;
 
   /// Desktop: a short note by the account name in the top bar after importing a wallet with the sidebar hidden
   ///

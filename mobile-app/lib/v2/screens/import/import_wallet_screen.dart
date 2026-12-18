@@ -54,8 +54,11 @@ class _ImportWalletScreenV2State extends ConsumerState<ImportWalletScreenV2> {
       } else {
         Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => const HomeScreen()), (route) => false);
       }
+    } on InvalidRecoveryPhraseException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      quantusPrint('Wallet import failed: $e');
+      if (mounted) setState(() => _error = ref.read(l10nProvider).importWalletFailed);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

@@ -269,13 +269,15 @@ void main() {
 
     testOnLinux('a phrase that makes no keys stays on the phrase page, which says why', (tester) async {
       final device = await toImport(tester);
-      device.keyError = Exception('Bip39Error(invalid checksum)');
+      device.keyError = FakeHdLatticeError();
       await typePhrase(tester, _twelveWords);
 
       await _tap(tester, _button('Continue'));
 
       expect(find.byType(ImportWalletPage), findsOneWidget);
-      expect(find.text('Exception: Bip39Error(invalid checksum)'), findsOneWidget);
+      expect(find.byType(ChoosePasswordPage), findsNothing);
+      expect(find.text('This recovery phrase is not valid. Check the words and their order.'), findsOneWidget);
+      expect(device.storage.mnemonics, isEmpty);
     });
 
     testOnLinux('a 12-word phrase goes on to the password page, whose Import Wallet imports it sealed with '

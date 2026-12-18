@@ -1069,6 +1069,20 @@ void main() {
       expect(_selectedRow('Account 1'), findsOneWidget);
     });
 
+    testOnMac('a phrase that makes no keys says so where it was typed, and nothing is stored', (tester) async {
+      final device = FakeWalletDevice()..keyError = FakeHdLatticeError();
+      await pumpShell(tester, overrides: device.overrides);
+      await _openImport(tester);
+
+      await _typePhrase(tester, _twelveWords);
+      await tester.tap(_button('Import Wallet'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This recovery phrase is not valid. Check the words and their order.'), findsOneWidget);
+      expect(find.byType(ImportWalletPage), findsOneWidget);
+      expect(device.storage.mnemonics, isEmpty);
+    });
+
     testOnMac('any other failure is shown where the phrase was typed', (tester) async {
       final device = FakeWalletDevice()..storage.mnemonicWriteError = StateError('keychain is locked');
       await pumpShell(tester, overrides: device.overrides);

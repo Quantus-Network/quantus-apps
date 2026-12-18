@@ -233,17 +233,16 @@ Future<Account> createSoftwareWallet(WidgetRef ref) async {
   return account;
 }
 
-/// A recovery phrase that is not 12 or 24 words long, or is already in a wallet.
+/// A recovery phrase that is not 12 or 24 words long, is already in a wallet,
+/// or makes no keys.
 class InvalidRecoveryPhraseException implements Exception {
   const InvalidRecoveryPhraseException(this.message);
 
-  /// Why the phrase was rejected, in the app's language.
+  /// Why the phrase was rejected, in the app's language, to show as it is.
   final String message;
 
-  /// Reads as the plain [Exception] this replaced, which the mobile app shows
-  /// as it is.
   @override
-  String toString() => 'Exception: $message';
+  String toString() => 'InvalidRecoveryPhraseException: $message';
 }
 
 /// A recovery phrase as an import checks it, before anything is saved: its
@@ -254,9 +253,8 @@ typedef CheckedRecoveryPhrase = ({String phrase, Keypair rootKey, String rootPat
 /// Checks [mnemonic] as importing it checks it, before anything is saved: 12
 /// or 24 words (a dev seed in a debug build excepted), in no wallet on this
 /// device yet, and words that make keys, which a word outside the word list
-/// or a wrong checksum does not. The first two throw
-/// [InvalidRecoveryPhraseException]; the last throws what making the keys
-/// threw.
+/// or a wrong checksum does not. Each throws
+/// [InvalidRecoveryPhraseException].
 Future<CheckedRecoveryPhrase> checkRecoveryPhraseToImport(WidgetRef ref, String mnemonic) async {
   final phrase = mnemonic.trim();
   final settings = ref.read(settingsServiceProvider);
@@ -277,7 +275,12 @@ Future<CheckedRecoveryPhrase> checkRecoveryPhraseToImport(WidgetRef ref, String 
 
   const scheme = DilithiumSchemeExtension.current;
   final path = HdWalletService.pathForIndex(0, scheme);
-  return (phrase: phrase, rootKey: hdWallet.keyPairAtPath(phrase, path, scheme), rootPath: path);
+  try {
+    return (phrase: phrase, rootKey: hdWallet.keyPairAtPath(phrase, path, scheme), rootPath: path);
+  } on HdLatticeError {
+    // The path is fixed and valid, so the phrase is what was refused.
+    throw InvalidRecoveryPhraseException(l10n.importWalletInvalidPhrase);
+  }
 }
 
 /// Imports the software wallet of [mnemonic] as wallet [walletIndex]: checks
