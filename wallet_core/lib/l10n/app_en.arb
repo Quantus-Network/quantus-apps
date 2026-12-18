@@ -161,11 +161,7 @@
     "@homeBackupFollowUp": {
       "description": "Home banner for repeat backup reminders"
     },
-    "backupNudgeTitle": "Back up your phrase",
-    "@backupNudgeTitle": {
-      "description": "Phone: title of the backup reminder card on Home and of the sheet it opens"
-    },
-    "backupNudgeBody": "24 words, and the only way back if you lose this device.",
+    "backupNudgeBody": "Your seed phrase recovers your funds if you lose this device",
     "@backupNudgeBody": {
       "description": "Phone: text of the backup reminder card on Home"
     },
