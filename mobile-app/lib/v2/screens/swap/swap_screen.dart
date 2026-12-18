@@ -251,7 +251,12 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
       final quote = await quoted.read();
       if (!mounted || edits != _edits) return;
       _amountFocus.unfocus();
-      ReviewSwapScreen.show(context, account: account, quote: quote);
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReviewSwapScreen(account: account, quote: quote),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ref.invalidate(swapFormQuoteProvider(request));
@@ -287,7 +292,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
     final from = _swapOut ? quantus : foreign;
     final to = _swapOut ? foreign : quantus;
     // Covered by the review, the form asks for no quotes.
-    final request = ModalRoute.isCurrentOf(context) == true ? _request(from, to) : null;
+    final request = TickerMode.valuesOf(context).enabled ? _request(from, to) : null;
     final quoted = request == null ? null : ref.watch(swapFormQuoteProvider(request));
     final quote = quoted == null || quoted.hasError ? null : quoted.value;
 

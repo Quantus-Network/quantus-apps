@@ -61,23 +61,9 @@ class SwapDebugScreen extends ConsumerWidget {
     final closed = now.subtract(const Duration(minutes: 2));
     final unit = BigInt.from(10).pow(AppConstants.decimals);
 
-    _Step form(String description, {required bool swapOut}) => _Step('Swap form', description, (context, ref) {
+    _Step screen(String name, String description, Widget Function() build) => _Step(name, description, (context, ref) {
       _useHarness(ref);
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SwapScreen(account: account, swapOut: swapOut),
-        ),
-      );
-    });
-
-    _Step review(String description, {required bool swapOut}) => _Step('Review quote', description, (context, ref) {
-      _useHarness(ref);
-      ReviewSwapScreen.show(
-        context,
-        account: account,
-        quote: _quote(swapOut: swapOut, account: account, deadline: open, live: false),
-      );
+      Navigator.push(context, MaterialPageRoute(builder: (_) => build()));
     });
 
     _Step swap(
@@ -141,8 +127,19 @@ class SwapDebugScreen extends ConsumerWidget {
         });
 
     final swapIn = [
-      form('USDC into QTC, including price tolerance, refund address and deposit', swapOut: false),
-      review('The dry quote before its deposit address', swapOut: false),
+      screen(
+        'Swap form',
+        'USDC into QTC; token picker, slippage, refund address, review and deposit follow',
+        () => SwapScreen(account: account),
+      ),
+      screen(
+        'Review swap',
+        'The dry quote before its deposit address',
+        () => ReviewSwapScreen(
+          account: account,
+          quote: _quote(swapOut: false, account: account, deadline: open, live: false),
+        ),
+      ),
       swap('Send your deposit', 'Waiting for USDC from another wallet', 'PENDING_DEPOSIT', swapOut: false),
       swap('Swapping', 'USDC arrived, solvers are filling the swap', 'PROCESSING', swapOut: false),
       swap(
@@ -170,8 +167,19 @@ class SwapDebugScreen extends ConsumerWidget {
     ];
 
     final swapOut = [
-      form('QTC into USDC, including recipient address and review without sending a deposit', swapOut: true),
-      review('The dry quote before its deposit is sent', swapOut: true),
+      screen(
+        'Swap form',
+        'QTC into USDC; recipient address and review follow, the deposit is not sent',
+        () => SwapScreen(account: account, swapOut: true),
+      ),
+      screen(
+        'Review swap',
+        'The dry quote before its deposit is sent',
+        () => ReviewSwapScreen(
+          account: account,
+          quote: _quote(swapOut: true, account: account, deadline: open, live: false),
+        ),
+      ),
       swap('Deposit sent, confirming', 'QTC sent, 1Click still waiting for it', 'PENDING_DEPOSIT'),
       swap('Deposit seen', '1Click knows the deposit transaction', 'KNOWN_DEPOSIT_TX'),
       swap('Swapping', 'Solvers are filling the swap', 'PROCESSING'),

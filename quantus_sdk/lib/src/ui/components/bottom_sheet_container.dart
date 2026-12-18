@@ -8,21 +8,11 @@ class BottomSheetContainer extends StatelessWidget {
   final String title;
   final Widget child;
   final double? height;
-  final Widget? footer;
-  final bool centerTitle;
 
   /// Action at the end of the title row, e.g. a close button.
   final Widget? trailing;
 
-  const BottomSheetContainer({
-    super.key,
-    required this.title,
-    required this.child,
-    this.height,
-    this.trailing,
-    this.footer,
-    this.centerTitle = false,
-  });
+  const BottomSheetContainer({super.key, required this.title, required this.child, this.height, this.trailing});
 
   @override
   Widget build(BuildContext context) {
@@ -51,18 +41,13 @@ class BottomSheetContainer extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    title,
-                    textAlign: centerTitle ? TextAlign.center : TextAlign.start,
-                    style: text.headingRow.copyWith(color: colors.textContent),
-                  ),
+                  child: Text(title, style: text.headingRow.copyWith(color: colors.textContent)),
                 ),
                 ?trailing,
               ],
             ),
             const SizedBox(height: 16),
             if (height != null) Expanded(child: child) else Flexible(child: SingleChildScrollView(child: child)),
-            ?footer,
             // Toasts raised from inside a sheet would otherwise render behind it.
             const ToastHost(),
           ],

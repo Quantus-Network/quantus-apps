@@ -115,8 +115,26 @@ BigInt swapQuoteRate(SwapQuote quote) {
 /// Compare quoted USD values after fees, excluding the refundable input buffer.
 int? swapCostBps(SwapQuote quote) {
   final paidUsd = quote.amountInUsd * (quote.minAmountIn / quote.amountIn);
-  if (!(paidUsd > 0)) return null;
+  if (!(paidUsd > 0) || !(quote.amountOutUsd > 0)) return null;
   return ((1 - quote.amountOutUsd / paidUsd) * 10000).round();
+}
+
+/// Approximate the adverse rate difference against the quoted USD prices.
+/// Fees missing from the response and the solver's spread can still affect it.
+int? swapHighImpactOf(SwapQuote quote) {
+  final traded = quote.minAmountIn - quote.feeAmount;
+  if (traded <= BigInt.zero ||
+      quote.amountIn <= BigInt.zero ||
+      quote.amountOut <= BigInt.zero ||
+      quote.amountInUsd <= 0 ||
+      quote.amountOutUsd <= 0) {
+    return null;
+  }
+  final paid = quote.amountInUsd * (traded / quote.amountIn);
+  final received = quote.amountOutUsd * ((quote.amountOut + quote.withdrawFee) / quote.amountOut);
+  if (!paid.isFinite || !received.isFinite || paid <= 0) return null;
+  final impact = ((1 - received / paid) * 10000).round();
+  return impact > swapHighCostBps ? impact : null;
 }
 
 /// What a swap is warned about before it is confirmed; a severe warning costs
@@ -129,7 +147,7 @@ typedef SwapWarning = ({String message, bool isSevere});
 List<SwapWarning> swapWarningsOf(AppLocalizations l10n, {required SwapQuote? quote, required int slippageBps}) {
   final cost = quote == null ? null : swapCostBps(quote);
   return [
-    if (cost != null && cost >= swapHighCostBps)
+    if (cost != null && cost > swapHighCostBps)
       (message: l10n.swapBelowMarketWarning(slippagePercentLabel(cost)), isSevere: true),
     if (slippageBps < swapLowSlippageBps)
       (message: l10n.swapLowSlippageWarning(slippagePercentLabel(swapLowSlippageBps)), isSevere: false),

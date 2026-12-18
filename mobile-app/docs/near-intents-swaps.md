@@ -79,7 +79,7 @@ sequenceDiagram
   W->>C: POST /v0/quote (dry: true), refundTo = active account
   C-->>W: amountOut, minAmountOut
   W->>Q: payment_queryInfo for the deposit transfer
-  Note over W: Review: rate, recipient, network fee, slippage, guaranteed minimum
+  Note over W: Review: rate, recipient, swap fee, slippage tolerance, guaranteed minimum
   U->>W: Confirm swap
   W->>C: POST /v0/quote (dry: false)
   C-->>W: depositAddress on Quantus, deadline
@@ -158,7 +158,9 @@ stateDiagram-v2
 - The proxy adds `appFees` and strips them from the response. The wallet itemizes only known fees. The difference between quoted USD values also reflects the exchange rate, so it cannot establish total fees or how much a trade moves the market.
 - The payout already includes swap and withdrawal fees. When the wallet sends the deposit, the total amount adds only its network fee to `amountIn`. An external wallet charges its own network fee.
 - `refundFee` is in origin units and applies only to a refund. `withdrawFee` is in destination units.
-- The form and review warn when the quoted payout is at least 5% below the input's market value, excluding any refundable input buffer. Price tolerance applies separately. For fixed input the review estimates the USD difference between `amountOut` and `minAmountOut`. For fixed output it shows the refundable input allowance.
+- The form warns about an all-in shortfall over 5%. The review estimates price impact by comparing quoted USD values after removing the refundable input buffer and known service and withdrawal fees. It shows the estimate only above 5%. The solver spread and undisclosed fees may still affect it.
+- Slippage tolerance applies to the quote. For fixed input the review shows the minimum payout. For fixed output it shows the refundable input allowance. The wallet labels the deposit transaction fee “Swap fee”.
+- On mobile the warning lets the user continue after acknowledgement or change tolerance. Save and Undo request a fresh dry quote with the original fixed amount and addresses. The slider marks the wallet default on the form. In the warning it suggests the 2% preset or the observed adverse movement between comparable quotes, capped at 5%. This is a heuristic. It cannot guarantee execution. Custom values from 0.01% to 99% remain available.
 
 ## Geo gate
 

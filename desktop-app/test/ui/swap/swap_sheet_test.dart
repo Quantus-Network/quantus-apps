@@ -881,8 +881,15 @@ void main() {
       expect(warning, findsOneWidget);
 
       await _press(tester, SwapSheet.reviewKey);
-      expect(_inSheet(find.text('-8%')), findsNothing);
-      expect(warning, findsOneWidget);
+      expect(_inSheet(find.text('8%')), findsOneWidget);
+      expect(find.text(_l10n.swapReviewMayFail), findsOneWidget);
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
+      await tester.tap(find.text(_l10n.swapReviewAcknowledge));
+      await tester.pumpAndSettle();
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isFalse);
+      await tester.tap(find.text(_l10n.swapReviewAdjust));
+      await tester.pumpAndSettle();
+      expect(_key(SwapSheet.customSlippageKey), findsOneWidget);
     });
   });
 
@@ -926,7 +933,7 @@ void main() {
       // Folded into the figures' lines, or said elsewhere: the network fee and
       // the guaranteed minimum under the figures, the account in the header.
       for (final label in [
-        _l10n.swapReviewNetworkFee,
+        _l10n.swapReviewDepositFee,
         _l10n.swapReviewGuaranteedMinimum,
         _l10n.swapFrom,
         _l10n.swapYouPay,
@@ -952,7 +959,7 @@ void main() {
       final pay = rectOf(_caps(_l10n.swapYouPay));
       final receive = rectOf(_caps(_l10n.swapYouReceive));
       final payLine = rectOf(find.text(_l10n.desktopSwapSwappedPlusFee('250', '0.0012')));
-      final receiveLine = rectOf(find.textContaining('with 1% price tolerance'));
+      final receiveLine = rectOf(find.textContaining('with 1% slippage tolerance'));
       final address = rectOf(find.text(swapRecipient));
 
       expect(receive.left, greaterThan(pay.right));
@@ -1028,7 +1035,7 @@ void main() {
 
       await _openReview(tester, amount: '100');
 
-      expect(find.text(_l10n.swapReviewNetworkFee), findsNothing);
+      expect(find.text(_l10n.swapReviewDepositFee), findsNothing);
       expect(_caps(_l10n.desktopSwapRefundAddressOn('Arbitrum')), findsOneWidget);
       expect(find.text(swapRecipient), findsOneWidget);
       expect(_button(tester, SwapSheet.confirmKey).label, _l10n.swapContinue);
@@ -1056,7 +1063,7 @@ void main() {
       final swapped = fmt.formatAmount(quoted.amountIn, decimals: quoted.fromToken.decimals);
       expect(find.text(_l10n.desktopSwapSwappedPlusFee(swapped, '0.0012')), findsOneWidget);
       expect(find.text(_l10n.desktopSwapExactAmount), findsOneWidget);
-      expect(find.textContaining('with 1% price tolerance'), findsNothing);
+      expect(find.textContaining('with 1% slippage tolerance'), findsNothing);
       expect(
         find.text(
           _l10n.swapReviewUnusedRefunded(

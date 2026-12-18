@@ -9,10 +9,9 @@ import 'package:resonance_network_wallet/v2/components/token_icon.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 
 class SwapTokenLabel extends StatelessWidget {
-  const SwapTokenLabel({super.key, required this.token, this.end = false});
+  const SwapTokenLabel({super.key, required this.token});
 
   final SwapToken token;
-  final bool end;
 
   @override
   Widget build(BuildContext context) {
@@ -20,14 +19,13 @@ class SwapTokenLabel extends StatelessWidget {
     final text = context.themeTextV3;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      textDirection: end ? TextDirection.rtl : TextDirection.ltr,
       children: [
         TokenIcon(token: token),
         const SizedBox(width: 8),
         Flexible(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 token.symbol,
@@ -47,7 +45,7 @@ class SwapTokenLabel extends StatelessWidget {
   }
 }
 
-/// Pay/receive summary of a swap on the progress and failed screens.
+/// Pay/receive summary of a swap, shared by the review, progress and failed screens.
 class SwapAmountsCard extends ConsumerWidget {
   static const _arrowAsset = 'assets/v2/swap_arrow_down.svg';
 
@@ -194,6 +192,7 @@ class SwapDetailRow extends StatelessWidget {
   final String value;
   final bool monoLabel;
   final bool monoValue;
+  final bool caution;
 
   const SwapDetailRow({
     super.key,
@@ -201,6 +200,7 @@ class SwapDetailRow extends StatelessWidget {
     required this.value,
     this.monoLabel = false,
     this.monoValue = false,
+    this.caution = false,
   });
 
   @override
@@ -212,8 +212,12 @@ class SwapDetailRow extends StatelessWidget {
       value: value,
       labelFlex: 1,
       valueFlex: 1,
-      labelStyle: (monoLabel ? text.dataAddress : text.caption).copyWith(color: colors.textMuted),
-      valueStyle: (monoValue ? text.dataAddress : text.labelChip).copyWith(color: colors.textContent),
+      labelStyle: (monoLabel ? text.dataAddress : text.caption).copyWith(
+        color: caution ? colors.semanticSand : colors.textMuted,
+      ),
+      valueStyle: (monoValue ? text.dataAddress : text.labelChip).copyWith(
+        color: caution ? colors.semanticSand : colors.textContent,
+      ),
     );
   }
 }

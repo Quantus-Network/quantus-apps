@@ -1,19 +1,29 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/v2/components/amount_box.dart';
+import 'package:resonance_network_wallet/v2/components/link_button.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_summary.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 
 /// Picks the slippage tolerance for the next quote, applied by Save. Custom
 /// takes any tolerance up to [swapSlippageMaxBps] in hundredths of a percent.
-Future<void> showSwapSlippageSheet(BuildContext context) =>
-    BottomSheetContainer.show<void>(context, builder: (_) => const _SwapSlippageSheet());
+Future<int?> showSwapSlippageSheet(
+  BuildContext context, {
+  int? reviewBps,
+  int recommendedBps = SwapService.defaultSlippageBps,
+}) => BottomSheetContainer.show<int>(context, builder: (_) => _SwapSlippageSheet(reviewBps, recommendedBps));
 
 class _SwapSlippageSheet extends ConsumerStatefulWidget {
-  const _SwapSlippageSheet();
+  const _SwapSlippageSheet(this.reviewBps, this.recommendedBps);
+
+  final int recommendedBps;
+
+  final int? reviewBps;
 
   @override
   ConsumerState<_SwapSlippageSheet> createState() => _SwapSlippageSheetState();
@@ -32,7 +42,7 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
   @override
   void initState() {
     super.initState();
-    final bps = ref.read(swapSlippageBpsProvider);
+    final int bps = widget.reviewBps ?? ref.read(swapSlippageBpsProvider);
     _picked = swapSlippageOptionsBps.contains(bps) ? bps : null;
     if (_picked == null) {
       _customController.text = ref
@@ -54,14 +64,24 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
     setState(() => _picked = bps);
   }
 
+  void _slide(int bps) {
+    _customFocus.unfocus();
+    if (swapSlippageOptionsBps.contains(bps)) {
+      _pick(bps);
+      return;
+    }
+    _customController.text = ref.read(numberFormattingServiceProvider).formatExactAmount(BigInt.from(bps), decimals: 2);
+    setState(() => _picked = null);
+  }
+
   void _pickCustom() {
     setState(() => _picked = null);
     _customFocus.requestFocus();
   }
 
   void _save(int bps) {
-    ref.read(swapSlippageBpsProvider.notifier).state = bps;
-    Navigator.pop(context);
+    if (widget.reviewBps == null) ref.read(swapSlippageBpsProvider.notifier).state = bps;
+    Navigator.pop(context, bps);
   }
 
   @override
@@ -87,7 +107,9 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(l10n.swapSlippageBody, style: text.body.copyWith(color: colors.textMuted)),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          _ToleranceSlider(bps: bps, recommended: widget.recommendedBps, onChanged: _slide),
+          const SizedBox(height: 12),
           for (final option in swapSlippageOptionsBps) ...[
             _option(
               colors,
@@ -96,7 +118,7 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
               selected: _picked == option,
               onTap: () => _pick(option),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 8),
           ],
           _option(
             colors,
@@ -141,7 +163,7 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           borderRadius: context.radiusV3.mdBorder,
           border: Border.all(
@@ -183,4 +205,82 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
       ],
     );
   }
+}
+
+class _ToleranceSlider extends ConsumerWidget {
+  const _ToleranceSlider({required this.bps, required this.recommended, required this.onChanged});
+
+  final int? bps;
+  final int recommended;
+  final ValueChanged<int> onChanged;
+
+  // Give the low end of the 0.01%–99% range room for fine adjustments.
+  double _position(int value) => math.log(value) / math.log(swapSlippageMaxBps);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colorsV3;
+    final text = context.themeTextV3;
+    final l10n = ref.watch(l10nProvider);
+    final marker = _position(recommended);
+    final label = l10n.swapSlippageRecommended(slippagePercentLabel(recommended));
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: LinkButton(label: label, onTap: () => onChanged(recommended)),
+              ),
+            ),
+            if (bps case final value?)
+              Text(
+                l10n.commonPercent(slippagePercentLabel(value)),
+                style: text.labelData.copyWith(color: colors.textContent),
+              ),
+          ],
+        ),
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: colors.accentFlare,
+                inactiveTrackColor: colors.borderHairline,
+                thumbColor: colors.accentFlare,
+                overlayColor: colors.accentFlare.useOpacity(0.15),
+                trackHeight: 3,
+              ),
+              child: Slider(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                value: _position(bps ?? 1),
+                semanticFormatterCallback: (position) => l10n.commonPercent(slippagePercentLabel(_value(position))),
+                onChanged: (position) => onChanged(_value(position)),
+              ),
+            ),
+            IgnorePointer(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Align(
+                  alignment: AlignmentDirectional(2 * marker - 1, 0),
+                  child: Container(
+                    height: 8,
+                    width: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.accentFlare,
+                      border: Border.all(color: colors.textContent),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  int _value(double position) => math.pow(swapSlippageMaxBps, position).round();
 }

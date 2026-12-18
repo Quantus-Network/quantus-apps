@@ -79,8 +79,8 @@ class SwapReview {
   const SwapReview({
     required this.rows,
     required this.toleranceNote,
+    required this.highImpactBps,
     required this.total,
-    required this.totalUsd,
     required this.feeFailed,
     required this.insufficient,
     required this.blocked,
@@ -89,8 +89,10 @@ class SwapReview {
   final List<SwapRow> rows;
 
   final String toleranceNote;
+  final int? highImpactBps;
+
+  bool needsWarning(int toleranceBps, int recommendedBps) => highImpactBps != null && toleranceBps < recommendedBps;
   final BigInt? total;
-  final String? totalUsd;
 
   /// Whether the deposit's chain fee could not be had, and is to be asked for
   /// again.
@@ -123,6 +125,7 @@ SwapReview swapReviewOf(
   final foreign = swapOut ? to : from;
   final sendsDeposit = fee != null;
   final feeValue = fee?.value;
+  final highImpact = swapHighImpactOf(quote);
   final total = !sendsDeposit
       ? quote.amountIn
       : feeValue == null
@@ -148,17 +151,17 @@ SwapReview swapReviewOf(
         SwapRowAddress(l10n.swapRefundTo, quote.refundAddress),
       if (fee != null)
         SwapRowText(
-          l10n.swapReviewNetworkFee,
+          l10n.swapReviewDepositFee,
           fee.hasError ? l10n.swapReviewFeeUnavailable : (feeValue == null ? '…' : amount(feeValue, from)),
         ),
+      if (highImpact != null) SwapRowText(l10n.swapReviewImpact, l10n.commonPercent(slippagePercentLabel(highImpact))),
+      SwapRowText(l10n.swapSlippageTitle, l10n.commonPercent(slippagePercentLabel(quote.slippageBps))),
       SwapRowText(l10n.swapReviewGuaranteedMinimum, amount(quote.minAmountOut, to)),
       if (quote.refundFee > BigInt.zero) SwapRowText(l10n.swapReviewRefundFee, amount(quote.refundFee, from)),
     ],
+    highImpactBps: highImpact,
     toleranceNote: _toleranceNote(l10n, fmt, quote),
     total: total,
-    totalUsd: total != null && quote.amountInUsd > 0 && quote.amountIn > BigInt.zero
-        ? formatSwapUsd(fmt, quote.amountInUsd * (total / quote.amountIn))
-        : null,
     feeFailed: fee != null && fee.hasError,
     insufficient: insufficient,
     blocked: !available || sendsDeposit && (feeValue == null || spendable == null || insufficient),

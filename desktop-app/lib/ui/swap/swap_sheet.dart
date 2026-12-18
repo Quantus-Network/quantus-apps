@@ -27,6 +27,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
+import 'package:wallet_core/providers/controllers/swap_review_controller.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
@@ -1302,6 +1303,9 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         ? confirmation.spendableBesidesDeposit(ref.watch(effectiveBalanceProviderFamily(_account.accountId)).value)
         : null;
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
+    final session = swapReviewProvider(quote);
+    final warning = review.needsWarning(quote.slippageBps, ref.watch(session).recommendedBps);
+    final acknowledged = warning && ref.watch(session).acknowledged;
     final address = review.rows.whereType<SwapRowAddress>().single;
     String figure(BigInt value, SwapToken token) => fmt.formatAmount(value, decimals: token.decimals);
     final feeValue = fee?.value;
@@ -1324,7 +1328,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         if (row case SwapRowText(
           :final label,
           :final value,
-        ) when label != l10n.swapReviewNetworkFee && label != l10n.swapReviewGuaranteedMinimum)
+        ) when label != l10n.swapReviewDepositFee && label != l10n.swapReviewGuaranteedMinimum)
           (label == l10n.swapReviewRefundFee ? l10n.desktopSwapRefundFeeIfFails : label, value),
     ];
     // Beside the buttons: what stops the swap, or why the last press started
@@ -1375,7 +1379,35 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ..._warnings(l10n, quote: quote, slippageBps: quote.slippageBps),
+                    if (warning) ...[
+                      NoticeBox(
+                        tone: colors.semanticSand,
+                        symbol: CupertinoIcons.exclamationmark_triangle,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(l10n.swapReviewMayFail, style: text.bodyEmphasis.copyWith(color: colors.semanticSand)),
+                            Text(l10n.swapReviewMayFailBody, style: text.body.copyWith(color: colors.textContent)),
+                            const SizedBox(height: 8),
+                            SheetButton(
+                              label: l10n.swapReviewAdjust,
+                              kind: SheetButtonKind.secondary,
+                              isDisabled: _confirming,
+                              onTap: () {
+                                _backToForm();
+                                _pickSlippage(_customSlippage);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      DesktopCheckbox(
+                        label: l10n.swapReviewAcknowledge,
+                        value: acknowledged,
+                        onChanged: _confirming ? null : (_) => ref.read(session.notifier).toggleAcknowledgement(),
+                      ),
+                    ] else
+                      ..._warnings(l10n, quote: quote, slippageBps: quote.slippageBps),
                     for (final (label, value) in terms) FigureRow(label: label, value: value, isQuiet: true),
                     Padding(
                       padding: const EdgeInsets.only(top: 4, bottom: 6),
@@ -1414,9 +1446,13 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
           SheetButton(
             key: SwapSheet.confirmKey,
-            label: swapOut ? l10n.swapReviewConfirm : l10n.swapContinue,
+            label: warning
+                ? l10n.swapReviewAnyway
+                : swapOut
+                ? l10n.swapReviewConfirm
+                : l10n.swapContinue,
             isLoading: _confirming,
-            isDisabled: review.blocked,
+            isDisabled: review.blocked || (warning && !acknowledged),
             onTap: () => unawaited(_confirm(quote)),
           ),
         ],

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
+import 'package:wallet_core/providers/controllers/swap_review_controller.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/swap/swap_review.dart';
 
@@ -88,12 +89,12 @@ void main() {
     expect(review(out).rows, [
       SwapRowText(l10n.swapRate, rate(out)),
       SwapRowAddress(l10n.swapReviewRecipient, '0xrecipient'),
-      SwapRowText(l10n.swapReviewNetworkFee, '0.02 QTC'),
+      SwapRowText(l10n.swapReviewDepositFee, '0.02 QTC'),
+      SwapRowText(l10n.swapSlippageTitle, '1%'),
       SwapRowText(l10n.swapReviewGuaranteedMinimum, '24.6114 USDC'),
     ]);
     expect(review(out).toleranceNote, l10n.swapReviewTolerance(r'$0.25', '1'));
     expect(review(out).total, out.amountIn + networkFee);
-    expect(review(out).totalUsd, r'$25.00');
     expect(review(out).feeFailed, isFalse);
   });
 
@@ -103,6 +104,7 @@ void main() {
     expect(review(into).rows, [
       SwapRowText(l10n.swapRate, rate(into)),
       SwapRowAddress(l10n.swapRefundTo, '0xrefund'),
+      SwapRowText(l10n.swapSlippageTitle, '1%'),
       SwapRowText(l10n.swapReviewGuaranteedMinimum, '245 QTC'),
     ]);
     expect(review(into).total, into.amountIn);
@@ -112,7 +114,7 @@ void main() {
   test('a swap out whose deposit is made by hand has no network fee either, and nothing of ours can block it', () {
     final byHand = review(quote(), sendsDeposit: false);
 
-    expect(byHand.rows.whereType<SwapRowText>().map((row) => row.label), isNot(contains(l10n.swapReviewNetworkFee)));
+    expect(byHand.rows.whereType<SwapRowText>().map((row) => row.label), isNot(contains(l10n.swapReviewDepositFee)));
     expect(byHand.rows.whereType<SwapRowAddress>().single, SwapRowAddress(l10n.swapReviewRecipient, '0xrecipient'));
     expect(byHand.blocked, isFalse);
   });
@@ -131,7 +133,8 @@ void main() {
       SwapRowText(l10n.swapRate, rate(charged)),
       ...fees,
       SwapRowAddress(l10n.swapReviewRecipient, '0xrecipient'),
-      SwapRowText(l10n.swapReviewNetworkFee, '0.02 QTC'),
+      SwapRowText(l10n.swapReviewDepositFee, '0.02 QTC'),
+      SwapRowText(l10n.swapSlippageTitle, '1%'),
       SwapRowText(l10n.swapReviewGuaranteedMinimum, '24.6114 USDC'),
       SwapRowText(l10n.swapReviewRefundFee, '0.1 QTC'),
     ]);
@@ -156,8 +159,16 @@ void main() {
       final unpriced = quote(amountInUsd: 0);
 
       expect(swapCostBps(unpriced), isNull);
-      expect(review(unpriced).totalUsd, isNull);
+      expect(review(unpriced).highImpactBps, isNull);
     });
+  });
+
+  test('recommendations use adverse movement in the actual amounts and exclude the refundable buffer', () {
+    SwapQuote fixedOutput(int input) => quote(swapType: SwapType.exactOutput, minAmountIn: unit * BigInt.from(input));
+    expect(recommendedSwapSlippage(quote(), quote(amountOutUsd: 12)), 200);
+    expect(recommendedSwapSlippage(fixedOutput(242), fixedOutput(250)), 320);
+    expect(recommendedSwapSlippage(fixedOutput(250), fixedOutput(242)), 200);
+    expect(recommendedSwapSlippage(fixedOutput(200), fixedOutput(250)), 500);
   });
 
   test('tolerance uses the quote minimum, including for unpriced and sub-cent allowances', () {
@@ -167,12 +178,17 @@ void main() {
   });
 
   group('a swap is warned about', () {
-    final highImpact = (message: l10n.swapBelowMarketWarning('5'), isSevere: true);
+    final highImpact = (message: l10n.swapBelowMarketWarning('5.01'), isSevere: true);
     final lowSlippage = (message: l10n.swapLowSlippageWarning('0.5'), isSevere: false);
 
-    test('once it pays out 5% under the market value of what it takes, however much slippage it allows', () {
+    test('once it pays out more than 5% under the market value of what it takes, however much slippage it allows', () {
       expect(swapWarningsOf(l10n, quote: quote(amountOutUsd: 23.76), slippageBps: 100), isEmpty);
-      expect(swapWarningsOf(l10n, quote: quote(amountOutUsd: 23.75), slippageBps: 100), [highImpact]);
+      expect(swapWarningsOf(l10n, quote: quote(amountOutUsd: 23.75), slippageBps: 100), isEmpty);
+      expect(swapWarningsOf(l10n, quote: quote(amountOutUsd: 23.7475), slippageBps: 100), [highImpact]);
+      expect(review(quote(amountOutUsd: 23.75)).highImpactBps, isNull);
+      expect(review(quote(amountOutUsd: 23.7475)).rows, contains(SwapRowText(l10n.swapReviewImpact, '5.01%')));
+      expect(review(quote(amountOutUsd: 23, withdrawFee: BigInt.from(2000000))).highImpactBps, isNull);
+      expect(review(quote(amountOutUsd: 23, feeBps: 400)).highImpactBps, isNull);
       // The tolerance is counted from the quote: an impact above it is no sign of a swap that fails.
       expect(swapWarningsOf(l10n, quote: quote(), slippageBps: 50), isEmpty);
     });
@@ -196,7 +212,7 @@ void main() {
 
   test('a network fee still being asked for reads "…", one that could not be had "Unavailable", with a retry', () {
     SwapRowText feeRow(SwapReview review) =>
-        review.rows.whereType<SwapRowText>().singleWhere((row) => row.label == l10n.swapReviewNetworkFee);
+        review.rows.whereType<SwapRowText>().singleWhere((row) => row.label == l10n.swapReviewDepositFee);
 
     final asking = review(quote(), fee: const AsyncValue.loading());
     expect(feeRow(asking).value, '…');

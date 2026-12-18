@@ -190,7 +190,7 @@ class _OneClick {
   Map<String, dynamic> _quoteJson(Map<String, dynamic> request) {
     final dry = request['dry'] as bool;
     final out = dry ? dryOut : liveOut;
-    final buffered = '${out * BigInt.from(99) ~/ BigInt.from(100)}';
+    final buffered = '${out * BigInt.from(10000 - (request['slippageTolerance'] as int)) ~/ BigInt.from(10000)}';
     final exactOutput = request['swapType'] == 'EXACT_OUTPUT';
     final response = {
       'quote': {
@@ -1090,7 +1090,7 @@ void main() {
 
       oneClick.holdSave!.complete();
       await settle(tester);
-      expect(find.byType(BottomSheetContainer), findsOneWidget);
+      expect(find.byType(BottomSheetContainer), findsNothing);
       expect(find.text(l10n.swapReviewTitle), findsOneWidget);
       expect(find.byType(ReviewSwapScreen), findsOneWidget);
       expect(find.byType(SwapScreen, skipOffstage: false), findsOneWidget);
@@ -1208,6 +1208,25 @@ void main() {
   });
 
   group('custom slippage', () {
+    testWidgets('slider spans the full custom range and cancelling leaves the form unchanged', (tester) async {
+      phoneView(tester);
+      final oneClick = _OneClick(dryOut: BigInt.from(24860000));
+      await tester.pumpApp(SwapScreen(account: account), overrides: overrides(oneClick.service()));
+      await settle(tester);
+      await tester.tap(find.text(l10n.swapSlippageTitle));
+      await settle(tester);
+      final slider = find.byType(Slider);
+      await tester.drag(slider, const Offset(400, 0));
+      await settle(tester);
+      expect(find.text('99%'), findsOneWidget);
+      await tester.dragFrom(tester.getCenter(slider), const Offset(-400, 0));
+      await settle(tester);
+      expect(find.text('0.01%'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close));
+      await settle(tester);
+      expect(find.text('1%'), findsOneWidget);
+    });
+
     testWidgets('takes any tolerance up to 99% and quotes with it', (tester) async {
       phoneView(tester);
       final oneClick = _OneClick(dryOut: BigInt.from(24860000));
@@ -1279,9 +1298,7 @@ void main() {
     });
   });
 
-  Widget reviewSheet(SwapQuote quote) => Material(
-    child: ReviewSwapScreen(key: UniqueKey(), account: account, quote: quote),
-  );
+  Widget reviewScreen(SwapQuote quote) => ReviewSwapScreen(key: UniqueKey(), account: account, quote: quote);
 
   group('ReviewSwapScreen', () {
     testWidgets('a swap out sends the QTC to the live deposit address and follows the swap', (tester) async {
@@ -1291,14 +1308,14 @@ void main() {
       final senoti = FakeSenoti();
       mockTelemetryUser(_telemetryUser);
       await tester.pumpApp(
-        reviewSheet(outQuote),
+        reviewScreen(outQuote),
         overrides: overrides(oneClick.service(), submission: submission, settings: settings),
         walletCore: testWalletCoreOverrides(senoti: senoti.client),
       );
       await settle(tester);
 
-      expect(find.text(l10n.swapReviewRecipient), findsOneWidget);
-      expect(find.text(l10n.swapReviewNetworkFee), findsOneWidget);
+      expect(find.text(l10n.swapReviewRecipient.toUpperCase()), findsOneWidget);
+      expect(find.text(l10n.swapReviewDepositFee.toUpperCase()), findsOneWidget);
       expect(find.text('0.02 QTC'), findsOneWidget);
       expect(find.text('24.6114 USDC'), findsOneWidget);
 
@@ -1351,7 +1368,7 @@ void main() {
       final senoti = FakeSenoti();
       mockTelemetryUser(_telemetryUser);
       await tester.pumpApp(
-        reviewSheet(quote),
+        reviewScreen(quote),
         overrides: [...overrides(harness), swapHarnessServiceProvider.overrideWith((ref) => harness)],
         walletCore: testWalletCoreOverrides(senoti: senoti.client),
       );
@@ -1394,7 +1411,7 @@ void main() {
       await tester.pumpApp(
         Builder(
           builder: (context) => TextButton(
-            onPressed: () => ReviewSwapScreen.show(context, account: account, quote: outQuote),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => reviewScreen(outQuote))),
             child: const Text('open'),
           ),
         ),
@@ -1533,7 +1550,7 @@ void main() {
     testWidgets('the review refuses another swap while as many as can be followed are running', (tester) async {
       final oneClick = _OneClick(dryOut: outQuote.amountOut);
       await tester.pumpApp(
-        reviewSheet(outQuote),
+        reviewScreen(outQuote),
         overrides: overrides(oneClick.service(), settings: settingsRunning(ActiveSwapsNotifier.maxFollowed)),
       );
       await settle(tester);
@@ -1590,7 +1607,7 @@ void main() {
     testWidgets('a worse live quote replaces the terms and needs a second confirm', (tester) async {
       final oneClick = _OneClick(dryOut: outQuote.amountOut, liveOut: BigInt.from(20000000));
       final submission = FakeTransactionSubmissionService();
-      await tester.pumpApp(reviewSheet(outQuote), overrides: overrides(oneClick.service(), submission: submission));
+      await tester.pumpApp(reviewScreen(outQuote), overrides: overrides(oneClick.service(), submission: submission));
       await settle(tester);
 
       await tester.tap(find.text(l10n.swapReviewConfirm));
@@ -1619,7 +1636,7 @@ void main() {
       final services = StateProvider<SwapService>((_) => before.service());
       final submission = FakeTransactionSubmissionService();
       await tester.pumpApp(
-        reviewSheet(outQuote),
+        reviewScreen(outQuote),
         overrides: overrides(before.service(), submission: submission, services: services),
       );
       await settle(tester);
@@ -1653,7 +1670,7 @@ void main() {
       final services = StateProvider<SwapService>((_) => before.service());
       final submission = FakeTransactionSubmissionService();
       await tester.pumpApp(
-        reviewSheet(outQuote),
+        reviewScreen(outQuote),
         overrides: overrides(before.service(), submission: submission, services: services),
       );
       await settle(tester);
@@ -1678,7 +1695,7 @@ void main() {
         final toasts = _recordToasts();
         final oneClick = _OneClick(dryOut: outQuote.amountOut, liveOut: BigInt.from(20000000));
         final submission = FakeTransactionSubmissionService();
-        await tester.pumpApp(reviewSheet(outQuote), overrides: overrides(oneClick.service(), submission: submission));
+        await tester.pumpApp(reviewScreen(outQuote), overrides: overrides(oneClick.service(), submission: submission));
         await settle(tester);
 
         await tester.tap(find.text(l10n.swapReviewConfirm));
@@ -1701,7 +1718,7 @@ void main() {
         final services = StateProvider<SwapService>((_) => before.service());
         final submission = FakeTransactionSubmissionService();
         await tester.pumpApp(
-          reviewSheet(outQuote),
+          reviewScreen(outQuote),
           overrides: overrides(before.service(), submission: submission, services: services),
         );
         await settle(tester);
@@ -1725,7 +1742,7 @@ void main() {
         final oneClick = _OneClick(dryOut: outQuote.amountOut);
         final submission = FakeTransactionSubmissionService();
         await tester.pumpApp(
-          reviewSheet(outQuote),
+          reviewScreen(outQuote),
           overrides: overrides(oneClick.service(), submission: submission),
           walletCore: testWalletCoreOverrides(userApproval: _Approval(ApprovalResult.declined)),
         );
@@ -1749,7 +1766,7 @@ void main() {
         final toasts = _recordToasts();
         final oneClick = _OneClick(dryOut: outQuote.amountOut);
         await tester.pumpApp(
-          reviewSheet(outQuote),
+          reviewScreen(outQuote),
           overrides: overrides(oneClick.service(), submission: _RefusingSubmission()),
         );
         await settle(tester);
@@ -1773,7 +1790,7 @@ void main() {
       var chainDown = true;
       var asked = 0;
       await tester.pumpApp(
-        reviewSheet(outQuote),
+        reviewScreen(outQuote),
         overrides: overrides(
           oneClick.service(),
           depositFee: () async {
@@ -1814,24 +1831,24 @@ void main() {
         refund: account.accountId,
         recipient: _external,
       );
-      await tester.pumpApp(reviewSheet(quote), overrides: overrides(oneClick.service()));
+      await tester.pumpApp(reviewScreen(quote), overrides: overrides(oneClick.service()));
       await settle(tester);
 
-      expect(find.text('1.00009'), findsOneWidget);
+      expect(find.text('1.00009 QTC'), findsOneWidget);
     });
 
     testWidgets('spells out the fees inside a quote and the rate before them, either way', (tester) async {
       final oneClick = _OneClick(dryOut: outQuote.amountOut);
       final feeLabels = [l10n.swapReviewSwapFee, l10n.swapReviewWithdrawalFee, l10n.swapReviewRefundFee];
       Future<void> review(SwapQuote quote) async {
-        await tester.pumpApp(reviewSheet(quote), overrides: overrides(oneClick.service()));
+        await tester.pumpApp(reviewScreen(quote), overrides: overrides(oneClick.service()));
         await settle(tester);
       }
 
       await review(outQuote);
       expect(find.text(l10n.swapRateLabel('QTC', '0.0994', 'USDC')), findsOneWidget);
       for (final label in feeLabels) {
-        expect(find.text(label), findsNothing);
+        expect(find.text(label.toUpperCase()), findsNothing);
       }
 
       await review(
@@ -1849,7 +1866,7 @@ void main() {
       );
       expect(find.text(l10n.swapRateLabel('QTC', '69.9188', 'USDC')), findsOneWidget);
       for (final label in feeLabels) {
-        expect(find.text(label), findsOneWidget);
+        expect(find.text(label.toUpperCase()), findsOneWidget);
       }
       expect(find.text('0.0004 QTC'), findsOneWidget);
       expect(find.text('0.3 USDC'), findsOneWidget);
@@ -1876,9 +1893,9 @@ void main() {
 
     testWidgets('separates the total and tolerance and warns for a large shortfall or a low tolerance', (tester) async {
       final oneClick = _OneClick(dryOut: outQuote.amountOut);
-      await tester.pumpApp(reviewSheet(outQuote), overrides: overrides(oneClick.service()));
+      await tester.pumpApp(reviewScreen(outQuote), overrides: overrides(oneClick.service()));
       await settle(tester);
-      expect(find.text(l10n.swapReviewTotal), findsOneWidget);
+      expect(find.text(l10n.swapReviewTotal.toUpperCase()), findsOneWidget);
       expect(find.text('250.02 QTC'), findsOneWidget);
       expect(find.text(l10n.swapReviewTolerance(r'$0.25', '1')), findsOneWidget);
       expect(find.text('-0.56%'), findsNothing);
@@ -1894,16 +1911,142 @@ void main() {
         amountOutUsd: 23,
         slippageBps: 10,
       );
-      await tester.pumpApp(reviewSheet(risky), overrides: overrides(oneClick.service()));
+      await tester.pumpApp(reviewScreen(risky), overrides: overrides(oneClick.service()));
       await settle(tester);
-      expect(find.text('-8%'), findsNothing);
-      expect(find.widgetWithText(QuantusBanner, l10n.swapBelowMarketWarning('8')), findsOneWidget);
-      expect(find.widgetWithText(QuantusBanner, l10n.swapLowSlippageWarning('0.5')), findsOneWidget);
+      expect(find.text('8%'), findsOneWidget);
+      expect(find.text(l10n.swapReviewMayFail), findsOneWidget);
+      expect(find.text(l10n.swapReviewMayFailBody), findsOneWidget);
+      expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
+    });
+
+    final highImpact = _quote(
+      from: _qtc,
+      to: _usdc,
+      amountIn: _unit * BigInt.from(250),
+      amountOut: BigInt.from(23000000),
+      refund: account.accountId,
+      recipient: _external,
+      amountOutUsd: 23,
+    );
+
+    Future<void> tapVisible(WidgetTester tester, String label) async {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await settle(tester);
+      await tester.tap(target);
+      await settle(tester);
+    }
+
+    testWidgets('adjusting refreshes the quote, waits for the minimum and can be undone', (tester) async {
+      phoneView(tester);
+      final oneClick = _OneClick(dryOut: highImpact.amountOut)
+        ..amountOutUsd = '23'
+        ..holdQuote = Completer<void>();
+      await tester.pumpApp(reviewScreen(highImpact), overrides: overrides(oneClick.service()));
+      await settle(tester);
+      await tapVisible(tester, l10n.swapReviewAdjust);
+      expect(find.byType(Slider), findsOneWidget);
+      await tapVisible(tester, l10n.swapSlippageRecommended('2'));
+      await tapVisible(tester, l10n.commonSave);
+      expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
+      expect(find.text('22.77 USDC'), findsOneWidget);
+      oneClick.holdQuote!.complete();
+      await settle(tester);
+      expect(find.text('22.54 USDC'), findsOneWidget);
+      expect(find.text(l10n.swapReviewChanged('2', '22.54 USDC')), findsOneWidget);
+      expect(button(tester, l10n.swapReviewConfirm).isDisabled, isFalse);
+      await tapVisible(tester, l10n.swapReviewUndo);
+      expect(find.text('22.77 USDC'), findsOneWidget);
+      expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
+      final requests = oneClick.requests.where((r) => r.url.path == '/v0/quote').map((r) => jsonDecode(r.body) as Map);
+      expect(requests.map((r) => r['slippageTolerance']), [200, 100]);
+      expect(requests.every((r) => r['dry'] == true && r['amount'] == highImpact.amountIn.toString()), isTrue);
+    });
+
+    testWidgets('adjusting an exact output keeps the requested payout and the external recipient', (tester) async {
+      phoneView(tester);
+      final oneClick = _OneClick(dryOut: _unit * BigInt.from(250))..amountOutUsd = '22';
+      final service = oneClick.service();
+      final quote = await service.getQuote(
+        from: _qtc,
+        to: _usdc,
+        amount: BigInt.from(22000000),
+        swapType: SwapType.exactOutput,
+        refundAddress: account.accountId,
+        recipient: _external,
+      );
+      await tester.pumpApp(reviewScreen(quote), overrides: overrides(service));
+      await settle(tester);
+      await tapVisible(tester, l10n.swapReviewAdjust);
+      await tapVisible(tester, l10n.swapSlippageRecommended('2'));
+      await tapVisible(tester, l10n.commonSave);
+      final latest = jsonDecode(oneClick.requests.lastWhere((r) => r.url.path == '/v0/quote').body) as Map;
+      expect(latest['swapType'], 'EXACT_OUTPUT');
+      expect(latest['amount'], '22000000');
+      expect(latest['slippageTolerance'], 200);
+      expect(latest['recipient'], _external);
+      expect(latest['refundTo'], account.accountId);
+      expect(find.text(l10n.swapReviewChangedInput('2', '250 QTC')), findsOneWidget);
+      expect(find.text(l10n.swapReviewUnusedRefunded('5 QTC', '2')), findsOneWidget);
+      expect(oneClick.liveQuotes, isEmpty);
+    });
+
+    testWidgets('a new tolerance replaces the pending live order and requires a fresh confirmation', (tester) async {
+      phoneView(tester);
+      final submission = FakeTransactionSubmissionService();
+      final oneClick = _OneClick(dryOut: highImpact.amountOut)..amountOutUsd = '23';
+      await tester.pumpApp(reviewScreen(outQuote), overrides: overrides(oneClick.service(), submission: submission));
+      await settle(tester);
+      await tester.tap(find.text(l10n.swapReviewConfirm));
+      await settle(tester);
+      expect(submission.transfers, isEmpty);
+      expect(oneClick.liveQuotes, hasLength(1));
+      await tester.pump(const Duration(seconds: 11));
+      await settle(tester);
+      await tapVisible(tester, l10n.swapReviewAdjust);
+      expect(find.text(l10n.swapSlippageRecommended('5')), findsOneWidget);
+      await tapVisible(tester, l10n.swapSlippageCustom);
+      await tester.enterText(find.byType(TextField), '6.25');
+      await tester.pump();
+      await tapVisible(tester, l10n.commonSave);
+      expect(find.text('6.25%'), findsOneWidget);
+      expect(submission.transfers, isEmpty);
+      await tester.tap(find.text(l10n.swapReviewConfirm));
+      await settle(tester);
+      expect(oneClick.liveQuotes.map((request) => (jsonDecode(request.body) as Map)['slippageTolerance']), [100, 625]);
+      expect(submission.transfers, hasLength(1));
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('a failed refresh keeps the original terms and allows proceeding without adjustment', (tester) async {
+      phoneView(tester);
+      final submission = FakeTransactionSubmissionService();
+      final oneClick = _OneClick(dryOut: highImpact.amountOut)
+        ..amountOutUsd = '23'
+        ..quoteError = 'No quote';
+      await tester.pumpApp(reviewScreen(highImpact), overrides: overrides(oneClick.service(), submission: submission));
+      await settle(tester);
+      await tapVisible(tester, l10n.swapReviewAdjust);
+      await tapVisible(tester, '0.5%');
+      await tapVisible(tester, l10n.commonSave);
+      expect(find.text(l10n.swapQuoteError('No quote')), findsOneWidget);
+      expect(find.text('22.77 USDC'), findsOneWidget);
+      expect(oneClick.liveQuotes, isEmpty);
+      oneClick.quoteError = null;
+      await tapVisible(tester, l10n.swapReviewAcknowledge);
+      await tester.tap(find.text(l10n.swapReviewAnyway));
+      await settle(tester);
+      expect((jsonDecode(oneClick.liveQuotes.single.body) as Map)['slippageTolerance'], 100);
+      expect(submission.transfers, hasLength(1));
+      await tester.pump(const Duration(seconds: 3));
     });
 
     testWidgets('blocks a swap out the balance cannot cover with its fee', (tester) async {
       final oneClick = _OneClick(dryOut: outQuote.amountOut);
-      await tester.pumpApp(reviewSheet(outQuote), overrides: overrides(oneClick.service(), balance: outQuote.amountIn));
+      await tester.pumpApp(
+        reviewScreen(outQuote),
+        overrides: overrides(oneClick.service(), balance: outQuote.amountIn),
+      );
       await settle(tester);
 
       expect(find.text(l10n.swapReviewInsufficient('QTC')), findsOneWidget);
@@ -2025,7 +2168,7 @@ void main() {
       final config = _SwapConfig();
       final submission = FakeTransactionSubmissionService();
       await tester.pumpApp(
-        reviewSheet(outQuote),
+        reviewScreen(outQuote),
         overrides: overrides(oneClick.service(), submission: submission, config: config),
       );
       await settle(tester);
@@ -2050,7 +2193,7 @@ void main() {
       final config = _SwapConfig();
       final submission = FakeTransactionSubmissionService();
       await tester.pumpApp(
-        reviewSheet(outQuote),
+        reviewScreen(outQuote),
         overrides: overrides(oneClick.service(), submission: submission, config: config),
       );
       await settle(tester);
@@ -2072,7 +2215,7 @@ void main() {
       'where NEAR Intents is not allowed a review cannot be confirmed and a failed swap cannot start another',
       (tester) async {
         await tester.pumpApp(
-          reviewSheet(outQuote),
+          reviewScreen(outQuote),
           overrides: overrides(_OneClick(dryOut: outQuote.amountOut).service(), config: _SwapConfig(allowed: false)),
         );
         await settle(tester);
@@ -2160,11 +2303,11 @@ void main() {
       final oneClick = _OneClick(dryOut: quote.amountOut, listed: [_wnear]);
       final submission = FakeTransactionSubmissionService();
       await tester.pumpApp(
-        reviewSheet(quote),
+        reviewScreen(quote),
         overrides: overrides(oneClick.service(preflight: true), submission: submission, preflight: _preflight),
       );
       await settle(tester);
-      expect(find.text(l10n.swapReviewNetworkFee.toUpperCase()), findsNothing);
+      expect(find.text(l10n.swapReviewDepositFee.toUpperCase()), findsNothing);
 
       await tester.tap(find.text(l10n.swapReviewConfirm));
       await settle(tester);

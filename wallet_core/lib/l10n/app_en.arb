@@ -2334,7 +2334,7 @@
     "@swapEstimateNotice": {
       "description": "Under the swap form's rate while its figures are not a quote yet"
     },
-    "swapSlippageTitle": "Price tolerance",
+    "swapSlippageTitle": "Slippage tolerance",
     "@swapSlippageTitle": {
       "description": "Label on the swap form and title of the tolerance picker"
     },
@@ -2346,7 +2346,7 @@
     "@swapSlippageCustom": {
       "description": "Slippage tolerance option that opens a field for any tolerance"
     },
-    "swapSlippageCustomMax": "Price tolerance cannot exceed {percent}%",
+    "swapSlippageCustomMax": "Slippage tolerance cannot exceed {percent}%",
     "@swapSlippageCustomMax": {
       "description": "Error under the custom slippage field when the tolerance is too high",
       "placeholders": {
@@ -2355,7 +2355,7 @@
         }
       }
     },
-    "swapLowSlippageWarning": "Swaps with a price tolerance below {percent}% often fail and are refunded.",
+    "swapLowSlippageWarning": "Swaps with a slippage tolerance below {percent}% often fail and are refunded.",
     "@swapLowSlippageWarning": {
       "description": "Warning on the swap form, the slippage picker and the review when the slippage tolerance is so low that the price usually moves past it before the swap fills",
       "placeholders": {
@@ -2513,7 +2513,35 @@
     "@swapReviewTotal": {
       "description": "Amount to send including the network fee when the wallet sends the deposit"
     },
-    "swapReviewTitle": "Review Quote",
+    "swapReviewDepositFee": "Swap fee",
+    "swapReviewImpact": "Price impact",
+    "swapReviewMayFail": "This swap may fail",
+    "swapReviewMayFailBody": "Increase your slippage tolerance to make your swap more likely to succeed. If your swap fails your funds will be refunded.",
+    "swapReviewAdjust": "Adjust slippage tolerance",
+    "swapSlippageRecommended": "Recommended {percent}%",
+    "@swapSlippageRecommended": {
+      "placeholders": {
+        "percent": { "type": "String" }
+      }
+    },
+    "swapReviewAnyway": "Swap anyway",
+    "swapReviewAcknowledge": "I understand this swap may fail and a refund fee may apply.",
+    "swapReviewUndo": "Undo",
+    "swapReviewChanged": "Slippage tolerance set to {percent}%. You could receive as little as {amount}.",
+    "@swapReviewChanged": {
+      "placeholders": {
+        "percent": { "type": "String" },
+        "amount": { "type": "String" }
+      }
+    },
+    "swapReviewChangedInput": "Slippage tolerance set to {percent}%. You could pay up to {amount}.",
+    "@swapReviewChangedInput": {
+      "placeholders": {
+        "percent": { "type": "String" },
+        "amount": { "type": "String" }
+      }
+    },
+    "swapReviewTitle": "Review Swap",
     "@swapReviewTitle": {
       "description": "Title of the swap review screen"
     },
@@ -2537,13 +2565,13 @@
     "@swapReviewFeeUnavailable": {
       "description": "Network fee value when it could not be fetched"
     },
-    "swapReviewFeeFailed": "Could not get the network fee.",
+    "swapReviewFeeFailed": "Could not get the swap fee.",
     "@swapReviewFeeFailed": {
       "description": "Error under the review rows when the fee failed"
     },
-    "swapReviewTolerance": "You could receive up to {amount} less with your {percent}% price tolerance.",
+    "swapReviewTolerance": "You could receive up to {amount} less with your {percent}% slippage tolerance.",
     "@swapReviewTolerance": {
-      "description": "How much less an exact-input swap could pay out at the chosen price tolerance",
+      "description": "How much less an exact-input swap could pay out at the chosen slippage tolerance",
       "placeholders": {
         "amount": {
           "type": "String"
@@ -2557,7 +2585,7 @@
     "@swapReviewGuaranteedMinimum": {
       "description": "Review row: least the swap pays out"
     },
-    "swapReviewSwapFee": "Swap fee (included)",
+    "swapReviewSwapFee": "Service fee (included)",
     "@swapReviewSwapFee": {
       "description": "Swap form and review row: percentage fee taken from the payment"
     },
@@ -2569,7 +2597,7 @@
     "@swapReviewRefundFee": {
       "description": "Review row: fixed fee taken from the payment when the swap fails and is refunded"
     },
-    "swapReviewUnusedRefunded": "Your payment includes {amount} for the {percent}% price tolerance. Any unused amount is refunded.",
+    "swapReviewUnusedRefunded": "Your payment includes {amount} for the {percent}% slippage tolerance. Any unused amount is refunded.",
     "@swapReviewUnusedRefunded": {
       "description": "Refundable allowance in the payment for an exact-output quote",
       "placeholders": {
@@ -2577,7 +2605,7 @@
         "percent": { "type": "String" }
       }
     },
-    "swapReviewInsufficient": "Not enough {symbol} for this amount plus the network fee.",
+    "swapReviewInsufficient": "Not enough {symbol} for this amount plus the swap fee.",
     "@swapReviewInsufficient": {
       "description": "Review error when the balance cannot cover the deposit",
       "placeholders": {
@@ -2590,7 +2618,7 @@
     "@swapReviewPriceMoved": {
       "description": "Toast when the live quote guarantees less than the one reviewed"
     },
-    "swapReviewConfirm": "Confirm",
+    "swapReviewConfirm": "Confirm swap",
     "@swapReviewConfirm": {
       "description": "Confirm button on the swap review screen"
     },
@@ -5335,7 +5363,7 @@
         }
       }
     },
-    "desktopSwapSwappedPlusFee": "{swapped} swapped plus {fee} network fee",
+    "desktopSwapSwappedPlusFee": "{swapped} swapped plus {fee} swap fee",
     "@desktopSwapSwappedPlusFee": {
       "description": "Desktop swap review: the line under what is paid, for a swap out of QTC; swapped and fee are plain figures without a symbol",
       "placeholders": {
@@ -5347,7 +5375,7 @@
         }
       }
     },
-    "desktopSwapSwappedPlusTheFee": "{swapped} swapped plus the network fee",
+    "desktopSwapSwappedPlusTheFee": "{swapped} swapped plus the swap fee",
     "@desktopSwapSwappedPlusTheFee": {
       "description": "Desktop swap review: the line under what is paid while the network fee is not known; swapped is a plain figure without a symbol",
       "placeholders": {
@@ -5365,7 +5393,7 @@
         }
       }
     },
-    "desktopSwapAtLeastAfterSlippage": "At least {amount} with {percent}% price tolerance",
+    "desktopSwapAtLeastAfterSlippage": "At least {amount} with {percent}% slippage tolerance",
     "@desktopSwapAtLeastAfterSlippage": {
       "description": "Desktop swap review: the line under what is received; amount is a number without the token symbol (the symbol sits beside the figure), percent is a number such as 1",
       "placeholders": {
