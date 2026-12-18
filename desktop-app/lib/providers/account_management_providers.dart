@@ -22,6 +22,7 @@ import 'package:quantus_desktop_wallet/utils/managed_multisigs.dart';
 import 'package:quantus_desktop_wallet/utils/wallet_disconnect.dart';
 import 'package:quantus_desktop_wallet/utils/wallet_names.dart';
 import 'package:wallet_core/utils/account_menu.dart';
+import 'package:wallet_core/utils/account_utils.dart';
 import 'package:wallet_core/utils/accounts_grouping.dart';
 
 /// What can be copied from an account's menu.
@@ -351,7 +352,7 @@ class AccountManager {
           throw StateError('Wallet $walletIndex is a hardware wallet');
         }
         final draft = await service.createNewAccount(walletIndex: walletIndex);
-        final account = draft.copyWith(name: l10n.createAccountDefaultName(accounts.length + 1));
+        final account = draft.copyWith(name: nextDefaultAccountName(l10n, accounts));
         await service.addAccount(account);
         return account;
       });

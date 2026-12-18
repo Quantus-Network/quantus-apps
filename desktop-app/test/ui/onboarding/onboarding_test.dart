@@ -526,7 +526,7 @@ void main() {
 
       expect(device.scans, 1);
       expect(device.storage.pendingScans, isEmpty);
-      expect(_inSidebar('Account 3'), findsOneWidget);
+      expect(_inSidebar('Account 2'), findsOneWidget);
     });
 
     testOnMac('a wallet with no account scan pending is not scanned', (tester) async {
