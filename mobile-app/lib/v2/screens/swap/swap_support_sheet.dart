@@ -107,7 +107,7 @@ class _SwapSupportSheetState extends ConsumerState<_SwapSupportSheet> {
                       const SizedBox(width: 8),
                       CopyIconButton(
                         text: order.depositAddress,
-                        copiedMessage: l10n.swapDepositAddressCopied,
+                        copiedMessage: l10n.swapSupportSwapIdCopied,
                         size: 28,
                         round: true,
                       ),
