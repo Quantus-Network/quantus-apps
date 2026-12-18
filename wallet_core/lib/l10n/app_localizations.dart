@@ -3119,16 +3119,10 @@ abstract class AppLocalizations {
   /// **'Estimate at the market price, before fees.'**
   String get swapEstimateNotice;
 
-  /// Slippage tolerance under the swap form
+  /// Label on the swap form and title of the tolerance picker
   ///
   /// In en, this message translates to:
-  /// **'Max slippage {percent}%'**
-  String swapSlippageLabel(String percent);
-
-  /// The slippage tolerance by name: title of its sheet, its label on the desktop form, and the review row saying how far below the quote the output may land
-  ///
-  /// In en, this message translates to:
-  /// **'Max slippage'**
+  /// **'Price tolerance'**
   String get swapSlippageTitle;
 
   /// Explanation on the slippage tolerance sheet
@@ -3146,26 +3140,20 @@ abstract class AppLocalizations {
   /// Error under the custom slippage field when the tolerance is too high
   ///
   /// In en, this message translates to:
-  /// **'Max slippage can be at most {percent}%'**
+  /// **'Price tolerance cannot exceed {percent}%'**
   String swapSlippageCustomMax(String percent);
 
   /// Warning on the swap form, the slippage picker and the review when the slippage tolerance is so low that the price usually moves past it before the swap fills
   ///
   /// In en, this message translates to:
-  /// **'Low max slippage: swaps set under {percent}% often fail and are refunded.'**
+  /// **'Swaps with a price tolerance below {percent}% often fail and are refunded.'**
   String swapLowSlippageWarning(String percent);
-
-  /// Review row: how far the value received falls short of the market value of what is paid, fees included
-  ///
-  /// In en, this message translates to:
-  /// **'Price impact'**
-  String get swapPriceImpact;
 
   /// Warning on the swap form and the review when the quote pays out far under the market value of what it takes
   ///
   /// In en, this message translates to:
-  /// **'High price impact: you receive {percent}% less than the market value of what you pay, fees included.'**
-  String swapPriceImpactWarning(String percent);
+  /// **'After fees, you receive {percent}% less than the market value of what you pay.'**
+  String swapBelowMarketWarning(String percent);
 
   /// Swap form button for a swap out of QTC
   ///
@@ -3311,10 +3299,22 @@ abstract class AppLocalizations {
   /// **'No saved addresses yet'**
   String get swapSavedAddressesEmpty;
 
+  /// Swap form button that opens the quote for review
+  ///
+  /// In en, this message translates to:
+  /// **'Get a Quote'**
+  String get swapGetQuote;
+
+  /// Amount to send including the network fee when the wallet sends the deposit
+  ///
+  /// In en, this message translates to:
+  /// **'Total amount'**
+  String get swapReviewTotal;
+
   /// Title of the swap review screen
   ///
   /// In en, this message translates to:
-  /// **'Review Swap'**
+  /// **'Review Quote'**
   String get swapReviewTitle;
 
   /// Pay side of the swap review card
@@ -3353,11 +3353,11 @@ abstract class AppLocalizations {
   /// **'Could not get the network fee.'**
   String get swapReviewFeeFailed;
 
-  /// An amount with the percentage it is: the slippage allowance, the swap fee
+  /// How much less an exact-input swap could pay out at the chosen price tolerance
   ///
   /// In en, this message translates to:
-  /// **'{amount} ({percent}%)'**
-  String swapReviewSlippageValue(String amount, String percent);
+  /// **'You could receive up to {amount} less with your {percent}% price tolerance.'**
+  String swapReviewTolerance(String amount, String percent);
 
   /// Review row: least the swap pays out
   ///
@@ -3368,13 +3368,13 @@ abstract class AppLocalizations {
   /// Swap form and review row: percentage fee taken from the payment
   ///
   /// In en, this message translates to:
-  /// **'Swap fee'**
+  /// **'Swap fee (included)'**
   String get swapReviewSwapFee;
 
   /// Swap form and review row: fixed fee for paying the swap out on the recipient's chain
   ///
   /// In en, this message translates to:
-  /// **'Withdrawal fee'**
+  /// **'Withdrawal fee (included)'**
   String get swapReviewWithdrawalFee;
 
   /// Review row: fixed fee taken from the payment when the swap fails and is refunded
@@ -3383,11 +3383,11 @@ abstract class AppLocalizations {
   /// **'Fee if refunded'**
   String get swapReviewRefundFee;
 
-  /// Review note on a swap for an exact amount out, whose payment holds a refundable buffer
+  /// Refundable allowance in the payment for an exact-output quote
   ///
   /// In en, this message translates to:
-  /// **'The payment includes the slippage allowance. Whatever the swap does not use is refunded.'**
-  String get swapReviewUnusedRefunded;
+  /// **'Your payment includes {amount} for the {percent}% price tolerance. Any unused amount is refunded.'**
+  String swapReviewUnusedRefunded(String amount, String percent);
 
   /// Review error when the balance cannot cover the deposit
   ///
@@ -3404,7 +3404,7 @@ abstract class AppLocalizations {
   /// Confirm button on the swap review screen
   ///
   /// In en, this message translates to:
-  /// **'Confirm swap'**
+  /// **'Confirm'**
   String get swapReviewConfirm;
 
   /// Home activity row state for a followed swap that is overdue
@@ -6542,13 +6542,13 @@ abstract class AppLocalizations {
   /// Desktop swap review: the line under what is received; amount is a number without the token symbol (the symbol sits beside the figure), percent is a number such as 1
   ///
   /// In en, this message translates to:
-  /// **'At least {amount} after {percent}% slippage'**
+  /// **'At least {amount} with {percent}% price tolerance'**
   String desktopSwapAtLeastAfterSlippage(String amount, String percent);
 
   /// Desktop swap review: the line under what is received when the user asked for an exact amount out
   ///
   /// In en, this message translates to:
-  /// **'Exact amount, slippage is on what you pay'**
+  /// **'Fixed amount'**
   String get desktopSwapExactAmount;
 
   /// Desktop swap review: label of the fee taken from a refund if the swap fails

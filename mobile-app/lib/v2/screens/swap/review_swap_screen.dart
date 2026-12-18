@@ -6,7 +6,6 @@ import 'package:wallet_core/providers/active_swaps_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
-import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_progress_screen.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/swap/swap_confirmation.dart';
@@ -23,6 +22,12 @@ class ReviewSwapScreen extends ConsumerStatefulWidget {
   final SwapQuote quote;
 
   const ReviewSwapScreen({super.key, required this.account, required this.quote});
+
+  static Future<void> show(BuildContext context, {required Account account, required SwapQuote quote}) =>
+      BottomSheetContainer.show<void>(
+        context,
+        builder: (_) => ReviewSwapScreen(account: account, quote: quote),
+      );
 
   @override
   ConsumerState<ReviewSwapScreen> createState() => _ReviewSwapScreenState();
@@ -49,8 +54,10 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
     // deposit still held back: it stays as it is while it leaves.
     var leaving = false;
     try {
-      final outcome = await _confirmation.confirm(ref, _quote, isActive: () => mounted);
-      if (!mounted) return;
+      final route = ModalRoute.of(context)!;
+      bool active() => mounted && route.isActive;
+      final outcome = await _confirmation.confirm(ref, _quote, isActive: active);
+      if (!active()) return;
       switch (outcome) {
         case SwapConfirmed(:final swap):
           leaving = true;
@@ -104,63 +111,125 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
     final available = ref.watch(remoteConfigProvider.select((c) => c.swapAvailable));
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
 
-    return ScaffoldBase(
-      appBar: V2AppBar(title: l10n.swapReviewTitle),
-      mainContent: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: 24),
-            SwapAmountsCard(quote: quote, payLabel: l10n.swapYouPay, receiveLabel: l10n.swapYouReceive),
-            SwapWarnings(quote: quote, slippageBps: quote.slippageBps),
-            const SizedBox(height: 32),
-            for (final row in review.rows)
-              switch (row) {
-                SwapRowText(:final label, :final value) => SwapDetailRow(label: label, value: value, monoLabel: true),
-                SwapRowAddress(:final label, :final address) => SwapDetailRow(
-                  label: label,
-                  value: AddressFormattingService.formatAddress(address),
-                  monoLabel: true,
-                  monoValue: true,
-                ),
-              },
-            if (review.unusedRefunded) ...[
-              const SizedBox(height: 16),
-              Text(l10n.swapReviewUnusedRefunded, style: text.caption.copyWith(color: colors.textMuted)),
-            ],
-            if (review.feeFailed) ...[
-              const SizedBox(height: 16),
-              SwapFeeFailedRow(onRetry: () => ref.invalidate(swapDepositFeeProvider(_feeKey))),
-            ],
-            if (review.insufficient) ...[
-              const SizedBox(height: 16),
-              Text(l10n.swapReviewInsufficient(from.symbol), style: text.caption.copyWith(color: colors.semanticEmber)),
-            ],
-            if (!available) ...[
-              const SizedBox(height: 16),
-              Text(l10n.swapDisabledTitle, style: text.caption.copyWith(color: colors.semanticEmber)),
-            ],
-          ],
+    return BottomSheetContainer(
+      title: l10n.swapReviewTitle,
+      centerTitle: true,
+      footer: Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: QuantusButton.simple(
+          label: _swapOut ? l10n.swapReviewConfirm : l10n.swapContinue,
+          onTap: _confirm,
+          isLoading: _confirming,
+          isDisabled: review.blocked,
         ),
       ),
-      bottomContent: ScaffoldBaseBottomContent(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _QuoteCard(quote),
+          SwapWarnings(quote: quote, slippageBps: quote.slippageBps),
+          const SizedBox(height: 16),
+          for (final row in review.rows)
+            switch (row) {
+              SwapRowText(:final label, :final value) => SwapDetailRow(label: label, value: value),
+              SwapRowAddress(:final label, :final address) => SwapDetailRow(
+                label: label,
+                value: AddressFormattingService.formatAddress(address),
+                monoValue: true,
+              ),
+            },
+          if (review.total case final total?) ...[
+            Divider(color: colors.borderHairline),
+            DetailSummaryRow(
+              label: l10n.swapReviewTotal,
+              labelStyle: text.bodyEmphasis.copyWith(color: colors.textContent),
+              value: formatSwapAmount(l10n, fmt, total, from, exact: true),
+              valueStyle: text.bodyEmphasis.copyWith(color: colors.textContent),
+              padding: const EdgeInsets.only(top: 8),
+            ),
+            if (review.totalUsd case final usd?)
+              Text(
+                usd,
+                textAlign: TextAlign.end,
+                style: text.caption.copyWith(color: colors.textMuted),
+              ),
+          ],
+          const SizedBox(height: 20),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, size: 16, color: colors.textMuted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(review.toleranceNote, style: text.caption.copyWith(color: colors.textMuted)),
+              ),
+            ],
+          ),
+          if (review.feeFailed) ...[
+            const SizedBox(height: 16),
+            SwapFeeFailedRow(onRetry: () => ref.invalidate(swapDepositFeeProvider(_feeKey))),
+          ],
+          if (review.insufficient) ...[
+            const SizedBox(height: 16),
+            Text(l10n.swapReviewInsufficient(from.symbol), style: text.caption.copyWith(color: colors.semanticEmber)),
+          ],
+          if (!available) ...[
+            const SizedBox(height: 16),
+            Text(l10n.swapDisabledTitle, style: text.caption.copyWith(color: colors.semanticEmber)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _QuoteCard extends ConsumerWidget {
+  const _QuoteCard(this.quote);
+
+  final SwapQuote quote;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colorsV3;
+    final text = context.themeTextV3;
+    final fmt = ref.watch(numberFormattingServiceProvider);
+
+    Widget side(SwapToken token, BigInt amount, double usd, {required bool end}) {
+      return Expanded(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            QuantusButton.simple(
-              label: _swapOut ? l10n.swapReviewConfirm : l10n.swapContinue,
-              onTap: _confirm,
-              isLoading: _confirming,
-              isDisabled: review.blocked,
+            SwapTokenLabel(token: token, end: end),
+            const SizedBox(height: 16),
+            Divider(height: 1, color: colors.borderHairline),
+            const SizedBox(height: 16),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                end
+                    ? fmt.formatAmount(amount, decimals: token.decimals)
+                    : fmt.formatExactAmount(amount, decimals: token.decimals),
+                style: text.amountRow.copyWith(color: colors.textContent),
+              ),
             ),
-            const SizedBox(height: 4),
-            QuantusButton.simple(
-              label: l10n.commonCancel,
-              variant: ButtonVariant.underline,
-              onTap: () => Navigator.pop(context),
-            ),
+            if (usd > 0) Text(formatSwapUsd(fmt, usd), style: text.caption.copyWith(color: colors.textMuted)),
           ],
         ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: colors.bgSurface2, borderRadius: context.radiusV3.mdBorder),
+      child: Row(
+        children: [
+          side(quote.fromToken, quote.amountIn, quote.amountInUsd, end: false),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Icon(Icons.arrow_forward, color: colors.textContent, size: 20),
+          ),
+          side(quote.toToken, quote.amountOut, quote.amountOutUsd, end: true),
+        ],
       ),
     );
   }

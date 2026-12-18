@@ -863,28 +863,25 @@ void main() {
     });
   });
 
-  group('price impact', () {
-    testOnMac('stands by the value received once quoted; a high one is warned about, in the review too', (
-      tester,
-    ) async {
-      final warning = find.widgetWithText(NoticeBox, _l10n.swapPriceImpactWarning('8'));
+  group('below-market warning', () {
+    testOnMac('only a large shortfall is flagged on the form and review', (tester) async {
+      final warning = find.widgetWithText(NoticeBox, _l10n.swapBelowMarketWarning('8'));
       final swaps = FakeSwapService();
       await _openSheet(tester, swaps: swaps);
       await _typeAmount(tester, '250');
       await _typeAddress(tester, swapRecipient);
       await _rest(tester);
-      expect(_in(SwapSheet.receiveBoxKey, find.text(r'$104.70 (0%)')), findsOneWidget);
+      expect(_in(SwapSheet.receiveBoxKey, find.text(r'$104.70')), findsOneWidget);
       expect(_inSheet(find.byType(NoticeBox)), findsNothing);
 
       swaps.quote = (request) async => fakeQuoteFor(request, amountOutUsd: 96.32);
       await tester.pump(swapFormQuoteLifetime);
       await _rest(tester);
-      expect(_in(SwapSheet.receiveBoxKey, find.text(r'$96.32 (-8%)')), findsOneWidget);
+      expect(_in(SwapSheet.receiveBoxKey, find.text(r'$96.32')), findsOneWidget);
       expect(warning, findsOneWidget);
 
       await _press(tester, SwapSheet.reviewKey);
-      expect(find.text(_l10n.swapPriceImpact), findsOneWidget);
-      expect(_inSheet(find.text('-8%')), findsOneWidget);
+      expect(_inSheet(find.text('-8%')), findsNothing);
       expect(warning, findsOneWidget);
     });
   });
@@ -923,12 +920,7 @@ void main() {
       expect(_inSheet(find.text('104.37')), findsOneWidget);
       expect(find.text(_l10n.desktopSwapAtLeastAfterSlippage('103.33', '1')), findsOneWidget);
       expect(find.text(swapRecipient), findsOneWidget);
-      for (final label in [
-        _l10n.swapRate,
-        _l10n.swapReviewSwapFee,
-        _l10n.swapReviewWithdrawalFee,
-        _l10n.swapSlippageTitle,
-      ]) {
+      for (final label in [_l10n.swapRate, _l10n.swapReviewSwapFee, _l10n.swapReviewWithdrawalFee]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       // Folded into the figures' lines, or said elsewhere: the network fee and
@@ -960,7 +952,7 @@ void main() {
       final pay = rectOf(_caps(_l10n.swapYouPay));
       final receive = rectOf(_caps(_l10n.swapYouReceive));
       final payLine = rectOf(find.text(_l10n.desktopSwapSwappedPlusFee('250', '0.0012')));
-      final receiveLine = rectOf(find.textContaining('after 1% slippage'));
+      final receiveLine = rectOf(find.textContaining('with 1% price tolerance'));
       final address = rectOf(find.text(swapRecipient));
 
       expect(receive.left, greaterThan(pay.right));
@@ -1064,8 +1056,16 @@ void main() {
       final swapped = fmt.formatAmount(quoted.amountIn, decimals: quoted.fromToken.decimals);
       expect(find.text(_l10n.desktopSwapSwappedPlusFee(swapped, '0.0012')), findsOneWidget);
       expect(find.text(_l10n.desktopSwapExactAmount), findsOneWidget);
-      expect(find.textContaining('after 1% slippage'), findsNothing);
-      expect(find.text(_l10n.swapReviewUnusedRefunded), findsOneWidget);
+      expect(find.textContaining('with 1% price tolerance'), findsNothing);
+      expect(
+        find.text(
+          _l10n.swapReviewUnusedRefunded(
+            '${fmt.formatExactAmount(quoted.amountIn - quoted.minAmountIn, decimals: quoted.fromToken.decimals)} QTC',
+            '1',
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testOnMac('a fee that cannot be had blocks the swap until asking again gets it', (tester) async {

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
+import 'package:wallet_core/models/fiat_currency.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 
 /// One line of a swap's terms: a [label] and what stands beside it. What the
@@ -46,18 +47,28 @@ class SwapRowAddress extends SwapRow {
   String toString() => 'SwapRowAddress($label, $address)';
 }
 
-/// The fees [quote]'s amounts already hold: what its fee recipients take of
-/// the payment, and 1Click's fixed fee for paying out. A fee the quote does
-/// not carry has no row.
+String formatSwapUsd(NumberFormattingService fmt, double usd) {
+  final belowCent = usd > 0 && usd < 0.01;
+  final amount = FiatCurrency.usd.format(fmt.formatHundredths(belowCent ? 1 : (usd * 100).round()));
+  return belowCent ? '<$amount' : amount;
+}
+
+String _toleranceNote(AppLocalizations l10n, NumberFormattingService fmt, SwapQuote quote) {
+  final percent = slippagePercentLabel(quote.slippageBps);
+  if (quote.swapType == SwapType.exactOutput) {
+    final buffer = formatSwapAmount(l10n, fmt, quote.amountIn - quote.minAmountIn, quote.fromToken, exact: true);
+    return l10n.swapReviewUnusedRefunded(buffer, percent);
+  }
+  final difference = quote.amountOut - quote.minAmountOut;
+  final allowance = quote.amountOutUsd > 0 && quote.amountOut > BigInt.zero
+      ? formatSwapUsd(fmt, quote.amountOutUsd * (difference / quote.amountOut))
+      : formatSwapAmount(l10n, fmt, difference, quote.toToken, exact: true);
+  return l10n.swapReviewTolerance(allowance, percent);
+}
+
 List<SwapRowText> swapQuoteFeeRowsOf(AppLocalizations l10n, NumberFormattingService fmt, SwapQuote quote) => [
   if (quote.feeBps > 0)
-    SwapRowText(
-      l10n.swapReviewSwapFee,
-      l10n.swapReviewSlippageValue(
-        formatSwapAmount(l10n, fmt, quote.feeAmount, quote.fromToken),
-        slippagePercentLabel(quote.feeBps),
-      ),
-    ),
+    SwapRowText(l10n.swapReviewSwapFee, formatSwapAmount(l10n, fmt, quote.feeAmount, quote.fromToken)),
   if (quote.withdrawFee > BigInt.zero)
     SwapRowText(l10n.swapReviewWithdrawalFee, formatSwapAmount(l10n, fmt, quote.withdrawFee, quote.toToken)),
 ];
@@ -67,7 +78,9 @@ List<SwapRowText> swapQuoteFeeRowsOf(AppLocalizations l10n, NumberFormattingServ
 class SwapReview {
   const SwapReview({
     required this.rows,
-    required this.unusedRefunded,
+    required this.toleranceNote,
+    required this.total,
+    required this.totalUsd,
     required this.feeFailed,
     required this.insufficient,
     required this.blocked,
@@ -75,9 +88,9 @@ class SwapReview {
 
   final List<SwapRow> rows;
 
-  /// Whether the payment holds the slippage allowance, what the swap does not
-  /// use of it being refunded: an exact output's.
-  final bool unusedRefunded;
+  final String toleranceNote;
+  final BigInt? total;
+  final String? totalUsd;
 
   /// Whether the deposit's chain fee could not be had, and is to be asked for
   /// again.
@@ -108,9 +121,13 @@ SwapReview swapReviewOf(
   final swapOut = from.isQuantus;
   final quantus = swapOut ? from : to;
   final foreign = swapOut ? to : from;
-  final exactOutput = quote.swapType == SwapType.exactOutput;
   final sendsDeposit = fee != null;
   final feeValue = fee?.value;
+  final total = !sendsDeposit
+      ? quote.amountIn
+      : feeValue == null
+      ? null
+      : quote.amountIn + feeValue;
   final insufficient = feeValue != null && spendable != null && quote.amountIn > swapMaxIn(spendable, feeValue);
   String amount(BigInt value, SwapToken token) => formatSwapAmount(l10n, fmt, value, token);
 
@@ -124,8 +141,6 @@ SwapReview swapReviewOf(
           foreign.symbol,
         ),
       ),
-      if (swapPriceImpactBps(quote) case final impact?)
-        SwapRowText(l10n.swapPriceImpact, swapPriceImpactLabel(l10n, impact)),
       ...swapQuoteFeeRowsOf(l10n, fmt, quote),
       if (swapOut)
         SwapRowAddress(l10n.swapReviewRecipient, quote.recipient)
@@ -136,19 +151,14 @@ SwapReview swapReviewOf(
           l10n.swapReviewNetworkFee,
           fee.hasError ? l10n.swapReviewFeeUnavailable : (feeValue == null ? '…' : amount(feeValue, from)),
         ),
-      SwapRowText(
-        l10n.swapSlippageTitle,
-        l10n.swapReviewSlippageValue(
-          exactOutput
-              ? amount(quote.amountIn - quote.minAmountIn, from)
-              : amount(quote.amountOut - quote.minAmountOut, to),
-          slippagePercentLabel(quote.slippageBps),
-        ),
-      ),
       SwapRowText(l10n.swapReviewGuaranteedMinimum, amount(quote.minAmountOut, to)),
       if (quote.refundFee > BigInt.zero) SwapRowText(l10n.swapReviewRefundFee, amount(quote.refundFee, from)),
     ],
-    unusedRefunded: exactOutput,
+    toleranceNote: _toleranceNote(l10n, fmt, quote),
+    total: total,
+    totalUsd: total != null && quote.amountInUsd > 0 && quote.amountIn > BigInt.zero
+        ? formatSwapUsd(fmt, quote.amountInUsd * (total / quote.amountIn))
+        : null,
     feeFailed: fee != null && fee.hasError,
     insufficient: insufficient,
     blocked: !available || sendsDeposit && (feeValue == null || spendable == null || insufficient),

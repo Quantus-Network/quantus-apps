@@ -641,7 +641,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
   ShellSheetHeader _header(AppLocalizations l10n) {
     final isReview = _step == _Step.review;
     return ShellSheetHeader(
-      title: isReview ? l10n.desktopSendReview : l10n.swapTitle,
+      title: isReview ? l10n.swapReviewTitle : l10n.swapTitle,
       account: _account,
       parent: isReview ? (title: l10n.swapTitle, onBack: _backToForm) : null,
     );
@@ -757,7 +757,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final quote = quoted == null || quoted.hasError ? null : quoted.value;
     final quoteError = quoted?.error;
     final (amountIn, amountOut) = _amounts(from, to, quote);
-    final impact = quote == null ? null : swapPriceImpactBps(quote);
     final priced = from.usdPrice > 0 && to.usdPrice > 0;
     final preflight = ref.watch(swapPreflightProvider);
     final sendsDeposit = _swapOut && preflight == null;
@@ -849,7 +848,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                                 label: l10n.swapYouPay,
                                 owner: _swapOut ? owner : l10n.swapExternalWallet,
                                 amount: amountOf(isTyped: !_exactOutput, token: from, amount: amountIn),
-                                usd: _usd(amountIn, from, quoted: quote?.amountInUsd),
+                                usd: formatSwapUsd(fmt, quote?.amountInUsd ?? swapUsdValue(amountIn, from)),
                                 token: KeyedSubtree(key: from.isQuantus ? null : _tokenButton, child: tokenOf(from)),
                                 isActive: !_exactOutput && _amountFocus.hasFocus,
                               ),
@@ -859,9 +858,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                                 label: l10n.swapYouReceive,
                                 owner: _swapOut ? l10n.swapExternalWallet : _account.name,
                                 amount: amountOf(isTyped: _exactOutput, token: to, amount: amountOut),
-                                usd:
-                                    _usd(amountOut, to, quoted: quote?.amountOutUsd) +
-                                    (impact == null ? '' : ' (${swapPriceImpactLabel(l10n, impact)})'),
+                                usd: formatSwapUsd(fmt, quote?.amountOutUsd ?? swapUsdValue(amountOut, to)),
                                 token: KeyedSubtree(key: to.isQuantus ? null : _tokenButton, child: tokenOf(to)),
                                 isActive: _exactOutput && _amountFocus.hasFocus,
                               ),
@@ -981,7 +978,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
           SheetButton(
             key: SwapSheet.reviewKey,
-            label: l10n.desktopSendReview,
+            label: l10n.swapGetQuote,
             isLoading: _quoting,
             isDisabled: !action.isEnabled || !canApprove,
             onTap: () => _pressReview(action, request, foreign),
@@ -1094,11 +1091,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
       ],
     ];
   }
-
-  /// What [amount] of [token] is worth: as the quote values it once it is
-  /// [quoted], until then at the listed price.
-  String _usd(BigInt amount, SwapToken token, {required double? quoted}) =>
-      '\$${(quoted ?? swapUsdValue(amount, token)).toStringAsFixed(2)}';
 
   /// What a swap with a tolerance of [slippageBps] is warned about, one box
   /// each, [quote] being its quote once there is one.
@@ -1315,7 +1307,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final feeValue = fee?.value;
     // What leaves the paying side in all: the app's own deposit carries its
     // chain fee. One made by hand pays its fee on its own chain.
-    final paid = figure(quote.amountIn + (feeValue ?? BigInt.zero), from);
+    final paid = fmt.formatExactAmount(review.total ?? quote.amountIn, decimals: from.decimals);
     final paidLine = fee == null
         ? l10n.desktopSwapSentByYouOn(from.networkName)
         : feeValue == null
@@ -1385,14 +1377,10 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                   children: [
                     ..._warnings(l10n, quote: quote, slippageBps: quote.slippageBps),
                     for (final (label, value) in terms) FigureRow(label: label, value: value, isQuiet: true),
-                    if (review.unusedRefunded)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4, bottom: 6),
-                        child: Text(
-                          l10n.swapReviewUnusedRefunded,
-                          style: text.caption.copyWith(color: colors.textMuted2),
-                        ),
-                      ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 6),
+                      child: Text(review.toleranceNote, style: text.caption.copyWith(color: colors.textMuted2)),
+                    ),
                   ],
                 ),
               ),
@@ -1426,7 +1414,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
           SheetButton(
             key: SwapSheet.confirmKey,
-            label: swapOut ? l10n.swapTitle : l10n.swapContinue,
+            label: swapOut ? l10n.swapReviewConfirm : l10n.swapContinue,
             isLoading: _confirming,
             isDisabled: review.blocked,
             onTap: () => unawaited(_confirm(quote)),

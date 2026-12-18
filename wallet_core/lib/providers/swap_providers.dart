@@ -62,8 +62,7 @@ final swapSlippageBpsProvider = StateProvider<int>((_) => SwapService.defaultSli
 /// one fill in twenty lands 0.4% under its quote, one in a hundred 0.8%.
 const swapLowSlippageBps = 50;
 
-/// Price impact from which a swap is warned about, in basis points.
-const swapHighPriceImpactBps = 500;
+const swapHighCostBps = 500;
 
 /// The most QTC a balance of [spendable] can put into a swap: the deposit's
 /// chain [fee] stays behind, and the existential deposit that keeps the
@@ -113,24 +112,11 @@ BigInt swapQuoteRate(SwapQuote quote) {
   return swapOut ? bought * unit ~/ traded : traded * unit ~/ bought;
 }
 
-/// How far the market value of what [quote] pays out falls short of what it
-/// takes, fees included, in basis points; null when what it takes has no
-/// market value. The slippage tolerance is counted from the quote, so it
-/// comes on top of this. An exact output's buffer is refunded and left out.
-int? swapPriceImpactBps(SwapQuote quote) {
+/// Compare quoted USD values after fees, excluding the refundable input buffer.
+int? swapCostBps(SwapQuote quote) {
   final paidUsd = quote.amountInUsd * (quote.minAmountIn / quote.amountIn);
   if (!(paidUsd > 0)) return null;
   return ((1 - quote.amountOutUsd / paidUsd) * 10000).round();
-}
-
-/// A price impact of [bps] as the change in value it is, e.g. "-1.33%".
-String swapPriceImpactLabel(AppLocalizations l10n, int bps) {
-  final sign = bps > 0
-      ? '-'
-      : bps < 0
-      ? '+'
-      : '';
-  return '$sign${l10n.commonPercent(slippagePercentLabel(bps.abs()))}';
 }
 
 /// What a swap is warned about before it is confirmed; a severe warning costs
@@ -141,10 +127,10 @@ typedef SwapWarning = ({String message, bool isSevere});
 /// once there is one, pays out far under the market value of what it takes,
 /// and that swaps with so low a tolerance are often refunded.
 List<SwapWarning> swapWarningsOf(AppLocalizations l10n, {required SwapQuote? quote, required int slippageBps}) {
-  final impact = quote == null ? null : swapPriceImpactBps(quote);
+  final cost = quote == null ? null : swapCostBps(quote);
   return [
-    if (impact != null && impact >= swapHighPriceImpactBps)
-      (message: l10n.swapPriceImpactWarning(slippagePercentLabel(impact)), isSevere: true),
+    if (cost != null && cost >= swapHighCostBps)
+      (message: l10n.swapBelowMarketWarning(slippagePercentLabel(cost)), isSevere: true),
     if (slippageBps < swapLowSlippageBps)
       (message: l10n.swapLowSlippageWarning(slippagePercentLabel(swapLowSlippageBps)), isSevere: false),
   ];

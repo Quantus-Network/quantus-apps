@@ -7,9 +7,47 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/v2/components/link_button.dart';
 import 'package:resonance_network_wallet/v2/components/token_icon.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
-import 'package:wallet_core/swap/swap_review.dart';
 
-/// Pay/receive summary of a swap, shared by the review, progress and failed screens.
+class SwapTokenLabel extends StatelessWidget {
+  const SwapTokenLabel({super.key, required this.token, this.end = false});
+
+  final SwapToken token;
+  final bool end;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorsV3;
+    final text = context.themeTextV3;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      textDirection: end ? TextDirection.rtl : TextDirection.ltr,
+      children: [
+        TokenIcon(token: token),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            children: [
+              Text(
+                token.symbol,
+                style: text.bodyEmphasis.copyWith(color: colors.textContent),
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                token.networkName,
+                style: text.caption.copyWith(color: colors.textMuted),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pay/receive summary of a swap on the progress and failed screens.
 class SwapAmountsCard extends ConsumerWidget {
   static const _arrowAsset = 'assets/v2/swap_arrow_down.svg';
 
@@ -121,27 +159,6 @@ class SwapFeeFailedRow extends ConsumerWidget {
           ),
         ),
         LinkButton(label: l10n.commonRetry, onTap: onRetry),
-      ],
-    );
-  }
-}
-
-/// The fees [quote]'s amounts already hold: what its fee recipients take of
-/// the payment, and 1Click's fixed fee for paying out. A fee the quote does
-/// not carry has no row.
-class SwapQuoteFeeRows extends ConsumerWidget {
-  final SwapQuote quote;
-
-  const SwapQuoteFeeRows({super.key, required this.quote});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = ref.watch(l10nProvider);
-    final fmt = ref.watch(numberFormattingServiceProvider);
-    return Column(
-      children: [
-        for (final row in swapQuoteFeeRowsOf(l10n, fmt, quote))
-          SwapDetailRow(label: row.label, value: row.value, monoLabel: true),
       ],
     );
   }

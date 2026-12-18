@@ -155,9 +155,10 @@ stateDiagram-v2
 
 - Without a partner key 1Click adds its platform fee to every quote: 25 basis points per the docs, 20 in the live probes of 2026-09-26, echoed as `appFees: [{recipient: 5880ad2b..., fee: 20}]` on a request that sent none.
 - With a partner key from partners.near-intents.org the platform fee is 20 basis points, 1 basis point on stablecoin and same-asset routes. The proxy at `oneClickEndpoint` adds the key; the app never holds it.
-- The app's own fee is added by the proxy as `appFees`. The app sends none and does not check the echo, which the signature does not cover.
-- Fees are inside `amountOut`. Nothing is charged on top of `amountIn`.
-- `refundFee` and `withdrawFee` in the quote are in base units of the origin asset.
+- The proxy adds `appFees` and strips them from the response. The wallet itemizes only known fees. The difference between quoted USD values also reflects the exchange rate, so it cannot establish total fees or how much a trade moves the market.
+- The payout already includes swap and withdrawal fees. When the wallet sends the deposit, the total amount adds only its network fee to `amountIn`. An external wallet charges its own network fee.
+- `refundFee` is in origin units and applies only to a refund. `withdrawFee` is in destination units.
+- The form and review warn when the quoted payout is at least 5% below the input's market value, excluding any refundable input buffer. Price tolerance applies separately. For fixed input the review estimates the USD difference between `amountOut` and `minAmountOut`. For fixed output it shows the refundable input allowance.
 
 ## Geo gate
 
