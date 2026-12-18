@@ -192,6 +192,21 @@ What it covers, with USDC on Ethereum and wNEAR as the pair:
 
 Amounts: 1Click answers `Failed to get quote` when no solver bids, which it does for amounts too small to be worth filling; 10 to 20 USD has worked in probes. The platform fee, the solver's spread and the origin chain's gas come out of each test. Any other listed asset works the same way as wNEAR, for example USDC on Base with the tester's Base address when that wallet is at hand; the stand-in only has to be on a chain the tester can send from and receive on.
 
+## Testing a failed swap and the support form
+
+"Support with this swap" opens NEAR's form at `AppConstants.oneClickSupportUrl`, pre-filled, after sending Senoti a receipt. It is offered while a swap runs and however one ends without paying out, in both directions. By hand, in a debug build:
+
+- Mobile: Settings, "Swap test harness". Each flow has Refunded, Failed and Incomplete deposit rows, and a Support form row that opens the form on a failed swap.
+- Desktop: `flutter run --dart-define=SWAP_HARNESS=true --dart-define=SWAP_HARNESS_OUTCOME=FAILED` (or `REFUNDED`), then swap into QTC; it ends that way after about 90 seconds.
+
+A harness swap sends Senoti nothing, but Continue opens NEAR's real form. The description starts with `swapSupportTestNotice`; submitting it still makes a ticket at NEAR.
+
+`wallet_core/test/swap/near_support_form.dart` is the form's rules as NEAR's page has them, and `swap_support_test.dart` holds the link of a swap in every status to them. NEAR can change the page at any time, so before a release check that it still works that way; this reads the page and submits nothing:
+
+```bash
+cd wallet_core && flutter test --run-skipped --tags live test/swap/near_support_form_live_test.dart
+```
+
 ## Where this lives in the wallet
 
 | Screen or class | File | 1Click call |

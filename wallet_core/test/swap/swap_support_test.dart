@@ -9,9 +9,11 @@ import 'package:wallet_core/providers/controllers/swap_support_controller.dart';
 import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/swap/swap_support.dart';
 
 import '../fakes.dart';
+import 'near_support_form.dart';
 
 void main() {
   final fmt = NumberFormattingService();
@@ -255,6 +257,50 @@ void main() {
     });
   });
 
+  group("NEAR's support form", () {
+    test('would submit the link of a swap in any status, all we wrote in it', () {
+      for (final status in SwapStatus.values) {
+        final report = buildSwapSupportReport(
+          swap: sampleSwap(status: status, refundReason: 'slippage > 1%', pollError: 'HTTP 502 <bad gateway>\u0007'),
+          fmt: fmt,
+          app: 'mobile',
+          now: DateTime.utc(2026, 12, 11, 7, 5),
+          userNote: 'Paid < 10 min ago \u0000 ${'你😀' * 1000}',
+        );
+        final form = NearSupportForm.open(report.formUri);
+
+        expect(form.refusals, isEmpty, reason: status.wire);
+        expect(form.description, report.description, reason: status.wire);
+        expect(form.transactionLink, report.explorerUrl, reason: status.wire);
+      }
+    });
+
+    test('is reached by the longest link there can be', () {
+      final longest = '你' * swapSupportMaxDescriptionLength;
+      final report = buildSwapSupportReport(
+        swap: sampleSwap(refundReason: longest, pollError: longest),
+        fmt: fmt,
+        app: 'mobile',
+        now: DateTime.utc(2026, 12, 11, 7, 5),
+        userNote: longest,
+      );
+
+      expect(report.formUri.toString().length, lessThan(NearSupportForm.maxLinkLength));
+    });
+
+    test('refuses what the real one does', () {
+      NearSupportForm form(String description, String link) => NearSupportForm.open(
+        Uri.https('near.com', '/support', {'description': description, 'transactionLink': link}),
+      );
+
+      expect(form('Stuck', 'https://near.com').refusals, isEmpty);
+      expect(form(' ', 'https://near.com').refusals, hasLength(1));
+      expect(form('a < b', 'https://near.com').refusals, hasLength(1));
+      expect(form('a\u0007b', 'https://near.com').refusals, hasLength(1));
+      expect(form('Stuck', 'http://near.com').refusals, hasLength(1));
+    });
+  });
+
   group('findSignedQuoteForSwap', () {
     test('returns matching saved live quote by correlationId', () async {
       final matching = {'correlationId': 'corr-123', 'signature': 'ed25519:sig-xyz'};
@@ -274,7 +320,7 @@ void main() {
       final swap = sampleSwap();
       final report = buildSwapSupportReport(swap: swap, fmt: fmt, app: 'mobile', now: DateTime.utc(2026, 12, 11, 7, 5));
 
-      final saved = await submitSwapSupportReceipt(senoti: senoti.client, swap: swap, report: report);
+      final saved = await submitSwapSupportReceipt(senoti: senoti.client, report: report);
 
       expect(saved, isTrue);
       expect(senoti.swapSupportReports, hasLength(1));
@@ -286,27 +332,13 @@ void main() {
       final swap = sampleSwap();
       final report = buildSwapSupportReport(swap: swap, fmt: fmt, app: 'mobile', now: DateTime.utc(2026, 12, 11, 7, 5));
 
-      expect(await submitSwapSupportReceipt(senoti: senoti.client, swap: swap, report: report), isFalse);
+      expect(await submitSwapSupportReceipt(senoti: senoti.client, report: report), isFalse);
 
       final slow = FakeSenoti()..hold = Completer<void>();
       expect(
-        await submitSwapSupportReceipt(
-          senoti: slow.client,
-          swap: swap,
-          report: report,
-          timeout: const Duration(milliseconds: 20),
-        ),
+        await submitSwapSupportReceipt(senoti: slow.client, report: report, timeout: const Duration(milliseconds: 20)),
         isFalse,
       );
-    });
-
-    test('skips Senoti for simulated swaps', () async {
-      final senoti = FakeSenoti();
-      final swap = sampleSwap(simulated: true);
-      final report = buildSwapSupportReport(swap: swap, fmt: fmt, app: 'mobile', now: DateTime.utc(2026, 12, 11, 7, 5));
-
-      expect(await submitSwapSupportReceipt(senoti: senoti.client, swap: swap, report: report), isFalse);
-      expect(senoti.requests, isEmpty);
     });
   });
 
@@ -330,8 +362,8 @@ void main() {
       addTearDown(container.dispose);
     });
 
-    Future<bool> submit() => container
-        .read(swapSupportProvider(swap).notifier)
+    Future<bool> submit([ActiveSwap? other]) => container
+        .read(swapSupportProvider(other ?? swap).notifier)
         .submit(app: 'desktop', appVersion: '1.4.0', note: 'Stuck', openForm: (formUri) async => opened.add(formUri));
 
     test('records the receipt for the app, then opens the pre-filled form', () async {
@@ -344,7 +376,24 @@ void main() {
       expect(receipt['app_version'], '1.4.0');
       expect(receipt['user_note'], 'Stuck');
       expect(opened.single.path, '/support');
+      expect(opened.single.queryParameters['description'], isNot(contains(swapSupportTestNotice)));
       expect(container.read(swapSupportProvider(swap)), isFalse);
+    });
+
+    test('a swap the test harness made up opens the form marked as a test, and sends no receipt', () async {
+      final simulated = sampleSwap(simulated: true);
+      container.listen(swapSupportProvider(simulated), (_, _) {});
+      container.listen(swapSupportProvider(swap), (_, _) {});
+
+      expect(await submit(simulated), isTrue);
+      container.read(swapHarnessServiceProvider.notifier).state = SwapHarnessService();
+      expect(await submit(), isTrue);
+
+      expect(senoti.requests, isEmpty);
+      expect(opened, hasLength(2));
+      for (final link in opened) {
+        expect(NearSupportForm.open(link).description, startsWith(swapSupportTestNotice));
+      }
     });
 
     test('a second request while one is under way does nothing', () async {

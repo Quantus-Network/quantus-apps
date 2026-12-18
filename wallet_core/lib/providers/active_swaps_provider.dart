@@ -133,8 +133,7 @@ class ActiveSwapsNotifier extends Notifier<List<ActiveSwap>> {
     if (state.length >= maxFollowed && settled != null) unawaited(remove(settled.id));
     _set(swap);
     _schedule(state);
-    final fake = swap.simulated || ref.read(swapHarnessServiceProvider) != null;
-    if (!fake) {
+    if (!isHarnessSwap(ref, swap)) {
       final started = _telemetryOf(swap.order.quote);
       ref.read(telemetryProvider).sendEvent('swap_started', parameters: started);
       unawaited(_registerOutcome(swap.order, started));

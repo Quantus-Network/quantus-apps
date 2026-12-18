@@ -125,7 +125,10 @@ List<Override> desktopWalletCoreOverrides({bool swapHarness = swapHarnessDefine}
   // The app stays running out of sight to tell how a swap ended
   // (SwapEndNotifications), so its swaps are polled there too.
   swapsPollInBackgroundProvider.overrideWithValue(true),
-  if (swapHarness) swapHarnessServiceProvider.overrideWith((_) => SwapHarnessService()),
+  if (swapHarness)
+    swapHarnessServiceProvider.overrideWith(
+      (_) => SwapHarnessService(outcome: SwapStatus.parse(swapHarnessOutcomeDefine)),
+    ),
   // The sidebar shows every account's balance, so each refresh of the active
   // account's reads theirs too. The encrypted accounts' come from their own
   // scan, which is too costly to run for an account no one has selected.
