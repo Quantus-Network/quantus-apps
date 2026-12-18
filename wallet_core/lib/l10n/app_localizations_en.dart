@@ -1664,12 +1664,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapEstimateNotice => 'Estimate at the market price, before fees.';
 
   @override
-  String swapSlippageLabel(String percent) {
-    return 'Max slippage $percent%';
-  }
-
-  @override
-  String get swapSlippageTitle => 'Max slippage';
+  String get swapSlippageTitle => 'Slippage tolerance';
 
   @override
   String get swapSlippageBody =>
@@ -1680,20 +1675,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String swapSlippageCustomMax(String percent) {
-    return 'Max slippage can be at most $percent%';
+    return 'Slippage tolerance cannot exceed $percent%';
   }
 
   @override
   String swapLowSlippageWarning(String percent) {
-    return 'Low max slippage: swaps set under $percent% often fail and are refunded.';
+    return 'Swaps with a slippage tolerance below $percent% often fail and are refunded.';
   }
 
   @override
-  String get swapPriceImpact => 'Price impact';
-
-  @override
-  String swapPriceImpactWarning(String percent) {
-    return 'High price impact: you receive $percent% less than the market value of what you pay, fees included.';
+  String swapBelowMarketWarning(String percent) {
+    return 'After fees, you receive $percent% less than the market value of what you pay.';
   }
 
   @override
@@ -1781,6 +1773,52 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapSavedAddressesEmpty => 'No saved addresses yet';
 
   @override
+  String get swapGetQuote => 'Get a Quote';
+
+  @override
+  String get swapReviewTotal => 'Total amount';
+
+  @override
+  String get swapReviewDepositFee => 'Swap fee';
+
+  @override
+  String get swapReviewImpact => 'Price impact';
+
+  @override
+  String get swapReviewHighImpact => 'High price impact';
+
+  @override
+  String get swapReviewHighImpactBody =>
+      'The quoted rate is well below the market rate. Check how much you’ll receive before you swap.';
+
+  @override
+  String get swapReviewAdjust => 'Adjust slippage tolerance';
+
+  @override
+  String swapSlippageRecommended(String percent) {
+    return 'Recommended $percent%';
+  }
+
+  @override
+  String get swapReviewAnyway => 'Swap anyway';
+
+  @override
+  String get swapReviewAcknowledge => 'I understand the price impact and accept this rate.';
+
+  @override
+  String get swapReviewUndo => 'Undo';
+
+  @override
+  String swapReviewChanged(String percent, String amount) {
+    return 'Slippage tolerance set to $percent%. You could receive as little as $amount.';
+  }
+
+  @override
+  String swapReviewChangedInput(String percent, String amount) {
+    return 'Slippage tolerance set to $percent%. You could pay up to $amount.';
+  }
+
+  @override
   String get swapReviewTitle => 'Review Swap';
 
   @override
@@ -1799,32 +1837,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapReviewFeeUnavailable => 'Unavailable';
 
   @override
-  String get swapReviewFeeFailed => 'Could not get the network fee.';
+  String get swapReviewFeeFailed => 'Could not get the swap fee.';
 
   @override
-  String swapReviewSlippageValue(String amount, String percent) {
-    return '$amount ($percent%)';
+  String swapReviewTolerance(String amount, String percent) {
+    return 'You could receive up to $amount less with your $percent% slippage tolerance.';
   }
 
   @override
   String get swapReviewGuaranteedMinimum => 'Guaranteed minimum';
 
   @override
-  String get swapReviewSwapFee => 'Swap fee';
+  String get swapReviewSwapFee => 'Service fee (included)';
 
   @override
-  String get swapReviewWithdrawalFee => 'Withdrawal fee';
+  String get swapReviewWithdrawalFee => 'Withdrawal fee (included)';
 
   @override
   String get swapReviewRefundFee => 'Fee if refunded';
 
   @override
-  String get swapReviewUnusedRefunded =>
-      'The payment includes the slippage allowance. Whatever the swap does not use is refunded.';
+  String swapReviewUnusedRefunded(String amount, String percent) {
+    return 'Your payment includes $amount for the $percent% slippage tolerance. Any unused amount is refunded.';
+  }
 
   @override
   String swapReviewInsufficient(String symbol) {
-    return 'Not enough $symbol for this amount plus the network fee.';
+    return 'Not enough $symbol for this amount plus the swap fee.';
   }
 
   @override
@@ -3661,12 +3700,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopSwapSwappedPlusFee(String swapped, String fee) {
-    return '$swapped swapped plus $fee network fee';
+    return '$swapped swapped plus $fee swap fee';
   }
 
   @override
   String desktopSwapSwappedPlusTheFee(String swapped) {
-    return '$swapped swapped plus the network fee';
+    return '$swapped swapped plus the swap fee';
   }
 
   @override
@@ -3676,11 +3715,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopSwapAtLeastAfterSlippage(String amount, String percent) {
-    return 'At least $amount after $percent% slippage';
+    return 'At least $amount with $percent% slippage tolerance';
   }
 
   @override
-  String get desktopSwapExactAmount => 'Exact amount, slippage is on what you pay';
+  String get desktopSwapExactAmount => 'Fixed amount';
 
   @override
   String get desktopSwapRefundFeeIfFails => 'Refund fee if the swap fails';

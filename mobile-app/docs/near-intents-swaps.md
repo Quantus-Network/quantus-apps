@@ -79,7 +79,7 @@ sequenceDiagram
   W->>C: POST /v0/quote (dry: true), refundTo = active account
   C-->>W: amountOut, minAmountOut
   W->>Q: payment_queryInfo for the deposit transfer
-  Note over W: Review: rate, recipient, network fee, slippage, guaranteed minimum
+  Note over W: Review: rate, recipient, swap fee, slippage tolerance, guaranteed minimum
   U->>W: Confirm swap
   W->>C: POST /v0/quote (dry: false)
   C-->>W: depositAddress on Quantus, deadline
@@ -155,9 +155,13 @@ stateDiagram-v2
 
 - Without a partner key 1Click adds its platform fee to every quote: 25 basis points per the docs, 20 in the live probes of 2026-09-26, echoed as `appFees: [{recipient: 5880ad2b..., fee: 20}]` on a request that sent none.
 - With a partner key from partners.near-intents.org the platform fee is 20 basis points, 1 basis point on stablecoin and same-asset routes. The proxy at `oneClickEndpoint` adds the key; the app never holds it.
-- The app's own fee is added by the proxy as `appFees`. The app sends none and does not check the echo, which the signature does not cover.
-- Fees are inside `amountOut`. Nothing is charged on top of `amountIn`.
-- `refundFee` and `withdrawFee` in the quote are in base units of the origin asset.
+- The proxy adds `appFees` and strips them from the response. The wallet itemizes only known fees. The difference between quoted USD values also reflects the exchange rate, so it cannot establish total fees or how much a trade moves the market.
+- The payout already includes swap and withdrawal fees. When the wallet sends the deposit, the total amount adds only its network fee to `amountIn`. An external wallet charges its own network fee.
+- `refundFee` is in origin units and applies only to a refund. `withdrawFee` is in destination units.
+- The form warns about an all-in shortfall over 5%. The review estimates price impact by comparing quoted USD values after removing the refundable input buffer and known service and withdrawal fees. It shows the estimate only above 5%. The solver spread and undisclosed fees may still affect it.
+- Slippage tolerance applies to the quote. For fixed input the review shows the minimum payout. For fixed output it shows the refundable input allowance. The wallet labels the deposit transaction fee “Swap fee”.
+- The high price impact warning asks the user to acknowledge the rate. It stays visible while estimated impact exceeds 5%, regardless of tolerance. It makes no prediction about execution.
+- The mobile slider marks the wallet default of 1%. Custom values from 0.01% to 99% remain available. Save and Undo request a fresh dry quote with the original fixed amount and addresses. A refreshed high-impact quote requires a new acknowledgement.
 
 ## Geo gate
 
