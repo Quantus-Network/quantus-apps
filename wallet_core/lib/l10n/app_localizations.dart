@@ -2117,7 +2117,7 @@ abstract class AppLocalizations {
   /// **'Submitting transaction...'**
   String get keystoneScanSubmitting;
 
-  /// Error when decoding or submitting the scanned signature fails
+  /// Error when the scanned signature cannot be decoded
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t read the signature. Please try again.'**

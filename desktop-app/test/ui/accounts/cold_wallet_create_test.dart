@@ -228,7 +228,8 @@ void main() {
 
       await _signOnColdWallet(tester, harness.camera);
 
-      expect(_inSheet(find.text('Couldn\'t read the signature. Please try again.')), findsOneWidget);
+      expect(_inSheet(find.text('Failed submitting transaction')), findsOneWidget);
+      expect(_inSheet(find.text('Couldn\'t read the signature. Please try again.')), findsNothing);
       expect(harness.camera.isOn, isTrue);
       expect(_container(tester).read(pendingMultisigCreationsProvider), isEmpty);
     });

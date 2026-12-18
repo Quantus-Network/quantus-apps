@@ -400,6 +400,17 @@ void main() {
       expect(harness.chain.signedTransfers, hasLength(1));
     });
 
+    testOnMac('frames that cannot be decoded are said as a failed scan, and nothing is sent', (tester) async {
+      final harness = await _openSend(tester);
+      await _toScan(tester);
+      harness.chain.signatureDecodeError = const FormatException('not a signature');
+
+      await _readSignature(tester, harness.camera);
+
+      expect(_inSheet(find.text('Couldn\'t read the signature. Please try again.')), findsOneWidget);
+      expect(harness.chain.signedTransfers, isEmpty);
+    });
+
     testOnMac('a signature back within two blocks of its era\'s end is refused: the camera stops, nothing is sent', (
       tester,
     ) async {
@@ -491,7 +502,8 @@ void main() {
 
       await _readSignature(tester, harness.camera);
 
-      expect(_inSheet(find.text('Couldn\'t read the signature. Please try again.')), findsOneWidget);
+      expect(_inSheet(find.text('Failed submitting transaction')), findsOneWidget);
+      expect(_inSheet(find.text('Couldn\'t read the signature. Please try again.')), findsNothing);
       expect(harness.camera.isOn, isTrue);
 
       harness.chain.submit = () async => '0xhash';

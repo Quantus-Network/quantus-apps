@@ -23,7 +23,6 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/keystone_sign_cache.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
-import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/send/keystone_signing_session.dart';
 import 'package:wallet_core/services/telemetry.dart';
 
@@ -299,13 +298,7 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
     final telemetry = ref.read(telemetryProvider);
     String? hash;
     try {
-      // Checks its length; the signature's scheme is read back off it.
-      DilithiumSchemeExtension.forSignatureWithPublicKeyLength(signature.length);
-      await ensureKeystoneEraNotExpired(
-        unsigned.payloadToSign,
-        currentBlock: ref.read(substrateServiceProvider).getCurrentBlockNumber,
-      );
-      hash = await widget.session.submitSigned(ref, unsignedData: unsigned, signatureWithPublicKey: signature);
+      hash = await widget.session.submitScanned(ref, unsignedData: unsigned, signatureWithPublicKey: signature);
       telemetry.sendEvent('${widget.session.telemetryPrefix}_submitted');
     } on KeystoneEraExpiredException catch (error) {
       quantusPrint('The cold wallet\'s signature came back too late: $error');
@@ -315,17 +308,17 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
         setState(() {
           _expired = true;
           _progress = null;
-          _scanError = ref.read(l10nProvider).keystoneScanExpired;
+          _scanError = keystoneScanFailureMessage(ref.read(l10nProvider), error);
         });
       }
     } catch (e, st) {
       quantusPrint('Handing the cold wallet\'s signature over failed: $e\n$st');
-      telemetry.sendError('Keystone signature processing failed', error: e);
+      telemetry.sendError('Keystone signature processing failed', error: KeystoneSubmitException.causeOf(e));
       _collector.reset();
       if (mounted) {
         setState(() {
           _progress = null;
-          _scanError = ref.read(l10nProvider).keystoneScanError;
+          _scanError = keystoneScanFailureMessage(ref.read(l10nProvider), e);
         });
       }
     } finally {

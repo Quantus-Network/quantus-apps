@@ -358,7 +358,8 @@ void main() {
 
       await _readSignature(tester, sheet.camera);
 
-      expect(_inSheet(find.text(_l10n.keystoneScanError)), findsOneWidget);
+      expect(_inSheet(find.text(_l10n.sendReviewSubmitFailed)), findsOneWidget);
+      expect(_inSheet(find.text(_l10n.keystoneScanError)), findsNothing);
       expect(sheet.chain.signedActions, isEmpty);
       expect(_inSheet(find.byType(KeystoneSigningView)), findsOne);
     });
