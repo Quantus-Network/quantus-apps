@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:http/http.dart' as http;
 import 'package:quantus_sdk/generated/bell/pallets/balances.dart' as balances;
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -210,11 +211,13 @@ String formatSwapAmount(
   token.symbol,
 );
 
+/// Why a swap request failed, as the user is told; the cause is logged where it is caught.
 String describeSwapError(AppLocalizations l10n, Object error) => switch (error) {
   SwapApiException e => e.message,
   TimeoutException _ => l10n.swapRequestTimedOut,
   SwapLiveQuoteWriteException _ => l10n.swapLiveQuoteNotSaved,
-  _ => error.toString(),
+  http.ClientException _ => l10n.swapUnavailableUnreachable,
+  _ => l10n.swapUnexpectedError,
 };
 
 String slippagePercentLabel(int bps) {

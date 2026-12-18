@@ -182,6 +182,7 @@ class _SwapInProgress extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 24),
+            if (pollError != null) ...[_PollErrorNotice(error: pollError), const SizedBox(height: 16)],
             SwapAmountsCard(quote: quote, payLabel: l10n.swapYourePaying, receiveLabel: l10n.swapYoureReceiving),
             const SizedBox(height: 36),
             for (final (i, label) in steps.indexed)
@@ -193,7 +194,6 @@ class _SwapInProgress extends ConsumerWidget {
                     : StepRowState.pending,
                 label: label,
               ),
-            if (pollError != null) ...[const SizedBox(height: 16), _PollErrorNotice(error: pollError)],
             if (overdue) ...[
               const SizedBox(height: 16),
               QuantusBanner(tone: BannerTone.sand, message: l10n.swapProgressOverdue(refund)),
@@ -436,6 +436,7 @@ class _SwapFailed extends ConsumerWidget {
           child: Column(
             children: [
               const SizedBox(height: 24),
+              if (pollError != null) ...[_PollErrorNotice(error: pollError), const SizedBox(height: 16)],
               if (failure.refunded) ...[
                 Text(
                   l10n.swapRefundedLabel.toUpperCase(),
@@ -454,7 +455,6 @@ class _SwapFailed extends ConsumerWidget {
                 const SizedBox(height: 32),
               ],
               QuantusBanner(tone: failure.isWarning ? BannerTone.sand : BannerTone.ember, message: failure.message),
-              if (pollError != null) ...[const SizedBox(height: 16), _PollErrorNotice(error: pollError)],
             ],
           ),
         ),
@@ -523,7 +523,9 @@ class _SwapDeposit extends ConsumerWidget {
         mainContent: SingleChildScrollView(
           child: Column(
             children: [
-              const SizedBox(height: 40),
+              const SizedBox(height: 24),
+              if (swap.pollError case final error?) _PollErrorNotice(error: error),
+              const SizedBox(height: 16),
               QuantusQr(
                 accountId: address,
                 borderRadius: BorderRadius.vertical(top: corner),
@@ -610,7 +612,6 @@ class _SwapDeposit extends ConsumerWidget {
                 const SizedBox(height: 12),
                 QuantusBanner(tone: BannerTone.sand, message: l10n.swapDepositMemoNotice),
               ],
-              if (swap.pollError case final error?) ...[const SizedBox(height: 16), _PollErrorNotice(error: error)],
               const SizedBox(height: 24),
             ],
           ),

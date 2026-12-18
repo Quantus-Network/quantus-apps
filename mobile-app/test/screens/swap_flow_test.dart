@@ -29,9 +29,11 @@ import 'package:resonance_network_wallet/services/telemetry_identity.dart';
 import 'package:resonance_network_wallet/v2/components/copy_icon_button.dart';
 import 'package:resonance_network_wallet/v2/components/search_field.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/review_swap_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/swap/swap_debug_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_progress_screen.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/swap/swap_summary.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../extensions.dart';
@@ -2245,6 +2247,10 @@ void main() {
 
     Finder banner(String prefix) => find.byWidgetPredicate((w) => w is QuantusBanner && w.message.startsWith(prefix));
 
+    /// The poll notice and its Retry lead the screen, above [content].
+    void expectNoticeAbove(WidgetTester tester, Finder content) =>
+        expect(tester.getBottomLeft(find.text(l10n.commonRetry)).dy, lessThanOrEqualTo(tester.getTopLeft(content).dy));
+
     testWidgets('shows what arrived where once the swap succeeds', (tester) async {
       await pumpOrder(
         tester,
@@ -2319,12 +2325,12 @@ void main() {
       await tester.pump(SwapService.statusPollInterval);
       await settle(tester);
       expect(banner(l10n.swapProgressStatusUnavailable('')), findsOneWidget);
+      expectNoticeAbove(tester, find.byType(SwapAmountsCard));
       expect(stepState(tester, l10n.swapStepSwapping), StepRowState.active);
       expect(find.text(l10n.swapProgressFooter), findsOneWidget);
 
       oneClick.statusCode = 200;
       oneClick.status = 'SUCCESS';
-      await tester.ensureVisible(find.text(l10n.commonRetry));
       await tester.tap(find.text(l10n.commonRetry));
       await settle(tester);
       expect(find.text(l10n.swapCompleteTitle), findsOneWidget);
@@ -2332,7 +2338,7 @@ void main() {
       expect(oneClick.requests.where((r) => r.url.path == '/v0/status'), hasLength(3));
     });
 
-    testWidgets('an unknown status is reported and polled past', (tester) async {
+    testWidgets('an unknown status shows a plain notice, not the exception, and is polled past', (tester) async {
       final oneClick = _OneClick(dryOut: BigInt.one)..status = 'SETTLING';
       await pumpSwap(
         tester,
@@ -2342,8 +2348,8 @@ void main() {
 
       await tester.pump(SwapService.statusPollInterval);
       await settle(tester);
-      expect(banner(l10n.swapProgressStatusUnavailable('')), findsOneWidget);
-      expect(find.textContaining('SETTLING'), findsOneWidget);
+      expect(banner(l10n.swapProgressStatusUnavailable(l10n.swapUnexpectedError)), findsOneWidget);
+      expect(find.textContaining('SETTLING'), findsNothing);
 
       oneClick.status = 'SUCCESS';
       await tester.pump(SwapService.statusPollInterval);
@@ -2530,16 +2536,52 @@ void main() {
       await tester.pump(SwapService.statusPollInterval);
       await settle(tester);
       expect(banner(l10n.swapProgressStatusUnavailable('')), findsOneWidget);
+      expectNoticeAbove(tester, find.byType(QuantusQr));
       expect(find.text(l10n.swapDepositSent), findsOneWidget);
 
       oneClick.statusCode = 200;
       oneClick.status = 'KNOWN_DEPOSIT_TX';
-      await tester.ensureVisible(find.text(l10n.commonRetry));
       await tester.tap(find.text(l10n.commonRetry));
       await settle(tester);
       expect(find.text(l10n.swapInProgressTitle), findsOneWidget);
       expect(stepState(tester, l10n.swapStepConfirming('Ethereum')), StepRowState.active);
       expect(banner(l10n.swapProgressStatusUnavailable('')), findsNothing);
+    });
+
+    testWidgets('a poll failure on an expired deposit shows above why the swap ended', (tester) async {
+      final late = _quote(
+        from: _usdc,
+        to: _qtc,
+        amountIn: BigInt.from(25000000),
+        amountOut: _unit * BigInt.from(248),
+        refund: _external,
+        recipient: account.accountId,
+        depositAddress: _external,
+        deadline: clock.now().subtract(const Duration(minutes: 1)),
+      );
+      await pumpSwap(
+        tester,
+        activeSwap(SwapOrder(quote: late, status: SwapStatus.pendingDeposit)),
+        oneClick: _OneClick(dryOut: BigInt.one)..statusCode = 503,
+      );
+      expect(find.text(l10n.swapDepositExpiredTitle), findsOneWidget);
+
+      await tester.pump(SwapService.statusPollInterval);
+      await settle(tester);
+      expect(banner(l10n.swapProgressStatusUnavailable('')), findsOneWidget);
+      expectNoticeAbove(tester, banner(l10n.swapDepositExpiredBody));
+    });
+
+    testWidgets('the harness words a status failure as a real one is worded', (tester) async {
+      await tester.pumpApp(const SwapDebugScreen(), overrides: overrides(_OneClick(dryOut: BigInt.one).service()));
+      await settle(tester);
+
+      await tester.scrollUntilVisible(find.text('Status unreachable'), 200);
+      await tester.tap(find.text('Status unreachable'));
+      await settle(tester);
+
+      expect(banner(l10n.swapProgressStatusUnavailable('Service unavailable')), findsOneWidget);
+      expect(find.textContaining('SwapApiException'), findsNothing);
     });
 
     testWidgets('a status request that never answers times out, shows the notice and is polled again', (tester) async {

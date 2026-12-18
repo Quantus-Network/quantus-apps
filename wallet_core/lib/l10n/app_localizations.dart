@@ -3227,7 +3227,7 @@ abstract class AppLocalizations {
   /// **'Swap disabled'**
   String get swapDisabledTitle;
 
-  /// Body of the swap unavailable notice when the 1Click token list fails to load; shown with a retry
+  /// Body of the swap unavailable notice when the 1Click token list fails to load, shown with a retry; also why a quote or a status check failed when the request did not get through
   ///
   /// In en, this message translates to:
   /// **'NEAR Intents could not be reached.'**
@@ -3760,6 +3760,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The request timed out'**
   String get swapRequestTimedOut;
+
+  /// Why a 1Click request failed when the cause is not one the user can act on, such as an answer that cannot be read; the cause itself is only logged
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Try again.'**
+  String get swapUnexpectedError;
 
   /// Why a swap was not started: the device refused to store 1Click's signed quote (the record a deposit dispute is settled from), before any deposit; says what to do
   ///

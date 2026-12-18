@@ -2031,6 +2031,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapRequestTimedOut => 'Permintaan melebihi batas waktu';
 
   @override
+  String get swapUnexpectedError => 'Terjadi kesalahan. Coba lagi.';
+
+  @override
   String get swapLiveQuoteNotSaved =>
       'Swap ini tidak dapat disimpan di perangkat ini, jadi tidak dimulai dan tidak ada yang dikirim. Kosongkan sebagian ruang penyimpanan di perangkat ini, lalu coba lagi. Jika masih terjadi, tutup lalu buka kembali aplikasi.';
 

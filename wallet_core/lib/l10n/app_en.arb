@@ -2428,7 +2428,7 @@
     },
     "swapUnavailableUnreachable": "NEAR Intents could not be reached.",
     "@swapUnavailableUnreachable": {
-      "description": "Body of the swap unavailable notice when the 1Click token list fails to load; shown with a retry"
+      "description": "Body of the swap unavailable notice when the 1Click token list fails to load, shown with a retry; also why a quote or a status check failed when the request did not get through"
     },
     "swapReviewListingChanged": "The swap's terms changed. Review it again.",
     "@swapReviewListingChanged": {
@@ -2905,6 +2905,10 @@
     "swapRequestTimedOut": "The request timed out",
     "@swapRequestTimedOut": {
       "description": "Why a 1Click request failed when no answer came within the time allowed"
+    },
+    "swapUnexpectedError": "Something went wrong. Try again.",
+    "@swapUnexpectedError": {
+      "description": "Why a 1Click request failed when the cause is not one the user can act on, such as an answer that cannot be read; the cause itself is only logged"
     },
     "swapLiveQuoteNotSaved": "This swap could not be saved on this device, so it was not started and nothing was sent. Free up some storage space on this device, then try again. If it keeps happening, quit and reopen the app.",
     "@swapLiveQuoteNotSaved": {
