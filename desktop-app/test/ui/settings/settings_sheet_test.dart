@@ -168,7 +168,7 @@ void main() {
       expect(_inSheet(find.text('Settings')), findsOneWidget);
       expect(_inSheet(find.text('WALLET')), findsOneWidget);
       expect(_inSheet(find.text('Recovery Phrase')), findsOneWidget);
-      expect(_inSheet(find.text('View your 24-word Backup Password')), findsOneWidget);
+      expect(_inSheet(find.text('View your recovery phrase')), findsOneWidget);
       expect(_inSheet(find.text('Reset Wallet')), findsOneWidget);
       expect(_inSheet(find.text('Removes all data from this device')), findsOneWidget);
       expect(_inSheet(find.text('PREFERENCES')), findsOneWidget);
@@ -333,7 +333,7 @@ void main() {
     _testOnLinux('on Linux the wallet rows can be used: the wallet password is always set up', (tester) async {
       await _openSettings(tester, walletPassword: FakeWalletPasswordCheck());
 
-      expect(_inSheet(find.text('View your 24-word Backup Password')), findsOneWidget);
+      expect(_inSheet(find.text('View your recovery phrase')), findsOneWidget);
 
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
 
@@ -1170,7 +1170,7 @@ void main() {
     ) async {
       await openWithWallets(tester);
 
-      expect(_inSheet(find.text('View the 24 words of each of your 2 wallets')), findsOneWidget);
+      expect(_inSheet(find.text('View the recovery phrase of each of your 2 wallets')), findsOneWidget);
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
 
       expect(_inSheet(find.text('CHOOSE A WALLET')), findsOneWidget);

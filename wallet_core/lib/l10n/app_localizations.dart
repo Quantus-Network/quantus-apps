@@ -1652,13 +1652,13 @@ abstract class AppLocalizations {
   /// Title of the hardware wallet disconnect confirmation
   ///
   /// In en, this message translates to:
-  /// **'Disconnect hardware wallet?'**
+  /// **'Disconnect cold wallet?'**
   String get accountMenuDisconnectHardwareTitle;
 
   /// Body of the hardware wallet disconnect confirmation
   ///
   /// In en, this message translates to:
-  /// **'This stops tracking \"{name}\" on this device. Your hardware wallet keeps the account, so you can reconnect it anytime.'**
+  /// **'This stops tracking \"{name}\" on this device. Your cold wallet keeps the account, so you can reconnect it anytime.'**
   String accountMenuDisconnectHardwareMessage(String name);
 
   /// Title of the multisig disconnect confirmation
@@ -2738,7 +2738,7 @@ abstract class AppLocalizations {
   /// Preferences row subtitle on settings hub
   ///
   /// In en, this message translates to:
-  /// **'Language, currency, notifications'**
+  /// **'Language, notifications'**
   String get settingsPreferencesSubtitle;
 
   /// Add account row title on settings hub
@@ -2762,7 +2762,7 @@ abstract class AppLocalizations {
   /// Help row subtitle on settings hub
   ///
   /// In en, this message translates to:
-  /// **'FAQs, Contact the team'**
+  /// **'Contact the team'**
   String get settingsHelpSubtitle;
 
   /// About row title on settings hub
@@ -2786,7 +2786,7 @@ abstract class AppLocalizations {
   /// Recovery phrase row subtitle
   ///
   /// In en, this message translates to:
-  /// **'View your 24-word Backup Password'**
+  /// **'View your recovery phrase'**
   String get settingsWalletRecoveryPhraseSubtitle;
 
   /// Reset wallet row title
@@ -2858,7 +2858,7 @@ abstract class AppLocalizations {
   /// Secondary action on the recovery phrase caution screen that dismisses the backup reminder without revealing the phrase
   ///
   /// In en, this message translates to:
-  /// **'I\'ve already secured my seed phrase'**
+  /// **'I\'ve already secured my recovery phrase'**
   String get settingsRecoveryAlreadyBackedUp;
 
   /// App bar on reset wallet caution screen
@@ -4220,7 +4220,7 @@ abstract class AppLocalizations {
   /// Body of the confirmation before creating a new wallet
   ///
   /// In en, this message translates to:
-  /// **'You\'ll get a new secret phrase to write down and store safely. This wallet stays on the device.'**
+  /// **'You\'ll get a new recovery phrase to write down and store safely. This wallet stays on the device.'**
   String get mainnetMigrationCreateDialogBody;
 
   /// Banner title in the confirmation when the testnet check failed
@@ -5708,7 +5708,7 @@ abstract class AppLocalizations {
   /// Desktop Info sheet: under Recovery Phrase; wallet is the wallet’s name
   ///
   /// In en, this message translates to:
-  /// **'The 24 words of {wallet}, which this account is in'**
+  /// **'The recovery phrase of {wallet}, which this account is in'**
   String desktopAccountInfoPhraseSubtitle(String wallet);
 
   /// Desktop Info sheet: the encrypted account’s inner hash row’s title
@@ -5882,7 +5882,7 @@ abstract class AppLocalizations {
   /// Desktop Settings: under Recovery Phrase when there are several wallets
   ///
   /// In en, this message translates to:
-  /// **'View the 24 words of each of your {count} wallets'**
+  /// **'View the recovery phrase of each of your {count} wallets'**
   String desktopRecoveryPhraseWalletsSubtitle(int count);
 
   /// Desktop Settings: label over the list of wallets whose recovery phrase can be shown
