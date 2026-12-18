@@ -42,7 +42,7 @@ class SettingsCheckbox extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: Text(label, style: text.body.copyWith(color: colors.textMuted)),
+                child: Text(label, style: text.bodyLarge.copyWith(color: colors.textMuted)),
               ),
             ],
           ),

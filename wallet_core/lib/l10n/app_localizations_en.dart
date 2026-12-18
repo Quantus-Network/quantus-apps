@@ -64,6 +64,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createWalletCautionBullet3 => 'Write it down and keep it somewhere safe. Do not save it digitally';
 
   @override
+  String get createWalletCautionCheckbox =>
+      'I understand that anyone with my seed phrase can access my wallet. I will store it safely.';
+
+  @override
   String createWalletRecoveryPhraseSaveError(String error) {
     return 'Error saving wallet: $error';
   }
@@ -77,9 +81,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recoveryPhraseBodyTapToReveal => 'Tap to reveal';
-
-  @override
-  String get recoveryPhraseBodyTapToHide => 'Tap to hide';
 
   @override
   String get recoveryPhraseBodyCopiedMessage => 'Seed phrase copied to clipboard';
@@ -130,10 +131,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBackupFollowUp => 'Is your seed phrase backed up?';
 
   @override
+  String get backupNudgeTitle => 'Back up your phrase';
+
+  @override
+  String get backupNudgeBody => '24 words, and the only way back if you lose this device.';
+
+  @override
+  String get backupSheetBody =>
+      '24 words, and the only way back if you lose this device. Anyone who has them controls your funds.';
+
+  @override
   String get backupResponsibility => 'With great power comes great responsibility';
 
   @override
   String get backupShowPhrase => 'Show my seed phrase';
+
+  @override
+  String get backupShowPrivately => 'I\'m in a private place, show it';
 
   @override
   String get backupRemindLater => 'Remind me later';
@@ -1504,7 +1518,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsRecoveryPhraseDone => 'Done';
 
   @override
-  String get settingsRecoveryAlreadyBackedUp => 'I\'ve already secured my seed phrase';
+  String get settingsRecoveryAlreadyBackedUp => 'I already backed it up';
 
   @override
   String get settingsResetTitle => 'Reset Wallet';

@@ -197,6 +197,12 @@ abstract class AppLocalizations {
   /// **'Write it down and keep it somewhere safe. Do not save it digitally'**
   String get createWalletCautionBullet3;
 
+  /// Checkbox on the seed phrase caution screen, ticked before the phrase can be shown
+  ///
+  /// In en, this message translates to:
+  /// **'I understand that anyone with my seed phrase can access my wallet. I will store it safely.'**
+  String get createWalletCautionCheckbox;
+
   /// Error when saving a new wallet fails
   ///
   /// In en, this message translates to:
@@ -220,12 +226,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap to reveal'**
   String get recoveryPhraseBodyTapToReveal;
-
-  /// Hint below the revealed seed phrase grid
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to hide'**
-  String get recoveryPhraseBodyTapToHide;
 
   /// Toast when seed phrase is copied
   ///
@@ -317,17 +317,41 @@ abstract class AppLocalizations {
   /// **'Is your seed phrase backed up?'**
   String get homeBackupFollowUp;
 
+  /// Phone: title of the backup reminder card on Home and of the sheet it opens
+  ///
+  /// In en, this message translates to:
+  /// **'Back up your phrase'**
+  String get backupNudgeTitle;
+
+  /// Phone: text of the backup reminder card on Home
+  ///
+  /// In en, this message translates to:
+  /// **'24 words, and the only way back if you lose this device.'**
+  String get backupNudgeBody;
+
+  /// Phone: text of the backup reminder sheet
+  ///
+  /// In en, this message translates to:
+  /// **'24 words, and the only way back if you lose this device. Anyone who has them controls your funds.'**
+  String get backupSheetBody;
+
   /// Headline on a seed phrase reminder
   ///
   /// In en, this message translates to:
   /// **'With great power comes great responsibility'**
   String get backupResponsibility;
 
-  /// Starts authentication before showing the seed phrase
+  /// Phone: on the backup reminder sheet, opens the seed phrase caution; desktop: starts authentication before showing the seed phrase
   ///
   /// In en, this message translates to:
   /// **'Show my seed phrase'**
   String get backupShowPhrase;
+
+  /// Phone: button on the seed phrase caution screen that starts authentication before showing the phrase
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m in a private place, show it'**
+  String get backupShowPrivately;
 
   /// Defers the backup reminder by 24 hours
   ///
@@ -2855,10 +2879,10 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get settingsRecoveryPhraseDone;
 
-  /// Secondary action on the seed phrase caution screen that dismisses the backup reminder without revealing the phrase
+  /// On the backup reminder sheet, records the phrase as backed up without showing it
   ///
   /// In en, this message translates to:
-  /// **'I\'ve already secured my seed phrase'**
+  /// **'I already backed it up'**
   String get settingsRecoveryAlreadyBackedUp;
 
   /// App bar on reset wallet caution screen

@@ -71,6 +71,10 @@
     "@createWalletCautionBullet3": {
       "description": "Third bullet on the seed phrase caution screen"
     },
+    "createWalletCautionCheckbox": "I understand that anyone with my seed phrase can access my wallet. I will store it safely.",
+    "@createWalletCautionCheckbox": {
+      "description": "Checkbox on the seed phrase caution screen, ticked before the phrase can be shown"
+    },
     "createWalletRecoveryPhraseSaveError": "Error saving wallet: {error}",
     "@createWalletRecoveryPhraseSaveError": {
       "description": "Error when saving a new wallet fails",
@@ -91,10 +95,6 @@
     "recoveryPhraseBodyTapToReveal": "Tap to reveal",
     "@recoveryPhraseBodyTapToReveal": {
       "description": "Overlay on the blurred seed phrase grid"
-    },
-    "recoveryPhraseBodyTapToHide": "Tap to hide",
-    "@recoveryPhraseBodyTapToHide": {
-      "description": "Hint below the revealed seed phrase grid"
     },
     "recoveryPhraseBodyCopiedMessage": "Seed phrase copied to clipboard",
     "@recoveryPhraseBodyCopiedMessage": {
@@ -161,13 +161,29 @@
     "@homeBackupFollowUp": {
       "description": "Home banner for repeat backup reminders"
     },
+    "backupNudgeTitle": "Back up your phrase",
+    "@backupNudgeTitle": {
+      "description": "Phone: title of the backup reminder card on Home and of the sheet it opens"
+    },
+    "backupNudgeBody": "24 words, and the only way back if you lose this device.",
+    "@backupNudgeBody": {
+      "description": "Phone: text of the backup reminder card on Home"
+    },
+    "backupSheetBody": "24 words, and the only way back if you lose this device. Anyone who has them controls your funds.",
+    "@backupSheetBody": {
+      "description": "Phone: text of the backup reminder sheet"
+    },
     "backupResponsibility": "With great power comes great responsibility",
     "@backupResponsibility": {
       "description": "Headline on a seed phrase reminder"
     },
     "backupShowPhrase": "Show my seed phrase",
     "@backupShowPhrase": {
-      "description": "Starts authentication before showing the seed phrase"
+      "description": "Phone: on the backup reminder sheet, opens the seed phrase caution; desktop: starts authentication before showing the seed phrase"
+    },
+    "backupShowPrivately": "I'm in a private place, show it",
+    "@backupShowPrivately": {
+      "description": "Phone: button on the seed phrase caution screen that starts authentication before showing the phrase"
     },
     "backupRemindLater": "Remind me later",
     "@backupRemindLater": {
@@ -2113,9 +2129,9 @@
     "@settingsRecoveryPhraseDone": {
       "description": "Done button on seed phrase screen"
     },
-    "settingsRecoveryAlreadyBackedUp": "I've already secured my seed phrase",
+    "settingsRecoveryAlreadyBackedUp": "I already backed it up",
     "@settingsRecoveryAlreadyBackedUp": {
-      "description": "Secondary action on the seed phrase caution screen that dismisses the backup reminder without revealing the phrase"
+      "description": "On the backup reminder sheet, records the phrase as backed up without showing it"
     },
     "settingsResetTitle": "Reset Wallet",
     "@settingsResetTitle": {

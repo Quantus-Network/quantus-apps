@@ -65,6 +65,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get createWalletCautionBullet3 => 'Tuliskan dan simpan di tempat yang aman. Jangan simpan secara digital';
 
   @override
+  String get createWalletCautionCheckbox =>
+      'Saya memahami bahwa siapa pun yang memiliki seed phrase saya dapat mengakses wallet saya. Saya akan menyimpannya dengan aman.';
+
+  @override
   String createWalletRecoveryPhraseSaveError(String error) {
     return 'Gagal menyimpan wallet: $error';
   }
@@ -78,9 +82,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get recoveryPhraseBodyTapToReveal => 'Ketuk untuk menampilkan';
-
-  @override
-  String get recoveryPhraseBodyTapToHide => 'Ketuk untuk menyembunyikan';
 
   @override
   String get recoveryPhraseBodyCopiedMessage => 'Seed phrase disalin ke clipboard';
@@ -131,10 +132,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeBackupFollowUp => 'Apakah seed phrase Anda sudah dicadangkan?';
 
   @override
+  String get backupNudgeTitle => 'Cadangkan frasa Anda';
+
+  @override
+  String get backupNudgeBody => '24 kata, satu-satunya cara kembali jika Anda kehilangan perangkat ini.';
+
+  @override
+  String get backupSheetBody =>
+      '24 kata, satu-satunya cara kembali jika Anda kehilangan perangkat ini. Siapa pun yang memilikinya mengendalikan dana Anda.';
+
+  @override
   String get backupResponsibility => 'Kekuatan besar membawa tanggung jawab besar';
 
   @override
   String get backupShowPhrase => 'Tampilkan seed phrase saya';
+
+  @override
+  String get backupShowPrivately => 'Saya di tempat pribadi, tampilkan';
 
   @override
   String get backupRemindLater => 'Ingatkan saya nanti';
@@ -1511,7 +1525,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsRecoveryPhraseDone => 'Selesai';
 
   @override
-  String get settingsRecoveryAlreadyBackedUp => 'Saya sudah mengamankan seed phrase saya';
+  String get settingsRecoveryAlreadyBackedUp => 'Saya sudah mencadangkannya';
 
   @override
   String get settingsResetTitle => 'Reset Dompet';

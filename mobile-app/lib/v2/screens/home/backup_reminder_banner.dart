@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:resonance_network_wallet/v2/screens/home/backup_envelope.dart';
+import 'package:resonance_network_wallet/v2/screens/home/backup_reminder_sheet.dart';
 import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/backup_reminder_provider.dart';
-import 'package:resonance_network_wallet/v2/screens/settings/recovery_phrase_confirmation_screen.dart';
+import 'package:wallet_core/providers/l10n_provider.dart';
 
 class BackupReminderBanner extends ConsumerWidget {
   const BackupReminderBanner({super.key, required this.prompt});
@@ -12,32 +14,49 @@ class BackupReminderBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final message = ref.watch(backupReminderTextProvider(prompt));
     final colors = context.colorsV3;
     final text = context.themeTextV3;
 
     return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => RecoveryPhraseConfirmationScreen(walletIndex: prompt.walletIndex, prompt: prompt),
-        ),
-      ),
+      onTap: () => showBackupReminderSheet(context, prompt),
       child: Container(
-        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: colors.bgSurface,
           borderRadius: context.radiusV3.mdBorder,
-          border: Border.all(color: colors.borderHairline, width: 1),
+          border: Border.all(color: colors.borderHairline),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [colors.bgSurface2, colors.bgSurface],
+          ),
+          image: const DecorationImage(
+            image: AssetImage('assets/v2/backup_glow_card.png'),
+            fit: BoxFit.none,
+            alignment: Alignment.centerRight,
+          ),
         ),
         child: Row(
           children: [
-            Icon(Icons.warning_amber_outlined, size: 20, color: colors.semanticSand),
-            const SizedBox(width: 12),
             Expanded(
-              child: Text(message, style: text.body.copyWith(color: colors.textContent)),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 22, 14, 22),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 7,
+                  children: [
+                    Text(
+                      ref.watch(backupNudgeTitleProvider(prompt)),
+                      style: text.titleScreen.copyWith(color: colors.textContent, height: 1.3),
+                    ),
+                    Text(
+                      ref.watch(l10nProvider).backupNudgeBody,
+                      style: text.caption.copyWith(color: colors.textMuted, height: 1.6),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            const QuantusIcon(QuantusIcons.chevronRight),
+            const Padding(padding: EdgeInsets.fromLTRB(14, 16, 14, 0), child: BackupEnvelope(width: 79)),
           ],
         ),
       ),
