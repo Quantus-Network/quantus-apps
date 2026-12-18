@@ -88,7 +88,7 @@ void main() {
 
   testWidgets('an inactive wallet opens its own first prompt and Back consumes nothing', (tester) async {
     final c = await open(tester);
-    expect(find.text('Back up your recovery phrase · Wallet 2'), findsOneWidget);
+    expect(find.text('Back up your seed phrase · Wallet 2'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     expect(find.text('Wallet 2'), findsOneWidget);
     expect(find.text('Remind me later'), findsOneWidget);
@@ -104,7 +104,7 @@ void main() {
     auth.authenticateResult = false;
     final c = await open(tester);
     await tap(tester, find.byType(BackupReminderBanner));
-    await tap(tester, find.text('Show my recovery phrase'));
+    await tap(tester, find.text('Show my seed phrase'));
     expect(find.byType(RecoveryPhraseConfirmationScreen), findsOneWidget);
     expect(auth.authenticateCalls, 1);
     ToastController.instance.dismiss();
@@ -115,7 +115,7 @@ void main() {
   testWidgets('the phrase must load and be revealed before it counts', (tester) async {
     final c = await open(tester);
     await tap(tester, find.byType(BackupReminderBanner));
-    await tester.tap(find.text('Show my recovery phrase'));
+    await tester.tap(find.text('Show my seed phrase'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(settings.readIndex, 1);
@@ -137,7 +137,7 @@ void main() {
     settings.phrase.complete(words);
     final c = await open(tester);
     await tap(tester, find.byType(BackupReminderBanner));
-    await tap(tester, find.text('Show my recovery phrase'));
+    await tap(tester, find.text('Show my seed phrase'));
     settings.failWrites = true;
     await tap(tester, find.text('Tap to reveal'));
     expect(c.read(backupHistoryProvider(1)).hasPending, isTrue);
@@ -153,7 +153,7 @@ void main() {
     settings.phrase.complete(words);
     final c = await open(tester);
     await tap(tester, find.byType(BackupReminderBanner));
-    await tap(tester, find.text('Show my recovery phrase'));
+    await tap(tester, find.text('Show my seed phrase'));
     var calls = 0;
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -204,19 +204,19 @@ void main() {
   testWidgets('the preview uses the recovery flow without real words or storage', (tester) async {
     final c = await open(tester, harness: true);
     await tap(tester, find.text('Balance exceeds 0 QTC for the first time'));
-    expect(find.text('Back up your recovery phrase'), findsOneWidget);
+    expect(find.text('Back up your seed phrase'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
-    expect(find.text('Recovery Phrase'), findsOneWidget);
+    expect(find.text('Seed Phrase'), findsOneWidget);
     expect(find.textContaining('already secured'), findsNothing);
     await tap(tester, find.text('Remind me later'));
     expect(find.byType(BackupReminderBanner), findsNothing);
     final hundred = find.text('Balance exceeds 100 QTC for the first time');
     await tap(tester, hundred);
-    expect(find.text('Is your recovery phrase backed up?'), findsOneWidget);
+    expect(find.text('Is your seed phrase backed up?'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     expect(find.textContaining('already secured'), findsOneWidget);
-    await tap(tester, find.text('Show my recovery phrase'));
-    expect(find.text('Recovery Phrase'), findsOneWidget);
+    await tap(tester, find.text('Show my seed phrase'));
+    expect(find.text('Seed Phrase'), findsOneWidget);
     await tap(tester, find.text('Tap to reveal'));
     expect(find.text('word1'), findsOneWidget);
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -228,7 +228,7 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
     await tap(tester, find.text('Copy'));
     expect(clipboardWrites, 0);
-    expect(ToastController.instance.value?.message, 'Recovery phrase copied to clipboard');
+    expect(ToastController.instance.value?.message, 'Seed phrase copied to clipboard');
     ToastController.instance.dismiss();
     await tap(tester, find.text('Done'));
     expect(c.read(backupHarnessProvider)?.history.milestones[BackupMilestone.hundred], BackupStatus.confirmed);
@@ -257,7 +257,7 @@ void main() {
         expect(find.text('No reminder'), findsOneWidget);
         expect(find.byType(BackupReminderBanner), findsNothing);
       } else {
-        final text = amount == '0 QTC' ? 'Back up your recovery phrase' : 'Is your recovery phrase backed up?';
+        final text = amount == '0 QTC' ? 'Back up your seed phrase' : 'Is your seed phrase backed up?';
         expect(find.text(text).hitTestable(), findsOneWidget);
         expect(find.text('No reminder'), findsNothing);
       }

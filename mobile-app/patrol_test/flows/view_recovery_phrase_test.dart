@@ -7,7 +7,7 @@ import '../support/selectors.dart';
 import '../support/wallet_flows.dart';
 
 void main() {
-  patrolTest('create wallet and view recovery phrase from settings', ($) async {
+  patrolTest('create wallet and view seed phrase from settings', ($) async {
     await AppLauncher.launchFresh($);
     await WalletFlows.createFromWelcome($);
 

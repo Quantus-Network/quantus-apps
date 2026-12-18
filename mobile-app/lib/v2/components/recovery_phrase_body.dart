@@ -60,7 +60,7 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
         onCopied: notify,
       );
     } catch (error) {
-      quantusPrint('Copying the recovery phrase failed: ${error.runtimeType}');
+      quantusPrint('Copying the seed phrase failed: ${error.runtimeType}');
       if (mounted) context.showErrorToaster(message: l10n.desktopRecoveryPhraseCopyFailed);
     }
   }

@@ -17,10 +17,10 @@ void main() {
   test('holds a request, with its reason and its check, until the prompt is finished', () async {
     expect(container.read(passwordPromptProvider), isNull);
 
-    final answer = prompt.ask(reason: 'Authenticate to see recovery phrase', check: _check);
+    final answer = prompt.ask(reason: 'Authenticate to see seed phrase', check: _check);
 
     final request = container.read(passwordPromptProvider)!;
-    expect(request.reason, 'Authenticate to see recovery phrase');
+    expect(request.reason, 'Authenticate to see seed phrase');
     expect(request.check, _check);
 
     prompt.finish(approved: true);

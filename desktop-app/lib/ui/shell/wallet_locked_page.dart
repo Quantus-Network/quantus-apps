@@ -5,7 +5,7 @@ import 'package:quantus_desktop_wallet/ui/onboarding/wave_page.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
 /// What the window shows when Windows Hello was cancelled at start: the
-/// wallet is there, but its recovery phrase stays sealed until Windows Hello
+/// wallet is there, but its seed phrase stays sealed until Windows Hello
 /// lets it out. [onUnlock] asks Windows Hello again; [onQuit] quits.
 class WalletLockedPage extends ConsumerStatefulWidget {
   const WalletLockedPage({super.key, required this.onUnlock, required this.onQuit});

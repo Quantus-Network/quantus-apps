@@ -28,7 +28,7 @@ void main() {
   final second = _account(3, 0);
 
   group('accountMenuOf', () {
-    test('a local account with a sibling offers address, rename, recovery phrase and disconnect', () {
+    test('a local account with a sibling offers address, rename, seed phrase and disconnect', () {
       expect(accountMenuOf(a1, [a1, a2]), [
         AccountMenuItem.showAddress,
         AccountMenuItem.rename,

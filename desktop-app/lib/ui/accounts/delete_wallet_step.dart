@@ -8,7 +8,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/services/user_approval.dart';
 
-/// Deleting a wallet and its recovery phrase from this app: the caution for
+/// Deleting a wallet and its seed phrase from this app: the caution for
 /// what goes, [firstLine] saying which accounts, then Delete Wallet. That
 /// waits for a tick that the phrase is backed up, and asks for the system's
 /// approval where the computer can ask, going ahead where it cannot, as the

@@ -28,7 +28,7 @@ import TelemetryDeck
 
   /// Bridges `SecureClipboardService.copyWithExpiry` to `UIPasteboard`'s
   /// `expirationDate`, which the OS enforces even while the app is suspended
-  /// or terminated — so sensitive values (e.g. recovery phrases) never outlive
+  /// or terminated — so sensitive values (e.g. seed phrases) never outlive
   /// their TTL on the system pasteboard. `localOnly` keeps the copy from
   /// propagating to other iCloud devices via Universal Clipboard, where the
   /// expiry would not be enforced.

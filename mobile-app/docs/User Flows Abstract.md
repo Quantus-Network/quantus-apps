@@ -13,7 +13,7 @@ Numbers correspond to the Implementation spec for cross-reference.
 - Account name (optional, can default)
 
 **Wallet Outputs:**
-- Generated 24-word recovery phrase
+- Generated 24-word seed phrase
 - Derived account address
 - Human-readable checkphrase (address verification aid)
 
@@ -23,10 +23,10 @@ Numbers correspond to the Implementation spec for cross-reference.
 ---
 
 ## 2. Import Wallet
-**Goal:** User restores access to existing wallet using recovery phrase
+**Goal:** User restores access to existing wallet using seed phrase
 
 **User Inputs:**
-- Recovery phrase (12 or 24 words)
+- Seed phrase (12 or 24 words)
 
 **Wallet Outputs:**
 - Derived account address(es)
@@ -147,14 +147,14 @@ Numbers correspond to the Implementation spec for cross-reference.
 
 ---
 
-## 9. View Recovery Phrase
-**Goal:** User retrieves their recovery phrase for backup purposes
+## 9. View Seed Phrase
+**Goal:** User retrieves their seed phrase for backup purposes
 
 **User Inputs:**
 - Wallet selection (if multiple wallets exist)
 
 **Wallet Outputs:**
-- Recovery phrase (12 or 24 words)
+- Seed phrase (12 or 24 words)
 
 **Constraints:**
 - Should require explicit user action to reveal (not shown by default)
@@ -245,7 +245,7 @@ An account is a HD derived account on a wallet, each wallet can have unlimited a
 **User Inputs:**
 - Choice: create new or import existing
 - If create: account name (optional)
-- If import: recovery phrase (12 or 24 words)
+- If import: seed phrase (12 or 24 words)
 
 **Wallet Outputs:**
 - New wallet added with its own mnemonic
@@ -553,7 +553,7 @@ All chain transactions follow this lifecycle:
 
 | Data | Storage | Notes |
 |------|---------|-------|
-| Recovery phrase | Secure local storage | Encrypted |
+| Seed phrase | Secure local storage | Encrypted |
 | Account metadata | Local storage | Names, derivation indices |
 | Authentication settings | Local storage | Biometric preferences |
 | Notification preferences | Local storage | |

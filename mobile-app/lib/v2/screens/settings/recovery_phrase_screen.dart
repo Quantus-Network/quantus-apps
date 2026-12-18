@@ -15,10 +15,10 @@ import 'package:wallet_core/utils/recovery_phrase.dart';
 final _wordsProvider = FutureProvider.autoDispose.family<List<String>, int>((ref, index) async {
   try {
     final phrase = await ref.read(settingsServiceProvider).getMnemonic(index);
-    if (phrase == null || phrase.trim().isEmpty) throw StateError('Missing recovery phrase');
+    if (phrase == null || phrase.trim().isEmpty) throw StateError('Missing seed phrase');
     return recoveryPhraseWords(phrase);
   } catch (error) {
-    quantusPrint('Reading the recovery phrase failed: ${error.runtimeType}');
+    quantusPrint('Reading the seed phrase failed: ${error.runtimeType}');
     rethrow;
   }
 }, retry: (_, _) => null);
