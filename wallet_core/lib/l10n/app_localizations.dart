@@ -1079,6 +1079,18 @@ abstract class AppLocalizations {
   /// **'None of this multisig\'s signers is in this wallet.'**
   String get multisigNoSignerHereNote;
 
+  /// Title of the notice on a multisig's home when no account in the app can sign for it, so Propose is disabled
+  ///
+  /// In en, this message translates to:
+  /// **'View only'**
+  String get multisigViewOnlyTitle;
+
+  /// Body of the notice on a multisig's home when no account in the app can sign for it, so Propose is disabled
+  ///
+  /// In en, this message translates to:
+  /// **'No account in this app can sign for this multisig. Add one of its signer accounts to propose transfers.'**
+  String get multisigViewOnlyBody;
+
   /// Note under a proposal's actions when Cancel is unavailable because an approval from this device is still on its way to the chain
   ///
   /// In en, this message translates to:

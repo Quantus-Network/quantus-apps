@@ -15,26 +15,13 @@ import 'package:wallet_core/utils/multisig_local_signers.dart';
 /// app or on a cold wallet. The first of [proposersFor] proposes.
 SendStrategy? sendStrategyFor(DisplayAccount? active, {required List<Account> accounts}) => switch (active) {
   RegularAccount(:final account) when isEncryptedAccount(account) => EncryptedSendStrategy(account: account),
-  RegularAccount(:final account) when _signsHere(account) => RegularSendStrategy(account: account),
+  RegularAccount(:final account) when account.canSign => RegularSendStrategy(account: account),
   MultisigDisplayAccount(:final account) => switch (proposersFor(account, accounts).firstOrNull) {
     final proposer? => MultisigProposeStrategy(msig: account, proposerId: proposer.accountId),
     null => null,
   },
   _ => null,
 };
-
-/// The accounts among [accounts] that can propose for [multisig]: its
-/// signers whose key signs in the app or on a cold wallet, the multisig's
-/// member first, then the others in [accounts]' order.
-List<Account> proposersFor(MultisigAccount multisig, List<Account> accounts) {
-  final signers = localSignersForMultisig(multisig, accounts).where(_signsHere);
-  return [
-    ...signers.where((account) => account.accountId == multisig.myMemberAccountId),
-    ...signers.where((account) => account.accountId != multisig.myMemberAccountId),
-  ];
-}
-
-bool _signsHere(Account account) => account.signsLocally || account.signsWithHardware;
 
 /// The account that signs [strategy]'s send and pays what it costs, where
 /// that is not the account the funds leave: the signer who proposes for a

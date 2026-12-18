@@ -21,6 +21,9 @@ extension AccountSigning on Account {
 
   /// A transparent account whose key signs in this app.
   bool get signsLocally => accountType == AccountType.local && !signsWithHardware;
+
+  /// Its key signs in this app or on a cold wallet.
+  bool get canSign => signsLocally || signsWithHardware;
 }
 
 List<int> getNonHardwareWalletIndices(List<Account> accounts) {

@@ -554,6 +554,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get multisigNoSignerHereNote => 'None of this multisig\'s signers is in this wallet.';
 
   @override
+  String get multisigViewOnlyTitle => 'View only';
+
+  @override
+  String get multisigViewOnlyBody =>
+      'No account in this app can sign for this multisig. Add one of its signer accounts to propose transfers.';
+
+  @override
   String get multisigCancelWaitsNote => 'Cancel waits until the approval sent from this device is confirmed.';
 
   @override

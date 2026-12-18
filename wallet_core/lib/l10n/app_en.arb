@@ -763,6 +763,14 @@
     "@multisigNoSignerHereNote": {
       "description": "Note under a proposal's actions when no signer of its multisig is an account in this wallet"
     },
+    "multisigViewOnlyTitle": "View only",
+    "@multisigViewOnlyTitle": {
+      "description": "Title of the notice on a multisig's home when no account in the app can sign for it, so Propose is disabled"
+    },
+    "multisigViewOnlyBody": "No account in this app can sign for this multisig. Add one of its signer accounts to propose transfers.",
+    "@multisigViewOnlyBody": {
+      "description": "Body of the notice on a multisig's home when no account in the app can sign for it, so Propose is disabled"
+    },
     "multisigCancelWaitsNote": "Cancel waits until the approval sent from this device is confirmed.",
     "@multisigCancelWaitsNote": {
       "description": "Note under a proposal's actions when Cancel is unavailable because an approval from this device is still on its way to the chain"

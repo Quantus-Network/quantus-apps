@@ -48,6 +48,7 @@ import 'package:wallet_core/services/user_approval.dart';
 import 'package:wallet_core/utils/account_utils.dart';
 import 'package:wallet_core/utils/amount_input_logic.dart';
 import 'package:wallet_core/utils/explorer_url.dart';
+import 'package:wallet_core/utils/multisig_local_signers.dart';
 
 /// The steps of the Send sheet. Only a private send has the proving, and only
 /// a send from a cold wallet the signing.

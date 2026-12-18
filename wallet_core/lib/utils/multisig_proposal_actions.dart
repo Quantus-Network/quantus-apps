@@ -185,12 +185,7 @@ ProposalActions proposalActionsOf({
     primary: proposal.isReadyToExecute ? ProposalPrimaryAction.execute : ProposalPrimaryAction.approve,
     primaryState: primaryState,
     eligibleApprovers: eligibleApprovers,
-    executors: proposal.isReadyToExecute
-        ? [
-            ...localSigners.where((a) => a.accountId == msig.myMemberAccountId),
-            ...localSigners.where((a) => a.accountId != msig.myMemberAccountId),
-          ]
-        : const [],
+    executors: proposal.isReadyToExecute ? memberFirst(msig, localSigners) : const [],
     cancel: cancel,
     canceller: canceller,
     note: note,
