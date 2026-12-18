@@ -42,6 +42,9 @@ class SwapHarnessService extends SwapService {
   static const externalDeposit = '0x6b2c9e4d1f8a3b5c7e9d0f2a4b6c8d0e1f3a5b7c';
   static const txHash = '0x9cbe7d1f3a5b7c9e1f3a5b7c9e1f3a5b7c9e1f3a5b7c9e1f3a5b7c9e1f3a5b7c';
 
+  /// In place of 1Click's signature, on every quote the harness makes.
+  static const _signature = 'ed25519:harness';
+
   static const pollsPerStep = 3;
 
   /// How every swap ends.
@@ -55,6 +58,10 @@ class SwapHarnessService extends SwapService {
     if (!outcome.isFinal) throw ArgumentError.value(outcome, 'outcome', 'No swap ends in it');
     if (!kDebugMode) throw StateError('SwapHarnessService is for debug builds only');
   }
+
+  /// Whether a harness made [swap] up, so that neither telemetry nor a support
+  /// receipt tells of it. The quote says so, for a swap outlives its harness.
+  static bool made(ActiveSwap swap) => swap.simulated || swap.order.quote.signature == _signature;
 
   /// A quote at the listed prices, with [slippageBps] of buffer on the side
   /// the price can move; live once it names a [depositAddress].
@@ -90,7 +97,7 @@ class SwapHarnessService extends SwapService {
       deadline: deadline,
       timeEstimate: const Duration(minutes: 1),
       correlationId: 'harness',
-      signature: 'ed25519:harness',
+      signature: _signature,
       depositAddress: depositAddress,
     );
   }

@@ -4,6 +4,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/swap/swap_support.dart';
 
 /// Asks for support with [swap], for the sheet or dialog each app draws its
@@ -31,7 +32,7 @@ class SwapSupportController extends Notifier<bool> {
     try {
       final fmt = ref.read(numberFormattingServiceProvider);
       final senoti = ref.read(senotiClientProvider);
-      final isTest = isHarnessSwap(ref, swap);
+      final isTest = SwapHarnessService.made(swap);
       final signedQuote = await findSignedQuoteForSwap(ref.read(swapServiceProvider), swap);
       if (!ref.mounted) return false;
       final report = buildSwapSupportReport(

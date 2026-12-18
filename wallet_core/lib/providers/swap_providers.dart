@@ -17,10 +17,6 @@ final swapPreflightProvider = Provider<SwapPreflight?>((_) => SwapPreflight.from
 /// real use.
 final swapHarnessServiceProvider = StateProvider<SwapService?>((_) => null);
 
-/// Whether the swap test harness made [swap] up, so that neither telemetry nor
-/// Senoti is told of it.
-bool isHarnessSwap(Ref ref, ActiveSwap swap) => swap.simulated || ref.read(swapHarnessServiceProvider) != null;
-
 final swapServiceProvider = Provider<SwapService>((ref) {
   final harness = ref.watch(swapHarnessServiceProvider);
   if (harness != null) return harness;

@@ -10,6 +10,7 @@ import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/services/telemetry.dart';
 
 /// The swaps being followed, in order of starting, kept on the device so
@@ -133,7 +134,7 @@ class ActiveSwapsNotifier extends Notifier<List<ActiveSwap>> {
     if (state.length >= maxFollowed && settled != null) unawaited(remove(settled.id));
     _set(swap);
     _schedule(state);
-    if (!isHarnessSwap(ref, swap)) {
+    if (!SwapHarnessService.made(swap)) {
       final started = _telemetryOf(swap.order.quote);
       ref.read(telemetryProvider).sendEvent('swap_started', parameters: started);
       unawaited(_registerOutcome(swap.order, started));

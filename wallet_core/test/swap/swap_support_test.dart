@@ -380,20 +380,45 @@ void main() {
       expect(container.read(swapSupportProvider(swap)), isFalse);
     });
 
-    test('a swap the test harness made up opens the form marked as a test, and sends no receipt', () async {
-      final simulated = sampleSwap(simulated: true);
-      container.listen(swapSupportProvider(simulated), (_, _) {});
+    test('a swap the test harness made up opens the form marked as a test, and sends no receipt: one from a row, '
+        'and one from its form kept past the harness, over a restart too', () async {
+      final sample = swap.order.quote;
+      final order = await SwapHarnessService().createSwap(
+        SwapHarnessService.quoteFor(
+          from: SwapHarnessService.usdc,
+          to: SwapHarnessService.qtc,
+          amount: BigInt.from(25000000),
+          refundAddress: sample.recipient,
+          recipient: sample.refundAddress,
+          deadline: sample.deadline,
+        ),
+      );
+      final made = ActiveSwap(
+        order: SwapOrder(quote: order.quote, status: SwapStatus.failed),
+        accountId: swap.accountId,
+        accountName: swap.accountName,
+        startedAt: swap.startedAt,
+        depositByHand: true,
+      );
+      final restored = ActiveSwap.fromJson(jsonDecode(jsonEncode(made.toJson())) as Map<String, dynamic>);
+      expect(container.read(swapHarnessServiceProvider), isNull);
+
+      for (final fake in [sampleSwap(simulated: true), made, restored]) {
+        container.listen(swapSupportProvider(fake), (_, _) {});
+        expect(await submit(fake), isTrue);
+        expect(NearSupportForm.open(opened.removeLast()).description, startsWith(swapSupportTestNotice));
+        expect(senoti.requests, isEmpty);
+      }
+    });
+
+    test('a real swap is asked about as one while the test harness is on', () async {
+      container.read(swapHarnessServiceProvider.notifier).state = SwapHarnessService();
       container.listen(swapSupportProvider(swap), (_, _) {});
 
-      expect(await submit(simulated), isTrue);
-      container.read(swapHarnessServiceProvider.notifier).state = SwapHarnessService();
       expect(await submit(), isTrue);
 
-      expect(senoti.requests, isEmpty);
-      expect(opened, hasLength(2));
-      for (final link in opened) {
-        expect(NearSupportForm.open(link).description, startsWith(swapSupportTestNotice));
-      }
+      expect(senoti.swapSupportReports, hasLength(1));
+      expect(NearSupportForm.open(opened.single).description, isNot(contains(swapSupportTestNotice)));
     });
 
     test('a second request while one is under way does nothing', () async {
