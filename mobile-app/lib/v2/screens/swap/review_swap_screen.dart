@@ -46,11 +46,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
 
   Future<void> _adjust() async {
     if (_confirming || ref.read(_session).updating) return;
-    final bps = await showSwapSlippageSheet(
-      context,
-      reviewBps: _quote.slippageBps,
-      recommendedBps: ref.read(_session).recommendedBps,
-    );
+    final bps = await showSwapSlippageSheet(context, reviewBps: _quote.slippageBps);
     if (!mounted || bps == null) return;
     await _refresh(bps);
   }
@@ -128,7 +124,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
     final available = ref.watch(remoteConfigProvider.select((c) => c.swapAvailable));
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
 
-    final warning = review.needsWarning(quote.slippageBps, session.recommendedBps);
+    final warning = review.highImpactBps != null;
     final adjusted = quote.slippageBps != widget.quote.slippageBps;
     final busy = _confirming || session.updating;
     final percent = slippagePercentLabel(quote.slippageBps);
@@ -167,8 +163,8 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
             if (warning) ...[
               QuantusBanner(
                 tone: BannerTone.sand,
-                label: l10n.swapReviewMayFail,
-                message: l10n.swapReviewMayFailBody,
+                label: l10n.swapReviewHighImpact,
+                message: l10n.swapReviewHighImpactBody,
                 action: QuantusButton.simple(
                   label: l10n.swapReviewAdjust,
                   variant: ButtonVariant.staged,
@@ -187,10 +183,11 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-            ] else if (adjusted)
+            ],
+            if (adjusted)
               QuantusBanner(
-                tone: BannerTone.sage,
-                leading: Icon(Icons.check, color: colors.semanticSage, size: 20),
+                tone: warning ? BannerTone.glacier : BannerTone.sage,
+                leading: Icon(Icons.check, color: warning ? colors.semanticGlacier : colors.semanticSage, size: 20),
                 message: quote.swapType == SwapType.exactOutput
                     ? l10n.swapReviewChangedInput(
                         percent,

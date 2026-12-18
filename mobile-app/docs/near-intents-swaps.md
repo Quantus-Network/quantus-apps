@@ -160,7 +160,8 @@ stateDiagram-v2
 - `refundFee` is in origin units and applies only to a refund. `withdrawFee` is in destination units.
 - The form warns about an all-in shortfall over 5%. The review estimates price impact by comparing quoted USD values after removing the refundable input buffer and known service and withdrawal fees. It shows the estimate only above 5%. The solver spread and undisclosed fees may still affect it.
 - Slippage tolerance applies to the quote. For fixed input the review shows the minimum payout. For fixed output it shows the refundable input allowance. The wallet labels the deposit transaction fee “Swap fee”.
-- On mobile the warning lets the user continue after acknowledgement or change tolerance. Save and Undo request a fresh dry quote with the original fixed amount and addresses. The slider marks the wallet default on the form. In the warning it suggests the 2% preset or the observed adverse movement between comparable quotes, capped at 5%. This is a heuristic. It cannot guarantee execution. Custom values from 0.01% to 99% remain available.
+- The high price impact warning asks the user to acknowledge the rate. It stays visible while estimated impact exceeds 5%, regardless of tolerance. It makes no prediction about execution.
+- The mobile slider marks the wallet default of 1%. Custom values from 0.01% to 99% remain available. Save and Undo request a fresh dry quote with the original fixed amount and addresses. A refreshed high-impact quote requires a new acknowledgement.
 
 ## Geo gate
 

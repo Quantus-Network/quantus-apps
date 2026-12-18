@@ -90,8 +90,6 @@ class SwapReview {
 
   final String toleranceNote;
   final int? highImpactBps;
-
-  bool needsWarning(int toleranceBps, int recommendedBps) => highImpactBps != null && toleranceBps < recommendedBps;
   final BigInt? total;
 
   /// Whether the deposit's chain fee could not be had, and is to be asked for

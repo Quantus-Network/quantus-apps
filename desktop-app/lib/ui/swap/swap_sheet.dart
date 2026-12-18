@@ -1304,7 +1304,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         : null;
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
     final session = swapReviewProvider(quote);
-    final warning = review.needsWarning(quote.slippageBps, ref.watch(session).recommendedBps);
+    final warning = review.highImpactBps != null;
     final acknowledged = warning && ref.watch(session).acknowledged;
     final address = review.rows.whereType<SwapRowAddress>().single;
     String figure(BigInt value, SwapToken token) => fmt.formatAmount(value, decimals: token.decimals);
@@ -1386,8 +1386,11 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(l10n.swapReviewMayFail, style: text.bodyEmphasis.copyWith(color: colors.semanticSand)),
-                            Text(l10n.swapReviewMayFailBody, style: text.body.copyWith(color: colors.textContent)),
+                            Text(
+                              l10n.swapReviewHighImpact,
+                              style: text.bodyEmphasis.copyWith(color: colors.semanticSand),
+                            ),
+                            Text(l10n.swapReviewHighImpactBody, style: text.body.copyWith(color: colors.textContent)),
                             const SizedBox(height: 8),
                             SheetButton(
                               label: l10n.swapReviewAdjust,

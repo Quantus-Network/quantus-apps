@@ -882,7 +882,7 @@ void main() {
 
       await _press(tester, SwapSheet.reviewKey);
       expect(_inSheet(find.text('8%')), findsOneWidget);
-      expect(find.text(_l10n.swapReviewMayFail), findsOneWidget);
+      expect(find.text(_l10n.swapReviewHighImpact), findsOneWidget);
       expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
       await tester.tap(find.text(_l10n.swapReviewAcknowledge));
       await tester.pumpAndSettle();

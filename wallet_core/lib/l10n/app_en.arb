@@ -2515,8 +2515,8 @@
     },
     "swapReviewDepositFee": "Swap fee",
     "swapReviewImpact": "Price impact",
-    "swapReviewMayFail": "This swap may fail",
-    "swapReviewMayFailBody": "Increase your slippage tolerance to make your swap more likely to succeed. If your swap fails your funds will be refunded.",
+    "swapReviewHighImpact": "High price impact",
+    "swapReviewHighImpactBody": "The quoted rate is well below the market rate. Check how much you’ll receive before you swap.",
     "swapReviewAdjust": "Adjust slippage tolerance",
     "swapSlippageRecommended": "Recommended {percent}%",
     "@swapSlippageRecommended": {
@@ -2525,7 +2525,7 @@
       }
     },
     "swapReviewAnyway": "Swap anyway",
-    "swapReviewAcknowledge": "I understand this swap may fail and a refund fee may apply.",
+    "swapReviewAcknowledge": "I understand the price impact and accept this rate.",
     "swapReviewUndo": "Undo",
     "swapReviewChanged": "Slippage tolerance set to {percent}%. You could receive as little as {amount}.",
     "@swapReviewChanged": {

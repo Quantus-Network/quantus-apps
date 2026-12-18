@@ -1914,8 +1914,8 @@ void main() {
       await tester.pumpApp(reviewScreen(risky), overrides: overrides(oneClick.service()));
       await settle(tester);
       expect(find.text('8%'), findsOneWidget);
-      expect(find.text(l10n.swapReviewMayFail), findsOneWidget);
-      expect(find.text(l10n.swapReviewMayFailBody), findsOneWidget);
+      expect(find.text(l10n.swapReviewHighImpact), findsOneWidget);
+      expect(find.text(l10n.swapReviewHighImpactBody), findsOneWidget);
       expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
     });
 
@@ -1946,7 +1946,7 @@ void main() {
       await settle(tester);
       await tapVisible(tester, l10n.swapReviewAdjust);
       expect(find.byType(Slider), findsOneWidget);
-      await tapVisible(tester, l10n.swapSlippageRecommended('2'));
+      await tapVisible(tester, '2%');
       await tapVisible(tester, l10n.commonSave);
       expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
       expect(find.text('22.77 USDC'), findsOneWidget);
@@ -1954,7 +1954,8 @@ void main() {
       await settle(tester);
       expect(find.text('22.54 USDC'), findsOneWidget);
       expect(find.text(l10n.swapReviewChanged('2', '22.54 USDC')), findsOneWidget);
-      expect(button(tester, l10n.swapReviewConfirm).isDisabled, isFalse);
+      expect(find.text(l10n.swapReviewHighImpact), findsOneWidget);
+      expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
       await tapVisible(tester, l10n.swapReviewUndo);
       expect(find.text('22.77 USDC'), findsOneWidget);
       expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
@@ -1978,7 +1979,7 @@ void main() {
       await tester.pumpApp(reviewScreen(quote), overrides: overrides(service));
       await settle(tester);
       await tapVisible(tester, l10n.swapReviewAdjust);
-      await tapVisible(tester, l10n.swapSlippageRecommended('2'));
+      await tapVisible(tester, '2%');
       await tapVisible(tester, l10n.commonSave);
       final latest = jsonDecode(oneClick.requests.lastWhere((r) => r.url.path == '/v0/quote').body) as Map;
       expect(latest['swapType'], 'EXACT_OUTPUT');
@@ -2004,14 +2005,17 @@ void main() {
       await tester.pump(const Duration(seconds: 11));
       await settle(tester);
       await tapVisible(tester, l10n.swapReviewAdjust);
-      expect(find.text(l10n.swapSlippageRecommended('5')), findsOneWidget);
+      expect(find.text(l10n.swapSlippageRecommended('1')), findsOneWidget);
       await tapVisible(tester, l10n.swapSlippageCustom);
       await tester.enterText(find.byType(TextField), '6.25');
       await tester.pump();
       await tapVisible(tester, l10n.commonSave);
       expect(find.text('6.25%'), findsOneWidget);
       expect(submission.transfers, isEmpty);
-      await tester.tap(find.text(l10n.swapReviewConfirm));
+      expect(find.text(l10n.swapReviewHighImpact), findsOneWidget);
+      expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
+      await tapVisible(tester, l10n.swapReviewAcknowledge);
+      await tester.tap(find.text(l10n.swapReviewAnyway));
       await settle(tester);
       expect(oneClick.liveQuotes.map((request) => (jsonDecode(request.body) as Map)['slippageTolerance']), [100, 625]);
       expect(submission.transfers, hasLength(1));

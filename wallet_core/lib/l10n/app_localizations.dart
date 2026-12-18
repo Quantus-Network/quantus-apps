@@ -3323,17 +3323,17 @@ abstract class AppLocalizations {
   /// **'Price impact'**
   String get swapReviewImpact;
 
-  /// No description provided for @swapReviewMayFail.
+  /// No description provided for @swapReviewHighImpact.
   ///
   /// In en, this message translates to:
-  /// **'This swap may fail'**
-  String get swapReviewMayFail;
+  /// **'High price impact'**
+  String get swapReviewHighImpact;
 
-  /// No description provided for @swapReviewMayFailBody.
+  /// No description provided for @swapReviewHighImpactBody.
   ///
   /// In en, this message translates to:
-  /// **'Increase your slippage tolerance to make your swap more likely to succeed. If your swap fails your funds will be refunded.'**
-  String get swapReviewMayFailBody;
+  /// **'The quoted rate is well below the market rate. Check how much you’ll receive before you swap.'**
+  String get swapReviewHighImpactBody;
 
   /// No description provided for @swapReviewAdjust.
   ///
@@ -3356,7 +3356,7 @@ abstract class AppLocalizations {
   /// No description provided for @swapReviewAcknowledge.
   ///
   /// In en, this message translates to:
-  /// **'I understand this swap may fail and a refund fee may apply.'**
+  /// **'I understand the price impact and accept this rate.'**
   String get swapReviewAcknowledge;
 
   /// No description provided for @swapReviewUndo.

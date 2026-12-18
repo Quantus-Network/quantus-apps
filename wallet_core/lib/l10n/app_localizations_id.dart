@@ -1778,11 +1778,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapReviewImpact => 'Dampak harga';
 
   @override
-  String get swapReviewMayFail => 'Swap ini mungkin gagal';
+  String get swapReviewHighImpact => 'Dampak harga tinggi';
 
   @override
-  String get swapReviewMayFailBody =>
-      'Naikkan toleransi slippage untuk meningkatkan peluang keberhasilan swap. Jika swap gagal, dana Anda akan dikembalikan.';
+  String get swapReviewHighImpactBody =>
+      'Kurs yang ditawarkan jauh di bawah kurs pasar. Periksa jumlah yang akan Anda terima sebelum melakukan swap.';
 
   @override
   String get swapReviewAdjust => 'Atur toleransi slippage';
@@ -1796,8 +1796,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapReviewAnyway => 'Tetap swap';
 
   @override
-  String get swapReviewAcknowledge =>
-      'Saya memahami bahwa swap ini mungkin gagal dan biaya pengembalian dana dapat berlaku.';
+  String get swapReviewAcknowledge => 'Saya memahami dampak harga dan menerima kurs ini.';
 
   @override
   String get swapReviewUndo => 'Urungkan';

@@ -12,16 +12,11 @@ import 'package:wallet_core/providers/swap_providers.dart';
 
 /// Picks the slippage tolerance for the next quote, applied by Save. Custom
 /// takes any tolerance up to [swapSlippageMaxBps] in hundredths of a percent.
-Future<int?> showSwapSlippageSheet(
-  BuildContext context, {
-  int? reviewBps,
-  int recommendedBps = SwapService.defaultSlippageBps,
-}) => BottomSheetContainer.show<int>(context, builder: (_) => _SwapSlippageSheet(reviewBps, recommendedBps));
+Future<int?> showSwapSlippageSheet(BuildContext context, {int? reviewBps}) =>
+    BottomSheetContainer.show<int>(context, builder: (_) => _SwapSlippageSheet(reviewBps));
 
 class _SwapSlippageSheet extends ConsumerStatefulWidget {
-  const _SwapSlippageSheet(this.reviewBps, this.recommendedBps);
-
-  final int recommendedBps;
+  const _SwapSlippageSheet(this.reviewBps);
 
   final int? reviewBps;
 
@@ -108,7 +103,7 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
         children: [
           Text(l10n.swapSlippageBody, style: text.body.copyWith(color: colors.textMuted)),
           const SizedBox(height: 16),
-          _ToleranceSlider(bps: bps, recommended: widget.recommendedBps, onChanged: _slide),
+          _ToleranceSlider(bps: bps, recommended: SwapService.defaultSlippageBps, onChanged: _slide),
           const SizedBox(height: 12),
           for (final option in swapSlippageOptionsBps) ...[
             _option(

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
-import 'package:wallet_core/providers/controllers/swap_review_controller.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/swap/swap_review.dart';
 
@@ -163,12 +162,11 @@ void main() {
     });
   });
 
-  test('recommendations use adverse movement in the actual amounts and exclude the refundable buffer', () {
-    SwapQuote fixedOutput(int input) => quote(swapType: SwapType.exactOutput, minAmountIn: unit * BigInt.from(input));
-    expect(recommendedSwapSlippage(quote(), quote(amountOutUsd: 12)), 200);
-    expect(recommendedSwapSlippage(fixedOutput(242), fixedOutput(250)), 320);
-    expect(recommendedSwapSlippage(fixedOutput(250), fixedOutput(242)), 200);
-    expect(recommendedSwapSlippage(fixedOutput(200), fixedOutput(250)), 500);
+  test('high price impact is independent of slippage tolerance', () {
+    for (final bps in [50, 100, 200, 1000, 9900]) {
+      expect(review(quote(amountOutUsd: 23, slippageBps: bps)).highImpactBps, 800);
+      expect(review(quote(amountOutUsd: 23.75, slippageBps: bps)).highImpactBps, isNull);
+    }
   });
 
   test('tolerance uses the quote minimum, including for unpriced and sub-cent allowances', () {
