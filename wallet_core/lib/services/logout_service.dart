@@ -17,6 +17,7 @@ import 'package:wallet_core/providers/pending_multisig_executions_provider.dart'
 import 'package:wallet_core/providers/pending_multisig_proposals_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/local_notifications.dart';
 import 'package:wallet_core/services/multisig_approval_polling_service.dart';
@@ -67,8 +68,11 @@ class LogoutService {
   }
 
   Future<void> _clearSessionState() async {
-    // The wipe removed the saved choice; the live one must not outlast it.
+    // The wipe removed the saved choices; the live ones must not outlast it.
     _ref.invalidate(notificationConfigProvider);
+    _ref.invalidate(isBalanceHiddenProvider);
+    // Kept in memory only, so the wipe did not reach it.
+    _ref.invalidate(swapSlippageBpsProvider);
     _stopPollers();
     // After the pollers, which could add another. Left in place, the old
     // wallet's list would be saved back with the next notification.

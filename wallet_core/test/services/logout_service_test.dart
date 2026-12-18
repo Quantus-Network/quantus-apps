@@ -19,6 +19,7 @@ import 'package:wallet_core/providers/pending_encrypted_sends_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_creations_provider.dart';
 import 'package:wallet_core/providers/pending_multisig_proposals_provider.dart';
 import 'package:wallet_core/providers/pending_transactions_provider.dart';
+import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/logout_service.dart';
 import 'package:wallet_core/services/multisig_creation_polling_service.dart';
@@ -28,6 +29,19 @@ import 'package:wallet_core/services/transaction_submission_service.dart';
 import 'package:wallet_core/services/wallet_session.dart';
 
 import '../fakes.dart';
+
+/// Keeps the hidden balance where the wipe clears it.
+class _SavedSettings extends FakeSettingsService {
+  _SavedSettings(this._prefs);
+
+  final SharedPreferences _prefs;
+
+  @override
+  bool isBalanceHidden() => _prefs.getBool('balance_hidden') ?? false;
+
+  @override
+  Future<void> setBalanceHidden(bool hidden) => _prefs.setBool('balance_hidden', hidden);
+}
 
 Future<void> _turnNotificationsOff(ProviderContainer container) => container
     .read(notificationConfigProvider.notifier)
@@ -205,6 +219,41 @@ void main() {
     await tester.pump();
 
     expect(container.read(notificationConfigProvider).enabled, isTrue);
+    container.dispose();
+  });
+
+  testWidgets('a reset brings back the default max slippage', (tester) async {
+    final container = ProviderContainer(overrides: WalletTestBed().overrides);
+    container.read(swapSlippageBpsProvider.notifier).state = 350;
+
+    await container.read(logoutServiceProvider).logout();
+    await tester.pump();
+
+    expect(container.read(swapSlippageBpsProvider), SwapService.defaultSlippageBps);
+    container.dispose();
+  });
+
+  testWidgets('a wipe that fails leaves the max slippage as it was', (tester) async {
+    final bed = WalletTestBed()..substrate.logoutError = StateError('the wipe failed');
+    final container = ProviderContainer(overrides: bed.overrides);
+    container.read(swapSlippageBpsProvider.notifier).state = 350;
+
+    await expectLater(container.read(logoutServiceProvider).logout(), throwsStateError);
+    await tester.pump();
+
+    expect(container.read(swapSlippageBpsProvider), 350);
+    container.dispose();
+  });
+
+  testWidgets('a reset shows the balance again', (tester) async {
+    final bed = WalletTestBed(storage: _SavedSettings(await SharedPreferences.getInstance()));
+    final container = ProviderContainer(overrides: bed.overrides);
+    await container.read(isBalanceHiddenProvider.notifier).setIsBalanceHidden(true);
+
+    await container.read(logoutServiceProvider).logout();
+    await tester.pump();
+
+    expect(container.read(isBalanceHiddenProvider), isFalse);
     container.dispose();
   });
 
