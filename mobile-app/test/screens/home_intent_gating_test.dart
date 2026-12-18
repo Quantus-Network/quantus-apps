@@ -158,7 +158,7 @@ void main() {
       await tester.tap(control);
       await tester.pumpAndSettle();
     }
-    expect(find.text('Back up your phrase'), findsOneWidget);
+    expect(find.text('Is your seed phrase backed up?'), findsOneWidget);
     expect(container.read(backupReminderProvider), isNull);
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.byType(AppBackButton));
@@ -178,7 +178,7 @@ void main() {
     Navigator.of(tester.element(find.byType(SwapProgressScreen))).pop();
     await tester.pumpAndSettle();
     expect(container.read(backupReminderProvider)?.simulated, isFalse);
-    expect(find.text('Back up your phrase'), findsOneWidget);
+    expect(find.text('Back up your seed phrase'), findsOneWidget);
   });
 
   testWidgets('a swap whose deposit is with 1Click is pinned above the activity and opens from there', (tester) async {

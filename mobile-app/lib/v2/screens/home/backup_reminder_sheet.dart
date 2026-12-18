@@ -74,7 +74,7 @@ class _BackupReminderSheetState extends ConsumerState<BackupReminderSheet> {
           ),
           const SizedBox(height: 16),
           Text(
-            ref.watch(backupNudgeTitleProvider(prompt)),
+            ref.watch(backupReminderTextProvider(prompt)),
             style: text.titleScreen.copyWith(color: colors.textContent, height: 1.3),
           ),
           const SizedBox(height: 16),

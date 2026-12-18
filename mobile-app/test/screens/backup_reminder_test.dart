@@ -101,9 +101,9 @@ void main() {
 
   testWidgets('an inactive wallet opens its own first prompt and Back consumes nothing', (tester) async {
     final c = await open(tester);
-    expect(find.text('Back up your phrase · Wallet 2'), findsOneWidget);
+    expect(find.text('Back up your seed phrase · Wallet 2'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
-    expect(find.text('Back up your phrase · Wallet 2'), findsNWidgets(2));
+    expect(find.text('Back up your seed phrase · Wallet 2'), findsNWidgets(2));
     expect(find.text('Remind me later'), findsOneWidget);
     expect(find.text('I already backed it up'), findsNothing);
     await tap(tester, find.text('Show my seed phrase'));
@@ -241,13 +241,15 @@ void main() {
   testWidgets('the preview uses the recovery flow without real words or storage', (tester) async {
     final c = await open(tester, harness: true);
     await tap(tester, find.text('Balance exceeds 0 QTC for the first time'));
-    expect(find.text('Back up your phrase'), findsOneWidget);
+    expect(find.text('Back up your seed phrase'), findsOneWidget);
+    expect(find.text('Your seed phrase recovers your funds if you lose this device'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     expect(find.text('I already backed it up'), findsNothing);
     await tap(tester, find.text('Remind me later'));
     expect(find.byType(BackupReminderBanner), findsNothing);
     final hundred = find.text('Balance exceeds 100 QTC for the first time');
     await tap(tester, hundred);
+    expect(find.text('Is your seed phrase backed up?'), findsOneWidget);
     await tap(tester, find.byType(BackupReminderBanner));
     expect(find.text('I already backed it up'), findsOneWidget);
     await tap(tester, find.text('Show my seed phrase'));
@@ -296,7 +298,8 @@ void main() {
         expect(find.text('No reminder'), findsOneWidget);
         expect(find.byType(BackupReminderBanner), findsNothing);
       } else {
-        expect(find.text('Back up your phrase').hitTestable(), findsOneWidget);
+        final text = amount == '0 QTC' ? 'Back up your seed phrase' : 'Is your seed phrase backed up?';
+        expect(find.text(text).hitTestable(), findsOneWidget);
         expect(find.text('No reminder'), findsNothing);
       }
     }

@@ -45,7 +45,7 @@ class BackupReminderBanner extends ConsumerWidget {
                   spacing: 7,
                   children: [
                     Text(
-                      ref.watch(backupNudgeTitleProvider(prompt)),
+                      ref.watch(backupReminderTextProvider(prompt)),
                       style: text.titleScreen.copyWith(color: colors.textContent, height: 1.3),
                     ),
                     Text(

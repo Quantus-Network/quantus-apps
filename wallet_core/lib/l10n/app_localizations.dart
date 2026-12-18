@@ -317,16 +317,10 @@ abstract class AppLocalizations {
   /// **'Is your seed phrase backed up?'**
   String get homeBackupFollowUp;
 
-  /// Phone: title of the backup reminder card on Home and of the sheet it opens
-  ///
-  /// In en, this message translates to:
-  /// **'Back up your phrase'**
-  String get backupNudgeTitle;
-
   /// Phone: text of the backup reminder card on Home
   ///
   /// In en, this message translates to:
-  /// **'24 words, and the only way back if you lose this device.'**
+  /// **'Your seed phrase recovers your funds if you lose this device'**
   String get backupNudgeBody;
 
   /// Phone: text of the backup reminder sheet

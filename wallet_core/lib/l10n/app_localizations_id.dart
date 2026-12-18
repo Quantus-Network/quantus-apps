@@ -132,10 +132,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeBackupFollowUp => 'Apakah seed phrase Anda sudah dicadangkan?';
 
   @override
-  String get backupNudgeTitle => 'Cadangkan frasa Anda';
-
-  @override
-  String get backupNudgeBody => '24 kata, satu-satunya cara kembali jika Anda kehilangan perangkat ini.';
+  String get backupNudgeBody => 'Seed phrase memulihkan dana Anda jika Anda kehilangan perangkat ini';
 
   @override
   String get backupSheetBody =>

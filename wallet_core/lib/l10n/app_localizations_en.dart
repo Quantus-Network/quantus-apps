@@ -131,10 +131,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeBackupFollowUp => 'Is your seed phrase backed up?';
 
   @override
-  String get backupNudgeTitle => 'Back up your phrase';
-
-  @override
-  String get backupNudgeBody => '24 words, and the only way back if you lose this device.';
+  String get backupNudgeBody => 'Your seed phrase recovers your funds if you lose this device';
 
   @override
   String get backupSheetBody =>
