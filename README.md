@@ -17,18 +17,18 @@ In a debug build, open **Settings → Nudge Testing** on mobile or desktop. On m
 
 Each button simulates a created wallet crossing the selected balance for the first time. The test starts at the exact balance with earlier reminders cleared, then adds one base unit. The USD test uses a price of USD 1 per QTC. The preview uses test words and leaves the clipboard and real wallet history untouched.
 
-| Balance exceeded | Expected preview |
-| --- | --- |
-| 0 QTC | Back up your recovery phrase |
-| 10 QTC | Is your recovery phrase backed up? |
-| 50 QTC | No reminder |
-| 100 QTC | Is your recovery phrase backed up? |
-| 1,000 QTC | Is your recovery phrase backed up? |
-| USD 10,000 | Is your recovery phrase backed up? |
+| Balance exceeded | Mobile | Desktop |
+| --- | --- | --- |
+| 0 QTC | Back up your phrase | Back up your seed phrase |
+| 10 QTC | Back up your phrase | Is your seed phrase backed up? |
+| 50 QTC | No reminder | No reminder |
+| 100 QTC | Back up your phrase | Is your seed phrase backed up? |
+| 1,000 QTC | Back up your phrase | Is your seed phrase backed up? |
+| USD 10,000 | Back up your phrase | Is your seed phrase backed up? |
 
-1. Open the 0 QTC reminder. Check that it offers **Show my recovery phrase** and **Remind me later**. Choose **Remind me later** and verify the preview clears.
-2. Try the other balances in any order. Follow-ups also let you acknowledge a prior backup. Select 50 QTC after a reminder to check that the previous banner disappears.
-3. Repeat a test and open the phrase screen. Check the privacy reminder, then reveal or copy the test words. Verify the preview clears on return.
+1. Open the 0 QTC reminder. Check that it offers **Show my seed phrase** and **Remind me later**. Choose **Remind me later** and verify the preview clears.
+2. Try the other balances in any order. Follow-ups also let you acknowledge a prior backup (**I already backed it up** on mobile). Select 50 QTC after a reminder to check that the previous banner disappears.
+3. Repeat a test and open the phrase screen. On mobile, tick the checkbox first and check that **Copy** and **Done** stay disabled until the words are revealed. On desktop, check the privacy reminder. Then reveal or copy the test words. Verify the preview clears on return.
 4. Leave Nudge Testing and check that Home still shows only real reminders. Imported wallets and wallets with unknown origin never trigger one. Release builds should have no Nudge Testing entry or Welcome shortcut.
 
 ## Install with Obtainium

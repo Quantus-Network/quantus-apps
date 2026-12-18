@@ -6,7 +6,7 @@ import 'package:quantus_cold_wallet/models/cold_account.dart';
 import 'package:quantus_cold_wallet/screens/unlock_method_screen.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 
-/// The mandatory recovery-phrase step of Create New Key. The only way forward
+/// The mandatory seed-phrase step of Create New Key. The only way forward
 /// is "I've written it down", which is the only place the unlock-method step
 /// is reached from on the create path.
 class CreateWalletScreen extends StatefulWidget {
@@ -59,7 +59,7 @@ class _CreateWalletScreenState extends State<CreateWalletScreen> {
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Save your recovery phrase', style: text.titleScreen.copyWith(color: colors.textContent)),
+                Text('Save your seed phrase', style: text.titleScreen.copyWith(color: colors.textContent)),
                 const SizedBox(height: 8),
                 Text(
                   'Write these words down in order and keep them offline. Anyone with this phrase controls your funds. '

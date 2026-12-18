@@ -31,7 +31,7 @@ Future<void> _openSheet(WidgetTester tester, ShellSheet sheet) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens Settings, then its Recovery Phrase step.
+/// Opens Settings, then its Seed Phrase step.
 Future<void> _openRecoveryPhraseStep(WidgetTester tester) async {
   await _openSheet(tester, ShellSheet.settings);
   await tester.tap(find.byKey(SettingsSheet.recoveryPhraseRowKey));
@@ -63,7 +63,7 @@ void main() {
 
     final parent = tester.getRect(_inHeader(find.text('Settings')));
     final separator = tester.getRect(_inHeader(find.byIcon(CupertinoIcons.chevron_forward)));
-    final title = tester.getRect(_inHeader(find.text('Recovery Phrase')));
+    final title = tester.getRect(_inHeader(find.text('Seed Phrase')));
     expect(parent.left, moreOrLessEquals(edges.left, epsilon: 1));
     expect(separator.left, greaterThan(parent.right));
     expect(title.left, greaterThan(separator.right));
@@ -89,7 +89,7 @@ void main() {
 
     const colors = AppColorsV3.dark();
     final parent = _inHeader(find.text('Settings'));
-    final step = _inHeader(find.text('Recovery Phrase'));
+    final step = _inHeader(find.text('Seed Phrase'));
     expect(styleOf(parent).fontSize, topTitle.fontSize);
     expect(styleOf(step).fontSize, topTitle.fontSize);
     expect(styleOf(parent).color, colors.textMuted2);
@@ -119,7 +119,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byKey(SettingsSheet.recoveryPhraseRowKey), findsOneWidget);
-    expect(_inHeader(find.text('Recovery Phrase')), findsNothing);
+    expect(_inHeader(find.text('Seed Phrase')), findsNothing);
   });
 
   testOnMac('Tab reaches the parent, and Space goes back', (tester) async {

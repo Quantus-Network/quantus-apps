@@ -12,7 +12,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get walletInitErrorTitle => 'Wallet Error';
 
   @override
-  String get walletInitErrorMessage => 'Unable to read your recovery phrase from this device.';
+  String get walletInitErrorMessage => 'Unable to read your seed phrase from this device.';
 
   @override
   String get walletInitErrorRemoveWallet => 'Remove Wallet';
@@ -51,10 +51,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get welcomeImportWallet => 'Import Wallet';
 
   @override
-  String get createWalletCautionHeadline => 'Keep your Recovery Phrase Secret';
+  String get createWalletCautionHeadline => 'Keep your Seed Phrase Secret';
 
   @override
-  String get createWalletCautionBullet1 => 'If you lose this device, your recovery phrase is the only way back';
+  String get createWalletCautionBullet1 => 'If you lose this device, your seed phrase is the only way back';
 
   @override
   String get createWalletCautionBullet2 =>
@@ -62,6 +62,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get createWalletCautionBullet3 => 'Write it down and keep it somewhere safe. Do not save it digitally';
+
+  @override
+  String get createWalletCautionCheckbox =>
+      'I understand that anyone with my seed phrase can access my wallet. I will store it safely.';
 
   @override
   String createWalletRecoveryPhraseSaveError(String error) {
@@ -79,25 +83,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recoveryPhraseBodyTapToReveal => 'Tap to reveal';
 
   @override
-  String get recoveryPhraseBodyTapToHide => 'Tap to hide';
-
-  @override
-  String get recoveryPhraseBodyCopiedMessage => 'Recovery phrase copied to clipboard';
+  String get recoveryPhraseBodyCopiedMessage => 'Seed phrase copied to clipboard';
 
   @override
   String get importWalletAppBarTitle => 'Import Wallet';
 
   @override
-  String get importWalletDescription => 'Restore an existing wallet with your 12 or 24 words recovery phrase';
+  String get importWalletDescription => 'Restore an existing wallet with your 12 or 24 words seed phrase';
 
   @override
-  String get importWalletHint => 'Type in or paste your recovery phrase. Separate words with spaces.';
+  String get importWalletHint => 'Type in or paste your seed phrase. Separate words with spaces.';
 
   @override
   String get importWalletButton => 'Import';
 
   @override
-  String get importWalletValidationError => 'Recovery phrase must be 12 or 24 words';
+  String get importWalletValidationError => 'Seed phrase must be 12 or 24 words';
 
   @override
   String get importWalletScanFailedTitle => 'Account scan failed';
@@ -124,16 +125,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeErrorLoadingBalance => 'Error loading balance';
 
   @override
-  String get homeBackupReminder => 'Back up your recovery phrase';
+  String get homeBackupReminder => 'Back up your seed phrase';
 
   @override
-  String get homeBackupFollowUp => 'Is your recovery phrase backed up?';
+  String get homeBackupFollowUp => 'Is your seed phrase backed up?';
+
+  @override
+  String get backupNudgeTitle => 'Back up your phrase';
+
+  @override
+  String get backupNudgeBody => '24 words, and the only way back if you lose this device.';
+
+  @override
+  String get backupSheetBody =>
+      '24 words, and the only way back if you lose this device. Anyone who has them controls your funds.';
 
   @override
   String get backupResponsibility => 'With great power comes great responsibility';
 
   @override
-  String get backupShowPhrase => 'Show my recovery phrase';
+  String get backupShowPhrase => 'Show my seed phrase';
+
+  @override
+  String get backupShowPrivately => 'I\'m in a private place, show it';
 
   @override
   String get backupRemindLater => 'Remind me later';
@@ -251,7 +265,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addAccountMenuImportTitle => 'Import Account';
 
   @override
-  String get addAccountMenuImportSubtitle => 'Restore from recovery phrase';
+  String get addAccountMenuImportSubtitle => 'Restore from seed phrase';
 
   @override
   String get addAccountMenuMultisigTitle => 'Create Multisig Account';
@@ -831,7 +845,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountMenuInnerHash => 'Inner Hash';
 
   @override
-  String get accountMenuShowRecoveryPhrase => 'Show Recovery Phrase';
+  String get accountMenuShowRecoveryPhrase => 'Show Seed Phrase';
 
   @override
   String get accountMenuShowAddress => 'Show address';
@@ -875,7 +889,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountMenuDisconnectAccountMessage(String name) {
-    return 'This stops tracking \"$name\" on this device. Your recovery phrase stays, so you can restore it later.';
+    return 'This stops tracking \"$name\" on this device. Your seed phrase stays, so you can restore it later.';
   }
 
   @override
@@ -896,7 +910,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountMenuDeleteWalletMessage(int number) {
-    return 'Wallet $number\'s recovery phrase will be permanently deleted from this device. Make sure it\'s backed up — this can\'t be undone.';
+    return 'Wallet $number\'s seed phrase will be permanently deleted from this device. Make sure it\'s backed up — this can\'t be undone.';
   }
 
   @override
@@ -1434,7 +1448,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWalletTitle => 'Wallet';
 
   @override
-  String get settingsWalletSubtitle => 'Recovery Phrase, Reset Wallet';
+  String get settingsWalletSubtitle => 'Seed Phrase, Reset Wallet';
 
   @override
   String get settingsPreferencesTitle => 'Preferences';
@@ -1463,7 +1477,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsWalletRecoveryPhrase => 'Recovery Phrase';
+  String get settingsWalletRecoveryPhrase => 'Seed Phrase';
 
   @override
   String get settingsWalletRecoveryPhraseSubtitle => 'View your 24-word Backup Password';
@@ -1492,19 +1506,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsRecoveryConfirmAuthReason => 'Authenticate to see recovery phrase';
+  String get settingsRecoveryConfirmAuthReason => 'Authenticate to see seed phrase';
 
   @override
-  String get settingsRecoveryConfirmAuthRequired => 'Authentication required to see recovery phrase';
+  String get settingsRecoveryConfirmAuthRequired => 'Authentication required to see seed phrase';
 
   @override
-  String get settingsRecoveryPhraseTitle => 'Recovery Phrase';
+  String get settingsRecoveryPhraseTitle => 'Seed Phrase';
 
   @override
   String get settingsRecoveryPhraseDone => 'Done';
 
   @override
-  String get settingsRecoveryAlreadyBackedUp => 'I\'ve already secured my seed phrase';
+  String get settingsRecoveryAlreadyBackedUp => 'I already backed it up';
 
   @override
   String get settingsResetTitle => 'Reset Wallet';
@@ -1528,13 +1542,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsResetCautionBullet2 =>
-      'Your funds stay on the blockchain but only your recovery phrase can restore access';
+      'Your funds stay on the blockchain but only your seed phrase can restore access';
 
   @override
   String get settingsResetCautionBullet3 => 'Without it, your funds are gone forever';
 
   @override
-  String get settingsResetCautionCheckbox => 'I\'ve backed up my recovery phrase';
+  String get settingsResetCautionCheckbox => 'I\'ve backed up my seed phrase';
 
   @override
   String get settingsPreferencesCurrency => 'Currency';
@@ -2428,7 +2442,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopWindowsHelloNeededBody =>
-      'Set up Windows Hello first: it seals your recovery phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.';
+      'Set up Windows Hello first: it seals your seed phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.';
 
   @override
   String get desktopWindowsHelloOpenSignInOptions => 'Open Sign-in Options';
@@ -2446,7 +2460,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletLockedTitle => 'Unlock your wallet.';
 
   @override
-  String get desktopWalletLockedBody => 'Windows Hello keeps your recovery phrase sealed on this PC.';
+  String get desktopWalletLockedBody => 'Windows Hello keeps your seed phrase sealed on this PC.';
 
   @override
   String get desktopWalletLockedUnlock => 'Unlock';
@@ -2455,11 +2469,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletPasswordEyebrow => 'Wallet password';
 
   @override
-  String get desktopWalletPasswordChooseHeadline => 'Seal your recovery phrase.';
+  String get desktopWalletPasswordChooseHeadline => 'Seal your seed phrase.';
 
   @override
   String get desktopWalletPasswordChooseLede =>
-      'On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.';
+      'On Linux other apps can read what the wallet keeps in the keyring. This password seals the seed phrase, so only you can open it.';
 
   @override
   String get desktopWalletPasswordTipAsked => 'Asked once each time the wallet opens, and for every send';
@@ -2468,7 +2482,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletPasswordTipNoRecovery => 'It cannot be recovered';
 
   @override
-  String get desktopWalletPasswordTipForgot => 'Forgot it? Remove the wallet, then import its recovery phrase';
+  String get desktopWalletPasswordTipForgot => 'Forgot it? Remove the wallet, then import its seed phrase';
 
   @override
   String get desktopWalletPasswordLabel => 'Password';
@@ -2486,7 +2500,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletPasswordCreateWallet => 'Create Wallet';
 
   @override
-  String get desktopWalletPasswordUnlockBody => 'Type the wallet password to open your recovery phrase.';
+  String get desktopWalletPasswordUnlockBody => 'Type the wallet password to open your seed phrase.';
 
   @override
   String get desktopWalletPasswordHint => 'Wallet password';
@@ -2502,7 +2516,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopWalletPasswordRemoveBody =>
-      'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.';
+      'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its seed phrase and choose a new password. Without the seed phrase, its funds are lost.';
 
   @override
   String get desktopWalletPasswordPromptTitle => 'Wallet Password';
@@ -2515,7 +2529,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopWalletPasswordChangeTitle => 'Wallet Password';
 
   @override
-  String get desktopWalletPasswordChangeSubtitle => 'Change the password that seals the recovery phrase';
+  String get desktopWalletPasswordChangeSubtitle => 'Change the password that seals the seed phrase';
 
   @override
   String get desktopWalletPasswordCurrentLabel => 'Current password';
@@ -2550,7 +2564,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopImportTipPaste => 'Paste the whole phrase at once';
 
   @override
-  String get desktopImportPhraseLabel => 'Recovery phrase';
+  String get desktopImportPhraseLabel => 'Seed phrase';
 
   @override
   String get desktopImportPaste => 'Paste';
@@ -2612,10 +2626,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopRecoveryPhraseShow => 'Show';
 
   @override
-  String get desktopRecoveryPhraseUnreadable => 'This wallet’s recovery phrase could not be read.';
+  String get desktopRecoveryPhraseUnreadable => 'This wallet’s seed phrase could not be read.';
 
   @override
-  String get desktopRecoveryPhraseCopyFailed => 'Couldn’t copy the recovery phrase.';
+  String get desktopRecoveryPhraseCopyFailed => 'Couldn’t copy the seed phrase.';
 
   @override
   String get desktopSendAddressHint => 'Quantus address';
@@ -3080,7 +3094,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopAccountRename => 'Rename…';
 
   @override
-  String get desktopAccountShowRecoveryPhrase => 'Show Recovery Phrase…';
+  String get desktopAccountShowRecoveryPhrase => 'Show Seed Phrase…';
 
   @override
   String get desktopAccountShowSigners => 'Show Signers…';
@@ -3161,7 +3175,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopAccountInfoDisconnectAccountSubtitle(String name, String wallet) {
-    return 'Stops showing $name in this app; $wallet keeps its recovery phrase';
+    return 'Stops showing $name in this app; $wallet keeps its seed phrase';
   }
 
   @override
@@ -3203,7 +3217,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopDisconnectAccountLine2(String name, String wallet) {
-    return '$wallet keeps its recovery phrase, so you can add $name back later';
+    return '$wallet keeps its seed phrase, so you can add $name back later';
   }
 
   @override
@@ -3235,7 +3249,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopDisconnectWalletLine2(String wallet) {
-    return '$wallet’s recovery phrase will be deleted from this device';
+    return '$wallet’s seed phrase will be deleted from this device';
   }
 
   @override
@@ -3243,12 +3257,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopDisconnectWalletBackedUp(String wallet) {
-    return 'I’ve backed up $wallet’s recovery phrase';
+    return 'I’ve backed up $wallet’s seed phrase';
   }
 
   @override
   String desktopDisconnectWalletReason(String wallet) {
-    return 'Delete $wallet and its recovery phrase';
+    return 'Delete $wallet and its seed phrase';
   }
 
   @override
@@ -3577,7 +3591,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapSaveAddressFailed => 'Could not save the address.';
 
   @override
-  String get commonSupportScamWarning => 'Support will never DM you first or ask for your recovery phrase.';
+  String get commonSupportScamWarning => 'Support will never DM you first or ask for your seed phrase.';
 
   @override
   String desktopNotificationEncryptedSendFailedBody(String amount, String account) {

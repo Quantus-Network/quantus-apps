@@ -32,7 +32,6 @@ class Selectors {
   static const Key recoveryPhraseConfirmContinueButton = Key(E2EKeys.recoveryPhraseConfirmContinueButton);
   static const Key recoveryPhraseScreen = Key(E2EKeys.recoveryPhraseScreen);
   static const Key recoveryPhraseRevealArea = Key(E2EKeys.recoveryPhraseRevealArea);
-  static const Key recoveryPhraseRevealed = Key(E2EKeys.recoveryPhraseRevealed);
 
   static const Key sendSelectRecipientScreen = Key(E2EKeys.sendSelectRecipientScreen);
   static const Key sendRecipientField = Key(E2EKeys.sendRecipientField);

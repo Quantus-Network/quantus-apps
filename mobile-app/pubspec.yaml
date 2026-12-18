@@ -111,6 +111,9 @@ flutter:
     - assets/v2/keystone_qr_code.svg
     - assets/v2/keystone_warning.svg
     - assets/v2/near_intents_logo.png
+    - assets/v2/backup_envelope.svg
+    - assets/v2/backup_glow_card.png
+    - assets/v2/backup_glow_sheet.png
 
 
   fonts:
