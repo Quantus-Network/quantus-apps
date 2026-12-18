@@ -27,6 +27,7 @@ void main() {
   SwapQuote quote({
     bool swapOut = true,
     SwapType swapType = SwapType.exactInput,
+    BigInt? amountIn,
     BigInt? minAmountIn,
     BigInt? withdrawFee,
     BigInt? refundFee,
@@ -35,7 +36,7 @@ void main() {
     double amountOutUsd = 24.86,
     int slippageBps = 100,
   }) {
-    final amountIn = swapOut ? unit * BigInt.from(250) : BigInt.from(25000000);
+    amountIn ??= swapOut ? unit * BigInt.from(250) : BigInt.from(25000000);
     return SwapQuote(
       fromToken: swapOut ? qtc : usdc,
       toToken: swapOut ? usdc : qtc,
@@ -159,6 +160,11 @@ void main() {
 
       expect(swapCostBps(unpriced), isNull);
       expect(review(unpriced).highImpactBps, isNull);
+    });
+
+    test('is unknown when nothing is paid in or a value is not finite', () {
+      expect(swapCostBps(quote(amountIn: BigInt.zero, minAmountIn: unit)), isNull);
+      expect(swapCostBps(quote(amountOutUsd: double.infinity)), isNull);
     });
   });
 

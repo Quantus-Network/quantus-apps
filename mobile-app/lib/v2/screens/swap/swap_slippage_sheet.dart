@@ -122,7 +122,7 @@ class _SwapSlippageSheetState extends ConsumerState<_SwapSlippageSheet> {
             selected: custom,
             error: tooHigh,
             onTap: _pickCustom,
-            trailing: custom ? _customField(colors, text) : null,
+            trailing: custom ? _customField(colors, text) : const SizedBox(height: _customBoxHeight),
           ),
           if (tooHigh) ...[
             const SizedBox(height: 16),
@@ -210,7 +210,7 @@ class _ToleranceSlider extends ConsumerWidget {
   final ValueChanged<int> onChanged;
 
   // Give the low end of the 0.01%–99% range room for fine adjustments.
-  double _position(int value) => math.log(value) / math.log(swapSlippageMaxBps);
+  double _position(int value) => math.log(value.clamp(1, swapSlippageMaxBps)) / math.log(swapSlippageMaxBps);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -277,5 +277,5 @@ class _ToleranceSlider extends ConsumerWidget {
     );
   }
 
-  int _value(double position) => math.pow(swapSlippageMaxBps, position).round();
+  int _value(double position) => math.pow(swapSlippageMaxBps, position).round().clamp(1, swapSlippageMaxBps);
 }

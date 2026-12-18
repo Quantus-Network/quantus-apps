@@ -891,6 +891,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(_key(SwapSheet.customSlippageKey), findsOneWidget);
     });
+
+    testOnMac('a shortfall the known fees explain is flagged on the form alone', (tester) async {
+      final swaps = FakeSwapService()
+        ..quote = (request) async => fakeQuoteFor(request, amountOutUsd: 96.32, feeBps: 400);
+      await _openSheet(tester, swaps: swaps);
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      expect(find.widgetWithText(NoticeBox, _l10n.swapBelowMarketWarning('8')), findsOneWidget);
+
+      await _press(tester, SwapSheet.reviewKey);
+      expect(_key(SwapSheet.confirmKey), findsOneWidget);
+      expect(_inSheet(find.byType(NoticeBox)), findsNothing);
+    });
+
+    testOnMac('a low tolerance is still warned about on a review with high price impact', (tester) async {
+      final swaps = FakeSwapService()..quote = (request) async => fakeQuoteFor(request, amountOutUsd: 96.32);
+      await _openSheet(tester, swaps: swaps);
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _press(tester, SwapSheet.slippageKey);
+      await tester.tap(
+        find.descendant(of: find.byKey(PopUpButton.menuKey), matching: find.text(_l10n.swapSlippageCustom)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(_key(SwapSheet.customSlippageKey), '0.1');
+      await tester.pump();
+      await _rest(tester);
+
+      await _press(tester, SwapSheet.reviewKey);
+      expect(find.text(_l10n.swapReviewHighImpact), findsOneWidget);
+      expect(find.widgetWithText(NoticeBox, _l10n.swapLowSlippageWarning('0.5')), findsOneWidget);
+    });
   });
 
   group('the review', () {

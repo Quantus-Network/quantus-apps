@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart';
 import 'package:ed25519_edwards/ed25519_edwards.dart' as ed25519;
@@ -1227,6 +1228,22 @@ void main() {
       expect(find.text('1%'), findsOneWidget);
     });
 
+    testWidgets('sliding on and off an option keeps the sheet its height', (tester) async {
+      phoneView(tester);
+      final oneClick = _OneClick(dryOut: BigInt.from(24860000));
+      await tester.pumpApp(SwapScreen(account: account), overrides: overrides(oneClick.service()));
+      await settle(tester);
+      await tester.tap(find.text(l10n.swapSlippageTitle));
+      await settle(tester);
+      final sheet = find.byType(BottomSheetContainer);
+      final height = tester.getSize(sheet).height;
+      for (final bps in [150, 200, 300]) {
+        tester.widget<Slider>(find.byType(Slider)).onChanged!(math.log(bps) / math.log(swapSlippageMaxBps));
+        await tester.pump();
+        expect(tester.getSize(sheet).height, height, reason: 'at $bps bps');
+      }
+    });
+
     testWidgets('takes any tolerance up to 99% and quotes with it', (tester) async {
       phoneView(tester);
       final oneClick = _OneClick(dryOut: BigInt.from(24860000));
@@ -1916,6 +1933,7 @@ void main() {
       expect(find.text('8%'), findsOneWidget);
       expect(find.text(l10n.swapReviewHighImpact), findsOneWidget);
       expect(find.text(l10n.swapReviewHighImpactBody), findsOneWidget);
+      expect(find.widgetWithText(QuantusBanner, l10n.swapLowSlippageWarning('0.5')), findsOneWidget);
       expect(button(tester, l10n.swapReviewAnyway).isDisabled, isTrue);
     });
 
@@ -1987,8 +2005,10 @@ void main() {
       expect(latest['slippageTolerance'], 200);
       expect(latest['recipient'], _external);
       expect(latest['refundTo'], account.accountId);
-      expect(find.text(l10n.swapReviewChangedInput('2', '250 QTC')), findsOneWidget);
-      expect(find.text(l10n.swapReviewUnusedRefunded('5 QTC', '2')), findsOneWidget);
+      final changed = find.widgetWithText(QuantusBanner, l10n.swapReviewChangedInput('2', '250 QTC'));
+      final note = find.text(l10n.swapReviewUnusedRefunded('5 QTC', '2'));
+      expect(changed, findsOneWidget);
+      expect(tester.getTopLeft(note).dy - tester.getBottomLeft(changed).dy, 16);
       expect(oneClick.liveQuotes, isEmpty);
     });
 

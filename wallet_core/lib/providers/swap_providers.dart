@@ -112,11 +112,17 @@ BigInt swapQuoteRate(SwapQuote quote) {
   return swapOut ? bought * unit ~/ traded : traded * unit ~/ bought;
 }
 
+/// How far [received] falls short of [paid], in basis points; null when the
+/// two cannot be compared.
+int? _shortfallBps(double paid, double received) {
+  if (!paid.isFinite || !received.isFinite || paid <= 0) return null;
+  return ((1 - received / paid) * 10000).round();
+}
+
 /// Compare quoted USD values after fees, excluding the refundable input buffer.
 int? swapCostBps(SwapQuote quote) {
-  final paidUsd = quote.amountInUsd * (quote.minAmountIn / quote.amountIn);
-  if (!(paidUsd > 0) || !(quote.amountOutUsd > 0)) return null;
-  return ((1 - quote.amountOutUsd / paidUsd) * 10000).round();
+  if (quote.amountIn <= BigInt.zero || !(quote.amountOutUsd > 0)) return null;
+  return _shortfallBps(quote.amountInUsd * (quote.minAmountIn / quote.amountIn), quote.amountOutUsd);
 }
 
 /// Approximate the adverse rate difference against the quoted USD prices.
@@ -130,11 +136,11 @@ int? swapHighImpactOf(SwapQuote quote) {
       quote.amountOutUsd <= 0) {
     return null;
   }
-  final paid = quote.amountInUsd * (traded / quote.amountIn);
-  final received = quote.amountOutUsd * ((quote.amountOut + quote.withdrawFee) / quote.amountOut);
-  if (!paid.isFinite || !received.isFinite || paid <= 0) return null;
-  final impact = ((1 - received / paid) * 10000).round();
-  return impact > swapHighCostBps ? impact : null;
+  final impact = _shortfallBps(
+    quote.amountInUsd * (traded / quote.amountIn),
+    quote.amountOutUsd * ((quote.amountOut + quote.withdrawFee) / quote.amountOut),
+  );
+  return impact != null && impact > swapHighCostBps ? impact : null;
 }
 
 /// What a swap is warned about before it is confirmed; a severe warning costs

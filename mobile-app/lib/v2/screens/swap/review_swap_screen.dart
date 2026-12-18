@@ -126,6 +126,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
 
     final warning = review.highImpactBps != null;
     final adjusted = quote.slippageBps != widget.quote.slippageBps;
+    final exactOutput = quote.swapType == SwapType.exactOutput;
     final busy = _confirming || session.updating;
     final percent = slippagePercentLabel(quote.slippageBps);
     return ScaffoldBase(
@@ -136,7 +137,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
           children: [
             const SizedBox(height: 24),
             SwapAmountsCard(quote: quote, payLabel: l10n.swapYouPay, receiveLabel: l10n.swapYouReceive),
-            if (!warning) SwapWarnings(quote: null, slippageBps: quote.slippageBps),
+            SwapWarnings(quote: null, slippageBps: quote.slippageBps),
             const SizedBox(height: 32),
             for (final row in review.rows)
               switch (row) {
@@ -184,11 +185,11 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            if (adjusted)
+            if (adjusted) ...[
               QuantusBanner(
                 tone: warning ? BannerTone.glacier : BannerTone.sage,
                 leading: Icon(Icons.check, color: warning ? colors.semanticGlacier : colors.semanticSage, size: 20),
-                message: quote.swapType == SwapType.exactOutput
+                message: exactOutput
                     ? l10n.swapReviewChangedInput(
                         percent,
                         formatSwapAmount(l10n, fmt, quote.amountIn, from, exact: true),
@@ -199,7 +200,9 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
                   onTap: busy ? null : () => _refresh(widget.quote.slippageBps),
                 ),
               ),
-            if ((!warning && !adjusted) || quote.swapType == SwapType.exactOutput)
+              if (exactOutput) const SizedBox(height: 16),
+            ],
+            if ((!warning && !adjusted) || exactOutput)
               Text(review.toleranceNote, style: text.caption.copyWith(color: colors.textMuted)),
             if (session.error case final error?) ...[
               const SizedBox(height: 8),

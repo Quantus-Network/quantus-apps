@@ -1409,8 +1409,8 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                         value: acknowledged,
                         onChanged: _confirming ? null : (_) => ref.read(session.notifier).toggleAcknowledgement(),
                       ),
-                    ] else
-                      ..._warnings(l10n, quote: quote, slippageBps: quote.slippageBps),
+                    ],
+                    ..._warnings(l10n, quote: null, slippageBps: quote.slippageBps),
                     for (final (label, value) in terms) FigureRow(label: label, value: value, isQuiet: true),
                     Padding(
                       padding: const EdgeInsets.only(top: 4, bottom: 6),
