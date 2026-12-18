@@ -37,9 +37,13 @@ class RecoveryPhraseBody extends ConsumerStatefulWidget {
 
 class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
   bool _isRevealed = false;
+  bool _hasRevealed = false;
 
   void _toggleRevealed() {
-    setState(() => _isRevealed = !_isRevealed);
+    setState(() {
+      _isRevealed = !_isRevealed;
+      if (_isRevealed) _hasRevealed = true;
+    });
     if (_isRevealed) widget.onPhraseExposed?.call();
   }
 
@@ -119,7 +123,7 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
           Expanded(
             child: QuantusButton.simple(
               label: widget.primaryButtonLabel,
-              isDisabled: !_isRevealed,
+              isDisabled: !_hasRevealed,
               isLoading: widget.isPrimaryButtonLoading,
               onTap: widget.onPrimary,
               variant: ButtonVariant.primary,

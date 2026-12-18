@@ -12,7 +12,8 @@ class BottomSheetContainer extends StatelessWidget {
   /// Action at the end of the title row, e.g. a close button.
   final Widget? trailing;
 
-  const BottomSheetContainer({super.key, this.title, required this.child, this.height, this.trailing});
+  const BottomSheetContainer({super.key, this.title, required this.child, this.height, this.trailing})
+    : assert(trailing == null || title != null, 'trailing requires a title');
 
   @override
   Widget build(BuildContext context) {

@@ -10,31 +10,50 @@ import 'package:wallet_core/providers/l10n_provider.dart';
 Future<void> showBackupReminderSheet(BuildContext context, BackupPrompt prompt) =>
     BottomSheetContainer.show<void>(context, builder: (_) => BackupReminderSheet(prompt: prompt));
 
-class BackupReminderSheet extends ConsumerWidget {
+class BackupReminderSheet extends ConsumerStatefulWidget {
   const BackupReminderSheet({super.key, required this.prompt});
 
   final BackupPrompt prompt;
 
-  Future<void> _respond(BuildContext context, WidgetRef ref, BackupAction action) async {
-    final saved = await backupResponder(ref.read, prompt.walletIndex, simulated: prompt.simulated)(action);
-    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    if (saved) {
-      Navigator.of(context).pop();
-    } else {
-      context.showErrorToaster(message: ref.read(l10nProvider).backupSaveFailed);
+  @override
+  ConsumerState<BackupReminderSheet> createState() => _BackupReminderSheetState();
+}
+
+class _BackupReminderSheetState extends ConsumerState<BackupReminderSheet> {
+  bool _saving = false;
+
+  Future<void> _respond(BackupAction action) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    var popped = false;
+    try {
+      final saved = await backupResponder(ref.read, widget.prompt.walletIndex, simulated: widget.prompt.simulated)(
+        action,
+      );
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (saved) {
+        popped = true;
+        Navigator.of(context).pop();
+      } else {
+        context.showErrorToaster(message: ref.read(l10nProvider).backupSaveFailed);
+      }
+    } finally {
+      if (mounted && !popped) setState(() => _saving = false);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = ref.watch(l10nProvider);
     final colors = context.colorsV3;
     final text = context.themeTextV3;
+    final prompt = widget.prompt;
 
     Widget button(String label, ButtonVariant variant, VoidCallback onTap) => QuantusButton.simple(
       label: label,
       variant: variant,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      isDisabled: _saving,
       onTap: onTap,
     );
 
@@ -71,14 +90,10 @@ class BackupReminderSheet extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
-          button(l10n.backupRemindLater, ButtonVariant.staged, () => _respond(context, ref, BackupAction.later)),
+          button(l10n.backupRemindLater, ButtonVariant.staged, () => _respond(BackupAction.later)),
           if (prompt.canAcknowledge) ...[
             const SizedBox(height: 8),
-            button(
-              l10n.settingsRecoveryAlreadyBackedUp,
-              ButtonVariant.ghost,
-              () => _respond(context, ref, BackupAction.confirm),
-            ),
+            button(l10n.settingsRecoveryAlreadyBackedUp, ButtonVariant.ghost, () => _respond(BackupAction.confirm)),
           ],
         ],
       ),

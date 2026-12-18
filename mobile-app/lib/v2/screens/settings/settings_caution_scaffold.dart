@@ -120,7 +120,12 @@ class _SettingsCautionBottom extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SettingsCheckbox(checked: checked, label: checkboxLabel, onTap: onCheckboxChanged),
+          SettingsCheckbox(
+            checked: checked,
+            label: checkboxLabel,
+            labelStyle: context.themeTextV3.bodyLarge,
+            onTap: onCheckboxChanged,
+          ),
           const SizedBox(height: 32),
           QuantusButton.simple(
             key: continueButtonKey,

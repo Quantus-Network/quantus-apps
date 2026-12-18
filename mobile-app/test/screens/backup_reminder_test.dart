@@ -29,9 +29,13 @@ class _Settings extends FakeSettingsService {
   late final phrase = Completer<String?>();
   int? readIndex;
   bool failWrites = false;
+  Completer<void>? holdWrite;
+  int writeCalls = 0;
 
   @override
   Future<void> setString(String key, String value) async {
+    writeCalls++;
+    await holdWrite?.future;
     if (failWrites) throw StateError('Failed to persist');
     await super.setString(key, value);
   }
@@ -140,7 +144,24 @@ void main() {
     await tap(tester, find.text('Tap to reveal'));
     expect(c.read(backupHistoryProvider(1)).confirmedAt, isNotNull);
     expect(c.read(backupHistoryProvider(0)).confirmedAt, isNull);
+    await tap(tester, find.byType(MnemonicRevealGrid));
     await tap(tester, find.text('Done'));
+    expect(find.byType(RecoveryPhraseScreen), findsNothing);
+    expect(find.byType(BackupReminderBanner), findsNothing);
+  });
+
+  testWidgets('the reminder sheet ignores repeat taps while saving', (tester) async {
+    await open(tester);
+    await tap(tester, find.byType(BackupReminderBanner));
+    settings.writeCalls = 0;
+    settings.holdWrite = Completer<void>();
+    await tester.tap(find.text('Remind me later'));
+    await tester.pump();
+    await tester.tap(find.text('Remind me later'));
+    await tester.pump();
+    expect(settings.writeCalls, 1);
+    settings.holdWrite!.complete();
+    await tester.pumpAndSettle();
     expect(find.byType(BackupReminderBanner), findsNothing);
   });
 
