@@ -10,6 +10,7 @@ import 'package:wallet_core/models/filtered_transactions_params.dart';
 import 'package:wallet_core/models/notification_models.dart';
 import 'package:wallet_core/models/pending_multisig_creation_record.dart';
 import 'package:wallet_core/providers/account_id_list_cache.dart';
+import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/filtered_all_transactions_provider.dart';
 import 'package:wallet_core/providers/global_toast_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
@@ -254,6 +255,25 @@ void main() {
     await tester.pump();
 
     expect(container.read(isBalanceHiddenProvider), isFalse);
+    container.dispose();
+  });
+
+  testWidgets('a reset keeps the balance hidden until the accounts are gone', (tester) async {
+    final bed = WalletTestBed(storage: _SavedSettings(await SharedPreferences.getInstance()));
+    final container = ProviderContainer(overrides: bed.overrides);
+    await container.read(isBalanceHiddenProvider.notifier).setIsBalanceHidden(true);
+    container.read(activeAccountProvider);
+    await tester.pump();
+    expect(container.read(activeAccountProvider).isLoading, isFalse);
+    final hiddenWhenAccountsWent = <bool>[];
+    container.listen(activeAccountProvider, (_, account) {
+      if (account.isLoading) hiddenWhenAccountsWent.add(container.read(isBalanceHiddenProvider));
+    });
+
+    await container.read(logoutServiceProvider).logout();
+    await tester.pump();
+
+    expect(hiddenWhenAccountsWent, [isTrue]);
     container.dispose();
   });
 

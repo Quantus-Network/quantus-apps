@@ -70,7 +70,6 @@ class LogoutService {
   Future<void> _clearSessionState() async {
     // The wipe removed the saved choices; the live ones must not outlast it.
     _ref.invalidate(notificationConfigProvider);
-    _ref.invalidate(isBalanceHiddenProvider);
     // Kept in memory only, so the wipe did not reach it.
     _ref.invalidate(swapSlippageBpsProvider);
     _stopPollers();
@@ -100,6 +99,9 @@ class LogoutService {
     _ref.read(multisigAccountsProvider.notifier).reset();
     _ref.invalidate(discoveredMultisigsProvider);
     _ref.read(keystoneSignCacheProvider.notifier).reset();
+    // Only now that the accounts are gone: shown any earlier, a hidden
+    // balance of the old wallet could be painted during the wait above.
+    _ref.invalidate(isBalanceHiddenProvider);
     // After everything above: this waits on the platform, and a failed locale
     // or currency reset below must not leave the old notifications showing.
     await _cancelSystemNotifications();
