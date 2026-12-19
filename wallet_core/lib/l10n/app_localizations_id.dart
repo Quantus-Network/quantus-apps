@@ -868,11 +868,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountMenuDisconnect => 'Putuskan';
 
   @override
-  String get accountMenuDisconnectHardwareTitle => 'Putuskan dompet perangkat keras?';
+  String get accountMenuDisconnectHardwareTitle => 'Putuskan cold wallet?';
 
   @override
   String accountMenuDisconnectHardwareMessage(String name) {
-    return 'Ini menghentikan pelacakan \"$name\" di perangkat ini. Dompet perangkat keras Anda tetap menyimpan akun, jadi Anda dapat menghubungkannya kembali kapan saja.';
+    return 'Ini menghentikan pelacakan \"$name\" di perangkat ini. Cold wallet Anda tetap menyimpan akun, jadi Anda dapat menghubungkannya kembali kapan saja.';
   }
 
   @override
@@ -1458,7 +1458,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsPreferencesTitle => 'Preferensi';
 
   @override
-  String get settingsPreferencesSubtitle => 'Bahasa, mata uang, notifikasi';
+  String get settingsPreferencesSubtitle => 'Bahasa, notifikasi';
 
   @override
   String get settingsAccountTypeTitle => 'Tambah Akun';
@@ -1470,7 +1470,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsHelpTitle => 'Bantuan & Dukungan';
 
   @override
-  String get settingsHelpSubtitle => 'FAQ, Hubungi tim';
+  String get settingsHelpSubtitle => 'Hubungi tim';
 
   @override
   String get settingsAboutTitle => 'Tentang Quantus';
@@ -1484,7 +1484,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsWalletRecoveryPhrase => 'Seed Phrase';
 
   @override
-  String get settingsWalletRecoveryPhraseSubtitle => 'Lihat Kata Sandi Cadangan 24 kata Anda';
+  String get settingsWalletRecoveryPhraseSubtitle => 'Lihat seed phrase Anda';
 
   @override
   String get settingsWalletReset => 'Reset Dompet';
@@ -2344,7 +2344,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get mainnetMigrationCreateDialogBody =>
-      'Anda akan mendapat frasa rahasia baru untuk dicatat dan disimpan dengan aman. Wallet ini tetap ada di perangkat.';
+      'Anda akan mendapat seed phrase baru untuk dicatat dan disimpan dengan aman. Wallet ini tetap ada di perangkat.';
 
   @override
   String get mainnetMigrationCreateDialogUncheckedTitle => 'Kami tidak dapat memeriksa wallet ini';
@@ -3193,7 +3193,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopAccountInfoPhraseSubtitle(String wallet) {
-    return '24 kata dari $wallet, tempat akun ini berada';
+    return 'Seed phrase $wallet, tempat akun ini berada';
   }
 
   @override
@@ -3313,7 +3313,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopRecoveryPhraseWalletsSubtitle(int count) {
-    return 'Lihat 24 kata dari setiap $count dompet Anda';
+    return 'Lihat seed phrase dari setiap $count dompet Anda';
   }
 
   @override

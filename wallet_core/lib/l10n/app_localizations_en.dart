@@ -863,11 +863,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountMenuDisconnect => 'Disconnect';
 
   @override
-  String get accountMenuDisconnectHardwareTitle => 'Disconnect hardware wallet?';
+  String get accountMenuDisconnectHardwareTitle => 'Disconnect cold wallet?';
 
   @override
   String accountMenuDisconnectHardwareMessage(String name) {
-    return 'This stops tracking \"$name\" on this device. Your hardware wallet keeps the account, so you can reconnect it anytime.';
+    return 'This stops tracking \"$name\" on this device. Your cold wallet keeps the account, so you can reconnect it anytime.';
   }
 
   @override
@@ -1451,7 +1451,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPreferencesTitle => 'Preferences';
 
   @override
-  String get settingsPreferencesSubtitle => 'Language, currency, notifications';
+  String get settingsPreferencesSubtitle => 'Language, notifications';
 
   @override
   String get settingsAccountTypeTitle => 'Add Account';
@@ -1463,7 +1463,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsHelpTitle => 'Help & Support';
 
   @override
-  String get settingsHelpSubtitle => 'FAQs, Contact the team';
+  String get settingsHelpSubtitle => 'Contact the team';
 
   @override
   String get settingsAboutTitle => 'About Quantus';
@@ -1477,7 +1477,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWalletRecoveryPhrase => 'Seed Phrase';
 
   @override
-  String get settingsWalletRecoveryPhraseSubtitle => 'View your 24-word Backup Password';
+  String get settingsWalletRecoveryPhraseSubtitle => 'View your seed phrase';
 
   @override
   String get settingsWalletReset => 'Reset Wallet';
@@ -2337,7 +2337,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mainnetMigrationCreateDialogBody =>
-      'You\'ll get a new secret phrase to write down and store safely. This wallet stays on the device.';
+      'You\'ll get a new seed phrase to write down and store safely. This wallet stays on the device.';
 
   @override
   String get mainnetMigrationCreateDialogUncheckedTitle => 'We couldn\'t check this wallet';
@@ -3190,7 +3190,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopAccountInfoPhraseSubtitle(String wallet) {
-    return 'The 24 words of $wallet, which this account is in';
+    return 'The seed phrase of $wallet, which this account is in';
   }
 
   @override
@@ -3308,7 +3308,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopRecoveryPhraseWalletsSubtitle(int count) {
-    return 'View the 24 words of each of your $count wallets';
+    return 'View the seed phrase of each of your $count wallets';
   }
 
   @override

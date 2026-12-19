@@ -1181,11 +1181,11 @@
     "@accountMenuDisconnect": {
       "description": "Disconnect (stop tracking) button on hardware wallet and multisig overview"
     },
-    "accountMenuDisconnectHardwareTitle": "Disconnect hardware wallet?",
+    "accountMenuDisconnectHardwareTitle": "Disconnect cold wallet?",
     "@accountMenuDisconnectHardwareTitle": {
       "description": "Title of the hardware wallet disconnect confirmation"
     },
-    "accountMenuDisconnectHardwareMessage": "This stops tracking \"{name}\" on this device. Your hardware wallet keeps the account, so you can reconnect it anytime.",
+    "accountMenuDisconnectHardwareMessage": "This stops tracking \"{name}\" on this device. Your cold wallet keeps the account, so you can reconnect it anytime.",
     "@accountMenuDisconnectHardwareMessage": {
       "description": "Body of the hardware wallet disconnect confirmation",
       "placeholders": {
@@ -2032,7 +2032,7 @@
     "@settingsPreferencesTitle": {
       "description": "Preferences row title on settings hub"
     },
-    "settingsPreferencesSubtitle": "Language, currency, notifications",
+    "settingsPreferencesSubtitle": "Language, notifications",
     "@settingsPreferencesSubtitle": {
       "description": "Preferences row subtitle on settings hub"
     },
@@ -2048,7 +2048,7 @@
     "@settingsHelpTitle": {
       "description": "Help row title on settings hub"
     },
-    "settingsHelpSubtitle": "FAQs, Contact the team",
+    "settingsHelpSubtitle": "Contact the team",
     "@settingsHelpSubtitle": {
       "description": "Help row subtitle on settings hub"
     },
@@ -2072,7 +2072,7 @@
     "@settingsWalletRecoveryPhrase": {
       "description": "Seed phrase row on wallet settings"
     },
-    "settingsWalletRecoveryPhraseSubtitle": "View your 24-word Backup Password",
+    "settingsWalletRecoveryPhraseSubtitle": "View your seed phrase",
     "@settingsWalletRecoveryPhraseSubtitle": {
       "description": "Seed phrase row subtitle"
     },
@@ -3316,7 +3316,7 @@
     "@mainnetMigrationCreateDialogTitle": {
       "description": "Title of the confirmation before creating a new wallet"
     },
-    "mainnetMigrationCreateDialogBody": "You'll get a new secret phrase to write down and store safely. This wallet stays on the device.",
+    "mainnetMigrationCreateDialogBody": "You'll get a new seed phrase to write down and store safely. This wallet stays on the device.",
     "@mainnetMigrationCreateDialogBody": {
       "description": "Body of the confirmation before creating a new wallet"
     },
@@ -4546,7 +4546,7 @@
     "@desktopAccountInfoThresholdSubtitle": {
       "description": "Desktop Info sheet: under the threshold row’s title"
     },
-    "desktopAccountInfoPhraseSubtitle": "The 24 words of {wallet}, which this account is in",
+    "desktopAccountInfoPhraseSubtitle": "The seed phrase of {wallet}, which this account is in",
     "@desktopAccountInfoPhraseSubtitle": {
       "description": "Desktop Info sheet: under Seed Phrase; wallet is the wallet’s name",
       "placeholders": {
@@ -4749,7 +4749,7 @@
         }
       }
     },
-    "desktopRecoveryPhraseWalletsSubtitle": "View the 24 words of each of your {count} wallets",
+    "desktopRecoveryPhraseWalletsSubtitle": "View the seed phrase of each of your {count} wallets",
     "@desktopRecoveryPhraseWalletsSubtitle": {
       "description": "Desktop Settings: under Seed Phrase when there are several wallets",
       "placeholders": {
