@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
@@ -17,6 +18,7 @@ final walletCreationServiceProvider = Provider<WalletCreationService>((ref) {
     settingsService: ref.watch(settingsServiceProvider),
     accountsService: ref.watch(accountsServiceProvider),
     discoveryService: ref.watch(accountDiscoveryServiceProvider),
+    l10n: ref.watch(l10nProvider),
   );
 });
 
@@ -24,12 +26,15 @@ class WalletCreationService {
   final SettingsService _settings;
   final AccountsService _accounts;
   final AccountDiscoveryService _discovery;
+  final AppLocalizations _l10n;
 
   WalletCreationService({
+    required AppLocalizations l10n,
     SettingsService? settingsService,
     AccountsService? accountsService,
     AccountDiscoveryService? discoveryService,
-  }) : _settings = settingsService ?? SettingsService(),
+  }) : _l10n = l10n,
+       _settings = settingsService ?? SettingsService(),
        _accounts = accountsService ?? AccountsService(),
        _discovery = discoveryService ?? AccountDiscoveryService(HdWalletService());
 
@@ -141,10 +146,10 @@ class WalletCreationService {
         final discovered = await _discovery.discoverAccounts(mnemonic: mnemonic, walletIndex: walletIndex);
         if (superseded()) return;
         final existing = (await _accounts.getAccounts()).map((a) => a.accountId).toSet();
-        var count = existing.length;
         for (final account in discovered.where((a) => !existing.contains(a.accountId))) {
+          final name = nextDefaultAccountName(_l10n, await _accounts.getAccounts());
           if (superseded()) return;
-          await _accounts.addAccount(account.copyWith(name: 'Account ${++count}'));
+          await _accounts.addAccount(account.copyWith(name: name));
         }
         if (defaultAccountId != null &&
             discovered.isNotEmpty &&
@@ -209,7 +214,7 @@ Future<Account> createSoftwareWallet(WidgetRef ref) async {
   final account = await ref
       .read(walletCreationServiceProvider)
       .createNewWallet(
-        name: 'Account ${accounts.length + 1}',
+        name: nextDefaultAccountName(ref.read(l10nProvider), accounts),
         mnemonic: mnemonic,
         walletIndex: walletIndex,
         accountId: hdWallet.addressOf(hdWallet.keyPairAtPath(mnemonic, path, scheme)),
@@ -303,10 +308,10 @@ Future<Account> importSoftwareWallet(
   required Future<bool> Function(Object error) onScanFailed,
   Future<bool> Function(Future<bool> Function() store)? inWalletQueue,
 }) async {
-  final accounts = ref.read(accountsProvider).value ?? <Account>[];
   final settings = ref.read(settingsServiceProvider);
   final hdWallet = ref.read(hdWalletServiceProvider);
   final creation = ref.read(walletCreationServiceProvider);
+  final l10n = ref.read(l10nProvider);
   // Read before the first await: the encrypted account is restored after the
   // widget behind [ref] may be gone.
   final telemetry = ref.read(telemetryProvider);
@@ -315,7 +320,7 @@ Future<Account> importSoftwareWallet(
   final root = Account(
     walletIndex: walletIndex,
     index: 0,
-    name: 'Account ${accounts.length + 1}',
+    name: nextDefaultAccountName(l10n, await settings.getAccounts()),
     accountId: hdWallet.addressOf(key),
     scheme: key.scheme,
     derivationPath: path,

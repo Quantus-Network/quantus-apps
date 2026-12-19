@@ -360,15 +360,16 @@ void main() {
     Account stored(FakeWalletDevice device, String accountId) =>
         device.storage.accounts.singleWhere((a) => a.accountId == accountId);
 
-    testWidgets('adds the wallet\'s next account, named by the count, and makes it active', (tester) async {
+    testWidgets('adds the wallet\'s next account, numbered after the transparent accounts, and makes it active', (
+      tester,
+    ) async {
       final (device, container) = await _device(tester);
-      final before = device.storage.accounts.length;
 
       await _manager(container).createAccount(2);
       await _settle(tester, container);
 
       final added = stored(device, 'qzNew2-1');
-      expect((added.walletIndex, added.index, added.name), (2, 1, 'Account ${before + 1}'));
+      expect((added.walletIndex, added.index, added.name), (2, 1, 'Account 4'));
       expect(container.read(activeAccountProvider).value?.account.accountId, 'qzNew2-1');
       expect(container.read(accountsProvider).requireValue.map((a) => a.accountId), contains('qzNew2-1'));
       await _close(tester, container);
@@ -458,13 +459,12 @@ void main() {
 
     testWidgets('two quick presses add two accounts in order, without clashing', (tester) async {
       final (device, container) = await _device(tester);
-      final before = device.storage.accounts.length;
 
       await Future.wait([_manager(container).createAccount(2), _manager(container).createAccount(2)]);
       await _settle(tester, container);
 
-      expect(stored(device, 'qzNew2-1').name, 'Account ${before + 1}');
-      expect(stored(device, 'qzNew2-2').name, 'Account ${before + 2}');
+      expect(stored(device, 'qzNew2-1').name, 'Account 4');
+      expect(stored(device, 'qzNew2-2').name, 'Account 5');
       expect(container.read(accountNoteProvider), isNull);
       expect(container.read(activeAccountProvider).value?.account.accountId, 'qzNew2-2');
       await _close(tester, container);

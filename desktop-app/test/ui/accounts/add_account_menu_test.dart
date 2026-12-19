@@ -482,7 +482,7 @@ void main() {
       expect(_activeId(tester), 'qzNew0-3');
       final field = tester.widget<EditableText>(_field);
       expect(field.focusNode.hasFocus, isTrue);
-      expect(field.controller.text, 'Account 6');
+      expect(field.controller.text, 'Account 4');
     });
 
     // The name field sits in its row, so the row has the focus with it. A

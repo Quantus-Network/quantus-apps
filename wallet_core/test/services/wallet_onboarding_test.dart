@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/account_providers.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/wallet_creation_service.dart';
 
 import '../fakes.dart';
@@ -48,6 +49,18 @@ void main() {
       expect(bed.settings.origins, {0: WalletOrigin.created});
       expect(bed.settings.migrationDone, isTrue);
       expect(bed.pushRegistration.deviceRegistrations, 1);
+    });
+
+    testWidgets('a second wallet starts at "Account 2": the Encrypted Account takes no number', (tester) async {
+      final bed = WalletTestBed(generatedMnemonic: _twelveWords);
+      final ref = await pumpRef(tester, overrides: bed.overrides);
+      await createSoftwareWallet(ref);
+      bed.substrate.mnemonic = 'zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong';
+
+      final second = await createSoftwareWallet(ref);
+
+      expect(second.walletIndex, 1);
+      expect(second.name, 'Account 2');
     });
 
     testWidgets('fails when no phrase could be generated, and saves nothing', (tester) async {
@@ -252,15 +265,25 @@ void main() {
     testWidgets('a further wallet is named after the accounts already here and registers its address for push', (
       tester,
     ) async {
-      final bed = WalletTestBed();
+      final bed = WalletTestBed(
+        scans: [
+          () async => [_found(3).copyWith(walletIndex: 1), _found(4).copyWith(walletIndex: 1)],
+        ],
+      );
       await bed.settings.addAccount(_found(0));
       final ref = await pumpRef(tester, overrides: bed.overrides);
-      ref.read(accountsProvider);
-      await tester.pump();
+      await ensureEncryptedAccounts(ref);
 
       final root = await importSoftwareWallet(ref, mnemonic: _twelveWords, walletIndex: 1, onScanFailed: _neverAsked);
 
       expect(root.name, 'Account 2');
+      expect(
+        {
+          for (final a in bed.settings.accounts)
+            if (a.walletIndex == 1 && a.accountType == AccountType.local) a.accountId: a.name,
+        },
+        {root.accountId: 'Account 2', 'qzFound3': 'Account 3', 'qzFound4': 'Account 4'},
+      );
       expect(root.walletIndex, 1);
       expect(bed.settings.mnemonics, {1: _twelveWords});
       expect(bed.pushRegistration.registeredAddresses, [root.accountId]);

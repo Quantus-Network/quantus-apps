@@ -25,9 +25,6 @@ ColdWalletTarget coldWalletTarget(List<Account> accounts, {required String? acti
     for (final account in accounts)
       if (account.walletIndex == walletIndex) account.name,
   };
-  var number = 2;
-  while (names.contains('$coldWalletName $number')) {
-    number++;
-  }
-  return (walletIndex: walletIndex, name: '$coldWalletName $number', isNewWallet: false);
+  final name = firstFreeName(names, (number) => '$coldWalletName $number', from: 2);
+  return (walletIndex: walletIndex, name: name, isNewWallet: false);
 }

@@ -70,8 +70,9 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
   /// account scans an earlier run left resume: one after the other, as both
   /// change the stored accounts.
   Future<void> _finishWalletSetup() async {
+    final creation = ref.read(walletCreationServiceProvider);
     await _renameEncryptedAccounts();
-    await _resumePendingAccountScans();
+    await _resumePendingAccountScans(creation);
   }
 
   /// An Encrypted account cannot be renamed: its name follows the language,
@@ -89,9 +90,9 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
     }
   }
 
-  Future<void> _resumePendingAccountScans() async {
+  Future<void> _resumePendingAccountScans(WalletCreationService creation) async {
     try {
-      if (await WalletCreationService().resumePendingAccountScans() && mounted) invalidateAccountProviders(ref);
+      if (await creation.resumePendingAccountScans() && mounted) invalidateAccountProviders(ref);
     } catch (e) {
       quantusPrint('Resuming pending account scans failed: $e');
       TelemetryService().sendError('Resuming pending account scans failed', error: e);

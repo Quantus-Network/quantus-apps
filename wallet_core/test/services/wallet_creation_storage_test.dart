@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/services/wallet_creation_service.dart';
 
 import '../fakes.dart';
@@ -68,6 +70,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   final settings = SettingsService();
+  final l10n = lookupAppLocalizations(const Locale('en'));
   late _FailingStore store;
   late WalletCreationService service;
 
@@ -81,7 +84,7 @@ void main() {
     SharedPreferencesStorePlatform.instance = store;
     FlutterSecureStorage.setMockInitialValues({});
     await startApp();
-    service = WalletCreationService(settingsService: settings, accountsService: AccountsService());
+    service = WalletCreationService(l10n: l10n, settingsService: settings, accountsService: AccountsService());
   });
 
   Future<Account> create({int walletIndex = 0}) => service.createNewWallet(
@@ -196,6 +199,7 @@ void main() {
     await settings.addAccount(_root(walletIndex: 1));
     final chain = Completer<List<Account>>();
     service = WalletCreationService(
+      l10n: l10n,
       settingsService: settings,
       accountsService: AccountsService(),
       discoveryService: FakeAccountDiscoveryService([() => chain.future]),

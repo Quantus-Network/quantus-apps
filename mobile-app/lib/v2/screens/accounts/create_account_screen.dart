@@ -74,7 +74,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     _walletIndex = walletIndexForActiveAccount(_accounts, activeAccount);
 
     final l10n = ref.read(l10nProvider);
-    _accountName.text = l10n.createAccountDefaultName(_accounts.length + 1);
+    _accountName.text = nextDefaultAccountName(l10n, _accounts);
     _accountName.addListener(() => setState(() {}));
   }
 
