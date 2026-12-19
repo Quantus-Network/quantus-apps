@@ -27,6 +27,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
+import 'package:wallet_core/providers/controllers/swap_review_controller.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
@@ -641,7 +642,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
   ShellSheetHeader _header(AppLocalizations l10n) {
     final isReview = _step == _Step.review;
     return ShellSheetHeader(
-      title: isReview ? l10n.desktopSendReview : l10n.swapTitle,
+      title: isReview ? l10n.swapReviewTitle : l10n.swapTitle,
       account: _account,
       parent: isReview ? (title: l10n.swapTitle, onBack: _backToForm) : null,
     );
@@ -757,7 +758,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
     final quote = quoted == null || quoted.hasError ? null : quoted.value;
     final quoteError = quoted?.error;
     final (amountIn, amountOut) = _amounts(from, to, quote);
-    final impact = quote == null ? null : swapPriceImpactBps(quote);
     final priced = from.usdPrice > 0 && to.usdPrice > 0;
     final preflight = ref.watch(swapPreflightProvider);
     final sendsDeposit = _swapOut && preflight == null;
@@ -849,7 +849,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                                 label: l10n.swapYouPay,
                                 owner: _swapOut ? owner : l10n.swapExternalWallet,
                                 amount: amountOf(isTyped: !_exactOutput, token: from, amount: amountIn),
-                                usd: _usd(amountIn, from, quoted: quote?.amountInUsd),
+                                usd: formatSwapUsd(fmt, quote?.amountInUsd ?? swapUsdValue(amountIn, from)),
                                 token: KeyedSubtree(key: from.isQuantus ? null : _tokenButton, child: tokenOf(from)),
                                 isActive: !_exactOutput && _amountFocus.hasFocus,
                               ),
@@ -859,9 +859,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                                 label: l10n.swapYouReceive,
                                 owner: _swapOut ? l10n.swapExternalWallet : _account.name,
                                 amount: amountOf(isTyped: _exactOutput, token: to, amount: amountOut),
-                                usd:
-                                    _usd(amountOut, to, quoted: quote?.amountOutUsd) +
-                                    (impact == null ? '' : ' (${swapPriceImpactLabel(l10n, impact)})'),
+                                usd: formatSwapUsd(fmt, quote?.amountOutUsd ?? swapUsdValue(amountOut, to)),
                                 token: KeyedSubtree(key: to.isQuantus ? null : _tokenButton, child: tokenOf(to)),
                                 isActive: _exactOutput && _amountFocus.hasFocus,
                               ),
@@ -981,7 +979,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
           SheetButton(
             key: SwapSheet.reviewKey,
-            label: l10n.desktopSendReview,
+            label: l10n.swapGetQuote,
             isLoading: _quoting,
             isDisabled: !action.isEnabled || !canApprove,
             onTap: () => _pressReview(action, request, foreign),
@@ -1094,11 +1092,6 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
       ],
     ];
   }
-
-  /// What [amount] of [token] is worth: as the quote values it once it is
-  /// [quoted], until then at the listed price.
-  String _usd(BigInt amount, SwapToken token, {required double? quoted}) =>
-      '\$${(quoted ?? swapUsdValue(amount, token)).toStringAsFixed(2)}';
 
   /// What a swap with a tolerance of [slippageBps] is warned about, one box
   /// each, [quote] being its quote once there is one.
@@ -1310,12 +1303,15 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         ? confirmation.spendableBesidesDeposit(ref.watch(effectiveBalanceProviderFamily(_account.accountId)).value)
         : null;
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
+    final session = swapReviewProvider(quote);
+    final warning = review.highImpactBps != null;
+    final acknowledged = warning && ref.watch(session).acknowledged;
     final address = review.rows.whereType<SwapRowAddress>().single;
     String figure(BigInt value, SwapToken token) => fmt.formatAmount(value, decimals: token.decimals);
     final feeValue = fee?.value;
     // What leaves the paying side in all: the app's own deposit carries its
     // chain fee. One made by hand pays its fee on its own chain.
-    final paid = figure(quote.amountIn + (feeValue ?? BigInt.zero), from);
+    final paid = fmt.formatExactAmount(review.total ?? quote.amountIn, decimals: from.decimals);
     final paidLine = fee == null
         ? l10n.desktopSwapSentByYouOn(from.networkName)
         : feeValue == null
@@ -1332,7 +1328,7 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
         if (row case SwapRowText(
           :final label,
           :final value,
-        ) when label != l10n.swapReviewNetworkFee && label != l10n.swapReviewGuaranteedMinimum)
+        ) when label != l10n.swapReviewDepositFee && label != l10n.swapReviewGuaranteedMinimum)
           (label == l10n.swapReviewRefundFee ? l10n.desktopSwapRefundFeeIfFails : label, value),
     ];
     // Beside the buttons: what stops the swap, or why the last press started
@@ -1383,16 +1379,43 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    ..._warnings(l10n, quote: quote, slippageBps: quote.slippageBps),
-                    for (final (label, value) in terms) FigureRow(label: label, value: value, isQuiet: true),
-                    if (review.unusedRefunded)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4, bottom: 6),
-                        child: Text(
-                          l10n.swapReviewUnusedRefunded,
-                          style: text.caption.copyWith(color: colors.textMuted2),
+                    if (warning) ...[
+                      NoticeBox(
+                        tone: colors.semanticSand,
+                        symbol: CupertinoIcons.exclamationmark_triangle,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.swapReviewHighImpact,
+                              style: text.bodyEmphasis.copyWith(color: colors.semanticSand),
+                            ),
+                            Text(l10n.swapReviewHighImpactBody, style: text.body.copyWith(color: colors.textContent)),
+                            const SizedBox(height: 8),
+                            SheetButton(
+                              label: l10n.swapReviewAdjust,
+                              kind: SheetButtonKind.secondary,
+                              isDisabled: _confirming,
+                              onTap: () {
+                                _backToForm();
+                                _pickSlippage(_customSlippage);
+                              },
+                            ),
+                          ],
                         ),
                       ),
+                      DesktopCheckbox(
+                        label: l10n.swapReviewAcknowledge,
+                        value: acknowledged,
+                        onChanged: _confirming ? null : (_) => ref.read(session.notifier).toggleAcknowledgement(),
+                      ),
+                    ],
+                    ..._warnings(l10n, quote: null, slippageBps: quote.slippageBps),
+                    for (final (label, value) in terms) FigureRow(label: label, value: value, isQuiet: true),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 6),
+                      child: Text(review.toleranceNote, style: text.caption.copyWith(color: colors.textMuted2)),
+                    ),
                   ],
                 ),
               ),
@@ -1426,9 +1449,13 @@ class _SwapSheetState extends ConsumerState<SwapSheet> {
           ),
           SheetButton(
             key: SwapSheet.confirmKey,
-            label: swapOut ? l10n.swapTitle : l10n.swapContinue,
+            label: warning
+                ? l10n.swapReviewAnyway
+                : swapOut
+                ? l10n.swapReviewConfirm
+                : l10n.swapContinue,
             isLoading: _confirming,
-            isDisabled: review.blocked,
+            isDisabled: review.blocked || (warning && !acknowledged),
             onTap: () => unawaited(_confirm(quote)),
           ),
         ],

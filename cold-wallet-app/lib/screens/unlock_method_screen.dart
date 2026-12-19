@@ -10,7 +10,7 @@ import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 
 /// Final step of Create New Key, Import Key, and Restore Key: confirms OS user
-/// presence is available, seals the recovery phrase, and verifies one read-back.
+/// presence is available, seals the seed phrase, and verifies one read-back.
 class UnlockMethodScreen extends ConsumerStatefulWidget {
   final String mnemonic;
   final List<ColdAccount> accounts;
@@ -110,7 +110,7 @@ class _UnlockMethodScreenState extends ConsumerState<UnlockMethodScreen> {
                       : lockMissing
                       ? lockRequiredMessage
                       : 'Every signature asks for $userPresenceLabel. Turning the $screenLockName off removes the key '
-                            'from this $deviceName; your recovery phrase puts it back.',
+                            'from this $deviceName; your seed phrase puts it back.',
                   style: text.bodyLarge.copyWith(color: colors.textMuted),
                   textAlign: TextAlign.center,
                 ),

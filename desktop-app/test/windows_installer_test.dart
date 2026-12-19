@@ -191,7 +191,7 @@ void main() {
     }
   });
 
-  // The wallet, its settings and the recovery phrase outlive an uninstall, so
+  // The wallet, its settings and the seed phrase outlive an uninstall, so
   // installing again finds the wallet.
   test('leaves the wallet\'s data when it uninstalls', () {
     expect(_section('UninstallDelete'), isEmpty);

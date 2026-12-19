@@ -80,11 +80,11 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
     try {
       phrase = await ref.read(settingsServiceProvider).getMnemonic(widget.walletIndex);
     } catch (e) {
-      quantusPrint('Reading the recovery phrase failed: $e');
+      quantusPrint('Reading the seed phrase failed: $e');
     }
     if (isStale()) return;
     if (phrase == null || phrase.trim().isEmpty) {
-      quantusPrint('The recovery phrase could not be read');
+      quantusPrint('The seed phrase could not be read');
       setState(() {
         _isBusy = false;
         _error = l10n.desktopRecoveryPhraseUnreadable;
@@ -112,7 +112,7 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
     ref.listen<bool>(windowClosedProvider, (_, isClosed) {
       if (!isClosed || !_isBusy) return;
       _request++;
-      quantusPrint('The window closed while the recovery phrase was being asked for: the request is dropped');
+      quantusPrint('The window closed while the seed phrase was being asked for: the request is dropped');
     });
     final l10n = ref.watch(l10nProvider);
     final reminder = widget.prompt;
@@ -162,7 +162,7 @@ class _RecoveryPhraseCautionState extends ConsumerState<RecoveryPhraseCaution> {
   }
 }
 
-/// The recovery phrase's words once approved, masked until Show reveals them;
+/// The seed phrase's words once approved, masked until Show reveals them;
 /// Hide masks them again. Copy puts them on the clipboard for a short time,
 /// kept out of clipboard history.
 class RecoveryPhraseWords extends ConsumerStatefulWidget {
@@ -243,7 +243,7 @@ class _RecoveryPhraseWordsState extends ConsumerState<RecoveryPhraseWords> {
                 copiedLabel: l10n.desktopCopied,
                 copy: _copy,
                 onFailed: (e) {
-                  quantusPrint('Copying the recovery phrase failed: $e');
+                  quantusPrint('Copying the seed phrase failed: $e');
                   // The sheet may have closed while the copy was made.
                   if (mounted) setState(() => _error = l10n.desktopRecoveryPhraseCopyFailed);
                 },

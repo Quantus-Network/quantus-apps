@@ -38,4 +38,26 @@ void main() {
 
     expect((await harness.getSwapStatus(second)).status, SwapStatus.pendingDeposit);
   });
+
+  test('a swap ends as the harness is told: paid out, sent back or failed, and in nothing short of an end', () async {
+    Future<SwapOrder> ended(SwapStatus outcome) async {
+      final harness = SwapHarnessService(outcome: outcome);
+      var order = await harness.createSwap(_swapIn());
+      for (var i = 0; i < SwapHarnessService.pollsPerStep * 3; i++) {
+        order = await harness.getSwapStatus(order);
+      }
+      return order;
+    }
+
+    final paid = await ended(SwapStatus.success);
+    expect((paid.status, paid.amountOut, paid.refundedAmount), (SwapStatus.success, paid.quote.amountOut, null));
+    final refunded = await ended(SwapStatus.refunded);
+    expect(
+      (refunded.status, refunded.amountOut, refunded.refundedAmount),
+      (SwapStatus.refunded, null, refunded.quote.amountIn),
+    );
+    final failed = await ended(SwapStatus.failed);
+    expect((failed.status, failed.amountOut, failed.refundedAmount), (SwapStatus.failed, null, null));
+    expect(() => SwapHarnessService(outcome: SwapStatus.processing), throwsArgumentError);
+  });
 }
