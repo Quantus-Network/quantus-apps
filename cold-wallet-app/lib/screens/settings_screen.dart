@@ -85,7 +85,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 12),
             _SettingsCard(
               title: 'Show secret phrase',
-              subtitle: 'Reveal the recovery phrase for this wallet. Confirm it is you first.',
+              subtitle: 'Reveal the seed phrase for this wallet. Confirm it is you first.',
               trailing: _revealingPhrase ? const Loader(size: 18) : null,
               onTap: _revealingPhrase ? null : () => _showSecretPhrase(context),
             ),

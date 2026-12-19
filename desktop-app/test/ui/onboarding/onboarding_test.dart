@@ -166,8 +166,8 @@ void main() {
       expect(telemetry.errors, isEmpty);
     });
 
-    group('a wallet whose recovery phrase cannot be read', () {
-      const notice = 'Unable to read your recovery phrase from this device.';
+    group('a wallet whose seed phrase cannot be read', () {
+      const notice = 'Unable to read your seed phrase from this device.';
       const confirmTitle = 'Remove all wallets from this device?';
 
       // Behind the notice a spinner turns, which never settles.
@@ -382,11 +382,11 @@ void main() {
       });
     });
 
-    group('a wallet whose recovery phrase Windows Hello keeps sealed', () {
+    group('a wallet whose seed phrase Windows Hello keeps sealed', () {
       const lockedTitle = 'Unlock your wallet.';
-      const lostNotice = 'Unable to read your recovery phrase from this device.';
+      const lostNotice = 'Unable to read your seed phrase from this device.';
 
-      /// A wallet whose recovery phrase opens only once Windows Hello lets it
+      /// A wallet whose seed phrase opens only once Windows Hello lets it
       /// out, started while the person cancels the prompt.
       Future<FakeWalletDevice> pumpLocked(
         WidgetTester tester, {
@@ -412,7 +412,7 @@ void main() {
         expect(find.text('WALLET LOCKED'), findsOneWidget);
         expect(find.bySemanticsLabel('Wallet locked'), findsOneWidget);
         expect(find.text(lockedTitle), findsOneWidget);
-        expect(find.text('Windows Hello keeps your recovery phrase sealed on this PC.'), findsOneWidget);
+        expect(find.text('Windows Hello keeps your seed phrase sealed on this PC.'), findsOneWidget);
         expect(find.byType(EditableText), findsNothing, reason: 'Windows Hello asks in its own prompt');
         expect(_isEnabled(tester, 'Unlock'), isTrue);
         expect(_isEnabled(tester, 'Quit'), isTrue);
@@ -653,7 +653,7 @@ void main() {
       await tester.tap(_button('Create New Wallet'));
       await tester.pumpAndSettle();
 
-      expect(device.storage.mnemonics, {0: 'created wallet recovery phrase'});
+      expect(device.storage.mnemonics, {0: 'created wallet seed phrase'});
       expect(find.byType(WelcomePage), findsNothing);
       expect(_button('Go to Wallet'), findsNothing);
       expect(_selectedRow('Account 1'), findsOneWidget);
@@ -683,7 +683,7 @@ void main() {
 
     group('on a Windows PC without Windows Hello', () {
       const steps =
-          'Set up Windows Hello first: it seals your recovery phrase.\n'
+          'Set up Windows Hello first: it seals your seed phrase.\n'
           'Add a PIN in Settings › Accounts › Sign-in options, then come back.';
       const usualBody = 'Create a new wallet, or import one you already have.';
 
@@ -836,7 +836,7 @@ void main() {
       expect(find.text('12 OR 24 WORDS'), findsOneWidget);
       expect(find.text('SEPARATED BY SPACES'), findsOneWidget);
       expect(find.text('PASTE THE WHOLE PHRASE AT ONCE'), findsOneWidget);
-      expect(find.text('RECOVERY PHRASE'), findsOneWidget);
+      expect(find.text('SEED PHRASE'), findsOneWidget);
 
       final field = tester.getRect(find.byType(QuantusSeedPhraseField));
       expect(tester.getRect(find.text('Restore your wallet.')).right, lessThan(field.left));
@@ -912,7 +912,7 @@ void main() {
 
       expect(find.byType(ImportWalletPage), findsOneWidget);
       expect(find.byType(WelcomePage), findsNothing);
-      expect(find.text('Restore an existing wallet with your 12 or 24 words recovery phrase'), findsOneWidget);
+      expect(find.text('Restore an existing wallet with your 12 or 24 words seed phrase'), findsOneWidget);
       expect(_isEnabled(tester, 'Import Wallet'), isFalse);
 
       await _typePhrase(tester, 'abandon');
@@ -968,7 +968,7 @@ void main() {
       await tester.tap(_button('Import Wallet'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Recovery phrase must be 12 or 24 words'), findsOneWidget);
+      expect(find.text('Seed phrase must be 12 or 24 words'), findsOneWidget);
       expect(find.byType(ImportWalletPage), findsOneWidget);
       expect(device.storage.mnemonics, isEmpty);
     });

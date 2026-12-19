@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
-/// Puts a secret such as a recovery phrase on the clipboard for a short time
+/// Puts a secret such as a seed phrase on the clipboard for a short time
 /// only, and asks the system's clipboard history not to keep it.
 ///
 /// The native side marks the copy: on macOS as concealed and transient for

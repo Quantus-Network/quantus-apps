@@ -607,7 +607,7 @@ class _Page {
       ),
       if (swap.depositByHand) addressRow(l10n.swapRefundTo, _quote.refundAddress),
       if (fee != null) ...[
-        FigureRow(label: l10n.swapReviewNetworkFee, value: formatSwapAmount(l10n, fmt, fee, from), isQuiet: true),
+        FigureRow(label: l10n.swapReviewDepositFee, value: formatSwapAmount(l10n, fmt, fee, from), isQuiet: true),
         const MenuDivider(),
         const SizedBox(height: 4),
         FigureRow(

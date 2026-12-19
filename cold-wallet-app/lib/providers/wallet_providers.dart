@@ -15,7 +15,7 @@ import 'package:quantus_cold_wallet/ui/seal_wording.dart';
 
 /// [keyLost] is a wallet whose sealed phrase was removed by the OS (for
 /// example, when the screen lock was turned off): its public accounts remain so
-/// the user can restore the same wallet from its recovery phrase.
+/// the user can restore the same wallet from its seed phrase.
 enum WalletStatus { initializing, needsSetup, needsMigration, unlocked, keyLost }
 
 @immutable
@@ -83,10 +83,10 @@ extension SealAvailabilityAnswer on AsyncValue<bool> {
 /// user-presence prompt.
 class WalletController extends Notifier<WalletState> {
   static const _signPrompt = 'Sign this transaction';
-  static const _revealPrompt = 'Show your recovery phrase';
+  static const _revealPrompt = 'Show your seed phrase';
   static const _confirmPrompt = 'Confirm your new signing key';
   static const _addAccountPrompt = 'Add an account';
-  static const _otherWalletMessage = 'This recovery phrase belongs to a different wallet.';
+  static const _otherWalletMessage = 'This seed phrase belongs to a different wallet.';
 
   final HeldAccountStore _store = HeldAccountStore();
   final VaultService _vault = VaultService();
@@ -181,7 +181,7 @@ class WalletController extends Notifier<WalletState> {
         case SealedKeyFailure.missing:
           if (_held != null) state = state.copyWith(status: WalletStatus.keyLost);
           throw KeyRefused(
-            'This $deviceName no longer holds the signing key. Go back and restore it from your recovery phrase.',
+            'This $deviceName no longer holds the signing key. Go back and restore it from your seed phrase.',
           );
         case SealedKeyFailure.unavailable:
           throw KeyRefused(unavailableErrorMessage);

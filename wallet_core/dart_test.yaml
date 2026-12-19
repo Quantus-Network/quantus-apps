@@ -1,0 +1,5 @@
+tags:
+  # Checks against services other people run, so never part of a normal run:
+  # flutter test --run-skipped --tags live
+  live:
+    skip: Needs the network; run with --run-skipped --tags live

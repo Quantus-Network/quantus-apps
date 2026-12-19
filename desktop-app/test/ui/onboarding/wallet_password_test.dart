@@ -30,8 +30,8 @@ const _x11Notice =
 const _suggestion = 'Use at least 8 characters.';
 const _mismatch = 'The two passwords are not the same.';
 const _wrong = 'That is not the wallet password.';
-const _unlockBody = 'Type the wallet password to open your recovery phrase.';
-const _lostNotice = 'Unable to read your recovery phrase from this device.';
+const _unlockBody = 'Type the wallet password to open your seed phrase.';
+const _lostNotice = 'Unable to read your seed phrase from this device.';
 
 Finder _button(String label) => find.widgetWithText(QuantusButton, label);
 
@@ -74,17 +74,17 @@ void main() {
 
       expect(find.byType(ChoosePasswordPage), findsOneWidget);
       expect(find.text('WALLET PASSWORD'), findsOneWidget);
-      expect(find.text('Seal your recovery phrase.'), findsOneWidget);
+      expect(find.text('Seal your seed phrase.'), findsOneWidget);
       expect(
         find.text(
           'On Linux other apps can read what the wallet keeps in the keyring. '
-          'This password seals the recovery phrase, so only you can open it.',
+          'This password seals the seed phrase, so only you can open it.',
         ),
         findsOneWidget,
       );
       expect(find.text('ASKED ONCE EACH TIME THE WALLET OPENS, AND FOR EVERY SEND'), findsOneWidget);
       expect(find.text('IT CANNOT BE RECOVERED'), findsOneWidget);
-      expect(find.text('FORGOT IT? REMOVE THE WALLET, THEN IMPORT ITS RECOVERY PHRASE'), findsOneWidget);
+      expect(find.text('FORGOT IT? REMOVE THE WALLET, THEN IMPORT ITS SEED PHRASE'), findsOneWidget);
       expect(find.text('PASSWORD'), findsOneWidget);
       expect(find.text('TYPE IT AGAIN'), findsOneWidget);
       expect(_button('Create Wallet'), findsOneWidget);
@@ -93,7 +93,7 @@ void main() {
 
       // The words on the left, the fields and the button on the right.
       final field = tester.getRect(find.byKey(ChoosePasswordPage.passwordKey));
-      expect(tester.getRect(find.text('Seal your recovery phrase.')).right, lessThan(field.left));
+      expect(tester.getRect(find.text('Seal your seed phrase.')).right, lessThan(field.left));
       expect(tester.getRect(_button('Create Wallet')).right, moreOrLessEquals(field.right));
     });
 
@@ -149,7 +149,7 @@ void main() {
       expect(_inSidebar('Account 1'), findsOneWidget);
 
       expect(device.storage.mnemonics[0], startsWith('qwp1:'));
-      expect(await device.storage.getMnemonic(0), 'created wallet recovery phrase');
+      expect(await device.storage.getMnemonic(0), 'created wallet seed phrase');
       expect(await device.walletPassword.verify('correct horse'), isTrue);
       expect(device.storage.accounts.map((a) => a.accountId), contains('qz(created)'));
     });
@@ -231,7 +231,7 @@ void main() {
     expect(_inSidebar('Account 1'), findsOneWidget);
 
     expect(find.byType(ChoosePasswordPage), findsNothing);
-    expect(device.storage.mnemonics[0], 'created wallet recovery phrase');
+    expect(device.storage.mnemonics[0], 'created wallet seed phrase');
   }, variant: const TargetPlatformVariant({TargetPlatform.macOS, TargetPlatform.windows}));
 
   group('Import Wallet, on Linux', () {
@@ -263,7 +263,7 @@ void main() {
 
       expect(find.byType(ImportWalletPage), findsOneWidget);
       expect(find.byType(ChoosePasswordPage), findsNothing);
-      expect(find.text('Recovery phrase must be 12 or 24 words'), findsOneWidget);
+      expect(find.text('Seed phrase must be 12 or 24 words'), findsOneWidget);
       expect(device.storage.mnemonics, isEmpty);
     });
 
@@ -414,7 +414,7 @@ void main() {
     });
   });
 
-  group('a wallet whose recovery phrase the wallet password keeps sealed, on Linux', () {
+  group('a wallet whose seed phrase the wallet password keeps sealed, on Linux', () {
     Future<FakeWalletDevice> pumpLocked(
       WidgetTester tester, {
       List<Object>? exits,
@@ -546,7 +546,7 @@ void main() {
       expect(
         find.text(
           'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again '
-          'with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.',
+          'with its seed phrase and choose a new password. Without the seed phrase, its funds are lost.',
         ),
         findsOneWidget,
       );
