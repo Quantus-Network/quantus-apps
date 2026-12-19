@@ -29,7 +29,7 @@ import 'package:wallet_core/services/user_approval.dart';
 enum _Step { list, phraseWallets, phraseCaution, phraseWords, walletPassword, reset, shortcuts, network, nudgeTesting }
 
 /// The Settings sheet: the list of settings, and the steps its rows open in
-/// the same sheet (the recovery phrase, the wallet password on Linux,
+/// the same sheet (the seed phrase, the wallet password on Linux,
 /// resetting the wallet, the keyboard shortcuts, and the network).
 ///
 /// Both wallet rows hand the wallet over, so they need the system's approval
@@ -64,10 +64,10 @@ class SettingsSheet extends ConsumerStatefulWidget {
 class _SettingsSheetState extends ConsumerState<SettingsSheet> {
   _Step _step = _Step.list;
 
-  /// The wallet whose recovery phrase is being shown.
+  /// The wallet whose seed phrase is being shown.
   int? _phraseWallet;
 
-  /// The recovery phrase's words, held only while they are on screen.
+  /// The seed phrase's words, held only while they are on screen.
   List<String>? _words;
 
   BackupPrompt? _reminder;
@@ -81,7 +81,7 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
   @override
   void initState() {
     super.initState();
-    // Opened for one wallet's recovery phrase: start on its caution, and
+    // Opened for one wallet's seed phrase: start on its caution, and
     // clear the request once this frame is done (not while building).
     final target = ref.read(recoveryPhraseTargetProvider);
     if (target != null) {
@@ -158,7 +158,7 @@ class _SettingsSheetState extends ConsumerState<SettingsSheet> {
           onDone: reminder?.simulated == true ? _back : () => Navigator.of(context).pop(),
         ),
       ),
-      _Step.phraseWords => throw StateError('The recovery phrase step has no words.'),
+      _Step.phraseWords => throw StateError('The seed phrase step has no words.'),
       _Step.walletPassword => (
         l10n.desktopWalletPasswordChangeTitle,
         WalletPasswordStep(
@@ -225,7 +225,7 @@ class _SettingsList extends ConsumerStatefulWidget {
   /// group.
   final bool isPasswordChanged;
 
-  /// Opens the recovery phrase of the wallet at the given index.
+  /// Opens the seed phrase of the wallet at the given index.
   final ValueChanged<int> onOpenPhrase;
 
   @override
@@ -272,7 +272,7 @@ class _SettingsListState extends ConsumerState<_SettingsList> {
                   ? () => widget.onOpen(_Step.phraseWallets)
                   : () => widget.onOpenPhrase(wallets.single.walletIndex),
             ),
-            // Only Linux seals the recovery phrase with a wallet password.
+            // Only Linux seals the seed phrase with a wallet password.
             if (defaultTargetPlatform == TargetPlatform.linux)
               SettingsRow.action(
                 key: SettingsSheet.walletPasswordRowKey,
@@ -358,7 +358,7 @@ class _SettingsListState extends ConsumerState<_SettingsList> {
 }
 
 /// The software wallets, one row each, named with their accounts: the
-/// recovery phrase of each can be shown. Many wallets scroll in the sheet.
+/// seed phrase of each can be shown. Many wallets scroll in the sheet.
 class _PhraseWallets extends ConsumerWidget {
   const _PhraseWallets({required this.onOpen});
 

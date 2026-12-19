@@ -1,4 +1,4 @@
-/// A second lock on the recovery phrase, over the device's secure storage: it
+/// A second lock on the seed phrase, over the device's secure storage: it
 /// seals a phrase before it is stored and opens it after it is read. For a
 /// system whose secure storage alone lets any program of the same user read
 /// it. The desktop app sets one on Windows ([SettingsService.usePhraseSeal]).

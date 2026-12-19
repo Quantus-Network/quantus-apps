@@ -14,9 +14,9 @@ app-review.pdf is the document for Apple: the import steps below and the ten
 codes marked * in the list at the end. all-calls.pdf has the same steps and
 every code in qr/ itself. The refused and NEAR codes are images only.
 
-The recovery phrase is public. Never send funds to this account.
+The seed phrase is public. Never send funds to this account.
 
-Recovery phrase (24 words)
+Seed phrase (24 words)
 --------------------------
  1. dismiss     2. decline     3. gasp        4. pulse
  5. orchard     6. distance    7. isolate     8. inflict

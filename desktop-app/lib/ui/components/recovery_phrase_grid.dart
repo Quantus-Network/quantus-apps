@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
-/// A recovery phrase's words in four numbered columns, read down each
+/// A seed phrase's words in four numbered columns, read down each
 /// column, as they are written out on paper.
 ///
 /// Unrevealed, every word shows the same [maskedWord], so no word's length

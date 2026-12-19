@@ -95,31 +95,31 @@ abstract class AppLocalizations {
   /// **'Wallet Error'**
   String get walletInitErrorTitle;
 
-  /// Message for the error dialog when the wallet's recovery phrase cannot be read at start
+  /// Message for the error dialog when the wallet's seed phrase cannot be read at start
   ///
   /// In en, this message translates to:
-  /// **'Unable to read your recovery phrase from this device.'**
+  /// **'Unable to read your seed phrase from this device.'**
   String get walletInitErrorMessage;
 
-  /// Phone: on the error sheet when the recovery phrase cannot be read, the button that asks to remove every wallet from the device
+  /// Phone: on the error sheet when the seed phrase cannot be read, the button that asks to remove every wallet from the device
   ///
   /// In en, this message translates to:
   /// **'Remove Wallet'**
   String get walletInitErrorRemoveWallet;
 
-  /// Desktop: on the error dialog when the recovery phrase cannot be read, the button that asks to remove every wallet from the device
+  /// Desktop: on the error dialog when the seed phrase cannot be read, the button that asks to remove every wallet from the device
   ///
   /// In en, this message translates to:
   /// **'Remove Wallet…'**
   String get desktopWalletInitErrorRemoveWallet;
 
-  /// Title of the confirmation before removing every wallet, asked from the error dialog when the recovery phrase cannot be read
+  /// Title of the confirmation before removing every wallet, asked from the error dialog when the seed phrase cannot be read
   ///
   /// In en, this message translates to:
   /// **'Remove all wallets from this device?'**
   String get walletInitErrorRemoveTitle;
 
-  /// Body of the confirmation before removing every wallet, asked from the error dialog when the recovery phrase cannot be read
+  /// Body of the confirmation before removing every wallet, asked from the error dialog when the seed phrase cannot be read
   ///
   /// In en, this message translates to:
   /// **'This cannot be undone.'**
@@ -173,29 +173,35 @@ abstract class AppLocalizations {
   /// **'Import Wallet'**
   String get welcomeImportWallet;
 
-  /// Headline on the recovery phrase caution screen during wallet creation
+  /// Headline on the seed phrase caution screen during wallet creation
   ///
   /// In en, this message translates to:
-  /// **'Keep your Recovery Phrase Secret'**
+  /// **'Keep your Seed Phrase Secret'**
   String get createWalletCautionHeadline;
 
-  /// First bullet on the recovery phrase caution screen
+  /// First bullet on the seed phrase caution screen
   ///
   /// In en, this message translates to:
-  /// **'If you lose this device, your recovery phrase is the only way back'**
+  /// **'If you lose this device, your seed phrase is the only way back'**
   String get createWalletCautionBullet1;
 
-  /// Second bullet on the recovery phrase caution screen
+  /// Second bullet on the seed phrase caution screen
   ///
   /// In en, this message translates to:
   /// **'Anyone who gets hold of it has complete control over your funds, permanently'**
   String get createWalletCautionBullet2;
 
-  /// Third bullet on the recovery phrase caution screen
+  /// Third bullet on the seed phrase caution screen
   ///
   /// In en, this message translates to:
   /// **'Write it down and keep it somewhere safe. Do not save it digitally'**
   String get createWalletCautionBullet3;
+
+  /// Checkbox on the seed phrase caution screen, ticked before the phrase can be shown
+  ///
+  /// In en, this message translates to:
+  /// **'I understand that anyone with my seed phrase can access my wallet. I will store it safely.'**
+  String get createWalletCautionCheckbox;
 
   /// Error when saving a new wallet fails
   ///
@@ -203,34 +209,28 @@ abstract class AppLocalizations {
   /// **'Error saving wallet: {error}'**
   String createWalletRecoveryPhraseSaveError(String error);
 
-  /// Instructions above the recovery phrase word grid
+  /// Instructions above the seed phrase word grid
   ///
   /// In en, this message translates to:
   /// **'Write these words down in order and keep them somewhere only you can access. Do not screenshot or copy to a notes app.'**
   String get recoveryPhraseBodyInstructions;
 
-  /// Copy button on the recovery phrase screen
+  /// Copy button on the seed phrase screen
   ///
   /// In en, this message translates to:
   /// **'Copy'**
   String get recoveryPhraseBodyCopy;
 
-  /// Overlay on the blurred recovery phrase grid
+  /// Overlay on the blurred seed phrase grid
   ///
   /// In en, this message translates to:
   /// **'Tap to reveal'**
   String get recoveryPhraseBodyTapToReveal;
 
-  /// Hint below the revealed recovery phrase grid
+  /// Toast when seed phrase is copied
   ///
   /// In en, this message translates to:
-  /// **'Tap to hide'**
-  String get recoveryPhraseBodyTapToHide;
-
-  /// Toast when recovery phrase is copied
-  ///
-  /// In en, this message translates to:
-  /// **'Recovery phrase copied to clipboard'**
+  /// **'Seed phrase copied to clipboard'**
   String get recoveryPhraseBodyCopiedMessage;
 
   /// App bar title on the import wallet screen
@@ -242,13 +242,13 @@ abstract class AppLocalizations {
   /// Description on the import wallet screen
   ///
   /// In en, this message translates to:
-  /// **'Restore an existing wallet with your 12 or 24 words recovery phrase'**
+  /// **'Restore an existing wallet with your 12 or 24 words seed phrase'**
   String get importWalletDescription;
 
-  /// Hint for the recovery phrase text field
+  /// Hint for the seed phrase text field
   ///
   /// In en, this message translates to:
-  /// **'Type in or paste your recovery phrase. Separate words with spaces.'**
+  /// **'Type in or paste your seed phrase. Separate words with spaces.'**
   String get importWalletHint;
 
   /// Import button on the import wallet screen
@@ -257,10 +257,10 @@ abstract class AppLocalizations {
   /// **'Import'**
   String get importWalletButton;
 
-  /// Validation error when recovery phrase word count is invalid
+  /// Validation error when seed phrase word count is invalid
   ///
   /// In en, this message translates to:
-  /// **'Recovery phrase must be 12 or 24 words'**
+  /// **'Seed phrase must be 12 or 24 words'**
   String get importWalletValidationError;
 
   /// Title of the dialog shown when looking up the imported wallet's accounts fails
@@ -308,26 +308,44 @@ abstract class AppLocalizations {
   /// First backup reminder on Home for a newly created wallet
   ///
   /// In en, this message translates to:
-  /// **'Back up your recovery phrase'**
+  /// **'Back up your seed phrase'**
   String get homeBackupReminder;
 
   /// Home banner for repeat backup reminders
   ///
   /// In en, this message translates to:
-  /// **'Is your recovery phrase backed up?'**
+  /// **'Is your seed phrase backed up?'**
   String get homeBackupFollowUp;
 
-  /// Headline on a recovery phrase reminder
+  /// Phone: text of the backup reminder card on Home
+  ///
+  /// In en, this message translates to:
+  /// **'Your seed phrase recovers your funds if you lose this device'**
+  String get backupNudgeBody;
+
+  /// Phone: text of the backup reminder sheet
+  ///
+  /// In en, this message translates to:
+  /// **'24 words, and the only way back if you lose this device. Anyone who has them controls your funds.'**
+  String get backupSheetBody;
+
+  /// Headline on a seed phrase reminder
   ///
   /// In en, this message translates to:
   /// **'With great power comes great responsibility'**
   String get backupResponsibility;
 
-  /// Starts authentication before showing the recovery phrase
+  /// Phone: on the backup reminder sheet, opens the seed phrase caution; desktop: starts authentication before showing the seed phrase
   ///
   /// In en, this message translates to:
-  /// **'Show my recovery phrase'**
+  /// **'Show my seed phrase'**
   String get backupShowPhrase;
+
+  /// Phone: button on the seed phrase caution screen that starts authentication before showing the phrase
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m in a private place, show it'**
+  String get backupShowPrivately;
 
   /// Defers the backup reminder by 24 hours
   ///
@@ -335,7 +353,7 @@ abstract class AppLocalizations {
   /// **'Remind me later'**
   String get backupRemindLater;
 
-  /// Privacy reminder before revealing a recovery phrase
+  /// Privacy reminder before revealing a seed phrase
   ///
   /// In en, this message translates to:
   /// **'Are there cameras or people nearby? Make sure only you can see the screen.'**
@@ -536,7 +554,7 @@ abstract class AppLocalizations {
   /// Import account menu row subtitle
   ///
   /// In en, this message translates to:
-  /// **'Restore from recovery phrase'**
+  /// **'Restore from seed phrase'**
   String get addAccountMenuImportSubtitle;
 
   /// Create multisig account menu row title
@@ -1607,10 +1625,10 @@ abstract class AppLocalizations {
   /// **'Inner Hash'**
   String get accountMenuInnerHash;
 
-  /// Show recovery phrase menu row label
+  /// Show seed phrase menu row label
   ///
   /// In en, this message translates to:
-  /// **'Show Recovery Phrase'**
+  /// **'Show Seed Phrase'**
   String get accountMenuShowRecoveryPhrase;
 
   /// Account row menu item opening the address details
@@ -1688,7 +1706,7 @@ abstract class AppLocalizations {
   /// Body of the software account disconnect confirmation
   ///
   /// In en, this message translates to:
-  /// **'This stops tracking \"{name}\" on this device. Your recovery phrase stays, so you can restore it later.'**
+  /// **'This stops tracking \"{name}\" on this device. Your seed phrase stays, so you can restore it later.'**
   String accountMenuDisconnectAccountMessage(String name);
 
   /// Title shown when disconnecting the last account in a wallet, which removes the whole wallet
@@ -1718,10 +1736,10 @@ abstract class AppLocalizations {
   /// Body of the final confirmation before permanently deleting a wallet's seed phrase
   ///
   /// In en, this message translates to:
-  /// **'Wallet {number}\'s recovery phrase will be permanently deleted from this device. Make sure it\'s backed up — this can\'t be undone.'**
+  /// **'Wallet {number}\'s seed phrase will be permanently deleted from this device. Make sure it\'s backed up — this can\'t be undone.'**
   String accountMenuDeleteWalletMessage(int number);
 
-  /// Confirm button for permanently deleting a wallet and its recovery phrase
+  /// Confirm button for permanently deleting a wallet and its seed phrase
   ///
   /// In en, this message translates to:
   /// **'Delete Wallet'**
@@ -2726,7 +2744,7 @@ abstract class AppLocalizations {
   /// Wallet row subtitle on settings hub
   ///
   /// In en, this message translates to:
-  /// **'Recovery Phrase, Reset Wallet'**
+  /// **'Seed Phrase, Reset Wallet'**
   String get settingsWalletSubtitle;
 
   /// Preferences row title on settings hub
@@ -2777,13 +2795,13 @@ abstract class AppLocalizations {
   /// **'Version {version} ({build})'**
   String settingsAboutHubSubtitle(String version, String build);
 
-  /// Recovery phrase row on wallet settings
+  /// Seed phrase row on wallet settings
   ///
   /// In en, this message translates to:
-  /// **'Recovery Phrase'**
+  /// **'Seed Phrase'**
   String get settingsWalletRecoveryPhrase;
 
-  /// Recovery phrase row subtitle
+  /// Seed phrase row subtitle
   ///
   /// In en, this message translates to:
   /// **'View your recovery phrase'**
@@ -2831,34 +2849,34 @@ abstract class AppLocalizations {
   /// **'Wallet {number}'**
   String settingsSelectWalletItem(int number);
 
-  /// Biometric prompt when viewing recovery phrase
+  /// Biometric prompt when viewing seed phrase
   ///
   /// In en, this message translates to:
-  /// **'Authenticate to see recovery phrase'**
+  /// **'Authenticate to see seed phrase'**
   String get settingsRecoveryConfirmAuthReason;
 
-  /// Toaster when auth fails for recovery phrase
+  /// Toaster when auth fails for seed phrase
   ///
   /// In en, this message translates to:
-  /// **'Authentication required to see recovery phrase'**
+  /// **'Authentication required to see seed phrase'**
   String get settingsRecoveryConfirmAuthRequired;
 
-  /// App bar on recovery phrase screen
+  /// App bar on seed phrase screen
   ///
   /// In en, this message translates to:
-  /// **'Recovery Phrase'**
+  /// **'Seed Phrase'**
   String get settingsRecoveryPhraseTitle;
 
-  /// Done button on recovery phrase screen
+  /// Done button on seed phrase screen
   ///
   /// In en, this message translates to:
   /// **'Done'**
   String get settingsRecoveryPhraseDone;
 
-  /// Secondary action on the recovery phrase caution screen that dismisses the backup reminder without revealing the phrase
+  /// On the backup reminder sheet, records the phrase as backed up without showing it
   ///
   /// In en, this message translates to:
-  /// **'I\'ve already secured my recovery phrase'**
+  /// **'I already backed it up'**
   String get settingsRecoveryAlreadyBackedUp;
 
   /// App bar on reset wallet caution screen
@@ -2900,7 +2918,7 @@ abstract class AppLocalizations {
   /// Second bullet on wallet reset caution
   ///
   /// In en, this message translates to:
-  /// **'Your funds stay on the blockchain but only your recovery phrase can restore access'**
+  /// **'Your funds stay on the blockchain but only your seed phrase can restore access'**
   String get settingsResetCautionBullet2;
 
   /// Third bullet on wallet reset caution
@@ -2912,7 +2930,7 @@ abstract class AppLocalizations {
   /// Checkbox label on wallet reset caution
   ///
   /// In en, this message translates to:
-  /// **'I\'ve backed up my recovery phrase'**
+  /// **'I\'ve backed up my seed phrase'**
   String get settingsResetCautionCheckbox;
 
   /// Currency row on preferences screen
@@ -3119,16 +3137,10 @@ abstract class AppLocalizations {
   /// **'Estimate at the market price, before fees.'**
   String get swapEstimateNotice;
 
-  /// Slippage tolerance under the swap form
+  /// Label on the swap form and title of the tolerance picker
   ///
   /// In en, this message translates to:
-  /// **'Max slippage {percent}%'**
-  String swapSlippageLabel(String percent);
-
-  /// The slippage tolerance by name: title of its sheet, its label on the desktop form, and the review row saying how far below the quote the output may land
-  ///
-  /// In en, this message translates to:
-  /// **'Max slippage'**
+  /// **'Slippage tolerance'**
   String get swapSlippageTitle;
 
   /// Explanation on the slippage tolerance sheet
@@ -3146,26 +3158,20 @@ abstract class AppLocalizations {
   /// Error under the custom slippage field when the tolerance is too high
   ///
   /// In en, this message translates to:
-  /// **'Max slippage can be at most {percent}%'**
+  /// **'Slippage tolerance cannot exceed {percent}%'**
   String swapSlippageCustomMax(String percent);
 
   /// Warning on the swap form, the slippage picker and the review when the slippage tolerance is so low that the price usually moves past it before the swap fills
   ///
   /// In en, this message translates to:
-  /// **'Low max slippage: swaps set under {percent}% often fail and are refunded.'**
+  /// **'Swaps with a slippage tolerance below {percent}% often fail and are refunded.'**
   String swapLowSlippageWarning(String percent);
-
-  /// Review row: how far the value received falls short of the market value of what is paid, fees included
-  ///
-  /// In en, this message translates to:
-  /// **'Price impact'**
-  String get swapPriceImpact;
 
   /// Warning on the swap form and the review when the quote pays out far under the market value of what it takes
   ///
   /// In en, this message translates to:
-  /// **'High price impact: you receive {percent}% less than the market value of what you pay, fees included.'**
-  String swapPriceImpactWarning(String percent);
+  /// **'After fees, you receive {percent}% less than the market value of what you pay.'**
+  String swapBelowMarketWarning(String percent);
 
   /// Swap form button for a swap out of QTC
   ///
@@ -3311,6 +3317,84 @@ abstract class AppLocalizations {
   /// **'No saved addresses yet'**
   String get swapSavedAddressesEmpty;
 
+  /// Swap form button that opens the quote for review
+  ///
+  /// In en, this message translates to:
+  /// **'Get a Quote'**
+  String get swapGetQuote;
+
+  /// Amount to send including the network fee when the wallet sends the deposit
+  ///
+  /// In en, this message translates to:
+  /// **'Total amount'**
+  String get swapReviewTotal;
+
+  /// No description provided for @swapReviewDepositFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap fee'**
+  String get swapReviewDepositFee;
+
+  /// No description provided for @swapReviewImpact.
+  ///
+  /// In en, this message translates to:
+  /// **'Price impact'**
+  String get swapReviewImpact;
+
+  /// No description provided for @swapReviewHighImpact.
+  ///
+  /// In en, this message translates to:
+  /// **'High price impact'**
+  String get swapReviewHighImpact;
+
+  /// No description provided for @swapReviewHighImpactBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The quoted rate is well below the market rate. Check how much you’ll receive before you swap.'**
+  String get swapReviewHighImpactBody;
+
+  /// No description provided for @swapReviewAdjust.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust slippage tolerance'**
+  String get swapReviewAdjust;
+
+  /// No description provided for @swapSlippageRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended {percent}%'**
+  String swapSlippageRecommended(String percent);
+
+  /// No description provided for @swapReviewAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap anyway'**
+  String get swapReviewAnyway;
+
+  /// No description provided for @swapReviewAcknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand the price impact and accept this rate.'**
+  String get swapReviewAcknowledge;
+
+  /// No description provided for @swapReviewUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get swapReviewUndo;
+
+  /// No description provided for @swapReviewChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Slippage tolerance set to {percent}%. You could receive as little as {amount}.'**
+  String swapReviewChanged(String percent, String amount);
+
+  /// No description provided for @swapReviewChangedInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Slippage tolerance set to {percent}%. You could pay up to {amount}.'**
+  String swapReviewChangedInput(String percent, String amount);
+
   /// Title of the swap review screen
   ///
   /// In en, this message translates to:
@@ -3350,14 +3434,14 @@ abstract class AppLocalizations {
   /// Error under the review rows when the fee failed
   ///
   /// In en, this message translates to:
-  /// **'Could not get the network fee.'**
+  /// **'Could not get the swap fee.'**
   String get swapReviewFeeFailed;
 
-  /// An amount with the percentage it is: the slippage allowance, the swap fee
+  /// How much less an exact-input swap could pay out at the chosen slippage tolerance
   ///
   /// In en, this message translates to:
-  /// **'{amount} ({percent}%)'**
-  String swapReviewSlippageValue(String amount, String percent);
+  /// **'You could receive up to {amount} less with your {percent}% slippage tolerance.'**
+  String swapReviewTolerance(String amount, String percent);
 
   /// Review row: least the swap pays out
   ///
@@ -3368,13 +3452,13 @@ abstract class AppLocalizations {
   /// Swap form and review row: percentage fee taken from the payment
   ///
   /// In en, this message translates to:
-  /// **'Swap fee'**
+  /// **'Service fee (included)'**
   String get swapReviewSwapFee;
 
   /// Swap form and review row: fixed fee for paying the swap out on the recipient's chain
   ///
   /// In en, this message translates to:
-  /// **'Withdrawal fee'**
+  /// **'Withdrawal fee (included)'**
   String get swapReviewWithdrawalFee;
 
   /// Review row: fixed fee taken from the payment when the swap fails and is refunded
@@ -3383,16 +3467,16 @@ abstract class AppLocalizations {
   /// **'Fee if refunded'**
   String get swapReviewRefundFee;
 
-  /// Review note on a swap for an exact amount out, whose payment holds a refundable buffer
+  /// Refundable allowance in the payment for an exact-output quote
   ///
   /// In en, this message translates to:
-  /// **'The payment includes the slippage allowance. Whatever the swap does not use is refunded.'**
-  String get swapReviewUnusedRefunded;
+  /// **'Your payment includes {amount} for the {percent}% slippage tolerance. Any unused amount is refunded.'**
+  String swapReviewUnusedRefunded(String amount, String percent);
 
   /// Review error when the balance cannot cover the deposit
   ///
   /// In en, this message translates to:
-  /// **'Not enough {symbol} for this amount plus the network fee.'**
+  /// **'Not enough {symbol} for this amount plus the swap fee.'**
   String swapReviewInsufficient(String symbol);
 
   /// Toast when the live quote guarantees less than the one reviewed
@@ -4466,7 +4550,7 @@ abstract class AppLocalizations {
   /// Desktop Welcome on a Windows PC without Windows Hello: replaces the sentence under the headline; the second line names the path in Windows Settings
   ///
   /// In en, this message translates to:
-  /// **'Set up Windows Hello first: it seals your recovery phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.'**
+  /// **'Set up Windows Hello first: it seals your seed phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.'**
   String get desktopWindowsHelloNeededBody;
 
   /// Desktop Welcome without Windows Hello: button that opens Windows Settings at Sign-in options
@@ -4481,19 +4565,19 @@ abstract class AppLocalizations {
   /// **'Check Again'**
   String get desktopWindowsHelloCheckAgain;
 
-  /// Desktop on Windows: under Welcome or Import Wallet when the Windows Hello prompt that seals a new wallet's recovery phrase was cancelled
+  /// Desktop on Windows: under Welcome or Import Wallet when the Windows Hello prompt that seals a new wallet's seed phrase was cancelled
   ///
   /// In en, this message translates to:
   /// **'Windows Hello was cancelled, so the wallet was not saved.'**
   String get desktopWindowsHelloCancelledNotSaved;
 
-  /// Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): small line above the headline, drawn in capitals
+  /// Desktop at start, while the seed phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): small line above the headline, drawn in capitals
   ///
   /// In en, this message translates to:
   /// **'Wallet locked'**
   String get desktopWalletLockedEyebrow;
 
-  /// Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): headline
+  /// Desktop at start, while the seed phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): headline
   ///
   /// In en, this message translates to:
   /// **'Unlock your wallet.'**
@@ -4502,10 +4586,10 @@ abstract class AppLocalizations {
   /// Desktop on Windows, at start when the Windows Hello prompt was cancelled: sentence under the headline
   ///
   /// In en, this message translates to:
-  /// **'Windows Hello keeps your recovery phrase sealed on this PC.'**
+  /// **'Windows Hello keeps your seed phrase sealed on this PC.'**
   String get desktopWalletLockedBody;
 
-  /// Desktop at start, while the recovery phrase is sealed: button that asks Windows Hello again (Windows), or opens the phrase with the wallet password typed (Linux)
+  /// Desktop at start, while the seed phrase is sealed: button that asks Windows Hello again (Windows), or opens the phrase with the wallet password typed (Linux)
   ///
   /// In en, this message translates to:
   /// **'Unlock'**
@@ -4520,13 +4604,13 @@ abstract class AppLocalizations {
   /// Desktop on Linux, choosing the wallet password after Create New Wallet or the phrase on Import Wallet: headline
   ///
   /// In en, this message translates to:
-  /// **'Seal your recovery phrase.'**
+  /// **'Seal your seed phrase.'**
   String get desktopWalletPasswordChooseHeadline;
 
   /// Desktop on Linux, choosing the wallet password: sentence under the headline, why the password is asked for
   ///
   /// In en, this message translates to:
-  /// **'On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.'**
+  /// **'On Linux other apps can read what the wallet keeps in the keyring. This password seals the seed phrase, so only you can open it.'**
   String get desktopWalletPasswordChooseLede;
 
   /// Desktop on Linux, choosing the wallet password: first tip, drawn in capitals
@@ -4544,7 +4628,7 @@ abstract class AppLocalizations {
   /// Desktop on Linux, choosing the wallet password: third tip, what to do if the password is forgotten, drawn in capitals
   ///
   /// In en, this message translates to:
-  /// **'Forgot it? Remove the wallet, then import its recovery phrase'**
+  /// **'Forgot it? Remove the wallet, then import its seed phrase'**
   String get desktopWalletPasswordTipForgot;
 
   /// Desktop on Linux, choosing the wallet password: label over the first field, drawn in capitals
@@ -4580,7 +4664,7 @@ abstract class AppLocalizations {
   /// Desktop on Linux, at start: sentence under the headline of the locked page, which asks for the wallet password
   ///
   /// In en, this message translates to:
-  /// **'Type the wallet password to open your recovery phrase.'**
+  /// **'Type the wallet password to open your seed phrase.'**
   String get desktopWalletPasswordUnlockBody;
 
   /// Desktop on Linux: hint inside the field where the wallet password is typed, at start and in the approval prompt
@@ -4610,7 +4694,7 @@ abstract class AppLocalizations {
   /// Desktop on Linux, after Forgot the password?: text of the dialog that confirms removing the wallet
   ///
   /// In en, this message translates to:
-  /// **'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.'**
+  /// **'The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its seed phrase and choose a new password. Without the seed phrase, its funds are lost.'**
   String get desktopWalletPasswordRemoveBody;
 
   /// Desktop on Linux: title of the prompt that asks for the wallet password to approve an action
@@ -4634,7 +4718,7 @@ abstract class AppLocalizations {
   /// Desktop on Linux, Settings: line under the Wallet Password row
   ///
   /// In en, this message translates to:
-  /// **'Change the password that seals the recovery phrase'**
+  /// **'Change the password that seals the seed phrase'**
   String get desktopWalletPasswordChangeSubtitle;
 
   /// Desktop on Linux, Settings › Wallet Password: label above the field for the password in use, shown in capitals
@@ -4661,7 +4745,7 @@ abstract class AppLocalizations {
   /// **'Wallet password changed.'**
   String get desktopWalletPasswordChanged;
 
-  /// Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed
+  /// Desktop on Linux, Settings › Wallet Password: error when the seed phrases could not be sealed again; nothing was changed
   ///
   /// In en, this message translates to:
   /// **'The password was not changed: {error}. The current one still works.'**
@@ -4697,10 +4781,10 @@ abstract class AppLocalizations {
   /// **'Paste the whole phrase at once'**
   String get desktopImportTipPaste;
 
-  /// Desktop Import Wallet: label above the recovery phrase field, shown in capitals
+  /// Desktop Import Wallet: label above the seed phrase field, shown in capitals
   ///
   /// In en, this message translates to:
-  /// **'Recovery phrase'**
+  /// **'Seed phrase'**
   String get desktopImportPhraseLabel;
 
   /// Desktop Import Wallet: button in the field that pastes the clipboard's text into it
@@ -4757,13 +4841,13 @@ abstract class AppLocalizations {
   /// **'Got it'**
   String get desktopCheckphraseInfoDone;
 
-  /// Desktop Settings: under Recovery Phrase and Reset Wallet on a Mac with no login password to approve with
+  /// Desktop Settings: under Seed Phrase and Reset Wallet on a Mac with no login password to approve with
   ///
   /// In en, this message translates to:
   /// **'Set up a login password for this Mac to use this.'**
   String get desktopApprovalNeedsMacPassword;
 
-  /// Desktop Settings: under Recovery Phrase and Reset Wallet on a Windows PC without Windows Hello
+  /// Desktop Settings: under Seed Phrase and Reset Wallet on a Windows PC without Windows Hello
   ///
   /// In en, this message translates to:
   /// **'Set up Windows Hello to use this.'**
@@ -4781,7 +4865,7 @@ abstract class AppLocalizations {
   /// **'Couldn’t ask for approval: {error}'**
   String desktopApprovalFailed(String error);
 
-  /// Desktop Settings: small capitals over the caution shown before the recovery phrase
+  /// Desktop Settings: small capitals over the caution shown before the seed phrase
   ///
   /// In en, this message translates to:
   /// **'Before you look'**
@@ -4793,28 +4877,28 @@ abstract class AppLocalizations {
   /// **'Cannot be undone'**
   String get desktopResetEyebrow;
 
-  /// Desktop Settings: masks the recovery phrase's words
+  /// Desktop Settings: masks the seed phrase's words
   ///
   /// In en, this message translates to:
   /// **'Hide'**
   String get desktopRecoveryPhraseHide;
 
-  /// Desktop Settings: unmasks the recovery phrase's words
+  /// Desktop Settings: unmasks the seed phrase's words
   ///
   /// In en, this message translates to:
   /// **'Show'**
   String get desktopRecoveryPhraseShow;
 
-  /// Desktop Settings: the stored recovery phrase is missing
+  /// Desktop Settings: the stored seed phrase is missing
   ///
   /// In en, this message translates to:
-  /// **'This wallet’s recovery phrase could not be read.'**
+  /// **'This wallet’s seed phrase could not be read.'**
   String get desktopRecoveryPhraseUnreadable;
 
-  /// Desktop Settings: copying the recovery phrase, kept out of clipboard history, failed
+  /// Desktop Settings: copying the seed phrase, kept out of clipboard history, failed
   ///
   /// In en, this message translates to:
-  /// **'Couldn’t copy the recovery phrase.'**
+  /// **'Couldn’t copy the seed phrase.'**
   String get desktopRecoveryPhraseCopyFailed;
 
   /// Desktop Send: placeholder of the recipient's address field
@@ -5591,10 +5675,10 @@ abstract class AppLocalizations {
   /// **'Rename…'**
   String get desktopAccountRename;
 
-  /// Desktop account and wallet menus: opens the wallet’s recovery phrase steps
+  /// Desktop account and wallet menus: opens the wallet’s seed phrase steps
   ///
   /// In en, this message translates to:
-  /// **'Show Recovery Phrase…'**
+  /// **'Show Seed Phrase…'**
   String get desktopAccountShowRecoveryPhrase;
 
   /// Desktop multisig menu: opens the multisig’s Info sheet with its signers
@@ -5705,7 +5789,7 @@ abstract class AppLocalizations {
   /// **'Signatures a proposal needs before it can run'**
   String get desktopAccountInfoThresholdSubtitle;
 
-  /// Desktop Info sheet: under Recovery Phrase; wallet is the wallet’s name
+  /// Desktop Info sheet: under Seed Phrase; wallet is the wallet’s name
   ///
   /// In en, this message translates to:
   /// **'The recovery phrase of {wallet}, which this account is in'**
@@ -5744,7 +5828,7 @@ abstract class AppLocalizations {
   /// Desktop Info sheet: under Disconnect Account
   ///
   /// In en, this message translates to:
-  /// **'Stops showing {name} in this app; {wallet} keeps its recovery phrase'**
+  /// **'Stops showing {name} in this app; {wallet} keeps its seed phrase'**
   String desktopAccountInfoDisconnectAccountSubtitle(String name, String wallet);
 
   /// Desktop Info sheet: under Disconnect Account when it is the wallet’s last account
@@ -5804,7 +5888,7 @@ abstract class AppLocalizations {
   /// Desktop Disconnect step: second line for an account
   ///
   /// In en, this message translates to:
-  /// **'{wallet} keeps its recovery phrase, so you can add {name} back later'**
+  /// **'{wallet} keeps its seed phrase, so you can add {name} back later'**
   String desktopDisconnectAccountLine2(String name, String wallet);
 
   /// Desktop Disconnect step: small capitals over the caution for a hardware account
@@ -5852,7 +5936,7 @@ abstract class AppLocalizations {
   /// Desktop Disconnect step: second line when the account is its wallet’s last
   ///
   /// In en, this message translates to:
-  /// **'{wallet}’s recovery phrase will be deleted from this device'**
+  /// **'{wallet}’s seed phrase will be deleted from this device'**
   String desktopDisconnectWalletLine2(String wallet);
 
   /// Desktop Disconnect step: third line when the account is its wallet’s last
@@ -5864,13 +5948,13 @@ abstract class AppLocalizations {
   /// Desktop Disconnect step: the box to tick before a wallet can be deleted
   ///
   /// In en, this message translates to:
-  /// **'I’ve backed up {wallet}’s recovery phrase'**
+  /// **'I’ve backed up {wallet}’s seed phrase'**
   String desktopDisconnectWalletBackedUp(String wallet);
 
   /// Desktop: the reason the system shows when asking to approve deleting a wallet
   ///
   /// In en, this message translates to:
-  /// **'Delete {wallet} and its recovery phrase'**
+  /// **'Delete {wallet} and its seed phrase'**
   String desktopDisconnectWalletReason(String wallet);
 
   /// Desktop Disconnect step: shown when the approval to delete a wallet was declined
@@ -5879,13 +5963,13 @@ abstract class AppLocalizations {
   /// **'Deleting {wallet} needs your approval'**
   String desktopDisconnectWalletDeclined(String wallet);
 
-  /// Desktop Settings: under Recovery Phrase when there are several wallets
+  /// Desktop Settings: under Seed Phrase when there are several wallets
   ///
   /// In en, this message translates to:
   /// **'View the recovery phrase of each of your {count} wallets'**
   String desktopRecoveryPhraseWalletsSubtitle(int count);
 
-  /// Desktop Settings: label over the list of wallets whose recovery phrase can be shown
+  /// Desktop Settings: label over the list of wallets whose seed phrase can be shown
   ///
   /// In en, this message translates to:
   /// **'Choose a wallet'**
@@ -6101,7 +6185,7 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 account} other{{count} accounts}}'**
   String desktopWalletAccountCount(int count);
 
-  /// Import: the recovery phrase typed is that of a wallet already in the app; nothing was stored
+  /// Import: the seed phrase typed is that of a wallet already in the app; nothing was stored
   ///
   /// In en, this message translates to:
   /// **'This wallet is already in the app'**
@@ -6422,7 +6506,7 @@ abstract class AppLocalizations {
   /// Warning against impostors, shown wherever the app sends someone to the support Discord
   ///
   /// In en, this message translates to:
-  /// **'Support will never DM you first or ask for your recovery phrase.'**
+  /// **'Support will never DM you first or ask for your seed phrase.'**
   String get commonSupportScamWarning;
 
   /// Desktop notification body: an Encrypted send that failed part way, which cannot tell whether some of its batches had already paid; amount includes the token symbol
@@ -6524,13 +6608,13 @@ abstract class AppLocalizations {
   /// Desktop swap review: the line under what is paid, for a swap out of QTC; swapped and fee are plain figures without a symbol
   ///
   /// In en, this message translates to:
-  /// **'{swapped} swapped plus {fee} network fee'**
+  /// **'{swapped} swapped plus {fee} swap fee'**
   String desktopSwapSwappedPlusFee(String swapped, String fee);
 
   /// Desktop swap review: the line under what is paid while the network fee is not known; swapped is a plain figure without a symbol
   ///
   /// In en, this message translates to:
-  /// **'{swapped} swapped plus the network fee'**
+  /// **'{swapped} swapped plus the swap fee'**
   String desktopSwapSwappedPlusTheFee(String swapped);
 
   /// Desktop swap review: the line under what is paid, for a swap into QTC, whose deposit the user sends on the other chain
@@ -6542,13 +6626,13 @@ abstract class AppLocalizations {
   /// Desktop swap review: the line under what is received; amount is a number without the token symbol (the symbol sits beside the figure), percent is a number such as 1
   ///
   /// In en, this message translates to:
-  /// **'At least {amount} after {percent}% slippage'**
+  /// **'At least {amount} with {percent}% slippage tolerance'**
   String desktopSwapAtLeastAfterSlippage(String amount, String percent);
 
   /// Desktop swap review: the line under what is received when the user asked for an exact amount out
   ///
   /// In en, this message translates to:
-  /// **'Exact amount, slippage is on what you pay'**
+  /// **'Fixed amount'**
   String get desktopSwapExactAmount;
 
   /// Desktop swap review: label of the fee taken from a refund if the swap fails
@@ -6749,19 +6833,19 @@ abstract class AppLocalizations {
   /// **'Multisigs'**
   String get desktopSidebarMultisigs;
 
-  /// Desktop button that opens the recovery phrase screen from the first backup reminder
+  /// Desktop button that opens the seed phrase screen from the first backup reminder
   ///
   /// In en, this message translates to:
   /// **'Back Up…'**
   String get desktopBackupReminderButton;
 
-  /// Desktop button that opens the recovery phrase screen for repeat reminders
+  /// Desktop button that opens the seed phrase screen for repeat reminders
   ///
   /// In en, this message translates to:
   /// **'Review…'**
   String get desktopBackupReviewButton;
 
-  /// Desktop Settings: on the recovery phrase caution opened from the backup reminder, the button that records the phrase as backed up without showing it
+  /// Desktop Settings: on the seed phrase caution opened from the backup reminder, the button that records the phrase as backed up without showing it
   ///
   /// In en, this message translates to:
   /// **'Already Backed Up'**
@@ -6869,7 +6953,7 @@ abstract class AppLocalizations {
   /// **'Hidden'**
   String get desktopAmountHidden;
 
-  /// Desktop: the item that creates another wallet with a new recovery phrase at once, in the Account menu and the sidebar's Add Account menu
+  /// Desktop: the item that creates another wallet with a new seed phrase at once, in the Account menu and the sidebar's Add Account menu
   ///
   /// In en, this message translates to:
   /// **'New Wallet'**

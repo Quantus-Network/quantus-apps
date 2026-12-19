@@ -67,11 +67,11 @@ void main() {
       expect(debug, {...release, _jit: true, _networkServer: true}..remove(_push));
     });
 
-    // The recovery phrase is kept in the data-protection keychain, under the
+    // The seed phrase is kept in the data-protection keychain, under the
     // team's group, which every build the team signs reads. Asking for the
     // group also makes Xcode give a Debug build the profile that keychain
     // needs.
-    test('Release and Debug keep the recovery phrase in the team\'s keychain group', () {
+    test('Release and Debug keep the seed phrase in the team\'s keychain group', () {
       for (final path in ['macos/Runner/Release.entitlements', 'macos/Runner/DebugProfile.entitlements']) {
         expect(_keychainGroups(path), [r'$(AppIdentifierPrefix)com.quantus.desktop-wallet'], reason: path);
       }

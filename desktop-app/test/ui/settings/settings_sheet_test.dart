@@ -106,7 +106,7 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens Settings as Linux does, with [walletPassword] as the check, and
-/// presses Continue on the Recovery Phrase caution, which asks for the wallet
+/// presses Continue on the Seed Phrase caution, which asks for the wallet
 /// password.
 Future<FakeWalletDevice> _toPasswordPrompt(
   WidgetTester tester,
@@ -167,7 +167,7 @@ void main() {
 
       expect(_inSheet(find.text('Settings')), findsOneWidget);
       expect(_inSheet(find.text('WALLET')), findsOneWidget);
-      expect(_inSheet(find.text('Recovery Phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Seed Phrase')), findsOneWidget);
       expect(_inSheet(find.text('View your recovery phrase')), findsOneWidget);
       expect(_inSheet(find.text('Reset Wallet')), findsOneWidget);
       expect(_inSheet(find.text('Removes all data from this device')), findsOneWidget);
@@ -265,7 +265,7 @@ void main() {
     });
 
     testOnMac(
-      'a language save that fails after Recovery Phrase was opened is logged, and does not reach the list that was left',
+      'a language save that fails after Seed Phrase was opened is logged, and does not reach the list that was left',
       (tester) async {
         final device = await _openSettings(tester);
         device.storage
@@ -311,7 +311,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
     });
 
     testOnMac('a screen reader can open an available row, and not an unavailable one', (tester) async {
@@ -326,7 +326,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       semantics.dispose();
     });
 
@@ -337,7 +337,7 @@ void main() {
 
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
     });
 
     testOnMac('a screen reader finds an unavailable row disabled, with nothing to press', (tester) async {
@@ -351,7 +351,7 @@ void main() {
     });
   });
 
-  group('Recovery Phrase', () {
+  group('Seed Phrase', () {
     testOnMac('the caution is built on the shared sheet frame', (tester) async {
       await _openSettings(tester);
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
@@ -370,11 +370,11 @@ void main() {
 
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
 
-      expect(_inSheet(find.text('Recovery Phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Seed Phrase')), findsOneWidget);
       expect(_inSheet(find.text('BEFORE YOU LOOK')), findsOneWidget);
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       for (final line in [
-        'If you lose this device, your recovery phrase is the only way back',
+        'If you lose this device, your seed phrase is the only way back',
         'Anyone who gets hold of it has complete control over your funds, permanently',
         'Write it down and keep it somewhere safe. Do not save it digitally',
       ]) {
@@ -399,7 +399,7 @@ void main() {
 
         await _toPhraseWords(tester);
 
-        expect(approval.reasons, ['Authenticate to see recovery phrase']);
+        expect(approval.reasons, ['Authenticate to see seed phrase']);
         for (final word in _words) {
           expect(find.text(word), findsNothing);
         }
@@ -419,8 +419,8 @@ void main() {
 
       await _toPhraseWords(tester);
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
-      expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Authentication required to see seed phrase')), findsOneWidget);
       expect(find.text('w01'), findsNothing);
       expect(device.storage.confirmedWallets, isEmpty);
     });
@@ -500,7 +500,7 @@ void main() {
 
       await _tap(tester, find.byKey(SettingsSheet.copyKey));
 
-      expect(_inSheet(find.text('Couldn’t copy the recovery phrase.')), findsOneWidget);
+      expect(_inSheet(find.text('Couldn’t copy the seed phrase.')), findsOneWidget);
       expect(tester.widget<ToolbarAction>(find.byKey(SettingsSheet.copyKey)).label, 'Copy');
       expect(systemClipboard, isEmpty);
     });
@@ -560,7 +560,7 @@ void main() {
 
       await _toPhraseWords(tester);
 
-      expect(_inSheet(find.text('This wallet’s recovery phrase could not be read.')), findsOneWidget);
+      expect(_inSheet(find.text('This wallet’s seed phrase could not be read.')), findsOneWidget);
       expect(find.byKey(SettingsSheet.phraseGridKey), findsNothing);
     });
   });
@@ -590,9 +590,9 @@ void main() {
     final hundred = _inSheet(find.text('Balance exceeds 100 QTC for the first time'));
     await tester.ensureVisible(hundred);
     await _tap(tester, hundred);
-    expect(_inSheet(find.text('Is your recovery phrase backed up?')), findsOneWidget);
+    expect(_inSheet(find.text('Is your seed phrase backed up?')), findsOneWidget);
     await _tap(tester, _inSheet(find.text('Review…')));
-    expect(_inSheet(find.text('Recovery Phrase')), findsOneWidget);
+    expect(_inSheet(find.text('Seed Phrase')), findsOneWidget);
     await _tap(tester, find.byKey(SettingsSheet.continueKey));
     expect(find.textContaining('cameras'), findsOneWidget);
     await _tap(tester, find.byKey(SettingsSheet.copyKey));
@@ -600,7 +600,7 @@ void main() {
     await _tap(tester, find.byKey(SettingsSheet.doneKey));
     expect(_inSheet(find.text('No reminder')), findsOneWidget);
     await _tap(tester, _inSheet(find.text('Balance exceeds 0 QTC for the first time')));
-    expect(_inSheet(find.text('Back up your recovery phrase')), findsOneWidget);
+    expect(_inSheet(find.text('Back up your seed phrase')), findsOneWidget);
     await _tap(tester, _inSheet(find.text('Back Up…')));
     await _tap(tester, find.byKey(SettingsSheet.remindLaterKey));
     expect(_inSheet(find.text('No reminder')), findsOneWidget);
@@ -611,7 +611,7 @@ void main() {
     expect(approval.reasons, isEmpty);
     expect(device.storage.mnemonicReads, reads);
     expect(device.storage.strings, before);
-    expect(find.text('Back up your recovery phrase'), findsOneWidget);
+    expect(find.text('Back up your seed phrase'), findsOneWidget);
   });
 
   group('from the backup reminder', () {
@@ -646,7 +646,7 @@ void main() {
       expect(device.storage.confirmedWallets, isEmpty);
       await tester.pump(const Duration(hours: 24));
       await tester.pumpAndSettle();
-      expect(find.text('Is your recovery phrase backed up?'), findsOneWidget);
+      expect(find.text('Is your seed phrase backed up?'), findsOneWidget);
       expect(find.text('Review…'), findsOneWidget);
       await _tap(tester, find.byKey(BackupReminder.backUpKey));
       expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsOneWidget);
@@ -665,7 +665,7 @@ void main() {
     testOnMac('opened from the Settings list or the account menu, the caution does not offer it', (tester) async {
       await _openSettings(tester);
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       expect(find.byKey(SettingsSheet.alreadyBackedUpKey), findsNothing);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -673,7 +673,7 @@ void main() {
       final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
       await container.read(accountManagerProvider).openRecoveryPhrase(0);
       await tester.pumpAndSettle();
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       expect(find.byKey(SettingsSheet.alreadyBackedUpKey), findsNothing);
     });
 
@@ -765,12 +765,12 @@ void main() {
       final dialog = find.byType(WalletPasswordDialog);
       expect(dialog, findsOneWidget);
       expect(find.descendant(of: dialog, matching: find.text('Wallet Password')), findsOneWidget);
-      expect(find.descendant(of: dialog, matching: find.text('Authenticate to see recovery phrase')), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text('Authenticate to see seed phrase')), findsOneWidget);
       expect(tester.widget<EditableText>(_passwordField).focusNode.hasFocus, isTrue);
       expect(tester.widget<EditableText>(_passwordField).obscureText, isTrue);
       expect(walletPassword.checked, isEmpty);
       // The sheet is still there underneath, on its caution.
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
     });
 
     _testOnLinux('the dialog is on the shared dialog frame, Cancel then Confirm on one line at its bottom right', (
@@ -858,8 +858,8 @@ void main() {
 
       expect(find.byType(WalletPasswordDialog), findsNothing);
       expect(walletPassword.checked, isEmpty);
-      expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Authentication required to see seed phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       expect(find.byKey(SettingsSheet.phraseGridKey), findsNothing);
     });
 
@@ -870,8 +870,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(WalletPasswordDialog), findsNothing);
-      expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Authentication required to see seed phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
     });
 
     _testOnLinux('a click outside the dialog does not throw away what was typed', (tester) async {
@@ -983,7 +983,7 @@ void main() {
       final walletPassword = FakeWalletPasswordCheck();
       final device = await _openSettings(tester, walletPassword: walletPassword);
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       await _press(tester, find.byKey(SettingsSheet.resetButtonKey));
 
@@ -1004,13 +1004,13 @@ void main() {
   });
 
   group('the Wallet Password row', () {
-    _testOnLinux('on Linux it sits between Recovery Phrase and Reset Wallet, and says what it changes', (tester) async {
+    _testOnLinux('on Linux it sits between Seed Phrase and Reset Wallet, and says what it changes', (tester) async {
       await _openSettings(tester);
 
       final row = find.byKey(SettingsSheet.walletPasswordRowKey);
       expect(find.descendant(of: row, matching: find.text('Wallet Password')), findsOneWidget);
       expect(
-        find.descendant(of: row, matching: find.text('Change the password that seals the recovery phrase')),
+        find.descendant(of: row, matching: find.text('Change the password that seals the seed phrase')),
         findsOneWidget,
       );
       final top = tester.getRect(row).top;
@@ -1053,14 +1053,14 @@ void main() {
       expect(_inSheet(find.text('This will erase your wallet')), findsOneWidget);
       for (final line in [
         'All wallet data will be permanently removed from this device',
-        'Your funds stay on the blockchain but only your recovery phrase can restore access',
+        'Your funds stay on the blockchain but only your seed phrase can restore access',
         'Without it, your funds are gone forever',
       ]) {
         expect(_inSheet(find.text(line)), findsOneWidget);
       }
       expect(_resetEnabled(tester), isFalse);
 
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       expect(_resetEnabled(tester), isTrue);
     });
@@ -1082,7 +1082,7 @@ void main() {
       final approval = FakeUserApproval();
       final device = await _openSettings(tester, approval: approval);
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       await _tap(tester, find.byKey(SettingsSheet.resetButtonKey));
 
@@ -1100,7 +1100,7 @@ void main() {
         approval: FakeUserApproval()..answer = () async => ApprovalResult.declined,
       );
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       await _tap(tester, find.byKey(SettingsSheet.resetButtonKey));
 
@@ -1113,7 +1113,7 @@ void main() {
       final device = await _openSettings(tester)
         ..logoutError = Exception('keychain locked');
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       await _tap(tester, find.byKey(SettingsSheet.resetButtonKey));
 
@@ -1123,7 +1123,7 @@ void main() {
     });
   });
 
-  group('Recovery Phrase with several wallets', () {
+  group('Seed Phrase with several wallets', () {
     /// The words of wallet 3 (the second software wallet), `t01` … `t24`.
     final tradingWords = [for (var i = 1; i <= 24; i++) 't${i.toString().padLeft(2, '0')}'];
 

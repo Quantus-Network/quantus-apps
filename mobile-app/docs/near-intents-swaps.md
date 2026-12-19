@@ -79,7 +79,7 @@ sequenceDiagram
   W->>C: POST /v0/quote (dry: true), refundTo = active account
   C-->>W: amountOut, minAmountOut
   W->>Q: payment_queryInfo for the deposit transfer
-  Note over W: Review: rate, recipient, network fee, slippage, guaranteed minimum
+  Note over W: Review: rate, recipient, swap fee, slippage tolerance, guaranteed minimum
   U->>W: Confirm swap
   W->>C: POST /v0/quote (dry: false)
   C-->>W: depositAddress on Quantus, deadline
@@ -155,9 +155,13 @@ stateDiagram-v2
 
 - Without a partner key 1Click adds its platform fee to every quote: 25 basis points per the docs, 20 in the live probes of 2026-09-26, echoed as `appFees: [{recipient: 5880ad2b..., fee: 20}]` on a request that sent none.
 - With a partner key from partners.near-intents.org the platform fee is 20 basis points, 1 basis point on stablecoin and same-asset routes. The proxy at `oneClickEndpoint` adds the key; the app never holds it.
-- The app's own fee is added by the proxy as `appFees`. The app sends none and does not check the echo, which the signature does not cover.
-- Fees are inside `amountOut`. Nothing is charged on top of `amountIn`.
-- `refundFee` and `withdrawFee` in the quote are in base units of the origin asset.
+- The proxy adds `appFees` and strips them from the response. The wallet itemizes only known fees. The difference between quoted USD values also reflects the exchange rate, so it cannot establish total fees or how much a trade moves the market.
+- The payout already includes swap and withdrawal fees. When the wallet sends the deposit, the total amount adds only its network fee to `amountIn`. An external wallet charges its own network fee.
+- `refundFee` is in origin units and applies only to a refund. `withdrawFee` is in destination units.
+- The form warns about an all-in shortfall over 5%. The review estimates price impact by comparing quoted USD values after removing the refundable input buffer and known service and withdrawal fees. It shows the estimate only above 5%. The solver spread and undisclosed fees may still affect it.
+- Slippage tolerance applies to the quote. For fixed input the review shows the minimum payout. For fixed output it shows the refundable input allowance. The wallet labels the deposit transaction fee “Swap fee”.
+- The high price impact warning asks the user to acknowledge the rate. It stays visible while estimated impact exceeds 5%, regardless of tolerance. It makes no prediction about execution.
+- The mobile slider marks the wallet default of 1%. Custom values from 0.01% to 99% remain available. Save and Undo request a fresh dry quote with the original fixed amount and addresses. A refreshed high-impact quote requires a new acknowledgement.
 
 ## Geo gate
 
@@ -191,6 +195,21 @@ What it covers, with USDC on Ethereum and wNEAR as the pair:
 - Swap out (wNEAR → USDC): dry quote, review without the network fee and balance rows, live quote, then the deposit screen in place of the in-app transfer. The app cannot sign on NEAR, so the tester sends the deposit by hand from a NEAR wallet; `/v0/deposit/submit` is not called and 1Click finds the deposit on its own. The one step of a real swap out this leaves untested is the QTC transfer to the deposit address, which is the ordinary send path with the deposit address as recipient.
 
 Amounts: 1Click answers `Failed to get quote` when no solver bids, which it does for amounts too small to be worth filling; 10 to 20 USD has worked in probes. The platform fee, the solver's spread and the origin chain's gas come out of each test. Any other listed asset works the same way as wNEAR, for example USDC on Base with the tester's Base address when that wallet is at hand; the stand-in only has to be on a chain the tester can send from and receive on.
+
+## Testing a failed swap and the support form
+
+"Support with this swap" opens NEAR's form at `AppConstants.oneClickSupportUrl`, pre-filled, after sending Senoti a receipt. It is offered while a swap runs and however one ends without paying out, in both directions. By hand, in a debug build:
+
+- Mobile: Settings, "Swap test harness". Each flow has Refunded, Failed and Incomplete deposit rows, and a Support form row that opens the form on a failed swap.
+- Desktop: `flutter run --dart-define=SWAP_HARNESS=true --dart-define=SWAP_HARNESS_OUTCOME=FAILED` (or `REFUNDED`), then swap into QTC; it ends that way after about 90 seconds.
+
+A harness swap sends Senoti nothing, but Continue opens NEAR's real form. The description starts with `swapSupportTestNotice`; submitting it still makes a ticket at NEAR.
+
+`wallet_core/test/swap/near_support_form.dart` is the form's rules as NEAR's page has them, and `swap_support_test.dart` holds the link of a swap in every status to them. NEAR can change the page at any time, so before a release check that it still works that way; this reads the page and submits nothing:
+
+```bash
+cd wallet_core && flutter test --run-skipped --tags live test/swap/near_support_form_live_test.dart
+```
 
 ## Where this lives in the wallet
 

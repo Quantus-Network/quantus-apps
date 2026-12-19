@@ -32,7 +32,7 @@ class SettingsService {
 
   late SharedPreferences _prefs;
 
-  /// Whether a Mac keeps the recovery phrase in the data-protection keychain
+  /// Whether a Mac keeps the seed phrase in the data-protection keychain
   /// ([initialize]).
   bool _usesMacDataProtectionKeychain = false;
 
@@ -84,7 +84,7 @@ class SettingsService {
   static const _macPhrasesMovedKey = 'mac_phrases_moved_to_data_protection_keychain';
   bool _macPhrasesMoved = false;
 
-  /// With [macDataProtectionKeychain], a Mac keeps the recovery phrase in the
+  /// With [macDataProtectionKeychain], a Mac keeps the seed phrase in the
   /// data-protection keychain, and moves there what an earlier version kept
   /// in the login keychain. Only an app signed with the team's keychain group
   /// (`keychain-access-groups`) can reach that keychain; any other keeps the
@@ -139,7 +139,7 @@ class SettingsService {
 
   bool get _movesMacPhrases => defaultTargetPlatform == TargetPlatform.macOS && _usesMacDataProtectionKeychain;
 
-  /// Moves the recovery phrases an earlier version kept in the macOS login
+  /// Moves the seed phrases an earlier version kept in the macOS login
   /// keychain to the data-protection keychain. An old copy is deleted only
   /// once its new copy reads back the same, and a phrase already in the
   /// data-protection keychain is never overwritten. On any error the move
@@ -156,10 +156,10 @@ class SettingsService {
         await _secureStorage.write(key: key, value: old);
         if (await _secureStorage.read(key: key) != old) {
           await _secureStorage.delete(key: key);
-          throw StateError('The recovery phrase of wallet $walletIndex read back differently once moved');
+          throw StateError('The seed phrase of wallet $walletIndex read back differently once moved');
         }
       } else if (current != old) {
-        throw StateError('Wallet $walletIndex has a different recovery phrase in each keychain; both are kept');
+        throw StateError('Wallet $walletIndex has a different seed phrase in each keychain; both are kept');
       }
       await _legacyStorage.delete(key: key);
     }
@@ -659,7 +659,7 @@ class SettingsService {
 
   String getMnemonicKey(int walletIndex) => walletIndex == 0 ? 'mnemonic' : 'mnemonic_$walletIndex';
 
-  /// Seals every recovery phrase stored from now on with [seal], and opens
+  /// Seals every seed phrase stored from now on with [seal], and opens
   /// with it every one read; null stores them as they are. Set at start,
   /// before any phrase is read or written.
   void usePhraseSeal(RecoveryPhraseSeal? seal) => _phraseSeal = seal;
@@ -708,7 +708,7 @@ class SettingsService {
     return seal.open(stored);
   }
 
-  /// Writes every stored recovery phrase again, opened with the seal in use
+  /// Writes every stored seed phrase again, opened with the seal in use
   /// and sealed by [sealAgain], as changing the wallet password does. Every
   /// phrase stored counts, one left with no account included: one left
   /// under the old seal could not be read when its wallet index is used
@@ -724,7 +724,7 @@ class SettingsService {
   /// change is made. Fails with no seal in use.
   Future<void> resealPhrases(Future<String> Function(String phrase) sealAgain) async {
     final seal = _phraseSeal;
-    if (seal == null) throw StateError('No recovery phrase seal is in use.');
+    if (seal == null) throw StateError('No seed phrase seal is in use.');
     await _ensureKeychainMigrated();
     await _finishResealing();
     final stored = await _secureStorage.readAll();
@@ -735,11 +735,11 @@ class SettingsService {
     try {
       await _finishResealing();
     } catch (e) {
-      quantusPrint('The recovery phrases sealed again are not all in place yet; the next phrase read finishes it: $e');
+      quantusPrint('The seed phrases sealed again are not all in place yet; the next phrase read finishes it: $e');
     }
   }
 
-  /// Whether [key] is where a wallet's recovery phrase is kept
+  /// Whether [key] is where a wallet's seed phrase is kept
   /// ([getMnemonicKey]).
   static bool _isMnemonicKey(String key) => key == 'mnemonic' || RegExp(r'^mnemonic_\d+$').hasMatch(key);
 
@@ -887,7 +887,7 @@ class SettingsService {
     }());
   }
 
-  /// Clears all settings and every recovery phrase. The seal forgets its key
+  /// Clears all settings and every seed phrase. The seal forgets its key
   /// first: if it cannot, nothing is cleared, and its error is thrown.
   Future<void> clearAll() async {
     await _phraseSeal?.forget();
