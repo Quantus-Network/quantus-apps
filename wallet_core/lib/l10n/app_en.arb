@@ -1574,7 +1574,7 @@
     },
     "keystoneScanError": "Couldn't read the signature. Please try again.",
     "@keystoneScanError": {
-      "description": "Error when decoding or submitting the scanned signature fails"
+      "description": "Error when the scanned signature cannot be decoded"
     },
     "keystoneScanExpired": "The transaction expired before it could be submitted. Go back and scan the new QR code with your device.",
     "@keystoneScanExpired": {
