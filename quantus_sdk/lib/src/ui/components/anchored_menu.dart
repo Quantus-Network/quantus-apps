@@ -31,8 +31,9 @@ class AnchoredMenuItem {
   });
 }
 
-/// Opens a dropdown under [anchor] over an 80% scrim. Each group is separated
-/// by a hairline; tapping an item closes the menu before running its action.
+/// Opens a dropdown under [anchor] over an 80% scrim, or above it when the
+/// menu does not fit below. Each group is separated by a hairline; tapping an
+/// item closes the menu before running its action.
 Future<void> showAnchoredMenu(
   BuildContext context, {
   required BuildContext anchor,
@@ -78,7 +79,7 @@ class _AnchoredMenuRoute extends PopupRoute<void> {
     return Material(
       type: MaterialType.transparency,
       child: CustomSingleChildLayout(
-        delegate: _AnchoredMenuLayout(anchor: anchor, width: width),
+        delegate: _AnchoredMenuLayout(anchor: anchor, width: width, topInset: MediaQuery.paddingOf(context).top),
         child: _AnchoredMenuPanel(groups: groups),
       ),
     );
@@ -95,25 +96,35 @@ class _AnchoredMenuLayout extends SingleChildLayoutDelegate {
 
   final Rect anchor;
   final double width;
+  final double topInset;
 
-  const _AnchoredMenuLayout({required this.anchor, required this.width});
+  const _AnchoredMenuLayout({required this.anchor, required this.width, required this.topInset});
+
+  double _roomBelow(double height) => math.max(0, height - anchor.bottom - _gap - _margin);
+
+  double get _roomAbove => math.max(0, anchor.top - _gap - _margin - topInset);
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) => BoxConstraints(
     minWidth: width,
     maxWidth: width,
-    maxHeight: math.max(0, constraints.maxHeight - anchor.bottom - _gap - _margin),
+    maxHeight: math.max(_roomBelow(constraints.maxHeight), _roomAbove),
   );
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
     final maxLeft = size.width - _margin - childSize.width;
     final left = anchor.left + childSize.width > size.width - _margin ? anchor.right - childSize.width : anchor.left;
-    return Offset(math.max(math.min(left, maxLeft), _margin), anchor.bottom + _gap);
+    final fitsBelow = childSize.height <= _roomBelow(size.height);
+    return Offset(
+      math.max(math.min(left, maxLeft), _margin),
+      fitsBelow ? anchor.bottom + _gap : anchor.top - _gap - childSize.height,
+    );
   }
 
   @override
-  bool shouldRelayout(_AnchoredMenuLayout oldDelegate) => oldDelegate.anchor != anchor || oldDelegate.width != width;
+  bool shouldRelayout(_AnchoredMenuLayout oldDelegate) =>
+      oldDelegate.anchor != anchor || oldDelegate.width != width || oldDelegate.topInset != topInset;
 }
 
 class _AnchoredMenuPanel extends StatelessWidget {
