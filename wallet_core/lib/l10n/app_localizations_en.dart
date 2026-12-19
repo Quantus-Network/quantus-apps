@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -1478,7 +1477,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsWalletRecoveryPhrase => 'Seed Phrase';
 
   @override
-  String get settingsWalletRecoveryPhraseSubtitle => 'View your recovery phrase';
+  String get settingsWalletRecoveryPhraseSubtitle => 'View your seed phrase';
 
   @override
   String get settingsWalletReset => 'Reset Wallet';
@@ -2338,7 +2337,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mainnetMigrationCreateDialogBody =>
-      'You\'ll get a new recovery phrase to write down and store safely. This wallet stays on the device.';
+      'You\'ll get a new seed phrase to write down and store safely. This wallet stays on the device.';
 
   @override
   String get mainnetMigrationCreateDialogUncheckedTitle => 'We couldn\'t check this wallet';
@@ -3191,7 +3190,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopAccountInfoPhraseSubtitle(String wallet) {
-    return 'The recovery phrase of $wallet, which this account is in';
+    return 'The seed phrase of $wallet, which this account is in';
   }
 
   @override
@@ -3309,7 +3308,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String desktopRecoveryPhraseWalletsSubtitle(int count) {
-    return 'View the recovery phrase of each of your $count wallets';
+    return 'View the seed phrase of each of your $count wallets';
   }
 
   @override

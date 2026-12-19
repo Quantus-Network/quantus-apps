@@ -2072,7 +2072,7 @@
     "@settingsWalletRecoveryPhrase": {
       "description": "Seed phrase row on wallet settings"
     },
-    "settingsWalletRecoveryPhraseSubtitle": "View your recovery phrase",
+    "settingsWalletRecoveryPhraseSubtitle": "View your seed phrase",
     "@settingsWalletRecoveryPhraseSubtitle": {
       "description": "Seed phrase row subtitle"
     },
@@ -3316,7 +3316,7 @@
     "@mainnetMigrationCreateDialogTitle": {
       "description": "Title of the confirmation before creating a new wallet"
     },
-    "mainnetMigrationCreateDialogBody": "You'll get a new recovery phrase to write down and store safely. This wallet stays on the device.",
+    "mainnetMigrationCreateDialogBody": "You'll get a new seed phrase to write down and store safely. This wallet stays on the device.",
     "@mainnetMigrationCreateDialogBody": {
       "description": "Body of the confirmation before creating a new wallet"
     },
@@ -4546,7 +4546,7 @@
     "@desktopAccountInfoThresholdSubtitle": {
       "description": "Desktop Info sheet: under the threshold row’s title"
     },
-    "desktopAccountInfoPhraseSubtitle": "The recovery phrase of {wallet}, which this account is in",
+    "desktopAccountInfoPhraseSubtitle": "The seed phrase of {wallet}, which this account is in",
     "@desktopAccountInfoPhraseSubtitle": {
       "description": "Desktop Info sheet: under Seed Phrase; wallet is the wallet’s name",
       "placeholders": {
@@ -4749,7 +4749,7 @@
         }
       }
     },
-    "desktopRecoveryPhraseWalletsSubtitle": "View the recovery phrase of each of your {count} wallets",
+    "desktopRecoveryPhraseWalletsSubtitle": "View the seed phrase of each of your {count} wallets",
     "@desktopRecoveryPhraseWalletsSubtitle": {
       "description": "Desktop Settings: under Seed Phrase when there are several wallets",
       "placeholders": {

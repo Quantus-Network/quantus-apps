@@ -2804,7 +2804,7 @@ abstract class AppLocalizations {
   /// Seed phrase row subtitle
   ///
   /// In en, this message translates to:
-  /// **'View your recovery phrase'**
+  /// **'View your seed phrase'**
   String get settingsWalletRecoveryPhraseSubtitle;
 
   /// Reset wallet row title
@@ -4304,7 +4304,7 @@ abstract class AppLocalizations {
   /// Body of the confirmation before creating a new wallet
   ///
   /// In en, this message translates to:
-  /// **'You\'ll get a new recovery phrase to write down and store safely. This wallet stays on the device.'**
+  /// **'You\'ll get a new seed phrase to write down and store safely. This wallet stays on the device.'**
   String get mainnetMigrationCreateDialogBody;
 
   /// Banner title in the confirmation when the testnet check failed
@@ -5792,7 +5792,7 @@ abstract class AppLocalizations {
   /// Desktop Info sheet: under Seed Phrase; wallet is the wallet’s name
   ///
   /// In en, this message translates to:
-  /// **'The recovery phrase of {wallet}, which this account is in'**
+  /// **'The seed phrase of {wallet}, which this account is in'**
   String desktopAccountInfoPhraseSubtitle(String wallet);
 
   /// Desktop Info sheet: the encrypted account’s inner hash row’s title
@@ -5966,7 +5966,7 @@ abstract class AppLocalizations {
   /// Desktop Settings: under Seed Phrase when there are several wallets
   ///
   /// In en, this message translates to:
-  /// **'View the recovery phrase of each of your {count} wallets'**
+  /// **'View the seed phrase of each of your {count} wallets'**
   String desktopRecoveryPhraseWalletsSubtitle(int count);
 
   /// Desktop Settings: label over the list of wallets whose seed phrase can be shown
