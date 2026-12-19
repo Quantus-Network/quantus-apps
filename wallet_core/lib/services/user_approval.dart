@@ -16,7 +16,7 @@ enum ApprovalResult { approved, declined, notSetUp }
 
 /// Asks the person at the device to prove they own it before the app does
 /// something that hands the wallet over or moves its funds, such as showing
-/// the recovery phrase or sending.
+/// the seed phrase or sending.
 ///
 /// Each app binds its own implementation through `walletCoreOverrides`,
 /// because the way to ask differs by platform. So does the answer where

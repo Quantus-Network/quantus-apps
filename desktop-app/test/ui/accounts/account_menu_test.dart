@@ -155,13 +155,7 @@ void main() {
       await _pump(tester);
       await _rightClick(tester, _sidebarRow('Savings'));
 
-      expect(_menuLabels(tester), [
-        'Get Info',
-        'Copy Address',
-        'Rename…',
-        'Show Recovery Phrase…',
-        'Disconnect Account…',
-      ]);
+      expect(_menuLabels(tester), ['Get Info', 'Copy Address', 'Rename…', 'Show Seed Phrase…', 'Disconnect Account…']);
       expect(_activeId(tester), 'qzMain');
     });
 
@@ -213,16 +207,16 @@ void main() {
       await _pump(tester, accounts: [mainAccount]);
       await _rightClick(tester, _sidebarRow('Main'));
 
-      expect(_menuLabels(tester), ['Get Info', 'Copy Address', 'Rename…', 'Show Recovery Phrase…']);
+      expect(_menuLabels(tester), ['Get Info', 'Copy Address', 'Rename…', 'Show Seed Phrase…']);
     });
 
-    testOnMac('a software wallet\'s heading offers Rename, its recovery phrase, opened in Settings, the moves and, on '
+    testOnMac('a software wallet\'s heading offers Rename, its seed phrase, opened in Settings, the moves and, on '
         'any but the first, Disconnect Wallet…', (tester) async {
       await _pump(tester);
       await _rightClick(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('WALLET 2')));
 
-      expect(_menuLabels(tester), ['Rename…', 'Show Recovery Phrase…', 'Move Up', 'Move Down', 'Disconnect Wallet…']);
-      await _choose(tester, 'Show Recovery Phrase…');
+      expect(_menuLabels(tester), ['Rename…', 'Show Seed Phrase…', 'Move Up', 'Move Down', 'Disconnect Wallet…']);
+      await _choose(tester, 'Show Seed Phrase…');
       expect(find.byType(SettingsSheet), findsOneWidget);
       expect(find.byKey(SettingsSheet.continueKey), findsOneWidget);
     });
@@ -241,7 +235,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      expect(_menuLabels(tester), ['Rename…', 'Show Recovery Phrase…', 'Move Up', 'Move Down', 'Disconnect Wallet…']);
+      expect(_menuLabels(tester), ['Rename…', 'Show Seed Phrase…', 'Move Up', 'Move Down', 'Disconnect Wallet…']);
     });
 
     testOnMac('a cold wallet\'s heading offers only Connect Cold Wallet…, which opens it, and the moves', (
@@ -316,7 +310,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await _rightClick(tester, _sidebarRow('Savings'));
-      await _choose(tester, 'Show Recovery Phrase…');
+      await _choose(tester, 'Show Seed Phrase…');
       expect(find.byKey(SettingsSheet.continueKey), findsOneWidget);
       Navigator.of(tester.element(find.byType(AccountInfoSheet))).pop();
       await tester.pumpAndSettle();
@@ -568,7 +562,7 @@ void main() {
 
       expect(
         labels,
-        containsAllInOrder(['Get Info', 'Copy Address', 'Rename…', 'Show Recovery Phrase…', 'Disconnect Account…']),
+        containsAllInOrder(['Get Info', 'Copy Address', 'Rename…', 'Show Seed Phrase…', 'Disconnect Account…']),
       );
       final getInfo = _accountMenuItems(tester).singleWhere((item) => item.label == 'Get Info');
       final keys = getInfo.shortcut! as SingleActivator;

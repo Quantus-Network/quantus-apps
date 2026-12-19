@@ -9,7 +9,7 @@
 
 #include "key_credential_store.h"
 
-// The Windows Hello keys that seal the recovery phrase (finding 19), for the
+// The Windows Hello keys that seal the seed phrase (finding 19), for the
 // app: WindowsHelloKeys in lib/services/windows_hello.dart is its side.
 //
 // A failure comes as a code the app tells apart: "cancelled" when the person

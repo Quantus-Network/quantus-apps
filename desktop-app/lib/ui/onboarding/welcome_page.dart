@@ -11,7 +11,7 @@ import 'package:wallet_core/providers/l10n_provider.dart';
 /// The first page on a device with no wallet: create one or import one, over
 /// the website's moving wave field.
 ///
-/// On a Windows PC without Windows Hello, which seals the recovery phrase,
+/// On a Windows PC without Windows Hello, which seals the seed phrase,
 /// it says how to set it up instead, and offers no wallet until it is.
 class WelcomePage extends ConsumerWidget {
   const WelcomePage({

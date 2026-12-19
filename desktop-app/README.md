@@ -12,7 +12,7 @@ flutter run -d macos   # or: -d windows, -d linux
 
 ## Approval on Linux
 
-Before the wallet shows a recovery phrase or resets, it asks the person at
+Before the wallet shows a seed phrase or resets, it asks the person at
 the computer to prove they own it. macOS and Windows have a system prompt for
 that. On Linux the app asks for the wallet password, the one that seals the
-recovery phrases, in a prompt of its own.
+seed phrases, in a prompt of its own.

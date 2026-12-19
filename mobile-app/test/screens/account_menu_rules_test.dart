@@ -128,7 +128,7 @@ void main() {
   }
 
   group('the account menu offers', () {
-    testWidgets('address, rename, recovery phrase and disconnect for a local account with siblings', (tester) async {
+    testWidgets('address, rename, seed phrase and disconnect for a local account with siblings', (tester) async {
       await seed([a1, a2]);
       await pumpAndOpen(tester);
       await openMenuOf(tester, a1.name);

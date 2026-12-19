@@ -55,10 +55,10 @@ void main() {
     });
 
     test('asks with the reason, accepting the password as well as biometrics, as a sensitive request', () async {
-      expect(await approval.approve(reason: 'Authenticate to see recovery phrase'), ApprovalResult.approved);
+      expect(await approval.approve(reason: 'Authenticate to see seed phrase'), ApprovalResult.approved);
 
       expect(auth.requests.single, (
-        reason: 'Authenticate to see recovery phrase',
+        reason: 'Authenticate to see seed phrase',
         biometricOnly: false,
         sensitiveTransaction: true,
       ));
@@ -122,9 +122,9 @@ void main() {
     });
 
     test('prompts with the reason and the wallet password check, and is approved when the prompt is', () async {
-      expect(await approval.approve(reason: 'Authenticate to see recovery phrase'), ApprovalResult.approved);
+      expect(await approval.approve(reason: 'Authenticate to see seed phrase'), ApprovalResult.approved);
 
-      expect(prompts.single.reason, 'Authenticate to see recovery phrase');
+      expect(prompts.single.reason, 'Authenticate to see seed phrase');
       expect(await prompts.single.check('correct horse'), isTrue);
       expect(walletPassword.checked, ['correct horse']);
     });
@@ -165,9 +165,9 @@ void main() {
       final approval = container.read(systemApprovalProvider);
       expect(approval, isA<PasswordApproval>());
 
-      final result = approval.approve(reason: 'Authenticate to see recovery phrase');
+      final result = approval.approve(reason: 'Authenticate to see seed phrase');
       final request = container.read(passwordPromptProvider)!;
-      expect(request.reason, 'Authenticate to see recovery phrase');
+      expect(request.reason, 'Authenticate to see seed phrase');
       expect(await request.check('correct horse'), isTrue);
       expect(await request.check('wrong horse'), isFalse);
 

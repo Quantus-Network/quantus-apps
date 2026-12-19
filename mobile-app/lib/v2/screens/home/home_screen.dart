@@ -285,8 +285,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: 40),
         _buildBalance(colors, text, l10n, isBalanceHidden),
         const SizedBox(height: 40),
-        if (actions != null) ...[actions, const SizedBox(height: 40)],
-        if (backupPrompt != null) ...[BackupReminderBanner(prompt: backupPrompt), const SizedBox(height: 40)],
+        if (actions != null) ...[actions, SizedBox(height: backupPrompt == null ? 40 : 24)],
+        if (backupPrompt != null) ...[BackupReminderBanner(prompt: backupPrompt), const SizedBox(height: 24)],
         DottedBorder(
           dashLength: 3,
           gapLength: 5,

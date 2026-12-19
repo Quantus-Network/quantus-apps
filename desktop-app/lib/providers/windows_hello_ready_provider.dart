@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_desktop_wallet/utils/window_return.dart';
 
-/// Whether this computer can seal a new wallet's recovery phrase: on Windows,
+/// Whether this computer can seal a new wallet's seed phrase: on Windows,
 /// whether Windows Hello is set up; elsewhere there is no seal to need it, so
 /// always, without asking.
 ///

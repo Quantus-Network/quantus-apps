@@ -13,6 +13,7 @@ import 'package:resonance_network_wallet/v2/screens/swap/review_swap_screen.dart
 import 'package:resonance_network_wallet/v2/screens/swap/swap_progress_screen.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/swap/swap_support_sheet.dart';
 
 /// Debug builds only: every screen of the swap in and swap out flows, in the
 /// order the design walks them. The form and review rows put a stand-in for
@@ -31,6 +32,9 @@ class SwapDebugScreen extends ConsumerWidget {
   /// How many swaps the rows have seeded, so each gets a deposit address of its own.
   static int _seeded = 0;
 
+  static BigInt _amountIn({required bool swapOut}) =>
+      swapOut ? BigInt.from(10).pow(AppConstants.decimals) * BigInt.from(250) : BigInt.from(25000000);
+
   static SwapQuote _quote({
     required bool swapOut,
     required Account account,
@@ -38,11 +42,10 @@ class SwapDebugScreen extends ConsumerWidget {
     required bool live,
     int? seed,
   }) {
-    final unit = BigInt.from(10).pow(AppConstants.decimals);
     return SwapHarnessService.quoteFor(
       from: swapOut ? SwapHarnessService.qtc : SwapHarnessService.usdc,
       to: swapOut ? SwapHarnessService.usdc : SwapHarnessService.qtc,
-      amount: swapOut ? unit * BigInt.from(250) : BigInt.from(25000000),
+      amount: _amountIn(swapOut: swapOut),
       refundAddress: swapOut ? account.accountId : SwapHarnessService.externalAddress,
       recipient: swapOut ? SwapHarnessService.externalAddress : account.accountId,
       deadline: deadline,
@@ -116,6 +119,29 @@ class SwapDebugScreen extends ConsumerWidget {
       }, seed: seed);
     }
 
+    /// The ways a swap ends without paying out, then the support form each of
+    /// them leads to, opened on a failed swap of its own.
+    List<_Step> failures({required bool swapOut}) {
+      final failed = swap('Failed', 'Swap failed without a refund yet', 'FAILED', swapOut: swapOut);
+      return [
+        swap(
+          'Refunded',
+          'Swap failed, ${swapOut ? 'QTC' : 'USDC'} sent back',
+          'REFUNDED',
+          swapOut: swapOut,
+          refundedAmount: _amountIn(swapOut: swapOut),
+          refundReason: 'No liquidity available',
+        ),
+        failed,
+        swap('Incomplete deposit', 'Less arrived than was quoted', 'INCOMPLETE_DEPOSIT', swapOut: swapOut),
+        _Step(
+          'Support form',
+          "For a failed swap; Continue opens NEAR's real form, marked as a test",
+          (context, _) => showSwapSupportSheet(context, swap: failed.seed!()),
+        ),
+      ];
+    }
+
     /// Adds every swap the [steps] seed, in one go, without opening any.
     _Step followAll(List<_Step> steps) =>
         _Step('Follow every state', 'Adds one simulated swap per row below, for the rows on home', (context, ref) {
@@ -164,6 +190,7 @@ class SwapDebugScreen extends ConsumerWidget {
         swapOut: false,
         pollError: 'SwapApiException(503): Service unavailable',
       ),
+      ...failures(swapOut: false),
     ];
 
     final swapOut = [
@@ -191,21 +218,13 @@ class SwapDebugScreen extends ConsumerWidget {
         age: const Duration(minutes: 3),
       ),
       swap(
-        'Refunded',
-        'Swap failed, QTC sent back',
-        'REFUNDED',
-        refundedAmount: unit * BigInt.from(250),
-        refundReason: 'No liquidity available',
-      ),
-      swap('Failed', 'Swap failed without a refund yet', 'FAILED'),
-      swap('Incomplete deposit', 'Less arrived than was quoted', 'INCOMPLETE_DEPOSIT'),
-      swap(
         'Deposit not seen by deadline',
         'The window closed with QTC unseen',
         'PENDING_DEPOSIT',
         deadline: closed,
         age: const Duration(minutes: 22),
       ),
+      ...failures(swapOut: true),
     ];
     return ([followAll(swapIn), ...swapIn], [followAll(swapOut), ...swapOut]);
   }

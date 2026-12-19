@@ -1513,7 +1513,7 @@ void main() {
     });
   });
 
-  group('a recovery phrase seal', () {
+  group('a seed phrase seal', () {
     const phrase = 'abandon ability able about above absent absorb abstract absurd abuse access accident';
 
     late SettingsService settings;
@@ -1601,7 +1601,7 @@ void main() {
     });
   });
 
-  group('re-sealing the recovery phrases', () {
+  group('re-sealing the seed phrases', () {
     late SettingsService settings;
     late _FailingWrites storage;
     late _RecordingSeal seal;
@@ -1783,7 +1783,7 @@ void main() {
     });
   });
 
-  group('the recovery phrase on macOS, in the data-protection keychain', () {
+  group('the seed phrase on macOS, in the data-protection keychain', () {
     const main = Account(walletIndex: 0, index: 0, name: 'Main', accountId: 'id_main');
     const trading = Account(walletIndex: 2, index: 0, name: 'Trading', accountId: 'id_trading');
 
@@ -1922,7 +1922,7 @@ void main() {
     });
   });
 
-  group('the recovery phrase on macOS, in an app that does not ask for the data-protection keychain', () {
+  group('the seed phrase on macOS, in an app that does not ask for the data-protection keychain', () {
     // As the miner, signed without the keychain group that keychain needs.
     late _MacKeychains keychains;
     late SettingsService settings;
@@ -1961,7 +1961,7 @@ void main() {
     });
   });
 
-  group('the recovery phrase on the other platforms', () {
+  group('the seed phrase on the other platforms', () {
     late _RecordingSecureStorage storage;
 
     setUp(() {

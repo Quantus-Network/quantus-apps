@@ -4,6 +4,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/swap/swap_support.dart';
 
 /// Asks for support with [swap], for the sheet or dialog each app draws its
@@ -16,7 +17,8 @@ class SwapSupportController extends Notifier<bool> {
   @override
   bool build() => false;
 
-  /// Records the receipt with Senoti, with the user's [note], then hands the
+  /// Records the receipt with Senoti, with the user's [note], unless the test
+  /// harness made the swap up, then hands the
   /// pre-filled 1Click support form to [openForm]. Nothing more is started
   /// once the sheet is closed. True when the form was opened.
   Future<bool> submit({
@@ -30,6 +32,7 @@ class SwapSupportController extends Notifier<bool> {
     try {
       final fmt = ref.read(numberFormattingServiceProvider);
       final senoti = ref.read(senotiClientProvider);
+      final isTest = SwapHarnessService.made(swap);
       final signedQuote = await findSignedQuoteForSwap(ref.read(swapServiceProvider), swap);
       if (!ref.mounted) return false;
       final report = buildSwapSupportReport(
@@ -40,8 +43,9 @@ class SwapSupportController extends Notifier<bool> {
         now: clock.now(),
         userNote: note,
         signedQuote: signedQuote,
+        isTest: isTest,
       );
-      await submitSwapSupportReceipt(senoti: senoti, swap: swap, report: report);
+      if (!isTest) await submitSwapSupportReceipt(senoti: senoti, report: report);
       if (!ref.mounted) return false;
       await openForm(report.formUri);
       return true;

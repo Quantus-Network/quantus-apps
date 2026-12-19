@@ -25,7 +25,7 @@ import 'package:wallet_core/services/telemetry.dart';
 /// with a window no one can see ([appLifecycleStateProvider]).
 ///
 /// With the window closed ([windowClosedProvider]) it does not poll at all: a
-/// poll reloads an Encrypted account, which reads its recovery phrase, and
+/// poll reloads an Encrypted account, which reads its seed phrase, and
 /// the work the app stayed for is watched by its own timers.
 class LiveDataScope extends ConsumerStatefulWidget {
   const LiveDataScope({super.key, required this.child});
