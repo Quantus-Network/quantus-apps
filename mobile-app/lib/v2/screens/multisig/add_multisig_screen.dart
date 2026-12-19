@@ -226,17 +226,29 @@ class _AddMultisigScreenState extends ConsumerState<AddMultisigScreen> {
       return;
     }
 
-    final authed = await LocalAuthService().authenticate(localizedReason: l10n.multisigCreateAuthReason);
-    if (!authed) {
-      if (mounted) setState(() => _isLoading = false);
-      return;
+    if (ref.read(sealedKeyStoreProvider) == null) {
+      final authed = await LocalAuthService().authenticate(localizedReason: l10n.multisigCreateAuthReason);
+      if (!authed) {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
     }
 
     try {
-      await submissionService.startMultisigCreation(preflight: preflight, creator: creator);
+      await SealedWalletKeyStore.withPrompt(
+        l10n.multisigCreateAuthReason,
+        () => submissionService.startMultisigCreation(preflight: preflight, creator: creator),
+      );
 
       if (!mounted) return;
       returnToAccountsScreen(context, ref, highlightAccountId: preflight.draft.accountId);
+    } on SealedKeyError catch (e) {
+      if (e.failure == SealedKeyFailure.cancelled || e.failure == SealedKeyFailure.notRecognised) {
+        if (mounted) setState(() => _isLoading = false);
+        return;
+      }
+      quantusPrint('[AddMultisigScreen] sealed key error: ${e.failure.name}: ${e.detail}');
+      _failCreation(l10n.multisigCreateErrorCouldNotCreate);
     } catch (e) {
       quantusPrint('[AddMultisigScreen] createMultisig error: $e');
       _failCreation(l10n.multisigCreateErrorCouldNotCreate);

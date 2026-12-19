@@ -235,7 +235,11 @@ class WormholeUtxoResult {
   final List<WormholeUtxo> received;
   final Map<String, WormholeSpend> spends;
 
-  const WormholeUtxoResult({required this.received, required this.spends});
+  /// Number of received transfers whose nullifiers are not yet cached locally
+  /// and were skipped because prompting was disallowed (background poll).
+  final int uncachedNullifierCount;
+
+  const WormholeUtxoResult({required this.received, required this.spends, this.uncachedNullifierCount = 0});
 
   List<WormholeUtxo> get utxos => received.where((u) => !spends.containsKey(u.nullifierHex)).toList();
 }
@@ -826,6 +830,8 @@ query SpentNullifiers($hashes: [String!]!) {
   getTransfersToMany(
     List<String> addresses, {
     String Function(String address, WormholeTransfer transfer)? nullifierFor,
+    Future<Map<String, String>> Function(List<({String address, WormholeTransfer transfer})> missing)?
+    computeMissingNullifiers,
     WormholeProgressCallback? onProgress,
     IsCancelledCallback? isCancelled,
   }) async {
@@ -872,7 +878,8 @@ query SpentNullifiers($hashes: [String!]!) {
 
     final byAddress = <String, List<WormholeTransfer>>{};
     final nullifiersByAddress = <String, Map<String, String>>{};
-    var computed = 0;
+    final fetchedByAddress = <String, List<WormholeTransfer>>{};
+    final missingForBatch = <({String address, WormholeTransfer transfer})>[];
     for (final address in addresses) {
       _throwIfCancelled(isCancelled);
       final cache = caches[address]!;
@@ -880,11 +887,40 @@ query SpentNullifiers($hashes: [String!]!) {
       final fetched = (newByAddress[address] ?? const <WormholeTransfer>[])
           .where((t) => !cachedIds.contains(t.id))
           .toList();
+      fetchedByAddress[address] = fetched;
       final all = [...cache.transfers, ...fetched];
       byAddress[address] = all;
+      if (computeMissingNullifiers != null) {
+        for (final t in all) {
+          if (!cache.nullifiers.containsKey(t.id)) {
+            missingForBatch.add((address: address, transfer: t));
+          }
+        }
+      }
+    }
+
+    final batchNullifiers = computeMissingNullifiers != null && missingForBatch.isNotEmpty
+        ? await computeMissingNullifiers(missingForBatch)
+        : const <String, String>{};
+
+    var computed = 0;
+    for (final address in addresses) {
+      _throwIfCancelled(isCancelled);
+      final cache = caches[address]!;
+      final fetched = fetchedByAddress[address]!;
+      final all = byAddress[address]!;
       final nullifiers = <String, String>{...cache.nullifiers};
       var uncachedNullifiers = 0;
-      if (nullifierFor != null) {
+      if (computeMissingNullifiers != null) {
+        for (final t in all) {
+          if (nullifiers.containsKey(t.id)) continue;
+          final computedHex = batchNullifiers[t.id];
+          if (computedHex == null) continue;
+          nullifiers[t.id] = computedHex;
+          computed++;
+          if (t.blockHeight <= safeCutoff) uncachedNullifiers++;
+        }
+      } else if (nullifierFor != null) {
         for (final t in all) {
           if (nullifiers.containsKey(t.id)) continue;
           nullifiers[t.id] = nullifierFor(address, t);
@@ -963,6 +999,8 @@ query SpentNullifiers($hashes: [String!]!) {
   /// and its exits so callers can reconstruct the account's history.
   Future<WormholeUtxoResult> getUnspentUtxos({
     required List<WormholeAddressInfo> addresses,
+    Future<Map<String, String>> Function(List<({String address, WormholeTransfer transfer})> missing)?
+    computeMissingNullifiers,
     WormholeProgressCallback? onProgress,
     IsCancelledCallback? isCancelled,
   }) async {
@@ -971,8 +1009,13 @@ query SpentNullifiers($hashes: [String!]!) {
     final secretByAddress = {for (final a in addresses) a.address: a.secretHex};
     final fetched = await getTransfersToMany(
       addresses.map((a) => a.address).toList(),
-      nullifierFor: (address, transfer) =>
-          hdWalletService.computeNullifier(secretHex: secretByAddress[address]!, transferCount: transfer.transferCount),
+      nullifierFor: computeMissingNullifiers != null
+          ? null
+          : (address, transfer) => hdWalletService.computeNullifier(
+              secretHex: secretByAddress[address]!,
+              transferCount: transfer.transferCount,
+            ),
+      computeMissingNullifiers: computeMissingNullifiers,
       onProgress: onProgress,
       isCancelled: isCancelled,
     );
@@ -990,6 +1033,7 @@ query SpentNullifiers($hashes: [String!]!) {
     final spends = <String, WormholeSpend>{};
     int processed = 0;
     int skipped = 0;
+    int uncachedNullifierCount = 0;
 
     for (final owner in addresses) {
       final ownerHash = _addressHashOf(owner.address);
@@ -1000,7 +1044,13 @@ query SpentNullifiers($hashes: [String!]!) {
       final nullifiers = fetched.nullifiers[owner.address]!;
       for (final transfer in fetched.byAddress[owner.address]!) {
         _throwIfCancelled(isCancelled);
-        final nullifierHex = nullifiers[transfer.id]!;
+        final nullifierHex = nullifiers[transfer.id];
+        if (nullifierHex == null) {
+          uncachedNullifierCount++;
+          processed++;
+          onProgress?.call(2, processed, total: totalTransfers);
+          continue;
+        }
         // The secret is used only for the nullifier — the returned UTXO
         // carries a blanked owner so no secret is retained in app state (M11).
         final redactedOwner = WormholeAddressInfo(
@@ -1024,7 +1074,10 @@ query SpentNullifiers($hashes: [String!]!) {
         onProgress?.call(2, processed, total: totalTransfers);
       }
     }
-    _log('Computed nullifiers: $skipped cached-spent, ${uncheckedPairs.length} to check');
+    _log(
+      'Computed nullifiers: $skipped cached-spent, ${uncheckedPairs.length} to check'
+      '${uncachedNullifierCount > 0 ? ', $uncachedNullifierCount uncached (needs sync)' : ''}',
+    );
 
     if (uncheckedPairs.isNotEmpty) {
       final newSpent = await checkNullifiersSpent(uncheckedPairs, onProgress: onProgress, isCancelled: isCancelled);
@@ -1055,7 +1108,11 @@ query SpentNullifiers($hashes: [String!]!) {
       _log('Nullifier persistence: skipped $unfinalizedCount above cutoff $safeCutoff');
     }
 
-    final result = WormholeUtxoResult(received: received, spends: spends);
+    final result = WormholeUtxoResult(
+      received: received,
+      spends: spends,
+      uncachedNullifierCount: uncachedNullifierCount,
+    );
     _log('getUnspentUtxos: ${result.utxos.length} unspent out of $totalTransfers total');
     return result;
   }

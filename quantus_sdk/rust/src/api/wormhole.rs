@@ -133,6 +133,18 @@ fn vec_to_digest(v: &[u8], name: &str) -> Result<BytesDigest, String> {
         .map_err(|e| format!("Failed to convert {} to digest: {:?}", name, e))
 }
 
+pub(crate) fn nullifier_hex_for_secret(
+    secret: &[u8],
+    transfer_count: u64,
+) -> Result<String, String> {
+    let secret_digest = vec_to_digest(secret, "secret")?;
+    let nullifier = Nullifier::from_preimage(secret_digest, transfer_count);
+    Ok(format!(
+        "0x{}",
+        hex::encode(digest_to_bytes(nullifier.hash))
+    ))
+}
+
 #[flutter_rust_bridge::frb(sync)]
 pub fn compute_nullifier(secret: Vec<u8>, transfer_count: u64) -> Result<Vec<u8>, String> {
     let secret_digest = vec_to_digest(&secret, "secret")?;
@@ -333,15 +345,32 @@ fn all_required_files_exist(dir: &Path) -> bool {
     REQUIRED.iter().all(|f| dir.join(f).exists())
 }
 
-pub fn generate_proof(
-    input: ProofInput,
-    _prover_bin_path: String,
-    _common_bin_path: String,
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prove_leaf_with_secret(
+    secret: &[u8],
+    transfer_count: u64,
+    wormhole_address: &[u8],
+    input_amount: u32,
+    block_hash: &[u8],
+    block_number: u32,
+    parent_hash: &[u8],
+    state_root: &[u8],
+    extrinsics_root: &[u8],
+    digest: &[u8],
+    zk_tree_root: &[u8],
+    sorted_siblings_flat: &[u8],
+    positions: &[u8],
+    exit_account_1: &[u8],
+    output_amount_1: u32,
+    exit_account_2: &[u8],
+    output_amount_2: u32,
+    volume_fee_bps: u32,
+    asset_id: u32,
 ) -> Result<ProofOutput, String> {
-    let secret_digest = vec_to_digest(&input.secret, "secret")?;
-    let wormhole_address = vec_to_32(&input.wormhole_address, "wormhole_address")?;
+    let secret_digest = vec_to_digest(secret, "secret")?;
+    let wormhole_address = vec_to_32(wormhole_address, "wormhole_address")?;
 
-    let nullifier = Nullifier::from_preimage(secret_digest, input.transfer_count);
+    let nullifier = Nullifier::from_preimage(secret_digest, transfer_count);
     let nullifier_bytes = digest_to_bytes(nullifier.hash);
 
     let unspendable =
@@ -356,26 +385,26 @@ pub fn generate_proof(
 
     const DIGEST_LOGS_SIZE: usize = 110;
     let mut digest_padded = [0u8; DIGEST_LOGS_SIZE];
-    let copy_len = input.digest.len().min(DIGEST_LOGS_SIZE);
-    digest_padded[..copy_len].copy_from_slice(&input.digest[..copy_len]);
+    let copy_len = digest.len().min(DIGEST_LOGS_SIZE);
+    digest_padded[..copy_len].copy_from_slice(&digest[..copy_len]);
 
-    let depth = input.positions.len();
+    let depth = positions.len();
     let mut zk_merkle_siblings: Vec<[[u8; 32]; SIBLINGS_PER_LEVEL]> = Vec::with_capacity(depth);
     for level in 0..depth {
         let base = level * SIBLINGS_PER_LEVEL * 32;
         let end = base + SIBLINGS_PER_LEVEL * 32;
-        if end > input.sorted_siblings_flat.len() {
+        if end > sorted_siblings_flat.len() {
             return Err(format!(
                 "Insufficient sibling data at level {}: need {} bytes, have {}",
                 level,
                 end,
-                input.sorted_siblings_flat.len()
+                sorted_siblings_flat.len()
             ));
         }
         let mut sibs = [[0u8; 32]; SIBLINGS_PER_LEVEL];
         for s in 0..SIBLINGS_PER_LEVEL {
             let start = base + s * 32;
-            sibs[s] = input.sorted_siblings_flat[start..start + 32]
+            sibs[s] = sorted_siblings_flat[start..start + 32]
                 .try_into()
                 .map_err(|_| format!("Failed to parse sibling at level {} idx {}", level, s))?;
         }
@@ -384,28 +413,28 @@ pub fn generate_proof(
 
     let private = PrivateCircuitInputs {
         secret: Secret::from(secret_digest),
-        transfer_count: input.transfer_count,
+        transfer_count,
         unspendable_account: unspendable_bytes,
-        parent_hash: vec_to_digest(&input.parent_hash, "parent_hash")?,
-        state_root: vec_to_digest(&input.state_root, "state_root")?,
-        extrinsics_root: vec_to_digest(&input.extrinsics_root, "extrinsics_root")?,
+        parent_hash: vec_to_digest(parent_hash, "parent_hash")?,
+        state_root: vec_to_digest(state_root, "state_root")?,
+        extrinsics_root: vec_to_digest(extrinsics_root, "extrinsics_root")?,
         digest: digest_padded,
-        zk_tree_root: vec_to_32(&input.zk_tree_root, "zk_tree_root")?,
+        zk_tree_root: vec_to_32(zk_tree_root, "zk_tree_root")?,
         zk_merkle_siblings,
-        zk_merkle_positions: input.positions.clone(),
+        zk_merkle_positions: positions.to_vec(),
     };
 
     let public = PublicCircuitInputs {
-        asset_id: input.asset_id,
-        output_amount_1: input.output_amount_1,
-        output_amount_2: input.output_amount_2,
-        volume_fee_bps: input.volume_fee_bps,
+        asset_id,
+        output_amount_1,
+        output_amount_2,
+        volume_fee_bps,
         nullifier: nullifier_bytes,
-        exit_account_1: vec_to_digest(&input.exit_account_1, "exit_account_1")?,
-        exit_account_2: vec_to_digest(&input.exit_account_2, "exit_account_2")?,
-        block_hash: vec_to_digest(&input.block_hash, "block_hash")?,
-        block_number: input.block_number,
-        input_amount: input.input_amount,
+        exit_account_1: vec_to_digest(exit_account_1, "exit_account_1")?,
+        exit_account_2: vec_to_digest(exit_account_2, "exit_account_2")?,
+        block_hash: vec_to_digest(block_hash, "block_hash")?,
+        block_number,
+        input_amount,
     };
 
     let circuit_inputs = CircuitInputs { public, private };
@@ -424,6 +453,34 @@ pub fn generate_proof(
         proof_bytes: proof.to_bytes(),
         nullifier: nullifier_bytes.to_vec(),
     })
+}
+
+pub fn generate_proof(
+    input: ProofInput,
+    _prover_bin_path: String,
+    _common_bin_path: String,
+) -> Result<ProofOutput, String> {
+    prove_leaf_with_secret(
+        &input.secret,
+        input.transfer_count,
+        &input.wormhole_address,
+        input.input_amount,
+        &input.block_hash,
+        input.block_number,
+        &input.parent_hash,
+        &input.state_root,
+        &input.extrinsics_root,
+        &input.digest,
+        &input.zk_tree_root,
+        &input.sorted_siblings_flat,
+        &input.positions,
+        &input.exit_account_1,
+        input.output_amount_1,
+        &input.exit_account_2,
+        input.output_amount_2,
+        input.volume_fee_bps,
+        input.asset_id,
+    )
 }
 
 pub fn aggregate_proofs(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/connectivity_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/providers/local_auth_provider.dart';
 import 'package:wallet_core/services/history_polling_manager.dart';
 import 'package:wallet_core/providers/app_lifecycle_state_provider.dart';
@@ -116,7 +117,9 @@ class _AppLifecycleManagerState extends ConsumerState<AppLifecycleManager> with 
       // settings flows authenticate through LocalAuthService directly and never
       // set the controller's isAuthenticating.
       final authInProgress =
-          ref.read(localAuthProvider).isAuthenticating || ref.read(localAuthServiceProvider).isAuthenticating;
+          ref.read(localAuthProvider).isAuthenticating ||
+          ref.read(localAuthServiceProvider).isAuthenticating ||
+          (ref.read(sealedKeyStoreProvider)?.promptInProgress ?? false);
       if (!_isBackgrounded && !authInProgress) {
         quantusPrint('$state - pausing (update pause time only)');
         _isBackgrounded = true;

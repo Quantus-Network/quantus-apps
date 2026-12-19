@@ -1,5 +1,6 @@
 // mobile-app/lib/services/transaction_submission_service.dart
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
@@ -22,7 +23,22 @@ import 'package:wallet_core/services/pending_transaction_polling_service.dart';
 import 'package:wallet_core/services/telemetry.dart';
 import 'package:wallet_core/services/wallet_session.dart';
 
+/// Thrown by [TransactionSubmissionService.balanceTransfer] when its
+/// `beforeSubmit` guard vetoes broadcast after signing (e.g. a swap quote
+/// expired while the OS biometric prompt was open).
+class TransferAbortedException implements Exception {
+  const TransferAbortedException();
+}
+
 class TransactionSubmissionService {
+  static final Object _beforeSubmitZoneKey = Object();
+
+  /// Runs [action] with a post-signing, pre-broadcast check for
+  /// [balanceTransfer] (used so swap quotes expiring while an OS biometric
+  /// prompt is open abort cleanly without broadcasting).
+  static Future<T> withBeforeSubmitGuard<T>(FutureOr<bool> Function() guard, Future<T> Function() action) =>
+      runZoned(action, zoneValues: {_beforeSubmitZoneKey: guard});
+
   final Ref _ref;
 
   TransactionSubmissionService(this._ref);
@@ -44,6 +60,10 @@ class TransactionSubmissionService {
     final substrate = _ref.read(substrateServiceProvider);
     final signed = await substrate.getExtrinsicPayload(account, call);
     if (!session.isCurrent(ticket)) throw StateError('The wallet was reset while this transfer was being signed');
+    final beforeSubmit = Zone.current[_beforeSubmitZoneKey] as FutureOr<bool> Function()?;
+    if (beforeSubmit != null && !await beforeSubmit()) {
+      throw const TransferAbortedException();
+    }
     final pendingTx = createPendingTransaction(
       from: account.accountId,
       to: targetAddress,

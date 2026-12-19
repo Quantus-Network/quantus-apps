@@ -16,6 +16,11 @@ final settingsServiceProvider = Provider<SettingsService>((ref) {
   return SettingsService();
 });
 
+/// Hardware-backed sealed key store when enabled (mobile-app); null on desktop.
+final sealedKeyStoreProvider = Provider<SealedWalletKeyStore?>((ref) {
+  return ref.watch(settingsServiceProvider).sealedKeyStore;
+});
+
 final accountsServiceProvider = Provider<AccountsService>((ref) {
   return AccountsService();
 });
@@ -72,9 +77,18 @@ final wormholeUtxoServiceProvider = Provider<WormholeUtxoService>((ref) {
 /// demand (never cached — M11) and owns the persisted next-index /
 /// pending-spend state.
 final encryptedAccountServiceProvider = Provider.family<EncryptedAccountService, int>((ref, walletIndex) {
+  final settings = ref.watch(settingsServiceProvider);
+  final sealedKeyStore = ref.watch(sealedKeyStoreProvider);
+  final accounts = ref.read(accountsProvider).value ?? const <Account>[];
+  final fallbackOwner = accounts
+      .where((a) => a.walletIndex == walletIndex && a.accountType == AccountType.encrypted)
+      .firstOrNull
+      ?.accountId;
   final service = EncryptedAccountService(
     walletIndex: walletIndex,
-    getMnemonic: () => ref.read(settingsServiceProvider).getMnemonic(walletIndex),
+    getMnemonic: () => settings.getMnemonic(walletIndex),
+    sealedKeyStore: sealedKeyStore,
+    fallbackOwnerAddress: fallbackOwner,
   );
   // Invalidation (e.g. logout) must quiesce in-flight loads/sends so they
   // cannot write stale state after the session is torn down.
@@ -128,10 +142,24 @@ bool isEncryptedAccount(BaseAccount? account) => account is Account && account.a
 /// Backfills the per-wallet encrypted (wormhole) account for every software
 /// wallet, gated by the feature flag. Idempotent; returns true if any were
 /// added (callers invalidate [accountsProvider] then).
-Future<bool> ensureEncryptedAccounts(WidgetRef ref) async {
+Future<bool> ensureEncryptedAccounts(WidgetRef ref, {Map<int, String>? mnemonicByWallet}) async {
   if (!ref.read(remoteConfigProvider).enableEncryptedAccount) return false;
   final name = ref.read(l10nProvider).createAccountEncryptedDefaultName;
-  return ref.read(accountsServiceProvider).ensureEncryptedAccountsForSoftwareWallets(name: name);
+  final accountsService = ref.read(accountsServiceProvider);
+  if (ref.read(sealedKeyStoreProvider) != null && mnemonicByWallet != null && mnemonicByWallet.isNotEmpty) {
+    var created = false;
+    for (final entry in mnemonicByWallet.entries) {
+      if (await accountsService.ensureEncryptedAccountFromMnemonic(
+        walletIndex: entry.key,
+        name: name,
+        mnemonic: entry.value,
+      )) {
+        created = true;
+      }
+    }
+    return created;
+  }
+  return accountsService.ensureEncryptedAccountsForSoftwareWallets(name: name);
 }
 
 /// Gives every encrypted (wormhole) account the chosen language's default

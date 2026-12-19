@@ -103,6 +103,24 @@ class Account implements BaseAccount {
     );
   }
 
+  /// Signature scheme of a local account's signing key, defaulting to ML-DSA-87
+  /// for accounts created before scheme was persisted. Throws for keyless accounts.
+  DilithiumScheme get keyScheme {
+    if (accountType != AccountType.local) {
+      throw StateError('Account $accountId (${accountType.name}) holds no local key');
+    }
+    return scheme ?? DilithiumScheme.mlDsa87;
+  }
+
+  /// Derivation path of a local account's signing key, falling back to the
+  /// canonical path for [index] and [keyScheme]. Throws for keyless accounts.
+  String get effectiveDerivationPath {
+    if (accountType != AccountType.local) {
+      throw StateError('Account $accountId (${accountType.name}) holds no local key');
+    }
+    return derivationPath ?? HdWalletService.pathForIndex(index, keyScheme);
+  }
+
   /// Scheme to size a signed extrinsic's fee and length against when this
   /// account is the sender. Hardware (keystone) accounts hold no local key and
   /// their scheme is only known once the device signs, so the larger ML-DSA-87

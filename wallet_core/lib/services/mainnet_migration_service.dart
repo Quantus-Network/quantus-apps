@@ -61,9 +61,11 @@ query TestnetStats($ids: [String!]!) {
   Future<List<String>> accountIdsToCheck() async {
     final accounts = await _settings.getAccounts();
     final ids = <String>{for (final a in accounts) a.accountId};
-    for (final walletIndex in accounts.map((a) => a.walletIndex).toSet()) {
-      final mnemonic = await _settings.getMnemonic(walletIndex);
-      if (mnemonic != null) ids.add(_hdWallet.deriveWormholeKeyPair(mnemonic: mnemonic).address);
+    if (_settings.sealedKeyStore == null) {
+      for (final walletIndex in accounts.map((a) => a.walletIndex).toSet()) {
+        final mnemonic = await _settings.getMnemonic(walletIndex);
+        if (mnemonic != null) ids.add(_hdWallet.deriveWormholeKeyPair(mnemonic: mnemonic).address);
+      }
     }
     return ids.toList();
   }

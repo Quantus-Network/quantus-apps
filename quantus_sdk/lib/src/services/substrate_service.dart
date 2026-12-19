@@ -28,6 +28,11 @@ class SubstrateService {
   final RpcEndpointService _rpcEndpointService = RpcEndpointService();
   final SettingsService _settingsService = SettingsService();
 
+  /// Optional override for tests; defaults to [SettingsService.sealedKeyStore].
+  SealedWalletKeyStore? sealedKeyStore;
+
+  SealedWalletKeyStore? get _sealedKeyStore => sealedKeyStore ?? _settingsService.sealedKeyStore;
+
   String? _cachedGenesisHash;
   RuntimeVersion? _cachedRuntimeVersion;
   DateTime? _runtimeVersionFetchedAt;
@@ -83,16 +88,10 @@ class SubstrateService {
     return BigInt.from((info['weight'] as Map<String, dynamic>)['ref_time'] as int);
   }
 
-  Future<crypto.Keypair> _getUserWallet() async {
-    final account = (await SettingsService().getActiveRegularAccount())!;
-    final keypair = await account.getKeypair();
-    return keypair;
-  }
-
   // Fetch balance of current user
   Future<BigInt> queryUserBalance() async {
-    final keyPair = await _getUserWallet();
-    final balance = await queryBalance(keyPair.ss58Address);
+    final account = (await SettingsService().getActiveRegularAccount())!;
+    final balance = await queryBalance(account.accountId);
     quantusPrint('user balance: $balance');
     return balance;
   }
@@ -322,18 +321,36 @@ class SubstrateService {
         nonce: ctx.nonce,
         tip: 0,
       ).encode(Registry());
-      final senderWallet = await account.getKeypair();
-      extrinsic = _encodeSignedExtrinsic(
-        signer: Uint8List.fromList(senderWallet.addressBytes),
-        method: encodedCall,
-        signature: _combineSignatureAndPubkey(
-          senderWallet.sign(payload, specVersion: ctx.runtimeVersion.specVersion),
-          senderWallet.publicKey,
-        ),
-        blockNumber: ctx.blockNumber,
-        nonce: ctx.nonce,
-        scheme: senderWallet.scheme,
-      );
+      final sealed = _sealedKeyStore;
+      if (sealed != null && account.accountType == AccountType.local) {
+        final sigWithPubkey = await sealed.signExtrinsic(
+          account,
+          payload,
+          specVersion: ctx.runtimeVersion.specVersion,
+          prompt: SealedWalletKeyStore.currentPrompt('Sign this transaction'),
+        );
+        extrinsic = _encodeSignedExtrinsic(
+          signer: Uint8List.fromList(getAccountId32(account.accountId)),
+          method: encodedCall,
+          signature: sigWithPubkey,
+          blockNumber: ctx.blockNumber,
+          nonce: ctx.nonce,
+          scheme: account.keyScheme,
+        );
+      } else {
+        final senderWallet = await account.getKeypair();
+        extrinsic = _encodeSignedExtrinsic(
+          signer: Uint8List.fromList(senderWallet.addressBytes),
+          method: encodedCall,
+          signature: _combineSignatureAndPubkey(
+            senderWallet.sign(payload, specVersion: ctx.runtimeVersion.specVersion),
+            senderWallet.publicKey,
+          ),
+          blockNumber: ctx.blockNumber,
+          nonce: ctx.nonce,
+          scheme: senderWallet.scheme,
+        );
+      }
     } else {
       extrinsic = _dummySignedExtrinsic(
         getAccountId32(account.accountId),

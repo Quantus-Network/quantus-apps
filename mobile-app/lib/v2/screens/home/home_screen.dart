@@ -44,6 +44,7 @@ import 'package:resonance_network_wallet/v2/screens/send/send_providers.dart';
 import 'package:resonance_network_wallet/v2/components/global_toast_listener.dart';
 import 'package:resonance_network_wallet/v2/screens/home/activity_section.dart';
 import 'package:resonance_network_wallet/v2/screens/home/backup_reminder_banner.dart';
+import 'package:resonance_network_wallet/v2/screens/home/encrypted_sync_banner.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -275,6 +276,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     bool isBalanceHidden,
   ) {
     final backupPrompt = ref.watch(backupReminderProvider);
+    final encryptedWalletIndex = isEncryptedAccount(active.account) ? (active.account as Account).walletIndex : null;
+    final encryptedNeedsSync =
+        encryptedWalletIndex != null &&
+        (ref.watch(encryptedStateProvider(encryptedWalletIndex)).value?.needsSync ?? false);
     final actions = _buildActionButtons(l10n, active);
 
     return Column(
@@ -285,7 +290,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: 40),
         _buildBalance(colors, text, l10n, isBalanceHidden),
         const SizedBox(height: 40),
-        if (actions != null) ...[actions, SizedBox(height: backupPrompt == null ? 40 : 24)],
+        if (actions != null) ...[actions, SizedBox(height: encryptedNeedsSync || backupPrompt != null ? 24 : 40)],
+        if (encryptedNeedsSync) ...[EncryptedSyncBanner(walletIndex: encryptedWalletIndex), const SizedBox(height: 24)],
         if (backupPrompt != null) ...[BackupReminderBanner(prompt: backupPrompt), const SizedBox(height: 24)],
         DottedBorder(
           dashLength: 3,
