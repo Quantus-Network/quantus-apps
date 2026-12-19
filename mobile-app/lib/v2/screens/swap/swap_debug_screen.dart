@@ -2,8 +2,10 @@ import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
+import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
+import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/utils/account_utils.dart';
 import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
@@ -58,7 +60,7 @@ class SwapDebugScreen extends ConsumerWidget {
   static void _useHarness(WidgetRef ref) =>
       ref.read(swapHarnessServiceProvider.notifier).state ??= SwapHarnessService();
 
-  static (List<_Step>, List<_Step>) _flows(Account account) {
+  static (List<_Step>, List<_Step>) _flows(Account account, AppLocalizations l10n) {
     final now = clock.now();
     final open = now.add(const Duration(minutes: 18));
     final closed = now.subtract(const Duration(minutes: 2));
@@ -188,7 +190,7 @@ class SwapDebugScreen extends ConsumerWidget {
         'The status poll keeps failing',
         'PENDING_DEPOSIT',
         swapOut: false,
-        pollError: 'SwapApiException(503): Service unavailable',
+        pollError: describeSwapError(l10n, const SwapApiException(503, 'Service unavailable')),
       ),
       ...failures(swapOut: false),
     ];
@@ -233,6 +235,7 @@ class SwapDebugScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
+    final l10n = ref.watch(l10nProvider);
     final active = ref.watch(activeAccountProvider).value;
     final account = active is RegularAccount && active.account.signsLocally ? active.account : null;
     final swaps = ref.watch(activeSwapsProvider);
@@ -269,7 +272,7 @@ class SwapDebugScreen extends ConsumerWidget {
             )
           : Builder(
               builder: (context) {
-                final (swapIn, swapOut) = _flows(account);
+                final (swapIn, swapOut) = _flows(account, l10n);
                 return ListView(
                   children: [
                     Padding(

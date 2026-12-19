@@ -2084,6 +2084,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get swapRequestTimedOut => 'The request timed out';
 
   @override
+  String get swapUnexpectedError => 'Something went wrong. Try again.';
+
+  @override
   String get swapLiveQuoteNotSaved =>
       'This swap could not be saved on this device, so it was not started and nothing was sent. Free up some storage space on this device, then try again. If it keeps happening, quit and reopen the app.';
 
