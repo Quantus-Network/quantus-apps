@@ -10,7 +10,7 @@ extension ClipboardWithToasterExtensions on BuildContext {
     await showCopyToaster(message: message);
   }
 
-  /// Copies sensitive [text] (e.g. a recovery phrase) to the clipboard and
+  /// Copies sensitive [text] (e.g. a seed phrase) to the clipboard and
   /// schedules it to be cleared automatically after [ttl] to limit exposure.
   Future<void> copySensitiveTextWithToaster(
     String text, {

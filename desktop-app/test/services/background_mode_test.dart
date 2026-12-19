@@ -167,7 +167,7 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// Opens Settings and shows the recovery phrase's words.
+/// Opens Settings and shows the seed phrase's words.
 Future<void> _revealInSettings(WidgetTester tester, ProviderContainer container) async {
   container.read(shellSheetProvider.notifier).open(ShellSheet.settings);
   await tester.pumpAndSettle();
@@ -378,7 +378,7 @@ void main() {
     });
   });
 
-  group('a recovery phrase', () {
+  group('a seed phrase', () {
     for (final (how, close) in <(String, Future<void> Function(WidgetTester, _Opened))>[
       ('Close Window', (tester, opened) => _closeFromMenu(tester, opened.container)),
       ('the close button', (tester, opened) => _pressClose(tester, opened.window)),

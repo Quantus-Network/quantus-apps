@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
+import 'package:wallet_core/services/swap_harness_service.dart';
 
 /// iOS notification used when a Live Activity cannot run.
 ///
@@ -320,7 +321,7 @@ SwapLiveActivityContent _content(
     depositAddress: swap.order.depositAddress,
     key: '${swap.order.depositAddress}|${started.millisecondsSinceEpoch}',
     holdsProcess: underway || failure == SwapLiveFailure.incomplete,
-    simulated: swap.simulated,
+    simulated: SwapHarnessService.made(swap),
     locale: l10n.localeName,
     channelName: l10n.swapLiveChannel,
     labels: labels,

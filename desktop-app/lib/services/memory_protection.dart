@@ -16,7 +16,7 @@ int _systemPrctl(int option, int arg2) =>
 
 /// On Linux, makes the app undumpable, as ssh-agent does: no other program
 /// the same user runs can attach to it or read its memory (ptrace,
-/// `/proc/<pid>/mem`), so the wallet password and the recovery phrase it
+/// `/proc/<pid>/mem`), so the wallet password and the seed phrase it
 /// opens stay out of their reach, and the system writes no core dump of it.
 /// macOS and Windows guard the app in their own ways, so nothing is asked
 /// there. A system that refuses stops the start.

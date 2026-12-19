@@ -7,7 +7,7 @@ import 'package:wallet_core/l10n/app_localizations.dart';
 /// What the person chose on [showMissingPhraseDialog].
 enum MissingPhraseChoice { tryAgain, quit, removeWallet }
 
-/// Says the first wallet's recovery phrase could not be read at start, and
+/// Says the first wallet's seed phrase could not be read at start, and
 /// asks what to do. Only a button closes it: the wallet is not usable, and
 /// removing it must be chosen. Null when the dialog went without an answer,
 /// as when the window closes.

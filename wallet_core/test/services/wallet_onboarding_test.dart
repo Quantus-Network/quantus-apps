@@ -83,9 +83,9 @@ void main() {
         importSoftwareWallet(ref, mnemonic: 'abandon abandon about', walletIndex: 0, onScanFailed: _neverAsked),
         throwsA(
           isA<InvalidRecoveryPhraseException>()
-              .having((e) => e.message, 'message', 'Recovery phrase must be 12 or 24 words')
+              .having((e) => e.message, 'message', 'Seed phrase must be 12 or 24 words')
               // What the mobile app shows, unchanged from the plain Exception this replaced.
-              .having((e) => '$e', 'as text', 'Exception: Recovery phrase must be 12 or 24 words'),
+              .having((e) => '$e', 'as text', 'Exception: Seed phrase must be 12 or 24 words'),
         ),
       );
 

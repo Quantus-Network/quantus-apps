@@ -50,6 +50,6 @@ void main() {
     await tester.tap(find.widgetWithText(QuantusButton, 'Import Key'));
     await tester.pump();
 
-    expect(find.text('Recovery phrase must be 12 or 24 words'), findsOneWidget);
+    expect(find.text('Seed phrase must be 12 or 24 words'), findsOneWidget);
   });
 }

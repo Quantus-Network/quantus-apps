@@ -1,7 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
+import 'package:resonance_network_wallet/v2/components/link_button.dart';
+import 'package:resonance_network_wallet/v2/screens/settings/settings_checkbox.dart';
+import 'package:resonance_network_wallet/v2/screens/swap/swap_slippage_sheet.dart';
 import 'package:wallet_core/models/swap_preflight.dart';
+import 'package:wallet_core/providers/controllers/swap_review_controller.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
@@ -29,7 +33,8 @@ class ReviewSwapScreen extends ConsumerStatefulWidget {
 }
 
 class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
-  late SwapQuote _quote = widget.quote;
+  late final _session = swapReviewProvider(widget.quote);
+  SwapQuote get _quote => ref.read(_session).quote;
   late final _confirmation = SwapConfirmation(account: widget.account);
   bool _confirming = false;
 
@@ -39,18 +44,32 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
 
   (Account, BigInt) get _feeKey => (widget.account, _quote.amountIn);
 
+  Future<void> _adjust() async {
+    if (_confirming || ref.read(_session).updating) return;
+    final bps = await showSwapSlippageSheet(context, reviewBps: _quote.slippageBps);
+    if (!mounted || bps == null) return;
+    await _refresh(bps);
+  }
+
+  Future<void> _refresh(int bps) async {
+    if (_confirming || ref.read(_session).updating || bps == _quote.slippageBps) return;
+    await ref.read(_session.notifier).setTolerance(bps);
+  }
+
   /// Confirms the terms on screen, and says how it went: the swap's progress
   /// takes the review's place, live terms that are worse replace the ones
   /// shown, and what stopped it otherwise is said.
   Future<void> _confirm() async {
     final l10n = ref.read(l10nProvider);
+    if (_confirming || ref.read(_session).updating) return;
+    final route = ModalRoute.of(context)!;
     setState(() => _confirming = true);
     // Once its swap is confirmed the review is on its way out, with the
     // deposit still held back: it stays as it is while it leaves.
     var leaving = false;
     try {
-      final outcome = await _confirmation.confirm(ref, _quote, isActive: () => mounted);
-      if (!mounted) return;
+      final outcome = await _confirmation.confirm(ref, _quote, isActive: () => mounted && route.isActive);
+      if (!mounted || !route.isActive) return;
       switch (outcome) {
         case SwapConfirmed(:final swap):
           leaving = true;
@@ -64,7 +83,7 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
         case SwapConfirmDropped():
           break;
         case SwapTermsChanged(:final quote):
-          setState(() => _quote = quote);
+          ref.read(_session.notifier).replaceTerms(quote);
           context.showWarningToaster(message: l10n.swapReviewPriceMoved);
         case SwapListingChanged():
           context.showErrorToaster(message: l10n.swapReviewListingChanged);
@@ -89,7 +108,8 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
     final fmt = ref.watch(numberFormattingServiceProvider);
-    final quote = _quote;
+    final session = ref.watch(_session);
+    final quote = session.quote;
     final from = quote.fromToken;
     final sendsDeposit = _sendsDeposit(ref.watch(swapPreflightProvider));
     final fee = sendsDeposit ? ref.watch(swapDepositFeeProvider(_feeKey)) : null;
@@ -104,6 +124,11 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
     final available = ref.watch(remoteConfigProvider.select((c) => c.swapAvailable));
     final review = swapReviewOf(l10n, fmt, quote, available: available, fee: fee, spendable: spendable);
 
+    final warning = review.highImpactBps != null;
+    final adjusted = quote.slippageBps != widget.quote.slippageBps;
+    final exactOutput = quote.swapType == SwapType.exactOutput;
+    final busy = _confirming || session.updating;
+    final percent = slippagePercentLabel(quote.slippageBps);
     return ScaffoldBase(
       appBar: V2AppBar(title: l10n.swapReviewTitle),
       mainContent: SingleChildScrollView(
@@ -112,11 +137,16 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
           children: [
             const SizedBox(height: 24),
             SwapAmountsCard(quote: quote, payLabel: l10n.swapYouPay, receiveLabel: l10n.swapYouReceive),
-            SwapWarnings(quote: quote, slippageBps: quote.slippageBps),
+            SwapWarnings(quote: null, slippageBps: quote.slippageBps),
             const SizedBox(height: 32),
             for (final row in review.rows)
               switch (row) {
-                SwapRowText(:final label, :final value) => SwapDetailRow(label: label, value: value, monoLabel: true),
+                SwapRowText(:final label, :final value) => SwapDetailRow(
+                  label: label,
+                  value: value,
+                  monoLabel: true,
+                  caution: label == l10n.swapReviewImpact,
+                ),
                 SwapRowAddress(:final label, :final address) => SwapDetailRow(
                   label: label,
                   value: AddressFormattingService.formatAddress(address),
@@ -124,9 +154,62 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
                   monoValue: true,
                 ),
               },
-            if (review.unusedRefunded) ...[
+            if (sendsDeposit && review.total != null)
+              SwapDetailRow(
+                label: l10n.swapReviewTotal,
+                value: formatSwapAmount(l10n, fmt, review.total!, from, exact: true),
+                monoLabel: true,
+              ),
+            const SizedBox(height: 16),
+            if (warning) ...[
+              QuantusBanner(
+                tone: BannerTone.sand,
+                label: l10n.swapReviewHighImpact,
+                message: l10n.swapReviewHighImpactBody,
+                action: QuantusButton.simple(
+                  label: l10n.swapReviewAdjust,
+                  variant: ButtonVariant.staged,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  textStyle: text.caption.copyWith(color: colors.semanticSand),
+                  onTap: busy ? null : _adjust,
+                ),
+              ),
+              const SizedBox(height: 20),
+              IgnorePointer(
+                ignoring: busy,
+                child: SettingsCheckbox(
+                  label: l10n.swapReviewAcknowledge,
+                  checked: session.acknowledged,
+                  onTap: ref.read(_session.notifier).toggleAcknowledgement,
+                ),
+              ),
               const SizedBox(height: 16),
-              Text(l10n.swapReviewUnusedRefunded, style: text.caption.copyWith(color: colors.textMuted)),
+            ],
+            if (adjusted) ...[
+              QuantusBanner(
+                tone: warning ? BannerTone.glacier : BannerTone.sage,
+                leading: Icon(Icons.check, color: warning ? colors.semanticGlacier : colors.semanticSage, size: 20),
+                message: exactOutput
+                    ? l10n.swapReviewChangedInput(
+                        percent,
+                        formatSwapAmount(l10n, fmt, quote.amountIn, from, exact: true),
+                      )
+                    : l10n.swapReviewChanged(percent, formatSwapAmount(l10n, fmt, quote.minAmountOut, quote.toToken)),
+                action: LinkButton(
+                  label: l10n.swapReviewUndo,
+                  onTap: busy ? null : () => _refresh(widget.quote.slippageBps),
+                ),
+              ),
+              if (exactOutput) const SizedBox(height: 16),
+            ],
+            if ((!warning && !adjusted) || exactOutput)
+              Text(review.toleranceNote, style: text.caption.copyWith(color: colors.textMuted)),
+            if (session.error case final error?) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.swapQuoteError(describeSwapError(l10n, error)),
+                style: text.caption.copyWith(color: colors.semanticEmber),
+              ),
             ],
             if (review.feeFailed) ...[
               const SizedBox(height: 16),
@@ -148,10 +231,14 @@ class _ReviewSwapScreenState extends ConsumerState<ReviewSwapScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             QuantusButton.simple(
-              label: _swapOut ? l10n.swapReviewConfirm : l10n.swapContinue,
+              label: warning
+                  ? l10n.swapReviewAnyway
+                  : _swapOut
+                  ? l10n.swapReviewConfirm
+                  : l10n.swapContinue,
               onTap: _confirm,
-              isLoading: _confirming,
-              isDisabled: review.blocked,
+              isLoading: busy,
+              isDisabled: review.blocked || session.updating || (warning && !session.acknowledged),
             ),
             const SizedBox(height: 4),
             QuantusButton.simple(

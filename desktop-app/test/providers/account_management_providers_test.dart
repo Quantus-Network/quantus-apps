@@ -688,7 +688,7 @@ void main() {
       await _close(tester, container);
     });
 
-    testWidgets('a wallet\'s last account takes the wallet and its recovery phrase', (tester) async {
+    testWidgets('a wallet\'s last account takes the wallet and its seed phrase', (tester) async {
       final (device, container) = await _device(tester);
 
       await _manager(container).disconnect(_trading);

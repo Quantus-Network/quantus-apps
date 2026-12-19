@@ -6,19 +6,19 @@ import 'package:cryptography/cryptography.dart';
 import 'package:quantus_desktop_wallet/services/sealed_phrase_unreadable.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
-/// A recovery phrase was read before the wallet password opened the seal in
+/// A seed phrase was read before the wallet password opened the seal in
 /// this run: the person has to type it ([WalletPasswordSeal.unlock]).
 class WalletPasswordNeeded implements Exception {
   const WalletPasswordNeeded();
 
   @override
-  String toString() => 'The wallet password is needed to open the recovery phrase.';
+  String toString() => 'The wallet password is needed to open the seed phrase.';
 }
 
 /// The key [password] gives with [salt]; see [deriveWalletKey].
 typedef DeriveWalletKey = Future<List<int>> Function(String password, List<int> salt);
 
-/// Writes every stored recovery phrase again, each sealed by [sealAgain]:
+/// Writes every stored seed phrase again, each sealed by [sealAgain]:
 /// what [WalletPasswordSeal.change] runs between the old key and the new.
 typedef ResealPhrases = Future<void> Function(Future<String> Function(String phrase) sealAgain);
 
@@ -44,7 +44,7 @@ Future<List<int>> argon2idWalletKey(String password, List<int> salt) async {
   return key.extractBytes();
 }
 
-/// Seals the recovery phrase with a password the person chooses for the
+/// Seals the seed phrase with a password the person chooses for the
 /// wallet, over the Linux keyring, which any program the same user runs can
 /// read while the person is logged in (finding 67).
 ///
@@ -114,7 +114,7 @@ class WalletPasswordSeal implements RecoveryPhraseSeal {
   /// if so, every phrase opens from now on. Fails when no phrase is waiting.
   Future<bool> unlock(String password) async {
     final waiting = _waiting;
-    if (waiting == null) throw StateError('No sealed recovery phrase is waiting for the wallet password.');
+    if (waiting == null) throw StateError('No sealed seed phrase is waiting for the wallet password.');
     final (:salt, :box) = _parse(waiting);
     final key = SecretKey(await _derive(password, salt));
     try {

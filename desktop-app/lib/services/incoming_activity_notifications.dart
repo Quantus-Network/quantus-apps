@@ -23,7 +23,7 @@ import 'package:wallet_core/utils/polling_refresh_scope.dart';
 ///
 /// It reads the indexer for every Transparent account and multisig, not only
 /// the one in front. An Encrypted account is left out: finding what it
-/// received takes its recovery phrase. What happened while the app was not
+/// received takes its seed phrase. What happened while the app was not
 /// running is not notified: each account is read on from where its history
 /// ended when the app first read it.
 ///

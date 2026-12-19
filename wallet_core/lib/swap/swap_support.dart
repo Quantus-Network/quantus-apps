@@ -26,6 +26,9 @@ const _maxSignedQuoteBytes = 16384;
 /// continuing to the 1Click support form anyway.
 const swapSupportReceiptTimeout = Duration(seconds: 8);
 
+/// Opens the description of a request made from the swap test harness.
+const swapSupportTestNotice = 'TEST REQUEST, PLEASE IGNORE: not a real swap';
+
 /// Link to [swap] on the NEAR Intents explorer, keyed by its deposit address.
 String swapExplorerUrl(ActiveSwap swap) =>
     '${AppConstants.nearIntentsExplorerBaseUrl}/transactions/${Uri.encodeComponent(swap.order.depositAddress)}';
@@ -62,7 +65,8 @@ String sanitizeForOneClickForm(String text, {int maxLength = swapSupportMaxDescr
 
 /// Builds the pre-filled 1Click support form URL (`https://near.com/support`)
 /// and the matching Senoti receipt payload from everything the app knows about
-/// [swap].
+/// [swap]. One for a swap the test harness made up ([isTest]) says so first, so
+/// that NEAR can tell it from a real request.
 SwapSupportReport buildSwapSupportReport({
   required ActiveSwap swap,
   required NumberFormattingService fmt,
@@ -71,6 +75,7 @@ SwapSupportReport buildSwapSupportReport({
   String? appVersion,
   String? userNote,
   Map<String, dynamic>? signedQuote,
+  bool isTest = false,
 }) {
   final order = swap.order;
   final quote = order.quote;
@@ -101,6 +106,7 @@ SwapSupportReport buildSwapSupportReport({
       : 'Sent directly from Quantus Wallet';
 
   final lines = <String>[
+    if (isTest) swapSupportTestNotice,
     'Quantus Wallet swap support request',
     if (trimmedNote != null) ...['', 'User note:', trimmedNote],
     '',
@@ -214,14 +220,12 @@ Future<Map<String, dynamic>?> findSignedQuoteForSwap(SwapService swapService, Ac
 
 /// Sends [report] to Senoti as a receipt. Failures and timeouts are logged and
 /// swallowed (returning false) so the user can still reach the 1Click support
-/// form. Simulated debug-harness swaps skip the network call.
+/// form.
 Future<bool> submitSwapSupportReceipt({
   required SenotiAuthClient senoti,
-  required ActiveSwap swap,
   required SwapSupportReport report,
   Duration timeout = swapSupportReceiptTimeout,
 }) async {
-  if (swap.simulated) return false;
   try {
     await senoti.submitSwapSupportReport(report.senotiPayload).timeout(timeout);
     return true;

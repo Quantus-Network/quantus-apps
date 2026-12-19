@@ -47,7 +47,7 @@ class WalletPresenceNotifier extends AsyncNotifier<WalletPresence> {
     return phrase == null ? WalletPresence.phraseMissing : WalletPresence.present;
   }
 
-  /// Checks again, as asked for when the recovery phrase could not be read,
+  /// Checks again, as asked for when the seed phrase could not be read,
   /// Windows Hello was cancelled or the wallet password was typed, and
   /// answers what it found; null when the check failed, which the state then
   /// holds. The state changes only when the answer does, so the same answer

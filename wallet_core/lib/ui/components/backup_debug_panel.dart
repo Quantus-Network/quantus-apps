@@ -10,7 +10,7 @@ class BackupDebugPanel extends ConsumerWidget {
   const BackupDebugPanel({super.key, required this.simulation, required this.preview});
 
   static const title = 'Nudge Testing';
-  static const subtitle = 'Debug only · preview recovery phrase reminders';
+  static const subtitle = 'Debug only · preview seed phrase reminders';
   final BackupSimulation? simulation;
   final Widget Function(BackupPrompt) preview;
 

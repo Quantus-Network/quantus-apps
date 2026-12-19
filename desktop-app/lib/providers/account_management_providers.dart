@@ -66,7 +66,7 @@ class AccountNoteNotifier extends Notifier<AccountNote?> {
 }
 
 /// Where the Info sheet opens: on the account's details, with its name ready
-/// to be typed over, or straight on its recovery phrase or on disconnecting.
+/// to be typed over, or straight on its seed phrase or on disconnecting.
 enum AccountInfoStart { info, rename, recoveryPhrase, disconnect }
 
 /// The account the Info sheet is about, which need not be the active one,
@@ -151,11 +151,11 @@ class SidebarRenameNotifier extends Notifier<RenameTarget?> {
   }
 }
 
-/// The wallet whose recovery phrase Settings opens on, and whether its backup
+/// The wallet whose seed phrase Settings opens on, and whether its backup
 /// reminder asked for it.
 typedef RecoveryPhraseTarget = ({int walletIndex, BackupPrompt? prompt});
 
-/// The recovery phrase Settings opens on, when it is opened for one: Settings
+/// The seed phrase Settings opens on, when it is opened for one: Settings
 /// takes it on opening, and clears it.
 final recoveryPhraseTargetProvider = NotifierProvider<RecoveryPhraseTargetNotifier, RecoveryPhraseTarget?>(
   RecoveryPhraseTargetNotifier.new,
@@ -186,7 +186,7 @@ class DisconnectWalletTargetNotifier extends Notifier<int?> {
 /// A software wallet: what it is called, and its accounts' names.
 typedef SoftwareWallet = ({int walletIndex, String name, List<String> accounts});
 
-/// The software wallets, whose recovery phrases this app holds, in the
+/// The software wallets, whose seed phrases this app holds, in the
 /// sidebar's order: what each is called, and its accounts' names.
 final softwareWalletsProvider = Provider<List<SoftwareWallet>>((ref) {
   final l10n = ref.watch(l10nProvider);
@@ -330,7 +330,7 @@ class AccountManager {
 
   /// [createAccount]'s work, once no wallet is being added or removed
   /// ([walletSlotsProvider]): a wallet whose removal has dropped its accounts
-  /// still has its recovery phrase until the removal ends, and an account
+  /// still has its seed phrase until the removal ends, and an account
   /// stored in it then would lose its phrase. Only a software wallet that
   /// storage still has by then gets the account.
   Future<void> _create(int walletIndex) async {
@@ -382,7 +382,7 @@ class AccountManager {
   }
 
   /// Makes another software wallet with [create], which stores it under a
-  /// new recovery phrase and returns its first account, after the navigation
+  /// new seed phrase and returns its first account, after the navigation
   /// asked for before and once no wallet is being removed
   /// ([walletSlotsProvider]), one at a time so two never take the same slot.
   /// It is then shown as an imported one is ([finishImport]). One that cannot
@@ -636,7 +636,7 @@ class AccountManager {
     };
   }
 
-  /// Opens Settings on the recovery phrase of the wallet at [walletIndex];
+  /// Opens Settings on the seed phrase of the wallet at [walletIndex];
   /// [prompt] is set when the reminder was tapped.
   Future<void> openRecoveryPhrase(int walletIndex, {BackupPrompt? prompt}) {
     _ref.read(recoveryPhraseTargetProvider.notifier).set(walletIndex, prompt: prompt);
@@ -711,7 +711,7 @@ class AccountManager {
   /// ([walletSlotsProvider]), and through to its end before one may be: the
   /// last account of a wallet frees its number. If by its turn the account
   /// would go another way than was agreed, as when it has become its
-  /// wallet's last and would take the recovery phrase with it, nothing is
+  /// wallet's last and would take the seed phrase with it, nothing is
   /// removed and [DisconnectPlanChanged] is thrown. A removal that fails is
   /// thrown, and nothing changes.
   Future<void> disconnect(BaseAccount account, {DisconnectPlan? approved}) async {
@@ -768,7 +768,7 @@ class AccountManager {
   }
 
   /// Disconnects the whole software wallet at [walletIndex]: every account
-  /// in it, its Encrypted account and its recovery phrase. Asking first, and
+  /// in it, its Encrypted account and its seed phrase. Asking first, and
   /// asking for approval, is the caller's. Only a wallet [canDisconnectWallet]
   /// allows goes, once no wallet is being added or removed
   /// ([walletSlotsProvider]), and through to its end before one may be. A
