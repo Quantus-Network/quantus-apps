@@ -237,7 +237,7 @@ final sidebarAccountsProvider = Provider<List<DisplayAccount>>((ref) {
 final multisigCreatorProvider = Provider<Account?>((ref) {
   if (!ref.watch(multisigAccountsProvider).hasValue) return null;
   return switch (ref.watch(activeAccountProvider).value) {
-    RegularAccount(:final account) when account.signsLocally || account.signsWithHardware => account,
+    RegularAccount(:final account) when account.canSign => account,
     _ => null,
   };
 });

@@ -33,23 +33,13 @@ final multisigProposeFeeProvider = FutureProvider.autoDispose.family<SendFee, Mu
   final service = ref.read(multisigServiceProvider);
   final signer = ref.read(accountsProvider).value?.where((a) => a.accountId == proposerId).firstOrNull;
   try {
-    if (signer != null) {
-      return ProposeFee(
-        await service.estimateProposeFeeBreakdown(
-          msig: msig,
-          signer: signer,
-          recipient: recipient,
-          amount: MultisigProposeStrategy._estimateFeeAmount,
-        ),
-      );
-    }
-    final currentBlock = await service.currentBlockNumber();
+    if (signer == null) throw StateError('Proposer account $proposerId not found in local wallet');
     return ProposeFee(
-      ProposeFeeBreakdown(
-        networkFee: BigInt.zero,
-        deposit: service.proposalDeposit,
-        creationFee: service.proposalCreationFee(msig.signers.length),
-        expiryBlock: currentBlock + service.blocksForDuration(MultisigService.defaultProposalExpiry),
+      await service.estimateProposeFeeBreakdown(
+        msig: msig,
+        signer: signer,
+        recipient: recipient,
+        amount: MultisigProposeStrategy._estimateFeeAmount,
       ),
     );
   } catch (e, st) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +24,9 @@ import 'package:wallet_core/services/exchange_rate_service.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/open_accounts_management_button.dart';
 import 'package:resonance_network_wallet/v2/screens/home/home_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/send/input_amount_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/send/select_recipient_screen.dart';
 import 'package:wallet_core/providers/keystone_sign_cache.dart';
+import 'package:wallet_core/send/multisig_propose_strategy.dart';
 import 'package:wallet_core/send/regular_send_strategy.dart';
 import 'package:resonance_network_wallet/v2/screens/send/send_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_activity_row.dart';
@@ -33,6 +37,11 @@ import 'package:resonance_network_wallet/v2/screens/swap/swap_screen.dart';
 import '../extensions.dart';
 import '../fakes.dart';
 
+class _AccountsNeverLoad extends Fake implements AccountsService {
+  @override
+  Future<List<Account>> getAccounts() => Completer<List<Account>>().future;
+}
+
 void main() {
   Future<ProviderContainer> pumpHome(
     WidgetTester tester, {
@@ -41,6 +50,7 @@ void main() {
     bool geoNearAllowed = true,
     BigInt Function()? walletBalance,
     AsyncValue<CombinedTransactionsList>? activity,
+    AccountsNotifier Function()? accounts,
   }) async {
     await tester.pumpApp(
       const HomeScreen(),
@@ -58,6 +68,7 @@ void main() {
             CurrencyDisplayState(primaryAmount: '10', secondaryAmount: '10', selectedFiat: FiatCurrency.usd),
           ),
         ),
+        if (accounts != null) accountsProvider.overrideWith((_) => accounts()),
         if (walletBalance != null) ...[
           accountsProvider.overrideWith(
             (_) => AccountsNotifier(AccountsService(), initialAccounts: [settings.activeAccount!.account as Account]),
@@ -486,6 +497,75 @@ void main() {
 
     expect(find.byType(InputAmountScreen), findsNothing);
     expect(container.read(sendFlowActiveProvider), isFalse);
+  });
+
+  group('Propose on a multisig home', () {
+    final member = makeAccount(1);
+    final other = makeAccount(2);
+    final msig = makeMultisigAccount().copyWith(signers: [member.accountId, other.accountId]);
+    AccountsNotifier holding(List<Account> accounts) => AccountsNotifier(AccountsService(), initialAccounts: accounts);
+
+    Future<void> pumpMultisigHome(WidgetTester tester, AccountsNotifier Function() accounts) => pumpHome(
+      tester,
+      settings: FakeSettingsService(activeAccount: MultisigDisplayAccount(msig), multisigs: [msig]),
+      auth: TestLocalAuthController(authenticated: true),
+      accounts: accounts,
+    );
+
+    Future<void> tapPropose(WidgetTester tester) async {
+      await tester.tap(find.text('Propose'), warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    bool proposeDisabled(WidgetTester tester) =>
+        tester.widget<ActionCard>(find.widgetWithText(ActionCard, 'Propose')).isDisabled;
+
+    testWidgets('with no signer left in the app it is disabled and the home says why', (tester) async {
+      await pumpMultisigHome(
+        tester,
+        () => holding([makeAccount(3), makeAccount(2, accountType: AccountType.encrypted)]),
+      );
+
+      expect(proposeDisabled(tester), isTrue);
+      expect(find.text('View only'), findsOneWidget);
+      expect(
+        find.text(
+          'No account in this app can sign for this multisig. Add one of its signer accounts to propose transfers.',
+        ),
+        findsOneWidget,
+      );
+      await tapPropose(tester);
+      expect(find.byType(SelectRecipientScreen), findsNothing);
+    });
+
+    testWidgets('with its member gone, another signer in the app proposes', (tester) async {
+      await pumpMultisigHome(tester, () => holding([other]));
+
+      expect(proposeDisabled(tester), isFalse);
+      expect(find.text('View only'), findsNothing);
+      await tapPropose(tester);
+      final screen = tester.widget<SelectRecipientScreen>(find.byType(SelectRecipientScreen));
+      expect((screen.strategy as MultisigProposeStrategy).proposerId, other.accountId);
+    });
+
+    testWidgets('with its member in the app, the member proposes', (tester) async {
+      await pumpMultisigHome(tester, () => holding([other, member]));
+
+      expect(find.text('View only'), findsNothing);
+      await tapPropose(tester);
+      final screen = tester.widget<SelectRecipientScreen>(find.byType(SelectRecipientScreen));
+      expect((screen.strategy as MultisigProposeStrategy).proposerId, member.accountId);
+    });
+
+    testWidgets('while the accounts load it is not disabled, says nothing, and opens nothing', (tester) async {
+      await pumpMultisigHome(tester, () => AccountsNotifier(_AccountsNeverLoad()));
+
+      expect(proposeDisabled(tester), isFalse);
+      expect(find.text('View only'), findsNothing);
+      await tapPropose(tester);
+      expect(find.byType(SelectRecipientScreen), findsNothing);
+    });
   });
 
   group('top bar', () {

@@ -571,6 +571,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get multisigNoSignerHereNote => 'Tidak ada penanda tangan multisig ini di dompet ini.';
 
   @override
+  String get multisigViewOnlyTitle => 'Hanya lihat';
+
+  @override
+  String get multisigViewOnlyBody =>
+      'Tidak ada akun di aplikasi ini yang dapat menandatangani untuk multisig ini. Tambahkan salah satu akun penanda tangannya untuk mengajukan transfer.';
+
+  @override
   String get multisigCancelWaitsNote =>
       'Pembatalan menunggu hingga persetujuan yang dikirim dari perangkat ini terkonfirmasi.';
 

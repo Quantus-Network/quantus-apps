@@ -168,6 +168,8 @@
   "multisigApproveUnavailableNote": "Proposal ini tidak dapat disetujui lagi.",
   "multisigProposalExpiredNote": "Proposal ini sudah kedaluwarsa.",
   "multisigNoSignerHereNote": "Tidak ada penanda tangan multisig ini di dompet ini.",
+  "multisigViewOnlyTitle": "Hanya lihat",
+  "multisigViewOnlyBody": "Tidak ada akun di aplikasi ini yang dapat menandatangani untuk multisig ini. Tambahkan salah satu akun penanda tangannya untuk mengajukan transfer.",
   "multisigCancelWaitsNote": "Pembatalan menunggu hingga persetujuan yang dikirim dari perangkat ini terkonfirmasi.",
   "activityTxApproving": "Menyetujui…",
   "activityTxCancelling": "Membatalkan…",

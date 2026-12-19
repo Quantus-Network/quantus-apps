@@ -296,6 +296,27 @@ void main() {
       expect((outcome as SendNeedsHardwareSignature).session.account.accountId, coldOther.accountId);
       expect(bed.userApproval.reasons, isEmpty);
     });
+
+    testWidgets('a proposer that is not in the wallet is given no price, and its proposal fails', (tester) async {
+      final strategy = MultisigProposeStrategy(msig: msig, proposerId: makeAccount(9).accountId);
+      late WidgetRef ref;
+      final read = await pumpWatched(
+        tester,
+        overrides: bothHere(),
+        build: (watching) {
+          ref = watching;
+          return watching.watch(strategy.feeProvider(recipient: recipient.accountId, amount: oneToken));
+        },
+      );
+      await tester.pump();
+
+      expect(read().failed, isTrue);
+      expect(read().fee, isNull);
+      expect(chain.quotedSigners, isEmpty);
+      final outcome = await submitAs(ref, strategy);
+      expect((outcome as SendFailed).message, ref.read(l10nProvider).multisigProposeSubmitFailed);
+      expect(submission.proposals, isEmpty);
+    });
   });
 
   testWidgets('a Keystone member signs the proposal with its amount, shown as an amount', (tester) async {
