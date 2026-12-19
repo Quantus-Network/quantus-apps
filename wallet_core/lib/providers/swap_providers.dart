@@ -223,7 +223,7 @@ String formatSwapAmount(
 
 /// Why a swap request failed, as the user is told; the cause is logged where it is caught.
 String describeSwapError(AppLocalizations l10n, Object error) => switch (error) {
-  SwapApiException e => e.message,
+  SwapApiException(:final message?) => message,
   TimeoutException _ => l10n.swapRequestTimedOut,
   SwapLiveQuoteWriteException _ => l10n.swapLiveQuoteNotSaved,
   http.ClientException _ => l10n.swapUnavailableUnreachable,

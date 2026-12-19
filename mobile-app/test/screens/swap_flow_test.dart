@@ -2467,7 +2467,7 @@ void main() {
       oneClick.statusCode = 503;
       await tester.pump(SwapService.statusPollInterval);
       await settle(tester);
-      expect(banner(l10n.swapProgressStatusUnavailable('')), findsOneWidget);
+      expect(banner(l10n.swapProgressStatusUnavailable(l10n.swapUnexpectedError)), findsOneWidget);
       expectNoticeAbove(tester, find.byType(SwapAmountsCard));
       expect(stepState(tester, l10n.swapStepSwapping), StepRowState.active);
       expect(find.text(l10n.swapProgressFooter), findsOneWidget);
@@ -2678,7 +2678,7 @@ void main() {
 
       await tester.pump(SwapService.statusPollInterval);
       await settle(tester);
-      expect(banner(l10n.swapProgressStatusUnavailable('')), findsOneWidget);
+      expect(banner(l10n.swapProgressStatusUnavailable(l10n.swapUnexpectedError)), findsOneWidget);
       expectNoticeAbove(tester, find.byType(QuantusQr));
       expect(find.text(l10n.swapDepositSent), findsOneWidget);
 
@@ -2711,7 +2711,7 @@ void main() {
 
       await tester.pump(SwapService.statusPollInterval);
       await settle(tester);
-      expect(banner(l10n.swapProgressStatusUnavailable('')), findsOneWidget);
+      expect(banner(l10n.swapProgressStatusUnavailable(l10n.swapUnexpectedError)), findsOneWidget);
       expectNoticeAbove(tester, banner(l10n.swapDepositExpiredBody));
     });
 
