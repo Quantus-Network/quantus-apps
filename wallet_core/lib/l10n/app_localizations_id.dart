@@ -102,6 +102,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get importWalletValidationError => 'Seed phrase harus 12 atau 24 kata';
 
   @override
+  String get importWalletInvalidPhrase => 'Seed phrase ini tidak valid. Periksa kata-katanya dan urutannya.';
+
+  @override
   String get importWalletScanFailedTitle => 'Pemindaian akun gagal';
 
   @override
@@ -3471,7 +3474,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopImportFinding => 'Mencari akun dompet ini';
 
   @override
-  String get desktopImportFailed => 'Tidak dapat mengimpor dompet';
+  String get importWalletFailed => 'Tidak dapat mengimpor dompet';
 
   @override
   String get desktopImportDone => 'Dompet diimpor';

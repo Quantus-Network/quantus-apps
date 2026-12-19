@@ -276,6 +276,18 @@ void main() {
       expect(_activeId(tester), mainAccount.accountId);
     });
 
+    testOnMac('a phrase that makes no keys says so under the field, and nothing is stored', (tester) async {
+      final device = await _pump(tester);
+      device.keyError = FakeHdLatticeError();
+
+      await _startImport(tester);
+      await tester.pumpAndSettle();
+
+      expect(_inSheet(find.text('This seed phrase is not valid. Check the words and their order.')), findsOneWidget);
+      expect(_importButton, findsOneWidget);
+      expect(device.storage.mnemonics.containsKey(3), isFalse);
+    });
+
     testOnMac('takes the next free wallet slot', (tester) async {
       final device = await _pump(tester, leavesAGap: true);
 

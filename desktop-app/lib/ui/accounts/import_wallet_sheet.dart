@@ -49,7 +49,7 @@ class _ImportWalletSheetState extends ConsumerState<ImportWalletSheet> {
       return;
     } catch (e) {
       quantusPrint('Importing a wallet failed: $e');
-      _showError(l10n.desktopImportFailed);
+      _showError(l10n.importWalletFailed);
       return;
     }
     if (mounted) Navigator.of(context).pop();
