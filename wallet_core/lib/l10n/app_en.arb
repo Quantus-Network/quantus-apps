@@ -5909,6 +5909,10 @@
     "@swapSupportSwapIdLabel": {
       "description": "Label for the deposit address acting as the 1Click swap identifier in the support summary"
     },
+    "swapSupportSwapIdCopied": "1Click Swap ID copied to clipboard",
+    "@swapSupportSwapIdCopied": {
+      "description": "Toast when the 1Click Swap ID is copied from the support summary"
+    },
     "swapSupportCorrelationIdLabel": "Correlation ID",
     "@swapSupportCorrelationIdLabel": {
       "description": "Label for the 1Click quote correlation ID in the support summary"

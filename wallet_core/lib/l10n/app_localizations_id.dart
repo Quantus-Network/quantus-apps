@@ -4048,6 +4048,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapSupportSwapIdLabel => 'ID Swap 1Click';
 
   @override
+  String get swapSupportSwapIdCopied => 'ID Swap 1Click disalin ke clipboard';
+
+  @override
   String get swapSupportCorrelationIdLabel => 'ID Korelasi';
 
   @override

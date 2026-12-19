@@ -1183,6 +1183,7 @@
   "swapSupportNoteHint": "Tambahkan detail tambahan tentang kendala yang dialami",
   "swapSupportIncludedHeading": "Detail yang disertakan",
   "swapSupportSwapIdLabel": "ID Swap 1Click",
+  "swapSupportSwapIdCopied": "ID Swap 1Click disalin ke clipboard",
   "swapSupportCorrelationIdLabel": "ID Korelasi",
   "swapSupportStatusLabel": "Status",
   "swapSupportContinue": "Buka Dukungan 1Click",

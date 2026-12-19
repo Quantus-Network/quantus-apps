@@ -7181,6 +7181,12 @@ abstract class AppLocalizations {
   /// **'1Click Swap ID'**
   String get swapSupportSwapIdLabel;
 
+  /// Toast when the 1Click Swap ID is copied from the support summary
+  ///
+  /// In en, this message translates to:
+  /// **'1Click Swap ID copied to clipboard'**
+  String get swapSupportSwapIdCopied;
+
   /// Label for the 1Click quote correlation ID in the support summary
   ///
   /// In en, this message translates to:

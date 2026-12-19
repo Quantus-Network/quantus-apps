@@ -3045,6 +3045,27 @@ void main() {
       expect(Uri.parse(opened.single).path, '/support');
     });
 
+    testWidgets('copying the 1Click Swap ID in the support sheet says what was copied', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      final toasts = _recordToasts();
+      await pumpOrder(tester, SwapOrder(quote: liveQuote, status: SwapStatus.failed));
+
+      await tester.tap(find.text(l10n.swapSupportButton));
+      await settle(tester);
+      final copy = find.descendant(of: find.byType(BottomSheetContainer), matching: find.byType(CopyIconButton));
+      await tester.ensureVisible(copy);
+      await tester.tap(copy);
+      await tester.pump();
+
+      expect(copied, [_deposit]);
+      expect(toasts, [l10n.swapSupportSwapIdCopied]);
+    });
+
     testWidgets('dismissing the support sheet during quote lookup or receipt upload cancels cleanly', (tester) async {
       final opened = recordOpenedUrls();
       final quoteHold = Completer<void>();
