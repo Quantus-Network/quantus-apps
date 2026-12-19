@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,7 +47,7 @@ void main() {
     expect(rowTitle.style?.color, colors.textContent);
     expect(rowTitle.style?.fontSize, text.headingRow.fontSize);
 
-    final helper = tester.widget<Text>(find.textContaining('Reveal the recovery phrase'));
+    final helper = tester.widget<Text>(find.textContaining('Reveal the seed phrase'));
     expect(helper.style?.color, colors.textMuted);
     expect(helper.style?.fontSize, text.caption.fontSize);
 
@@ -67,7 +67,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Reset wallet?'), findsOneWidget);
-    expect(find.textContaining('You can only restore the wallet with your recovery phrase.'), findsOneWidget);
+    expect(find.textContaining('You can only restore the wallet with your seed phrase.'), findsOneWidget);
     expect(find.text('Reset'), findsOneWidget);
   });
 }

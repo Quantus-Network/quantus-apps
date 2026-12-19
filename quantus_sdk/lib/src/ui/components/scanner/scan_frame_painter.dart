@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The scan window of Figma 05 · Send. Sized to the window itself, it dims
 /// everything outside its own bounds and wraps them in four rounded brackets,

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:resonance_network_wallet/bootstrap/app_bootstrap.dart';
 
 void main() async {

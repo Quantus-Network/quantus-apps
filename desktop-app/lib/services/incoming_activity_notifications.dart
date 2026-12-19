@@ -15,6 +15,7 @@ import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/telemetry.dart';
 import 'package:wallet_core/services/wallet_session.dart';
+import 'package:wallet_core/utils/polling_refresh_scope.dart';
 
 /// Notifies what reaches the wallet from outside it while the app runs: a
 /// transfer that arrived, a reversible transfer scheduled to arrive, and what
@@ -22,7 +23,7 @@ import 'package:wallet_core/services/wallet_session.dart';
 ///
 /// It reads the indexer for every Transparent account and multisig, not only
 /// the one in front. An Encrypted account is left out: finding what it
-/// received takes its recovery phrase. What happened while the app was not
+/// received takes its seed phrase. What happened while the app was not
 /// running is not notified: each account is read on from where its history
 /// ended when the app first read it.
 ///
@@ -157,12 +158,16 @@ class IncomingActivityNotifications {
     if (read == null) return;
     if (!_ref.mounted || !session.stillCurrent(ticket, dropping: 'what the accounts received')) return;
 
+    final affected = <String>{};
     for (final MapEntry(key: accountId, value: since) in read.entries) {
       _cursors[accountId] = since.cursor;
       for (final event in since.received) {
+        affected.add(accountId);
+        if (watched.contains(event.from)) affected.add(event.from);
         _notify(accountId, event);
       }
     }
+    invalidateAccountBalances(_ref, affected);
   }
 
   Future<void> _readProposals(List<MultisigAccount> multisigs, WalletSession session, int ticket) async {

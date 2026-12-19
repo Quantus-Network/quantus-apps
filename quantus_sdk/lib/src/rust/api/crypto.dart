@@ -5,6 +5,7 @@
 
 import '../frb_generated.dart';
 import '../lib.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `address_of`, `ml_dsa_87_from_entropy`, `new`, `wormhole_result`
@@ -40,14 +41,6 @@ Future<List<WormholeResult>> deriveWormholeBatch({required String mnemonicStr, r
 /// discovery scans that never need the secrets.
 Future<List<String>> deriveWormholeAddresses({required String mnemonicStr, required List<String> paths}) =>
     RustLib.instance.api.crateApiCryptoDeriveWormholeAddresses(mnemonicStr: mnemonicStr, paths: paths);
-
-/// Convert a first_hash (rewards preimage) to its corresponding wormhole address.
-///
-/// Mirrors how the chain and ZK circuit derive the address from the preimage:
-/// - Convert 32 bytes → 4 Poseidon field elements (8 bytes each)
-/// - Hash once without padding
-String firstHashToAddress({required String firstHashHex}) =>
-    RustLib.instance.api.crateApiCryptoFirstHashToAddress(firstHashHex: firstHashHex);
 
 /// ML-DSA-87 keypair from a raw 32-byte seed (dev accounts).
 Keypair generateKeypairFromSeed({required List<int> seed}) =>

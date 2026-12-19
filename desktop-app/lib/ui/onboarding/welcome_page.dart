@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/windows_hello_ready_provider.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
@@ -11,7 +11,7 @@ import 'package:wallet_core/providers/l10n_provider.dart';
 /// The first page on a device with no wallet: create one or import one, over
 /// the website's moving wave field.
 ///
-/// On a Windows PC without Windows Hello, which seals the recovery phrase,
+/// On a Windows PC without Windows Hello, which seals the seed phrase,
 /// it says how to set it up instead, and offers no wallet until it is.
 class WelcomePage extends ConsumerWidget {
   const WelcomePage({

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// A part of the window: a rounded box drawn by its border alone on the

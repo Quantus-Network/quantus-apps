@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:convert/convert.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/components/address_with_checkphrase.dart';
@@ -64,7 +64,7 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
       return _errorView(
         context,
         title: 'Signing key removed',
-        message: 'This $deviceName no longer holds the signing key. Go back and restore it from your recovery phrase.',
+        message: 'This $deviceName no longer holds the signing key. Go back and restore it from your seed phrase.',
         detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
       );
     }

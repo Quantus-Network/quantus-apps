@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
@@ -12,7 +12,6 @@ import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:resonance_network_wallet/providers/swap_live_activity_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/shared/extensions/clipboard_extensions.dart';
-import 'package:resonance_network_wallet/shared/utils/open_external_url.dart';
 import 'package:resonance_network_wallet/v2/components/copy_icon_button.dart';
 import 'package:resonance_network_wallet/v2/components/link_button.dart';
 import 'package:wallet_core/utils/account_utils.dart';
@@ -23,7 +22,7 @@ import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/swap/swap_progress.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_summary.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:resonance_network_wallet/v2/screens/swap/swap_support_sheet.dart';
 
 /// Follows the active swap: the deposit address while a swap into QTC (or,
 /// in preflight, any swap) waits for its deposit, then progress, and finally
@@ -183,6 +182,7 @@ class _SwapInProgress extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SizedBox(height: 24),
+            if (pollError != null) ...[_PollErrorNotice(error: pollError), const SizedBox(height: 16)],
             SwapAmountsCard(quote: quote, payLabel: l10n.swapYourePaying, receiveLabel: l10n.swapYoureReceiving),
             const SizedBox(height: 36),
             for (final (i, label) in steps.indexed)
@@ -194,7 +194,6 @@ class _SwapInProgress extends ConsumerWidget {
                     : StepRowState.pending,
                 label: label,
               ),
-            if (pollError != null) ...[const SizedBox(height: 16), _PollErrorNotice(error: pollError)],
             if (overdue) ...[
               const SizedBox(height: 16),
               QuantusBanner(tone: BannerTone.sand, message: l10n.swapProgressOverdue(refund)),
@@ -219,8 +218,14 @@ class _SwapInProgress extends ConsumerWidget {
               textAlign: TextAlign.center,
               style: text.body.copyWith(color: colors.textMuted2),
             ),
+            const SizedBox(height: 8),
+            QuantusButton.simple(
+              label: l10n.swapSupportButton,
+              variant: ButtonVariant.underline,
+              onTap: () => showSwapSupportSheet(context, swap: swap),
+            ),
             if (overdue) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 4),
               QuantusButton.simple(
                 label: l10n.swapStopTracking,
                 variant: ButtonVariant.underline,
@@ -283,7 +288,7 @@ class _SwapDetailsSheet extends ConsumerWidget {
               value: formatSwapAmount(l10n, fmt, quote.amountIn, quote.fromToken, exact: true),
             ),
             if (fee != null)
-              SwapDetailRow(label: l10n.swapReviewNetworkFee, value: formatSwapAmount(l10n, fmt, fee, quote.fromToken)),
+              SwapDetailRow(label: l10n.swapReviewDepositFee, value: formatSwapAmount(l10n, fmt, fee, quote.fromToken)),
             SwapDetailRow(
               label: l10n.swapDetailsExpected,
               value: formatSwapAmount(l10n, fmt, quote.amountOut, quote.toToken),
@@ -302,6 +307,16 @@ class _SwapDetailsSheet extends ConsumerWidget {
             label: l10n.commonDone,
             variant: ButtonVariant.staged,
             onTap: () => Navigator.pop(context),
+          ),
+          const SizedBox(height: 4),
+          QuantusButton.simple(
+            label: l10n.swapSupportButton,
+            variant: ButtonVariant.underline,
+            onTap: () {
+              final navigator = Navigator.of(context);
+              navigator.pop();
+              showSwapSupportSheet(navigator.context, swap: swap);
+            },
           ),
           const SizedBox(height: 4),
           QuantusButton.simple(
@@ -421,6 +436,7 @@ class _SwapFailed extends ConsumerWidget {
           child: Column(
             children: [
               const SizedBox(height: 24),
+              if (pollError != null) ...[_PollErrorNotice(error: pollError), const SizedBox(height: 16)],
               if (failure.refunded) ...[
                 Text(
                   l10n.swapRefundedLabel.toUpperCase(),
@@ -439,7 +455,6 @@ class _SwapFailed extends ConsumerWidget {
                 const SizedBox(height: 32),
               ],
               QuantusBanner(tone: failure.isWarning ? BannerTone.sand : BannerTone.ember, message: failure.message),
-              if (pollError != null) ...[const SizedBox(height: 16), _PollErrorNotice(error: pollError)],
             ],
           ),
         ),
@@ -454,9 +469,9 @@ class _SwapFailed extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               QuantusButton.simple(
-                label: l10n.commonContactSupport,
+                label: l10n.swapSupportButton,
                 variant: ButtonVariant.underline,
-                onTap: () => openUrl(AppConstants.discordSupportUrl, mode: LaunchMode.externalApplication),
+                onTap: () => showSwapSupportSheet(context, swap: swap),
               ),
               const SizedBox(height: 4),
               Text(
@@ -478,7 +493,6 @@ class _SwapFailed extends ConsumerWidget {
 /// before that drops the swap: funds sent to the address later are still
 /// swapped by 1Click and arrive on their own.
 class _SwapDeposit extends ConsumerWidget {
-  static const _addressWidth = 186.0;
   static const _networkLogoSize = 48.0;
 
   final ActiveSwap swap;
@@ -495,6 +509,7 @@ class _SwapDeposit extends ConsumerWidget {
     final quote = order.quote;
     final from = quote.fromToken;
     final address = order.depositAddress;
+    final addressHalf = (address.length + 1) ~/ 2;
     final memo = quote.depositMemo;
     final deadline = TimeOfDay.fromDateTime(quote.deadline.toLocal()).format(context);
     final corner = Radius.circular(context.radiusV3.md);
@@ -508,7 +523,9 @@ class _SwapDeposit extends ConsumerWidget {
         mainContent: SingleChildScrollView(
           child: Column(
             children: [
-              const SizedBox(height: 40),
+              const SizedBox(height: 24),
+              if (swap.pollError case final error?) _PollErrorNotice(error: error),
+              const SizedBox(height: 16),
               QuantusQr(
                 accountId: address,
                 borderRadius: BorderRadius.vertical(top: corner),
@@ -558,12 +575,14 @@ class _SwapDeposit extends ConsumerWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SizedBox(
-                    width: _addressWidth,
-                    child: Text(
-                      address,
-                      textAlign: TextAlign.center,
-                      style: text.bodyEmphasis.copyWith(color: colors.textContent),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${address.substring(0, addressHalf)}\n${address.substring(addressHalf)}',
+                        textAlign: TextAlign.center,
+                        style: text.bodyEmphasis.copyWith(color: colors.textContent),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -593,7 +612,6 @@ class _SwapDeposit extends ConsumerWidget {
                 const SizedBox(height: 12),
                 QuantusBanner(tone: BannerTone.sand, message: l10n.swapDepositMemoNotice),
               ],
-              if (swap.pollError case final error?) ...[const SizedBox(height: 16), _PollErrorNotice(error: error)],
               const SizedBox(height: 24),
             ],
           ),

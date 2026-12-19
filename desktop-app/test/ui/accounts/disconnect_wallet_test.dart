@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/gestures.dart' show kSecondaryButton;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -208,7 +208,7 @@ void main() {
       final rows = _menuRows(tester);
       expect(rows.map((row) => row.label), [
         'Rename…',
-        'Show Recovery Phrase…',
+        'Show Seed Phrase…',
         'Move Up',
         'Move Down',
         'Disconnect Wallet…',
@@ -265,12 +265,12 @@ void main() {
       expect(_inSheet(find.text('CANNOT BE UNDONE')), findsOneWidget);
       expect(_inSheet(find.text('This removes Wallet 2')), findsOneWidget);
       expect(_inSheet(find.text('Wallet 2’s 3 accounts leave this app')), findsOneWidget);
-      expect(_inSheet(find.text('Wallet 2’s recovery phrase will be deleted from this device')), findsOneWidget);
+      expect(_inSheet(find.text('Wallet 2’s seed phrase will be deleted from this device')), findsOneWidget);
       expect(
         _inSheet(find.text('Its funds stay on the blockchain, but only that phrase can restore them')),
         findsOneWidget,
       );
-      expect(_inSheet(find.text('I’ve backed up Wallet 2’s recovery phrase')), findsOneWidget);
+      expect(_inSheet(find.text('I’ve backed up Wallet 2’s seed phrase')), findsOneWidget);
       expect(_deleteEnabled(tester), isFalse);
 
       await _tick(tester);
@@ -295,7 +295,7 @@ void main() {
 
       expect(_inSheet(find.text('This removes Trading Desk')), findsOneWidget);
       expect(_inSheet(find.text('Trading Desk’s 3 accounts leave this app')), findsOneWidget);
-      expect(_inSheet(find.text('I’ve backed up Trading Desk’s recovery phrase')), findsOneWidget);
+      expect(_inSheet(find.text('I’ve backed up Trading Desk’s seed phrase')), findsOneWidget);
     });
 
     testOnMac('ticked and approved, every account of the wallet, its phrase and its name go, and the sheet closes', (
@@ -311,7 +311,7 @@ void main() {
       await _tick(tester);
       await _delete(tester);
 
-      expect(approval.reasons, ['Delete Trading Desk and its recovery phrase']);
+      expect(approval.reasons, ['Delete Trading Desk and its seed phrase']);
       expect(_inWallet2(device), isEmpty);
       expect(device.storage.mnemonics.containsKey(2), isFalse);
       expect(device.storage.names.containsKey(2), isFalse);
@@ -492,7 +492,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final made = device.storage.accounts.singleWhere((a) => a.accountId == 'qz(created)');
-      expect(device.storage.mnemonics[made.walletIndex], 'created wallet recovery phrase');
+      expect(device.storage.mnemonics[made.walletIndex], 'created wallet seed phrase');
       expect(_activeId(tester), 'qz(created)');
     });
 
@@ -521,7 +521,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final made = device.storage.accounts.singleWhere((a) => a.accountId == 'qz(created)');
-      expect(device.storage.mnemonics[made.walletIndex], 'created wallet recovery phrase');
+      expect(device.storage.mnemonics[made.walletIndex], 'created wallet seed phrase');
     });
 
     testOnMac('an import started after the sheet is dismissed waits for the removal, and keeps its phrase', (
@@ -723,7 +723,7 @@ void main() {
       await tester.tap(find.byKey(AccountInfoSheet.disconnectButtonKey));
       await tester.pumpAndSettle();
 
-      expect(approval.reasons, ['Delete Wallet 2 and its recovery phrase']);
+      expect(approval.reasons, ['Delete Wallet 2 and its seed phrase']);
       expect(_inWallet2(device), isEmpty);
       expect(device.storage.mnemonics.containsKey(2), isFalse);
       expect(find.byType(ShellSheetView), findsNothing);

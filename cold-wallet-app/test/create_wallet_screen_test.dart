@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_cold_wallet/screens/create_wallet_screen.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -19,7 +19,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('New Key'), findsOneWidget);
-    final title = tester.widget<Text>(find.text('Save your recovery phrase'));
+    final title = tester.widget<Text>(find.text('Save your seed phrase'));
     expect(title.style?.color, colors.textContent);
     expect(title.style?.fontSize, text.titleScreen.fontSize);
 

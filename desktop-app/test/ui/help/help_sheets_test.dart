@@ -46,7 +46,7 @@ void main() {
 
       expect(_inSheet(find.text('Help & Support')), findsOneWidget);
       expect(_inSheet(find.text('Discord')), findsOneWidget);
-      expect(_inSheet(find.text('Support will never DM you first or ask for your recovery phrase.')), findsOneWidget);
+      expect(_inSheet(find.text('Support will never DM you first or ask for your seed phrase.')), findsOneWidget);
       expect(_inSheet(find.text('Telegram')), findsOneWidget);
       expect(_inSheet(find.text('@quantusnetwork')), findsOneWidget);
     });

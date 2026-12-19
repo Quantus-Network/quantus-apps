@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,10 +97,10 @@ void main() {
       expect(reloaded.read(walletControllerProvider).status, WalletStatus.keyLost);
       expect(reloaded.read(accountsProvider), hasLength(1));
 
-      // Wrong recovery phrase is refused.
+      // Wrong seed phrase is refused.
       await expectLater(restored.checkPhrase(otherMnemonic, testAccounts), throwsA(isA<KeyRefused>()));
 
-      // Correct recovery phrase restores the wallet.
+      // Correct seed phrase restores the wallet.
       await restored.createWallet(mnemonic: testMnemonic, accounts: testAccounts);
       expect(reloaded.read(walletControllerProvider).status, WalletStatus.unlocked);
       expect(keys.sealed, testMnemonic);

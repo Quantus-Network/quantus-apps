@@ -150,9 +150,18 @@ class _Unsigned extends Fake implements UnsignedTransactionData {}
 class _Submission extends Fake implements TransactionSubmissionService {
   Object? error;
 
+  /// Run as an action is handed over, before it answers: where the wallet
+  /// lists it as pending, which holds its fee back from its signer.
+  void Function()? listed;
+
+  /// When set, an action handed over waits for it before it answers.
+  Completer<void>? hold;
+
   final submitted = <(String action, String signer, BigInt? fee, List<int>? callBytes)>[];
 
   Future<String> _submit(String action, Account signer, BigInt? fee, List<int>? callBytes) async {
+    listed?.call();
+    await hold?.future;
     if (error case final error?) throw error;
     submitted.add((action, signer.accountId, fee, callBytes));
     return '0x$action';
@@ -503,6 +512,106 @@ void main() {
         throwsA(isA<SignerCannotPayFee>()),
       );
       expect(submission.submitted, isEmpty);
+    });
+  });
+
+  // The wallet lists an action as pending before it is broadcast, which holds
+  // its fee back from what its signer can spend. A signer that holds less
+  // than two fees then reads as short of the fee it is already paying.
+  group('the fee the action itself holds back', () {
+    /// As the wallet does with an action handed to it: its fee is held back
+    /// from what [signer] can spend.
+    void holdFeeBack(_Confirm confirm, Account signer) {
+      holds[signer.accountId] = holds[signer.accountId]! - _fee;
+      confirm.ref.invalidate(balanceProviderFamily(signer.accountId));
+    }
+
+    /// Something else leaves [signer] less than the fee.
+    Future<void> dropBelowFee(WidgetTester tester, _Confirm confirm, Account signer) async {
+      holds[signer.accountId] = _fee - BigInt.one;
+      confirm.ref.invalidate(balanceProviderFamily(signer.accountId));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    for (final kind in MultisigActionKind.values) {
+      testWidgets('${kind.name}: while it is sent, and once it is out, its signer is not said to be short of the fee', (
+        tester,
+      ) async {
+        holds[_one.accountId] = _fee + BigInt.one;
+        final confirm = await open(tester, kind);
+        await tester.pump();
+        submission.hold = Completer<void>();
+        submission.listed = () => holdFeeBack(confirm, _one);
+
+        final confirming = confirm.controller.confirm();
+        await tester.pump();
+        await tester.pump();
+
+        expect(confirm.state().submitting, isTrue);
+        expect(confirm.state().signerBalance, BigInt.one, reason: 'the fee is held back');
+        expect(confirm.state().cannotPayFee, isFalse);
+
+        submission.hold!.complete();
+        expect(await confirming, isA<MultisigActionSubmitted>());
+        await tester.pump();
+
+        expect(confirm.state().signerBalance, BigInt.one);
+        expect(confirm.state().cannotPayFee, isFalse);
+      });
+    }
+
+    testWidgets('a submission the chain refuses: its signer is judged against the fee again', (tester) async {
+      holds[_one.accountId] = _fee + BigInt.one;
+      final confirm = await open(tester, MultisigActionKind.approve);
+      await tester.pump();
+      submission.error = StateError('rejected');
+
+      final outcome = await confirm.controller.confirm();
+      expect((outcome as MultisigActionFailed).error, MultisigActionError.submitFailed);
+      expect(confirm.state().cannotPayFee, isFalse);
+
+      await dropBelowFee(tester, confirm, _one);
+
+      expect(confirm.state().cannotPayFee, isTrue);
+      expect(confirm.state().canConfirm, isFalse);
+    });
+
+    testWidgets('a Keystone signer: once its signature is handed over, it is not said to be short of the fee', (
+      tester,
+    ) async {
+      holds[_keystone.accountId] = _fee + BigInt.one;
+      final confirm = await open(tester, MultisigActionKind.approve, signer: _keystone);
+      await tester.pump();
+      final session = ((await confirm.controller.confirm()) as MultisigActionNeedsHardwareSignature).session(
+        primaryDetail: 'Send 1 QTC',
+      );
+      submission.listed = () => holdFeeBack(confirm, _keystone);
+
+      await session.submitSigned(confirm.ref, unsignedData: _Unsigned(), signatureWithPublicKey: Uint8List(1));
+      await tester.pump();
+      await tester.pump();
+
+      expect(confirm.state().signerBalance, BigInt.one, reason: 'the fee is held back');
+      expect(confirm.state().cannotPayFee, isFalse);
+    });
+
+    testWidgets('a Keystone signature the chain refuses: its signer is judged against the fee again', (tester) async {
+      holds[_keystone.accountId] = _fee + BigInt.one;
+      final confirm = await open(tester, MultisigActionKind.approve, signer: _keystone);
+      await tester.pump();
+      final session = ((await confirm.controller.confirm()) as MultisigActionNeedsHardwareSignature).session(
+        primaryDetail: 'Send 1 QTC',
+      );
+      submission.error = StateError('rejected');
+
+      await expectLater(
+        session.submitSigned(confirm.ref, unsignedData: _Unsigned(), signatureWithPublicKey: Uint8List(1)),
+        throwsStateError,
+      );
+      await dropBelowFee(tester, confirm, _keystone);
+
+      expect(confirm.state().cannotPayFee, isTrue);
     });
   });
 

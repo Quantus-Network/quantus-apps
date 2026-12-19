@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
@@ -35,15 +35,7 @@ class _KeystoneSignatureScanScreenState extends ConsumerState<KeystoneSignatureS
   String? _error;
 
   Future<void> _submit(Uint8List bytes) async {
-    // Validates the length and identifies the signature scheme; the SDK reads it back off the blob.
-    DilithiumSchemeExtension.forSignatureWithPublicKeyLength(bytes.length);
-
-    await ensureKeystoneEraNotExpired(
-      widget.unsignedData.payloadToSign,
-      currentBlock: SubstrateService().getCurrentBlockNumber,
-    );
-
-    final hash = await widget.session.submitSigned(
+    final hash = await widget.session.submitScanned(
       ref,
       unsignedData: widget.unsignedData,
       signatureWithPublicKey: bytes,
@@ -57,11 +49,10 @@ class _KeystoneSignatureScanScreenState extends ConsumerState<KeystoneSignatureS
 
   Future<void> _handleError(Object error) async {
     quantusPrint('Keystone signature processing failed: $error');
-    TelemetryService().sendError('Keystone signature processing failed', error: error);
+    TelemetryService().sendError('Keystone signature processing failed', error: KeystoneSubmitException.causeOf(error));
     ref.read(keystoneSignCacheProvider.notifier).reset();
     if (!mounted) return;
-    final l10n = ref.read(l10nProvider);
-    setState(() => _error = error is KeystoneEraExpiredException ? l10n.keystoneScanExpired : l10n.keystoneScanError);
+    setState(() => _error = keystoneScanFailureMessage(ref.read(l10nProvider), error));
   }
 
   Future<List<String>> _simulateSignature() async {

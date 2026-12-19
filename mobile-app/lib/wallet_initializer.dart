@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
 import 'package:resonance_network_wallet/providers/encrypted_account_renames_provider.dart';
@@ -73,7 +73,7 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
           }
           unawaited(_sealedMigration.cleanUpMigratedLegacyPhrases(_settingsService));
         } catch (e) {
-          _reportPhraseReadFailure('Checking sealed recovery phrase failed', e);
+          _reportPhraseReadFailure('Checking sealed seed phrase failed', e);
           if (mounted) await _askAboutLostPhrase();
           return;
         }
@@ -82,7 +82,7 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
         try {
           mnemonic = await _settingsService.getMnemonic(0);
         } catch (e) {
-          _reportPhraseReadFailure('Reading the recovery phrase failed', e);
+          _reportPhraseReadFailure('Reading the seed phrase failed', e);
           if (mounted) await _askAboutLostPhrase();
           return;
         }
@@ -112,8 +112,9 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
   /// account scans an earlier run left resume: one after the other, as both
   /// change the stored accounts.
   Future<void> _finishWalletSetup() async {
+    final creation = ref.read(walletCreationServiceProvider);
     await _renameEncryptedAccounts();
-    await _resumePendingAccountScans();
+    await _resumePendingAccountScans(creation);
   }
 
   /// An Encrypted account cannot be renamed: its name follows the language,
@@ -131,23 +132,23 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
     }
   }
 
-  Future<void> _resumePendingAccountScans() async {
+  Future<void> _resumePendingAccountScans(WalletCreationService creation) async {
     try {
-      if (await WalletCreationService().resumePendingAccountScans() && mounted) invalidateAccountProviders(ref);
+      if (await creation.resumePendingAccountScans() && mounted) invalidateAccountProviders(ref);
     } catch (e) {
       quantusPrint('Resuming pending account scans failed: $e');
       TelemetryService().sendError('Resuming pending account scans failed', error: e);
     }
   }
 
-  /// Logs and reports a read of the first wallet's recovery phrase that threw,
+  /// Logs and reports a read of the first wallet's seed phrase that threw,
   /// as a locked keychain does. The phrase is then treated as unreadable.
   void _reportPhraseReadFailure(String failure, Object error) {
     quantusPrint('$failure: $error');
     TelemetryService().sendError(failure, error: error);
   }
 
-  /// Says the first wallet's recovery phrase cannot be read, and asks until
+  /// Says the first wallet's seed phrase cannot be read, and asks until
   /// the person chooses: Try Again reads it again (a read that fails asks
   /// again too), and the wallet is wiped
   /// only when its removal is confirmed. The phrase may still be on the
@@ -215,7 +216,7 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
               if (mounted) _open(hasWallet: true);
               return;
             } catch (e) {
-              _reportPhraseReadFailure('Checking sealed recovery phrase again failed', e);
+              _reportPhraseReadFailure('Checking sealed seed phrase again failed', e);
               continue;
             }
           } else {
@@ -224,7 +225,7 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
               mnemonic = await _settingsService.getMnemonic(0);
             } catch (e) {
               // Still unreadable: asked again, as when it reads as missing.
-              _reportPhraseReadFailure('Reading the recovery phrase again failed', e);
+              _reportPhraseReadFailure('Reading the seed phrase again failed', e);
               continue;
             }
             if (mnemonic != null) {
@@ -270,5 +271,5 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
   }
 }
 
-/// What the person chose on the sheet saying the recovery phrase cannot be read.
+/// What the person chose on the sheet saying the seed phrase cannot be read.
 enum _LostPhraseChoice { tryAgain, removeWallet }

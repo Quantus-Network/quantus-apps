@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:desktop_qr_camera/desktop_qr_camera.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show SemanticsAction, SemanticsActionEvent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,6 +27,7 @@ import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
 import 'package:quantus_desktop_wallet/ui/shell/sidebar.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/services/user_approval.dart';
+import 'package:wallet_core/providers/controllers/backup_harness_controller.dart';
 
 import '../../fakes.dart';
 import '../components/expect_scrolling_fades.dart';
@@ -105,7 +106,7 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens Settings as Linux does, with [walletPassword] as the check, and
-/// presses Continue on the Recovery Phrase caution, which asks for the wallet
+/// presses Continue on the Seed Phrase caution, which asks for the wallet
 /// password.
 Future<FakeWalletDevice> _toPasswordPrompt(
   WidgetTester tester,
@@ -166,8 +167,8 @@ void main() {
 
       expect(_inSheet(find.text('Settings')), findsOneWidget);
       expect(_inSheet(find.text('WALLET')), findsOneWidget);
-      expect(_inSheet(find.text('Recovery Phrase')), findsOneWidget);
-      expect(_inSheet(find.text('View your 24-word Backup Password')), findsOneWidget);
+      expect(_inSheet(find.text('Seed Phrase')), findsOneWidget);
+      expect(_inSheet(find.text('View your seed phrase')), findsOneWidget);
       expect(_inSheet(find.text('Reset Wallet')), findsOneWidget);
       expect(_inSheet(find.text('Removes all data from this device')), findsOneWidget);
       expect(_inSheet(find.text('PREFERENCES')), findsOneWidget);
@@ -264,7 +265,7 @@ void main() {
     });
 
     testOnMac(
-      'a language save that fails after Recovery Phrase was opened is logged, and does not reach the list that was left',
+      'a language save that fails after Seed Phrase was opened is logged, and does not reach the list that was left',
       (tester) async {
         final device = await _openSettings(tester);
         device.storage
@@ -310,7 +311,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pumpAndSettle();
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
     });
 
     testOnMac('a screen reader can open an available row, and not an unavailable one', (tester) async {
@@ -325,18 +326,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       semantics.dispose();
     });
 
     _testOnLinux('on Linux the wallet rows can be used: the wallet password is always set up', (tester) async {
       await _openSettings(tester, walletPassword: FakeWalletPasswordCheck());
 
-      expect(_inSheet(find.text('View your 24-word Backup Password')), findsOneWidget);
+      expect(_inSheet(find.text('View your seed phrase')), findsOneWidget);
 
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
     });
 
     testOnMac('a screen reader finds an unavailable row disabled, with nothing to press', (tester) async {
@@ -350,7 +351,7 @@ void main() {
     });
   });
 
-  group('Recovery Phrase', () {
+  group('Seed Phrase', () {
     testOnMac('the caution is built on the shared sheet frame', (tester) async {
       await _openSettings(tester);
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
@@ -369,11 +370,11 @@ void main() {
 
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
 
-      expect(_inSheet(find.text('Recovery Phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Seed Phrase')), findsOneWidget);
       expect(_inSheet(find.text('BEFORE YOU LOOK')), findsOneWidget);
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       for (final line in [
-        'If you lose this device, your recovery phrase is the only way back',
+        'If you lose this device, your seed phrase is the only way back',
         'Anyone who gets hold of it has complete control over your funds, permanently',
         'Write it down and keep it somewhere safe. Do not save it digitally',
       ]) {
@@ -398,7 +399,7 @@ void main() {
 
         await _toPhraseWords(tester);
 
-        expect(approval.reasons, ['Authenticate to see recovery phrase']);
+        expect(approval.reasons, ['Authenticate to see seed phrase']);
         for (final word in _words) {
           expect(find.text(word), findsNothing);
         }
@@ -408,7 +409,7 @@ void main() {
           reason: 'one placeholder for every word, so no word\'s length shows',
         );
         expect(tester.widget<ToolbarAction>(find.byKey(SettingsSheet.hideKey)).label, 'Show');
-        expect(device.storage.viewedPhrases, isEmpty);
+        expect(device.storage.confirmedWallets, isEmpty);
       },
     );
 
@@ -418,10 +419,10 @@ void main() {
 
       await _toPhraseWords(tester);
 
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
-      expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Authentication required to see seed phrase')), findsOneWidget);
       expect(find.text('w01'), findsNothing);
-      expect(device.storage.viewedPhrases, isEmpty);
+      expect(device.storage.confirmedWallets, isEmpty);
     });
 
     testOnMac('an approval that finds nothing set up says what to set up', (tester) async {
@@ -460,7 +461,7 @@ void main() {
       expect(tester.getCenter(find.text('w02')).dy, greaterThan(first.dy));
       expect(tester.getCenter(find.text('w07')).dy, first.dy);
       expect(tester.getCenter(find.text('w07')).dx, greaterThan(first.dx));
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
       expect(tester.widget<ToolbarAction>(find.byKey(SettingsSheet.hideKey)).label, 'Hide');
 
       await _tap(tester, find.byKey(SettingsSheet.hideKey));
@@ -476,14 +477,14 @@ void main() {
       final clipboard = FakeSensitiveClipboard();
       final device = await _openSettings(tester, clipboard: clipboard);
       await _toPhraseWords(tester);
-      expect(device.storage.viewedPhrases, isEmpty);
+      expect(device.storage.confirmedWallets, isEmpty);
 
       await tester.tap(find.byKey(SettingsSheet.copyKey));
       await tester.pump();
 
       expect(clipboard.copied, [_words.join(' ')]);
       expect(tester.widget<ToolbarAction>(find.byKey(SettingsSheet.copyKey)).label, 'Copied');
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
       await tester.pumpAndSettle(const Duration(seconds: 2));
     });
 
@@ -499,7 +500,7 @@ void main() {
 
       await _tap(tester, find.byKey(SettingsSheet.copyKey));
 
-      expect(_inSheet(find.text('Couldn’t copy the recovery phrase.')), findsOneWidget);
+      expect(_inSheet(find.text('Couldn’t copy the seed phrase.')), findsOneWidget);
       expect(tester.widget<ToolbarAction>(find.byKey(SettingsSheet.copyKey)).label, 'Copy');
       expect(systemClipboard, isEmpty);
     });
@@ -515,13 +516,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ShellSheetView), findsNothing);
-      expect(device.storage.viewedPhrases, isEmpty);
+      expect(device.storage.confirmedWallets, isEmpty);
 
       clipboard.held!.complete();
       await tester.pumpAndSettle();
 
       expect(clipboard.copied, [_words.join(' ')]);
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
     });
 
     testOnMac('a copy that fails after the sheet has closed records nothing, and does not reach the closed sheet', (
@@ -542,7 +543,7 @@ void main() {
 
       expect(find.byType(ShellSheetView), findsNothing);
       expect(clipboard.copied, isEmpty);
-      expect(device.storage.viewedPhrases, isEmpty);
+      expect(device.storage.confirmedWallets, isEmpty);
     });
 
     testOnMac('Done closes the sheet', (tester) async {
@@ -559,7 +560,7 @@ void main() {
 
       await _toPhraseWords(tester);
 
-      expect(_inSheet(find.text('This wallet’s recovery phrase could not be read.')), findsOneWidget);
+      expect(_inSheet(find.text('This wallet’s seed phrase could not be read.')), findsOneWidget);
       expect(find.byKey(SettingsSheet.phraseGridKey), findsNothing);
     });
   });
@@ -573,11 +574,57 @@ void main() {
     expect(tester.getRect(icon).left, moreOrLessEquals(sheet.left + ShellSheetView.padding, epsilon: 0.5));
   });
 
+  testOnMac('the debug preview leaves the real reminder, phrase and clipboard alone', (tester) async {
+    final clipboard = FakeSensitiveClipboard();
+    final approval = FakeUserApproval();
+    final device = await _openSettings(tester, clipboard: clipboard, approval: approval);
+    final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
+    final before = Map.of(device.storage.strings);
+    final reads = device.storage.mnemonicReads;
+    for (final label in ['Nudge Testing', 'Balance exceeds 50 QTC for the first time']) {
+      await tester.ensureVisible(_inSheet(find.text(label)));
+      await _tap(tester, _inSheet(find.text(label)));
+    }
+    expect(_inSheet(find.text('No reminder')), findsOneWidget);
+    expect(_inSheet(find.byType(BackupReminder)), findsNothing);
+    final hundred = _inSheet(find.text('Balance exceeds 100 QTC for the first time'));
+    await tester.ensureVisible(hundred);
+    await _tap(tester, hundred);
+    expect(_inSheet(find.text('Is your seed phrase backed up?')), findsOneWidget);
+    await _tap(tester, _inSheet(find.text('Review…')));
+    expect(_inSheet(find.text('Seed Phrase')), findsOneWidget);
+    await _tap(tester, find.byKey(SettingsSheet.continueKey));
+    expect(find.textContaining('cameras'), findsOneWidget);
+    await _tap(tester, find.byKey(SettingsSheet.copyKey));
+    expect(container.read(backupHarnessProvider)?.history.hasPending, isFalse);
+    await _tap(tester, find.byKey(SettingsSheet.doneKey));
+    expect(_inSheet(find.text('No reminder')), findsOneWidget);
+    await _tap(tester, _inSheet(find.text('Balance exceeds 0 QTC for the first time')));
+    expect(_inSheet(find.text('Back up your seed phrase')), findsOneWidget);
+    await _tap(tester, _inSheet(find.text('Back Up…')));
+    await _tap(tester, find.byKey(SettingsSheet.remindLaterKey));
+    expect(_inSheet(find.text('No reminder')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(container.exists(backupHarnessProvider), isFalse);
+    expect(clipboard.copied, isEmpty);
+    expect(approval.reasons, isEmpty);
+    expect(device.storage.mnemonicReads, reads);
+    expect(device.storage.strings, before);
+    expect(find.text('Back up your seed phrase'), findsOneWidget);
+  });
+
   group('from the backup reminder', () {
-    /// Puts a wallet whose phrase was never seen on the device, holding more
-    /// than the reminder's threshold, and opens Settings from its reminder.
-    Future<FakeWalletDevice> openFromReminder(WidgetTester tester, {FakeUserApproval? approval}) async {
+    Future<FakeWalletDevice> openFromReminder(
+      WidgetTester tester, {
+      FakeUserApproval? approval,
+      bool followUp = false,
+    }) async {
       final device = FakeWalletDevice()..store([mainAccount], mnemonic: _words.join(' '));
+      if (followUp) {
+        device.storage.viewedPhrases.add(0);
+        device.balance = oneToken * BigInt.from(101);
+      }
       await pumpShell(
         tester,
         overrides: [
@@ -590,18 +637,35 @@ void main() {
       return device;
     }
 
-    testOnMac('the caution also offers Already Backed Up', (tester) async {
-      await openFromReminder(tester);
-
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+    testOnMac('the first reminder offers a snooze and no acknowledgement shortcut', (tester) async {
+      final device = await openFromReminder(tester);
+      expect(_inSheet(find.text('With great power comes great responsibility')), findsOneWidget);
+      expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsNothing);
+      await _tap(tester, find.byKey(SettingsSheet.remindLaterKey));
+      expect(find.byType(BackupReminder), findsNothing);
+      expect(device.storage.confirmedWallets, isEmpty);
+      await tester.pump(const Duration(hours: 24));
+      await tester.pumpAndSettle();
+      expect(find.text('Is your seed phrase backed up?'), findsOneWidget);
+      expect(find.text('Review…'), findsOneWidget);
+      await _tap(tester, find.byKey(BackupReminder.backUpKey));
       expect(_inSheet(find.byKey(SettingsSheet.alreadyBackedUpKey)), findsOneWidget);
-      expect(_inSheet(find.text('Already Backed Up')), findsOneWidget);
+    });
+
+    testOnMac('a funded imported wallet never shows a reminder', (tester) async {
+      final device = FakeWalletDevice()
+        ..store([mainAccount])
+        ..balance = oneToken * BigInt.from(10001);
+      device.storage.origins[0] = WalletOrigin.imported;
+      await pumpShell(tester, overrides: device.overrides);
+      expect(find.byType(BackupReminder), findsNothing);
+      expect(device.storage.strings, isNot(contains(SettingsService.backupHistoryKey(0))));
     });
 
     testOnMac('opened from the Settings list or the account menu, the caution does not offer it', (tester) async {
       await _openSettings(tester);
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       expect(find.byKey(SettingsSheet.alreadyBackedUpKey), findsNothing);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -609,7 +673,7 @@ void main() {
       final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
       await container.read(accountManagerProvider).openRecoveryPhrase(0);
       await tester.pumpAndSettle();
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       expect(find.byKey(SettingsSheet.alreadyBackedUpKey), findsNothing);
     });
 
@@ -617,12 +681,13 @@ void main() {
       tester,
     ) async {
       final approval = FakeUserApproval();
-      final device = await openFromReminder(tester, approval: approval);
+      final device = await openFromReminder(tester, approval: approval, followUp: true);
+      expect(_inSheet(find.text('Already Backed Up')), findsOneWidget);
       final reads = device.storage.mnemonicReads;
 
       await _tap(tester, find.byKey(SettingsSheet.alreadyBackedUpKey));
 
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
       expect(approval.reasons, isEmpty);
       expect(device.storage.mnemonicReads, reads, reason: 'the phrase is not read');
       expect(find.byType(ShellSheetView), findsNothing);
@@ -636,7 +701,7 @@ void main() {
       await _tap(tester, find.byKey(SettingsSheet.hideKey));
       await _tap(tester, find.byKey(SettingsSheet.doneKey));
 
-      expect(device.storage.viewedPhrases, {0});
+      expect(device.storage.confirmedWallets, {0});
       expect(find.byType(ShellSheetView), findsNothing);
       expect(find.byType(BackupReminder), findsNothing);
     });
@@ -700,12 +765,12 @@ void main() {
       final dialog = find.byType(WalletPasswordDialog);
       expect(dialog, findsOneWidget);
       expect(find.descendant(of: dialog, matching: find.text('Wallet Password')), findsOneWidget);
-      expect(find.descendant(of: dialog, matching: find.text('Authenticate to see recovery phrase')), findsOneWidget);
+      expect(find.descendant(of: dialog, matching: find.text('Authenticate to see seed phrase')), findsOneWidget);
       expect(tester.widget<EditableText>(_passwordField).focusNode.hasFocus, isTrue);
       expect(tester.widget<EditableText>(_passwordField).obscureText, isTrue);
       expect(walletPassword.checked, isEmpty);
       // The sheet is still there underneath, on its caution.
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
     });
 
     _testOnLinux('the dialog is on the shared dialog frame, Cancel then Confirm on one line at its bottom right', (
@@ -793,8 +858,8 @@ void main() {
 
       expect(find.byType(WalletPasswordDialog), findsNothing);
       expect(walletPassword.checked, isEmpty);
-      expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Authentication required to see seed phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
       expect(find.byKey(SettingsSheet.phraseGridKey), findsNothing);
     });
 
@@ -805,8 +870,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(WalletPasswordDialog), findsNothing);
-      expect(_inSheet(find.text('Authentication required to see recovery phrase')), findsOneWidget);
-      expect(_inSheet(find.text('Keep your Recovery Phrase Secret')), findsOneWidget);
+      expect(_inSheet(find.text('Authentication required to see seed phrase')), findsOneWidget);
+      expect(_inSheet(find.text('Keep your Seed Phrase Secret')), findsOneWidget);
     });
 
     _testOnLinux('a click outside the dialog does not throw away what was typed', (tester) async {
@@ -918,7 +983,7 @@ void main() {
       final walletPassword = FakeWalletPasswordCheck();
       final device = await _openSettings(tester, walletPassword: walletPassword);
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       await _press(tester, find.byKey(SettingsSheet.resetButtonKey));
 
@@ -939,13 +1004,13 @@ void main() {
   });
 
   group('the Wallet Password row', () {
-    _testOnLinux('on Linux it sits between Recovery Phrase and Reset Wallet, and says what it changes', (tester) async {
+    _testOnLinux('on Linux it sits between Seed Phrase and Reset Wallet, and says what it changes', (tester) async {
       await _openSettings(tester);
 
       final row = find.byKey(SettingsSheet.walletPasswordRowKey);
       expect(find.descendant(of: row, matching: find.text('Wallet Password')), findsOneWidget);
       expect(
-        find.descendant(of: row, matching: find.text('Change the password that seals the recovery phrase')),
+        find.descendant(of: row, matching: find.text('Change the password that seals the seed phrase')),
         findsOneWidget,
       );
       final top = tester.getRect(row).top;
@@ -988,14 +1053,14 @@ void main() {
       expect(_inSheet(find.text('This will erase your wallet')), findsOneWidget);
       for (final line in [
         'All wallet data will be permanently removed from this device',
-        'Your funds stay on the blockchain but only your recovery phrase can restore access',
+        'Your funds stay on the blockchain but only your seed phrase can restore access',
         'Without it, your funds are gone forever',
       ]) {
         expect(_inSheet(find.text(line)), findsOneWidget);
       }
       expect(_resetEnabled(tester), isFalse);
 
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       expect(_resetEnabled(tester), isTrue);
     });
@@ -1017,7 +1082,7 @@ void main() {
       final approval = FakeUserApproval();
       final device = await _openSettings(tester, approval: approval);
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       await _tap(tester, find.byKey(SettingsSheet.resetButtonKey));
 
@@ -1035,7 +1100,7 @@ void main() {
         approval: FakeUserApproval()..answer = () async => ApprovalResult.declined,
       );
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       await _tap(tester, find.byKey(SettingsSheet.resetButtonKey));
 
@@ -1048,7 +1113,7 @@ void main() {
       final device = await _openSettings(tester)
         ..logoutError = Exception('keychain locked');
       await _tap(tester, find.byKey(SettingsSheet.resetRowKey));
-      await _tap(tester, find.text("I've backed up my recovery phrase"));
+      await _tap(tester, find.text("I've backed up my seed phrase"));
 
       await _tap(tester, find.byKey(SettingsSheet.resetButtonKey));
 
@@ -1058,7 +1123,7 @@ void main() {
     });
   });
 
-  group('Recovery Phrase with several wallets', () {
+  group('Seed Phrase with several wallets', () {
     /// The words of wallet 3 (the second software wallet), `t01` … `t24`.
     final tradingWords = [for (var i = 1; i <= 24; i++) 't${i.toString().padLeft(2, '0')}'];
 
@@ -1105,7 +1170,7 @@ void main() {
     ) async {
       await openWithWallets(tester);
 
-      expect(_inSheet(find.text('View the 24 words of each of your 2 wallets')), findsOneWidget);
+      expect(_inSheet(find.text('View the seed phrase of each of your 2 wallets')), findsOneWidget);
       await _tap(tester, find.byKey(SettingsSheet.recoveryPhraseRowKey));
 
       expect(_inSheet(find.text('CHOOSE A WALLET')), findsOneWidget);
@@ -1134,7 +1199,7 @@ void main() {
 
       expect(_inSheet(find.text('t01')), findsOneWidget);
       expect(_inSheet(find.text('w01')), findsNothing);
-      expect(device.storage.viewedPhrases, {3});
+      expect(device.storage.confirmedWallets, {3});
     });
 
     testOnMac('from a wallet\'s caution, back goes to the list of wallets', (tester) async {

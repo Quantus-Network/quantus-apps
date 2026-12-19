@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+import 'package:http/http.dart' as http;
 import 'package:quantus_sdk/generated/bell/pallets/balances.dart' as balances;
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
@@ -58,6 +59,12 @@ const swapSlippageMaxBps = 9900;
 /// Slippage tolerance the next quote asks for, in basis points.
 final swapSlippageBpsProvider = StateProvider<int>((_) => SwapService.defaultSlippageBps);
 
+/// Slippage tolerance under which swaps are often refunded, in basis points:
+/// one fill in twenty lands 0.4% under its quote, one in a hundred 0.8%.
+const swapLowSlippageBps = 50;
+
+const swapHighCostBps = 500;
+
 /// The most QTC a balance of [spendable] can put into a swap: the deposit's
 /// chain [fee] stays behind, and the existential deposit that keeps the
 /// account alive.
@@ -104,6 +111,54 @@ BigInt swapQuoteRate(SwapQuote quote) {
   final traded = quote.minAmountIn - quote.feeAmount;
   final bought = quote.amountOut + quote.withdrawFee;
   return swapOut ? bought * unit ~/ traded : traded * unit ~/ bought;
+}
+
+/// How far [received] falls short of [paid], in basis points; null when the
+/// two cannot be compared.
+int? _shortfallBps(double paid, double received) {
+  if (!paid.isFinite || !received.isFinite || paid <= 0) return null;
+  return ((1 - received / paid) * 10000).round();
+}
+
+/// Compare quoted USD values after fees, excluding the refundable input buffer.
+int? swapCostBps(SwapQuote quote) {
+  if (quote.amountIn <= BigInt.zero || !(quote.amountOutUsd > 0)) return null;
+  return _shortfallBps(quote.amountInUsd * (quote.minAmountIn / quote.amountIn), quote.amountOutUsd);
+}
+
+/// Approximate the adverse rate difference against the quoted USD prices.
+/// Fees missing from the response and the solver's spread can still affect it.
+int? swapHighImpactOf(SwapQuote quote) {
+  final traded = quote.minAmountIn - quote.feeAmount;
+  if (traded <= BigInt.zero ||
+      quote.amountIn <= BigInt.zero ||
+      quote.amountOut <= BigInt.zero ||
+      quote.amountInUsd <= 0 ||
+      quote.amountOutUsd <= 0) {
+    return null;
+  }
+  final impact = _shortfallBps(
+    quote.amountInUsd * (traded / quote.amountIn),
+    quote.amountOutUsd * ((quote.amountOut + quote.withdrawFee) / quote.amountOut),
+  );
+  return impact != null && impact > swapHighCostBps ? impact : null;
+}
+
+/// What a swap is warned about before it is confirmed; a severe warning costs
+/// money as the swap stands.
+typedef SwapWarning = ({String message, bool isSevere});
+
+/// The warnings of a swap with a tolerance of [slippageBps]: that [quote],
+/// once there is one, pays out far under the market value of what it takes,
+/// and that swaps with so low a tolerance are often refunded.
+List<SwapWarning> swapWarningsOf(AppLocalizations l10n, {required SwapQuote? quote, required int slippageBps}) {
+  final cost = quote == null ? null : swapCostBps(quote);
+  return [
+    if (cost != null && cost > swapHighCostBps)
+      (message: l10n.swapBelowMarketWarning(slippagePercentLabel(cost)), isSevere: true),
+    if (slippageBps < swapLowSlippageBps)
+      (message: l10n.swapLowSlippageWarning(slippagePercentLabel(swapLowSlippageBps)), isSevere: false),
+  ];
 }
 
 /// A swap as the form describes it; equal requests share one quote.
@@ -166,11 +221,13 @@ String formatSwapAmount(
   token.symbol,
 );
 
+/// Why a swap request failed, as the user is told; the cause is logged where it is caught.
 String describeSwapError(AppLocalizations l10n, Object error) => switch (error) {
-  SwapApiException e => e.message,
+  SwapApiException(:final message?) => message,
   TimeoutException _ => l10n.swapRequestTimedOut,
   SwapLiveQuoteWriteException _ => l10n.swapLiveQuoteNotSaved,
-  _ => error.toString(),
+  http.ClientException _ => l10n.swapUnavailableUnreachable,
+  _ => l10n.swapUnexpectedError,
 };
 
 String slippagePercentLabel(int bps) {

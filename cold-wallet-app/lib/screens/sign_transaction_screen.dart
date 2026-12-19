@@ -1,5 +1,5 @@
 import 'package:convert/convert.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide CallFieldView;
 import 'package:quantus_cold_wallet/app_version.dart';
@@ -85,6 +85,22 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
         message: 'This transaction nests calls deeper than this wallet can show in full.',
         detail: Text(error.message, style: muted, textAlign: TextAlign.center),
       ),
+      TipNotAllowedException(:final tip) => _errorView(
+        context,
+        title: 'Tip not allowed',
+        message:
+            "This transaction would pay a tip to the block's miner on top of what it sends. This wallet only signs "
+            'transactions without a tip.',
+        detail: Text(_tipLine(tip), style: muted, textAlign: TextAlign.center),
+      ),
+      ImmortalEraException() => _errorView(
+        context,
+        title: 'Transaction never expires',
+        message:
+            'This transaction could be sent at any time after you approve it. This wallet only signs transactions '
+            'that expire.',
+        detail: Text(error.message, style: muted, textAlign: TextAlign.center),
+      ),
       _ => _errorView(
         context,
         title: 'Could not read transaction',
@@ -113,6 +129,14 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
               title: "Check your phone's screen",
               subtitle: 'Before approving here, make sure your phone shows exactly this:',
             ),
+            if (parsed.eraIsLong) ...[
+              const SizedBox(height: 24),
+              QuantusBanner(
+                tone: BannerTone.ember,
+                label: 'Valid for a long time',
+                message: _longEraWarning(parsed.extensions.era),
+              ),
+            ],
             const SizedBox(height: 24),
             ReviewCard(
               child: Column(
@@ -233,12 +257,21 @@ class _SignTransactionScreenState extends ConsumerState<SignTransactionScreen> w
       'Runtime: spec ${ext.specVersion}, tx version ${ext.transactionVersion}',
       'Nonce: ${ext.nonce}',
       'Era: ${ext.era}',
-      'Tip: ${NumberFormattingService().formatAmount(ext.tip)} ${AppConstants.tokenSymbol}',
+      _tipLine(ext.tip),
       'Genesis hash: 0x${hex.encode(ext.genesisHash)}',
       'Block hash: 0x${hex.encode(ext.blockHash)}',
       'Metadata hash: ${ext.metadataHash == null ? 'none (check disabled)' : '0x${hex.encode(ext.metadataHash!)}'}',
       'Raw payload (${parsed.raw.length} bytes): 0x${hex.encode(parsed.raw)}',
     ];
+  }
+
+  String _tipLine(BigInt tip) => 'Tip: ${NumberFormattingService().formatAmount(tip)} ${AppConstants.tokenSymbol}';
+
+  String _longEraWarning(Era era) {
+    final lifetime = Duration(seconds: era.period! * AppConstants.avgBlockTimeSeconds);
+    return 'This transaction can be sent at any time in the next $era '
+        '(${DatetimeFormattingService.formatDuration(lifetime).formatted}), longer than a wallet normally asks for. '
+        'Only sign it if you expect that.';
   }
 
   String _runtimeNote(SignedExtensions ext) =>

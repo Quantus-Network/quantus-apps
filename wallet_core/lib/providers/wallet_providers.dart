@@ -394,10 +394,6 @@ final highSecurityEstimatedFeeProvider = FutureProvider.family<BigInt, Account>(
   return feeData.fee;
 });
 
-final recoveryPhraseViewedProvider = Provider.family<bool, int>((ref, walletIndex) {
-  return ref.watch(settingsServiceProvider).recoveryPhraseViewed(walletIndex);
-});
-
 final walletOriginProvider = Provider.family<WalletOrigin?, int>((ref, walletIndex) {
   return ref.watch(settingsServiceProvider).getWalletOrigin(walletIndex);
 });
@@ -406,39 +402,6 @@ final walletOriginProvider = Provider.family<WalletOrigin?, int>((ref, walletInd
 /// Invalidate after [SettingsService.setWalletName].
 final walletNameProvider = Provider.family<String?, int>((ref, walletIndex) {
   return ref.watch(settingsServiceProvider).getWalletName(walletIndex);
-});
-
-/// 0.0001 tokens in smallest units; dust below this doesn't warrant a backup nudge.
-final _backupNudgeBalanceThreshold = BigInt.from(10).pow(AppConstants.decimals - 4);
-
-/// Wallet index needing a recovery phrase backup reminder, or null when none.
-/// Only nudges mnemonic-backed wallets created on this device (or legacy wallets
-/// of unknown origin). Never nudges multisig/entrusted accounts (not
-/// [RegularAccount]), hardware (keystone) wallets, or imported wallets.
-/// The phrase backs up the whole wallet, so every account of it (its
-/// Encrypted one too) shows the reminder once its accounts together hold
-/// more than the threshold; a balance not known yet counts as nothing.
-final backupReminderWalletIndexProvider = Provider<int?>((ref) {
-  final active = ref.watch(activeAccountProvider).value;
-  if (active is! RegularAccount) return null;
-  final type = active.account.accountType;
-  if (type != AccountType.local && type != AccountType.encrypted) return null;
-
-  final walletIndex = active.account.walletIndex;
-  if (AppConstants.debugAlwaysShowBackupNudge) return walletIndex;
-
-  if (ref.watch(walletOriginProvider(walletIndex)) == WalletOrigin.imported) return null;
-  if (ref.watch(recoveryPhraseViewedProvider(walletIndex))) return null;
-
-  final accounts = ref.watch(accountsProvider).value ?? const <Account>[];
-  var total = BigInt.zero;
-  for (final account in accounts.where((a) => a.walletIndex == walletIndex)) {
-    final balance = isEncryptedAccount(account)
-        ? ref.watch(encryptedBalanceProvider(walletIndex))
-        : ref.watch(balanceProviderFamily(account.accountId));
-    total += balance.value ?? BigInt.zero;
-  }
-  return total > _backupNudgeBalanceThreshold ? walletIndex : null;
 });
 
 final isBalanceHiddenProvider = StateNotifierProvider<IsBalanceHiddenNotifier, bool>((ref) {

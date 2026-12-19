@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/components/cold_icon.dart';
@@ -21,11 +21,11 @@ class KeyLostScreen extends ConsumerWidget {
     title: 'Restore your key',
     body:
         'This $deviceName removed the signing key because the $screenLockName was turned off or device security '
-        'changed. Your accounts and funds are untouched. Enter your recovery phrase to put the key back.',
+        'changed. Your accounts and funds are untouched. Enter your seed phrase to put the key back.',
     bottom: Column(
       children: [
         QuantusButton.simple(
-          label: 'Enter Recovery Phrase',
+          label: 'Enter Seed Phrase',
           padding: coldButtonPadding,
           onTap: () => Navigator.push(
             context,

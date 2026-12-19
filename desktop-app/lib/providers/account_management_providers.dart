@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
@@ -21,6 +22,7 @@ import 'package:quantus_desktop_wallet/utils/managed_multisigs.dart';
 import 'package:quantus_desktop_wallet/utils/wallet_disconnect.dart';
 import 'package:quantus_desktop_wallet/utils/wallet_names.dart';
 import 'package:wallet_core/utils/account_menu.dart';
+import 'package:wallet_core/utils/account_utils.dart';
 import 'package:wallet_core/utils/accounts_grouping.dart';
 
 /// What can be copied from an account's menu.
@@ -64,7 +66,7 @@ class AccountNoteNotifier extends Notifier<AccountNote?> {
 }
 
 /// Where the Info sheet opens: on the account's details, with its name ready
-/// to be typed over, or straight on its recovery phrase or on disconnecting.
+/// to be typed over, or straight on its seed phrase or on disconnecting.
 enum AccountInfoStart { info, rename, recoveryPhrase, disconnect }
 
 /// The account the Info sheet is about, which need not be the active one,
@@ -122,11 +124,24 @@ final class RenameWallet extends RenameTarget {
 
 /// The name being typed over in the sidebar, if any. One at a time: starting
 /// another ends the first, which keeps what was typed as it loses the focus.
+/// Switching to another account ends it too, as a click elsewhere does.
 final sidebarRenameProvider = NotifierProvider<SidebarRenameNotifier, RenameTarget?>(SidebarRenameNotifier.new);
 
 class SidebarRenameNotifier extends Notifier<RenameTarget?> {
+  /// The active account last known; none while it loads, which is no switch.
+  String? _activeId;
+
   @override
-  RenameTarget? build() => null;
+  RenameTarget? build() {
+    // A switch from the menu bar or a shortcut leaves the focus in the field,
+    // so it would stay open on an account no longer shown (finding 75).
+    ref.listen(activeAccountProvider.select((active) => active.value?.account.accountId), (_, id) {
+      if (id == null) return;
+      if (_activeId != null && id != _activeId) state = null;
+      _activeId = id;
+    }, fireImmediately: true);
+    return null;
+  }
 
   void start(RenameTarget target) => state = target;
 
@@ -136,11 +151,11 @@ class SidebarRenameNotifier extends Notifier<RenameTarget?> {
   }
 }
 
-/// The wallet whose recovery phrase Settings opens on, and whether its backup
+/// The wallet whose seed phrase Settings opens on, and whether its backup
 /// reminder asked for it.
-typedef RecoveryPhraseTarget = ({int walletIndex, bool fromBackupReminder});
+typedef RecoveryPhraseTarget = ({int walletIndex, BackupPrompt? prompt});
 
-/// The recovery phrase Settings opens on, when it is opened for one: Settings
+/// The seed phrase Settings opens on, when it is opened for one: Settings
 /// takes it on opening, and clears it.
 final recoveryPhraseTargetProvider = NotifierProvider<RecoveryPhraseTargetNotifier, RecoveryPhraseTarget?>(
   RecoveryPhraseTargetNotifier.new,
@@ -150,8 +165,7 @@ class RecoveryPhraseTargetNotifier extends Notifier<RecoveryPhraseTarget?> {
   @override
   RecoveryPhraseTarget? build() => null;
 
-  void set(int walletIndex, {required bool fromBackupReminder}) =>
-      state = (walletIndex: walletIndex, fromBackupReminder: fromBackupReminder);
+  void set(int walletIndex, {required BackupPrompt? prompt}) => state = (walletIndex: walletIndex, prompt: prompt);
 
   void clear() => state = null;
 }
@@ -172,7 +186,7 @@ class DisconnectWalletTargetNotifier extends Notifier<int?> {
 /// A software wallet: what it is called, and its accounts' names.
 typedef SoftwareWallet = ({int walletIndex, String name, List<String> accounts});
 
-/// The software wallets, whose recovery phrases this app holds, in the
+/// The software wallets, whose seed phrases this app holds, in the
 /// sidebar's order: what each is called, and its accounts' names.
 final softwareWalletsProvider = Provider<List<SoftwareWallet>>((ref) {
   final l10n = ref.watch(l10nProvider);
@@ -316,7 +330,7 @@ class AccountManager {
 
   /// [createAccount]'s work, once no wallet is being added or removed
   /// ([walletSlotsProvider]): a wallet whose removal has dropped its accounts
-  /// still has its recovery phrase until the removal ends, and an account
+  /// still has its seed phrase until the removal ends, and an account
   /// stored in it then would lose its phrase. Only a software wallet that
   /// storage still has by then gets the account.
   Future<void> _create(int walletIndex) async {
@@ -338,7 +352,7 @@ class AccountManager {
           throw StateError('Wallet $walletIndex is a hardware wallet');
         }
         final draft = await service.createNewAccount(walletIndex: walletIndex);
-        final account = draft.copyWith(name: l10n.createAccountDefaultName(accounts.length + 1));
+        final account = draft.copyWith(name: nextDefaultAccountName(l10n, accounts));
         await service.addAccount(account);
         return account;
       });
@@ -368,7 +382,7 @@ class AccountManager {
   }
 
   /// Makes another software wallet with [create], which stores it under a
-  /// new recovery phrase and returns its first account, after the navigation
+  /// new seed phrase and returns its first account, after the navigation
   /// asked for before and once no wallet is being removed
   /// ([walletSlotsProvider]), one at a time so two never take the same slot.
   /// It is then shown as an imported one is ([finishImport]). One that cannot
@@ -622,10 +636,10 @@ class AccountManager {
     };
   }
 
-  /// Opens Settings on the recovery phrase of the wallet at [walletIndex];
-  /// [fromBackupReminder] when its backup reminder asks.
-  Future<void> openRecoveryPhrase(int walletIndex, {bool fromBackupReminder = false}) {
-    _ref.read(recoveryPhraseTargetProvider.notifier).set(walletIndex, fromBackupReminder: fromBackupReminder);
+  /// Opens Settings on the seed phrase of the wallet at [walletIndex];
+  /// [prompt] is set when the reminder was tapped.
+  Future<void> openRecoveryPhrase(int walletIndex, {BackupPrompt? prompt}) {
+    _ref.read(recoveryPhraseTargetProvider.notifier).set(walletIndex, prompt: prompt);
     return _ref.read(shellSheetProvider.notifier).open(ShellSheet.settings);
   }
 
@@ -697,7 +711,7 @@ class AccountManager {
   /// ([walletSlotsProvider]), and through to its end before one may be: the
   /// last account of a wallet frees its number. If by its turn the account
   /// would go another way than was agreed, as when it has become its
-  /// wallet's last and would take the recovery phrase with it, nothing is
+  /// wallet's last and would take the seed phrase with it, nothing is
   /// removed and [DisconnectPlanChanged] is thrown. A removal that fails is
   /// thrown, and nothing changes.
   Future<void> disconnect(BaseAccount account, {DisconnectPlan? approved}) async {
@@ -754,7 +768,7 @@ class AccountManager {
   }
 
   /// Disconnects the whole software wallet at [walletIndex]: every account
-  /// in it, its Encrypted account and its recovery phrase. Asking first, and
+  /// in it, its Encrypted account and its seed phrase. Asking first, and
   /// asking for approval, is the caller's. Only a wallet [canDisconnectWallet]
   /// allows goes, once no wallet is being added or removed
   /// ([walletSlotsProvider]), and through to its end before one may be. A

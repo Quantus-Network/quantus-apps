@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/misc.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
 /// The providers that cache what the settings keep for the wallet at
@@ -8,5 +9,5 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 List<ProviderOrFamily> walletSettingsProviders(int walletIndex) => [
   walletNameProvider(walletIndex),
   walletOriginProvider(walletIndex),
-  recoveryPhraseViewedProvider(walletIndex),
+  backupHistoryProvider(walletIndex),
 ];

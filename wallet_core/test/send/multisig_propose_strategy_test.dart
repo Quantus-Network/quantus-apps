@@ -296,6 +296,27 @@ void main() {
       expect((outcome as SendNeedsHardwareSignature).session.account.accountId, coldOther.accountId);
       expect(bed.userApproval.reasons, isEmpty);
     });
+
+    testWidgets('a proposer that is not in the wallet is given no price, and its proposal fails', (tester) async {
+      final strategy = MultisigProposeStrategy(msig: msig, proposerId: makeAccount(9).accountId);
+      late WidgetRef ref;
+      final read = await pumpWatched(
+        tester,
+        overrides: bothHere(),
+        build: (watching) {
+          ref = watching;
+          return watching.watch(strategy.feeProvider(recipient: recipient.accountId, amount: oneToken));
+        },
+      );
+      await tester.pump();
+
+      expect(read().failed, isTrue);
+      expect(read().fee, isNull);
+      expect(chain.quotedSigners, isEmpty);
+      final outcome = await submitAs(ref, strategy);
+      expect((outcome as SendFailed).message, ref.read(l10nProvider).multisigProposeSubmitFailed);
+      expect(submission.proposals, isEmpty);
+    });
   });
 
   testWidgets('a Keystone member signs the proposal with its amount, shown as an amount', (tester) async {
@@ -346,6 +367,44 @@ void main() {
     ).submit(ref, recipientAddress: recipient.accountId, amount: _tenMillionth, fee: fee, isPayMode: false);
 
     expect((outcome as SendSubmitted).terminal.amountText, '0.0000001 QTC');
+  });
+
+  testWidgets('a Keystone member signs a proposal of 0.0100001 QTC with its amount to every digit, '
+      'as the cold wallet shows it', (tester) async {
+    final keystoneMember = makeAccount(1, accountType: AccountType.keystone);
+    final ref = await pumpRef(
+      tester,
+      overrides: [
+        ...bed.overrides,
+        accountsProvider.overrideWith((ref) => AccountsNotifier(bed.accounts, initialAccounts: [keystoneMember])),
+        multisigServiceProvider.overrideWithValue(_FakeMultisigService()),
+        transactionSubmissionServiceProvider.overrideWithValue(submission),
+      ],
+    );
+
+    final outcome = await MultisigProposeStrategy(msig: msig).submit(
+      ref,
+      recipientAddress: recipient.accountId,
+      amount: _hundredthAndAHundredMillionth,
+      fee: fee,
+      isPayMode: false,
+    );
+
+    expect((outcome as SendNeedsHardwareSignature).session.primaryDetail, '0.0100001 QTC');
+  });
+
+  testWidgets('a proposed 0.0100001 QTC is said to every digit when the proposal is done', (tester) async {
+    final ref = await pumpRef(tester, overrides: overrides());
+
+    final outcome = await MultisigProposeStrategy(msig: msig).submit(
+      ref,
+      recipientAddress: recipient.accountId,
+      amount: _hundredthAndAHundredMillionth,
+      fee: fee,
+      isPayMode: false,
+    );
+
+    expect((outcome as SendSubmitted).terminal.amountText, '0.0100001 QTC');
   });
 
   group('a wallet reset', () {
@@ -530,3 +589,6 @@ void main() {
 
 /// 0.0000001 QTC: past the six decimals a balance is cut to.
 final _tenMillionth = BigInt.from(100000);
+
+/// 0.0100001 QTC: a digit past the four decimals an amount is usually cut to.
+final _hundredthAndAHundredMillionth = BigInt.from(10000100000);

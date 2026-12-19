@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// One selectable line of the sidebar: a title, with an optional line beneath
@@ -76,6 +76,11 @@ class SidebarRow extends StatelessWidget {
           side: isSelected ? BorderSide(color: colors.borderHairline) : BorderSide.none,
         ),
         child: InkWell(
+          // The editor has the focus inside the row, so the row has it too.
+          // An editor taken away while it has the focus never tells the row
+          // it has lost it, and the row would stay drawn focused (finding
+          // 75): the row starts afresh whenever the editor comes or goes.
+          key: ValueKey(titleEditor != null),
           onTap: onTap,
           borderRadius: borderRadius,
           child: Padding(

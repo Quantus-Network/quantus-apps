@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart';
@@ -733,7 +733,7 @@ void main() {
         _accountMenuAccounts(tester).singleWhere((item) => item.label == 'Vault').onSelected!();
         await tester.pumpAndSettle();
 
-        _nativeItem(tester, 'Account', 'Show Recovery Phrase…').onSelected!();
+        _nativeItem(tester, 'Account', 'Show Seed Phrase…').onSelected!();
         await tester.pumpAndSettle();
         await settings.finishWrites(tester);
 

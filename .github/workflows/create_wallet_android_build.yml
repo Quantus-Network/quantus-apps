@@ -20,11 +20,6 @@ on:
         options:
           - release
           - debug
-      create_release:
-        description: "Create a public GitHub release for each built app (main only)"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -47,6 +42,7 @@ jobs:
       attestations: write
     with:
       app: ${{ matrix.app }}
+      commit: ${{ github.sha }}
       build_mode: ${{ inputs.build_mode }}
-      create_release: ${{ inputs.create_release }}
+      create_release: false
     secrets: inherit

@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/providers/wallet_settings_providers.dart';
 import 'package:wallet_core/services/remote_notifications_registration.dart';
 import 'package:wallet_core/services/telemetry.dart';
 import 'package:wallet_core/utils/account_utils.dart';
@@ -16,6 +18,7 @@ final walletCreationServiceProvider = Provider<WalletCreationService>((ref) {
     settingsService: ref.watch(settingsServiceProvider),
     accountsService: ref.watch(accountsServiceProvider),
     discoveryService: ref.watch(accountDiscoveryServiceProvider),
+    l10n: ref.watch(l10nProvider),
   );
 });
 
@@ -23,12 +26,15 @@ class WalletCreationService {
   final SettingsService _settings;
   final AccountsService _accounts;
   final AccountDiscoveryService _discovery;
+  final AppLocalizations _l10n;
 
   WalletCreationService({
+    required AppLocalizations l10n,
     SettingsService? settingsService,
     AccountsService? accountsService,
     AccountDiscoveryService? discoveryService,
-  }) : _settings = settingsService ?? SettingsService(),
+  }) : _l10n = l10n,
+       _settings = settingsService ?? SettingsService(),
        _accounts = accountsService ?? AccountsService(),
        _discovery = discoveryService ?? AccountDiscoveryService(HdWalletService());
 
@@ -173,10 +179,10 @@ class WalletCreationService {
         final discovered = await _discovery.discoverAccounts(mnemonic: mnemonic, walletIndex: walletIndex);
         if (superseded()) return;
         final existing = (await _accounts.getAccounts()).map((a) => a.accountId).toSet();
-        var count = existing.length;
         for (final account in discovered.where((a) => !existing.contains(a.accountId))) {
+          final name = nextDefaultAccountName(_l10n, await _accounts.getAccounts());
           if (superseded()) return;
-          await _accounts.addAccount(account.copyWith(name: 'Account ${++count}'));
+          await _accounts.addAccount(account.copyWith(name: name));
         }
         if (defaultAccountId != null &&
             discovered.isNotEmpty &&
@@ -242,7 +248,7 @@ Future<Account> createSoftwareWallet(WidgetRef ref) async {
   final account = await ref
       .read(walletCreationServiceProvider)
       .createNewWallet(
-        name: 'Account ${accounts.length + 1}',
+        name: nextDefaultAccountName(ref.read(l10nProvider), accounts),
         mnemonic: mnemonic,
         walletIndex: walletIndex,
         accountId: hdWallet.addressOf(hdWallet.keyPairAtPath(mnemonic, path, scheme)),
@@ -262,28 +268,26 @@ Future<Account> createSoftwareWallet(WidgetRef ref) async {
     quantusPrint('Encrypted account backfill failed for wallet $walletIndex: $e');
   }
   invalidateAccountProviders(ref);
-  ref.invalidate(walletOriginProvider(walletIndex));
-  ref.invalidate(recoveryPhraseViewedProvider(walletIndex));
+  walletSettingsProviders(walletIndex).forEach(ref.invalidate);
   unawaited(
     registerForRemoteNotificationsBestEffort(ref.read, insertAddress: walletIndex > 0 ? account.accountId : null),
   );
   return account;
 }
 
-/// A recovery phrase that is not 12 or 24 words long, or is already in a wallet.
+/// A seed phrase that is not 12 or 24 words long, is already in a wallet,
+/// or makes no keys.
 class InvalidRecoveryPhraseException implements Exception {
   const InvalidRecoveryPhraseException(this.message);
 
-  /// Why the phrase was rejected, in the app's language.
+  /// Why the phrase was rejected, in the app's language, to show as it is.
   final String message;
 
-  /// Reads as the plain [Exception] this replaced, which the mobile app shows
-  /// as it is.
   @override
-  String toString() => 'Exception: $message';
+  String toString() => 'InvalidRecoveryPhraseException: $message';
 }
 
-/// A recovery phrase as an import checks it, before anything is saved: its
+/// A seed phrase as an import checks it, before anything is saved: its
 /// words without the spaces around them, and the key and derivation path of
 /// its wallet's root account.
 typedef CheckedRecoveryPhrase = ({String phrase, Keypair rootKey, String rootPath});
@@ -291,9 +295,8 @@ typedef CheckedRecoveryPhrase = ({String phrase, Keypair rootKey, String rootPat
 /// Checks [mnemonic] as importing it checks it, before anything is saved: 12
 /// or 24 words (a dev seed in a debug build excepted), in no wallet on this
 /// device yet, and words that make keys, which a word outside the word list
-/// or a wrong checksum does not. The first two throw
-/// [InvalidRecoveryPhraseException]; the last throws what making the keys
-/// threw.
+/// or a wrong checksum does not. Each throws
+/// [InvalidRecoveryPhraseException].
 Future<CheckedRecoveryPhrase> checkRecoveryPhraseToImport(WidgetRef ref, String mnemonic) async {
   final phrase = mnemonic.trim();
   final settings = ref.read(settingsServiceProvider);
@@ -314,7 +317,12 @@ Future<CheckedRecoveryPhrase> checkRecoveryPhraseToImport(WidgetRef ref, String 
 
   const scheme = DilithiumSchemeExtension.current;
   final path = HdWalletService.pathForIndex(0, scheme);
-  return (phrase: phrase, rootKey: hdWallet.keyPairAtPath(phrase, path, scheme), rootPath: path);
+  try {
+    return (phrase: phrase, rootKey: hdWallet.keyPairAtPath(phrase, path, scheme), rootPath: path);
+  } on HdLatticeError {
+    // The path is fixed and valid, so the phrase is what was refused.
+    throw InvalidRecoveryPhraseException(l10n.importWalletInvalidPhrase);
+  }
 }
 
 /// Imports the software wallet of [mnemonic] as wallet [walletIndex]: checks
@@ -337,10 +345,10 @@ Future<Account> importSoftwareWallet(
   required Future<bool> Function(Object error) onScanFailed,
   Future<bool> Function(Future<bool> Function() store)? inWalletQueue,
 }) async {
-  final accounts = ref.read(accountsProvider).value ?? <Account>[];
   final settings = ref.read(settingsServiceProvider);
   final hdWallet = ref.read(hdWalletServiceProvider);
   final creation = ref.read(walletCreationServiceProvider);
+  final l10n = ref.read(l10nProvider);
   // Read before the first await: the encrypted account is restored after the
   // widget behind [ref] may be gone.
   final telemetry = ref.read(telemetryProvider);
@@ -349,12 +357,14 @@ Future<Account> importSoftwareWallet(
   final root = Account(
     walletIndex: walletIndex,
     index: 0,
-    name: 'Account ${accounts.length + 1}',
+    name: nextDefaultAccountName(l10n, await settings.getAccounts()),
     accountId: hdWallet.addressOf(key),
     scheme: key.scheme,
     derivationPath: path,
   );
   await creation.importWallet(mnemonic: phrase, root: root);
+  settings.setWalletOrigin(walletIndex, WalletOrigin.imported);
+  walletSettingsProviders(walletIndex).forEach(ref.invalidate);
 
   if (!HdWalletService.isDevAccount(phrase)) {
     // Adds the on-chain accounts of both signature schemes. Multisigs are
@@ -383,8 +393,6 @@ Future<Account> importSoftwareWallet(
   settings.setReferralCheckCompleted();
   settings.setExistingUserSeenPromoVideo();
   await settings.setMainnetMigrationDone();
-  settings.setWalletOrigin(walletIndex, WalletOrigin.imported);
-  ref.invalidate(walletOriginProvider(walletIndex));
 
   unawaited(registerForRemoteNotificationsBestEffort(ref.read, insertAddress: walletIndex > 0 ? root.accountId : null));
   return root;

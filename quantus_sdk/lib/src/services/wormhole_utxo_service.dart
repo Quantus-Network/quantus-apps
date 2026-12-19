@@ -1116,36 +1116,6 @@ query SpentNullifiers($hashes: [String!]!) {
     _log('getUnspentUtxos: ${result.utxos.length} unspent out of $totalTransfers total');
     return result;
   }
-
-  Future<List<WormholeTransfer>> getUnspentTransfers({
-    required String wormholeAddress,
-    required String secretHex,
-    WormholeProgressCallback? onProgress,
-    IsCancelledCallback? isCancelled,
-  }) async {
-    final result = await getUnspentUtxos(
-      addresses: [WormholeAddressInfo(index: 0, address: wormholeAddress, secretHex: secretHex)],
-      onProgress: onProgress,
-      isCancelled: isCancelled,
-    );
-    return result.utxos.map((u) => u.transfer).toList();
-  }
-
-  Future<BigInt> getUnspentBalance({
-    required String wormholeAddress,
-    required String secretHex,
-    IsCancelledCallback? isCancelled,
-  }) async {
-    _log('getUnspentBalance($wormholeAddress)');
-    final unspent = await getUnspentTransfers(
-      wormholeAddress: wormholeAddress,
-      secretHex: secretHex,
-      isCancelled: isCancelled,
-    );
-    final balance = unspent.fold<BigInt>(BigInt.zero, (sum, t) => sum + t.amount);
-    _log('getUnspentBalance: $balance token units (${unspent.length} unspent transfers)');
-    return balance;
-  }
 }
 
 class _TransferCache {

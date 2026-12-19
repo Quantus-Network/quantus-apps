@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/l10n/app_localizations.dart';
 
 /// Wallet index the active account belongs to, used when adding a sibling
 /// account (transparent/encrypted) to the currently selected wallet.
@@ -21,6 +22,9 @@ extension AccountSigning on Account {
 
   /// A transparent account whose key signs in this app.
   bool get signsLocally => accountType == AccountType.local && !signsWithHardware;
+
+  /// Its key signs in this app or on a cold wallet.
+  bool get canSign => signsLocally || signsWithHardware;
 }
 
 List<int> getNonHardwareWalletIndices(List<Account> accounts) {
@@ -44,3 +48,23 @@ int nextWalletIndex(List<Account> accounts) {
   }
   return i;
 }
+
+/// The first of [nameOf] ([from]), [nameOf] ([from] + 1) and on that is not
+/// in [taken].
+String firstFreeName(Set<String> taken, String Function(int number) nameOf, {int from = 1}) {
+  var number = from;
+  while (taken.contains(nameOf(number))) {
+    number++;
+  }
+  return nameOf(number);
+}
+
+/// The default name of a new transparent account. Its number is one more than
+/// the transparent accounts of the software wallets in [accounts], across all
+/// wallets, raised until none of [accounts] has the name. Encrypted and cold
+/// wallet accounts take no number.
+String nextDefaultAccountName(AppLocalizations l10n, Iterable<Account> accounts) => firstFreeName(
+  accounts.map((account) => account.name).toSet(),
+  l10n.createAccountDefaultName,
+  from: accounts.where((account) => account.accountType == AccountType.local).length + 1,
+);

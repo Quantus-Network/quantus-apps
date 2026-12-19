@@ -6,6 +6,7 @@
 import '../frb_generated.dart';
 import '../lib.dart';
 import 'crypto.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `bytes`, `check_account_id`, `decode_wire`, `require_ml_dsa_65_key`, `sign_declared_transaction`, `text`

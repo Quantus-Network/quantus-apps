@@ -19,6 +19,7 @@ import 'package:wallet_core/providers/active_account_transactions_provider.dart'
 import 'package:wallet_core/providers/connectivity_provider.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/exchange_rate_service.dart';
 import 'package:wallet_core/services/logout_service.dart';
@@ -60,11 +61,11 @@ class _LockableKeychain extends MapBase<String, String> {
   String? remove(Object? key) => _entries.remove(key);
 }
 
-/// What the app does at start when the first wallet's recovery phrase cannot
+/// What the app does at start when the first wallet's seed phrase cannot
 /// be read: it is wiped only when the person asks, and confirms.
 void main() {
   const root = Account(walletIndex: 0, index: 0, name: 'Account 1', accountId: 'qzRoot');
-  const notice = 'Unable to read your recovery phrase from this device.';
+  const notice = 'Unable to read your seed phrase from this device.';
   const confirmTitle = 'Remove all wallets from this device?';
 
   late _CountingLogout logout;
@@ -113,7 +114,7 @@ void main() {
             CurrencyDisplayState(primaryAmount: '10', secondaryAmount: '10', selectedFiat: FiatCurrency.usd),
           ),
         ),
-        backupReminderWalletIndexProvider.overrideWithValue(null),
+        backupReminderProvider.overrideWithValue(null),
         exchangeRateServiceProvider.overrideWithValue(ExchangeRateService(rates: {})),
         balancesServiceProvider.overrideWithValue(FakeBalancesService()),
         substrateServiceProvider.overrideWithValue(FakeSubstrateService()),
@@ -165,7 +166,7 @@ void main() {
       final settings = SettingsService();
       await settings.saveAccounts([root, encrypted]);
       await settings.setSelectedAppLocale('id');
-      await settings.setMnemonic('a stored recovery phrase', 0);
+      await settings.setMnemonic('a stored seed phrase', 0);
     });
 
     Future<String> storedName() async =>
@@ -202,7 +203,7 @@ void main() {
 
   testWidgets('Try Again with the phrase readable again opens Home and wipes nothing', (tester) async {
     await pumpStart(tester);
-    await SettingsService().setMnemonic('a stored recovery phrase', 0);
+    await SettingsService().setMnemonic('a stored seed phrase', 0);
 
     await tap(tester, button('Try Again'));
 
@@ -224,14 +225,14 @@ void main() {
     expect(button('Try Again'), findsOneWidget);
     expect(button('Remove Wallet'), findsOneWidget);
     expect(
-      telemetry.where((call) => '${call.arguments}'.contains('Reading the recovery phrase again failed')),
+      telemetry.where((call) => '${call.arguments}'.contains('Reading the seed phrase again failed')),
       hasLength(1),
     );
     expect(logout.logouts, 0);
 
     // Once the keychain reads again, Try Again opens the wallet.
     keychain.readError = null;
-    await SettingsService().setMnemonic('a stored recovery phrase', 0);
+    await SettingsService().setMnemonic('a stored seed phrase', 0);
     await tap(tester, button('Try Again'));
 
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -248,12 +249,12 @@ void main() {
     expect(find.text(notice), findsOneWidget);
     expect(button('Try Again'), findsOneWidget);
     expect(button('Remove Wallet'), findsOneWidget);
-    expect(telemetry.where((call) => '${call.arguments}'.contains('Reading the recovery phrase failed')), hasLength(1));
+    expect(telemetry.where((call) => '${call.arguments}'.contains('Reading the seed phrase failed')), hasLength(1));
     expect(logout.logouts, 0);
 
     // Once the keychain reads again, Try Again opens the wallet.
     keychain.readError = null;
-    await SettingsService().setMnemonic('a stored recovery phrase', 0);
+    await SettingsService().setMnemonic('a stored seed phrase', 0);
     await tap(tester, button('Try Again'));
 
     expect(find.byType(HomeScreen), findsOneWidget);
@@ -269,7 +270,7 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(WelcomeScreenV2), findsNothing);
     expect(button('Go to Wallet'), findsNothing);
-    expect(await SettingsService().getMnemonic(0), 'a generated recovery phrase');
+    expect(await SettingsService().getMnemonic(0), 'a generated seed phrase');
   });
 
   testWidgets('Remove Wallet, once confirmed, wipes and shows Welcome', (tester) async {

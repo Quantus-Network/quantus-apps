@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -20,6 +20,7 @@ import 'package:quantus_desktop_wallet/ui/components/segmented_control.dart';
 import 'package:quantus_desktop_wallet/ui/components/send_strip.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_scaffold.dart';
+import 'package:quantus_desktop_wallet/ui/components/summary_row.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/keystone/keystone_signing_view.dart';
@@ -47,6 +48,7 @@ import 'package:wallet_core/services/user_approval.dart';
 import 'package:wallet_core/utils/account_utils.dart';
 import 'package:wallet_core/utils/amount_input_logic.dart';
 import 'package:wallet_core/utils/explorer_url.dart';
+import 'package:wallet_core/utils/multisig_local_signers.dart';
 
 /// The steps of the Send sheet. Only a private send has the proving, and only
 /// a send from a cold wallet the signing.
@@ -1629,6 +1631,9 @@ class _SendSheetState extends ConsumerState<SendSheet> {
           // A send that took several transactions names each, with its own page.
           // However many, they leave the buttons under them in the sheet.
           if (pages.length > 1) ...[
+            // As much room under what was paid as over it, which leaves the
+            // room under it to whatever follows.
+            const SizedBox(height: 4 + SummaryRow.room),
             const MenuDivider(),
             Flexible(
               child: ScrollEdgeFade(

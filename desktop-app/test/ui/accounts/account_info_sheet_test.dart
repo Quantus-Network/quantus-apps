@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,7 +146,7 @@ void main() {
       expect(_inSheet(find.text('qzSavings')), findsOneWidget);
       expect(_inSheet(find.text('Phrase-qzSavings')), findsOneWidget);
       expect(_inSheet(find.text('WALLET 1')), findsOneWidget);
-      expect(_row('Recovery Phrase'), findsOneWidget);
+      expect(_row('Seed Phrase'), findsOneWidget);
       expect(_row('Disconnect Account'), findsOneWidget);
     });
 
@@ -260,11 +260,11 @@ void main() {
       });
     });
 
-    testOnMac('a Keystone account has no recovery phrase here, and disconnects as hardware', (tester) async {
+    testOnMac('a Keystone account has no seed phrase here, and disconnects as hardware', (tester) async {
       await _pump(tester);
       await _openInfo(tester, _cold);
 
-      expect(_row('Recovery Phrase'), findsNothing);
+      expect(_row('Seed Phrase'), findsNothing);
       expect(_row('Disconnect Hardware Account'), findsOneWidget);
       expect(_inSheet(find.text('qzCold')), findsOneWidget);
     });
@@ -273,7 +273,7 @@ void main() {
       await _pump(tester, accounts: [mainAccount, _encrypted]);
       await _openInfo(tester, mainAccount);
 
-      expect(_row('Recovery Phrase'), findsOneWidget);
+      expect(_row('Seed Phrase'), findsOneWidget);
       expect(_row('Disconnect Account'), findsNothing);
     });
 
@@ -319,7 +319,7 @@ void main() {
       expect(_inSheet(find.text('0xfeed')), findsOneWidget);
       expect(_inSheet(find.byKey(AccountInfoSheet.copyInnerHashKey)), findsOneWidget);
       expect(find.byKey(AccountInfoSheet.nameFieldKey), findsNothing);
-      expect(_row('Recovery Phrase'), findsNothing);
+      expect(_row('Seed Phrase'), findsNothing);
       expect(_row('Disconnect Account'), findsNothing);
     });
 
@@ -498,7 +498,7 @@ void main() {
       expect(_confirmEnabled(tester), isTrue);
       await _confirm(tester);
 
-      expect(approval.reasons, ['Delete Wallet 2 and its recovery phrase']);
+      expect(approval.reasons, ['Delete Wallet 2 and its seed phrase']);
       expect(device.storage.accounts.where((a) => a.walletIndex == 2), isEmpty);
       expect(device.storage.mnemonics.containsKey(2), isFalse);
       expect(find.byType(ShellSheetView), findsNothing);
@@ -567,7 +567,7 @@ void main() {
     });
   });
 
-  group('recovery phrase', () {
+  group('seed phrase', () {
     testOnMac('its steps are built on the shared sheet frame', (tester) async {
       final device = await _pump(tester);
       device.storage.mnemonics[2] = [for (var i = 1; i <= 24; i++) 't${i.toString().padLeft(2, '0')}'].join(' ');
@@ -581,7 +581,7 @@ void main() {
 
       expectSheetFrame(tester);
     });
-    testOnMac('Get Info\'s Recovery Phrase opens the account\'s wallet\'s phrase in the sheet', (tester) async {
+    testOnMac('Get Info\'s Seed Phrase opens the account\'s wallet\'s phrase in the sheet', (tester) async {
       final device = await _pump(tester);
       device.storage.mnemonics[2] = [for (var i = 1; i <= 24; i++) 't${i.toString().padLeft(2, '0')}'].join(' ');
       await _openInfo(tester, _trading);
@@ -595,10 +595,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_inSheet(find.text('t01')), findsOneWidget);
-      expect(device.storage.viewedPhrases, {2});
+      expect(device.storage.confirmedWallets, {2});
     });
 
-    testOnMac('a wallet\'s Show Recovery Phrase opens Settings on that wallet\'s caution', (tester) async {
+    testOnMac('a wallet\'s Show Seed Phrase opens Settings on that wallet\'s caution', (tester) async {
       final device = await _pump(tester);
       device.storage.mnemonics[2] = [for (var i = 1; i <= 24; i++) 't${i.toString().padLeft(2, '0')}'].join(' ');
       await _container(tester).read(accountManagerProvider).openRecoveryPhrase(2);

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/services/app_exit.dart';
@@ -166,8 +166,8 @@ void main() {
       expect(telemetry.errors, isEmpty);
     });
 
-    group('a wallet whose recovery phrase cannot be read', () {
-      const notice = 'Unable to read your recovery phrase from this device.';
+    group('a wallet whose seed phrase cannot be read', () {
+      const notice = 'Unable to read your seed phrase from this device.';
       const confirmTitle = 'Remove all wallets from this device?';
 
       // Behind the notice a spinner turns, which never settles.
@@ -382,11 +382,11 @@ void main() {
       });
     });
 
-    group('a wallet whose recovery phrase Windows Hello keeps sealed', () {
+    group('a wallet whose seed phrase Windows Hello keeps sealed', () {
       const lockedTitle = 'Unlock your wallet.';
-      const lostNotice = 'Unable to read your recovery phrase from this device.';
+      const lostNotice = 'Unable to read your seed phrase from this device.';
 
-      /// A wallet whose recovery phrase opens only once Windows Hello lets it
+      /// A wallet whose seed phrase opens only once Windows Hello lets it
       /// out, started while the person cancels the prompt.
       Future<FakeWalletDevice> pumpLocked(
         WidgetTester tester, {
@@ -412,7 +412,7 @@ void main() {
         expect(find.text('WALLET LOCKED'), findsOneWidget);
         expect(find.bySemanticsLabel('Wallet locked'), findsOneWidget);
         expect(find.text(lockedTitle), findsOneWidget);
-        expect(find.text('Windows Hello keeps your recovery phrase sealed on this PC.'), findsOneWidget);
+        expect(find.text('Windows Hello keeps your seed phrase sealed on this PC.'), findsOneWidget);
         expect(find.byType(EditableText), findsNothing, reason: 'Windows Hello asks in its own prompt');
         expect(_isEnabled(tester, 'Unlock'), isTrue);
         expect(_isEnabled(tester, 'Quit'), isTrue);
@@ -526,7 +526,7 @@ void main() {
 
       expect(device.scans, 1);
       expect(device.storage.pendingScans, isEmpty);
-      expect(_inSidebar('Account 3'), findsOneWidget);
+      expect(_inSidebar('Account 2'), findsOneWidget);
     });
 
     testOnMac('a wallet with no account scan pending is not scanned', (tester) async {
@@ -626,6 +626,7 @@ void main() {
     });
 
     testOnMac('while the wallet is created, Create New Wallet is busy and Import Wallet is disabled', (tester) async {
+      final semantics = tester.ensureSemantics();
       final generated = Completer<String>();
       final device = FakeWalletDevice()..generateMnemonic = () => generated.future;
       await pumpShell(tester, overrides: device.overrides);
@@ -634,13 +635,15 @@ void main() {
       await tester.pump();
 
       expect(_busyButton, findsOneWidget);
-      expect(find.text('Create New Wallet'), findsNothing);
+      // Its label keeps its room, unseen and unread.
+      expect(find.descendant(of: _busyButton, matching: find.bySemanticsLabel('Create New Wallet')), findsNothing);
       expect(_isEnabled(tester, 'Import Wallet'), isFalse);
 
       generated.complete(_twelveWords);
       await tester.pumpAndSettle();
 
       expect(_selectedRow('Account 1'), findsOneWidget);
+      semantics.dispose();
     });
 
     testOnMac('a created wallet opens at once, on its account, with its Encrypted account listed', (tester) async {
@@ -650,7 +653,7 @@ void main() {
       await tester.tap(_button('Create New Wallet'));
       await tester.pumpAndSettle();
 
-      expect(device.storage.mnemonics, {0: 'created wallet recovery phrase'});
+      expect(device.storage.mnemonics, {0: 'created wallet seed phrase'});
       expect(find.byType(WelcomePage), findsNothing);
       expect(_button('Go to Wallet'), findsNothing);
       expect(_selectedRow('Account 1'), findsOneWidget);
@@ -680,7 +683,7 @@ void main() {
 
     group('on a Windows PC without Windows Hello', () {
       const steps =
-          'Set up Windows Hello first: it seals your recovery phrase.\n'
+          'Set up Windows Hello first: it seals your seed phrase.\n'
           'Add a PIN in Settings › Accounts › Sign-in options, then come back.';
       const usualBody = 'Create a new wallet, or import one you already have.';
 
@@ -833,7 +836,7 @@ void main() {
       expect(find.text('12 OR 24 WORDS'), findsOneWidget);
       expect(find.text('SEPARATED BY SPACES'), findsOneWidget);
       expect(find.text('PASTE THE WHOLE PHRASE AT ONCE'), findsOneWidget);
-      expect(find.text('RECOVERY PHRASE'), findsOneWidget);
+      expect(find.text('SEED PHRASE'), findsOneWidget);
 
       final field = tester.getRect(find.byType(QuantusSeedPhraseField));
       expect(tester.getRect(find.text('Restore your wallet.')).right, lessThan(field.left));
@@ -909,7 +912,7 @@ void main() {
 
       expect(find.byType(ImportWalletPage), findsOneWidget);
       expect(find.byType(WelcomePage), findsNothing);
-      expect(find.text('Restore an existing wallet with your 12 or 24 words recovery phrase'), findsOneWidget);
+      expect(find.text('Restore an existing wallet with your 12 or 24 words seed phrase'), findsOneWidget);
       expect(_isEnabled(tester, 'Import Wallet'), isFalse);
 
       await _typePhrase(tester, 'abandon');
@@ -965,12 +968,13 @@ void main() {
       await tester.tap(_button('Import Wallet'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Recovery phrase must be 12 or 24 words'), findsOneWidget);
+      expect(find.text('Seed phrase must be 12 or 24 words'), findsOneWidget);
       expect(find.byType(ImportWalletPage), findsOneWidget);
       expect(device.storage.mnemonics, isEmpty);
     });
 
     testOnMac('a valid phrase is busy while its accounts are looked up, then opens the wallet', (tester) async {
+      final semantics = tester.ensureSemantics();
       final scanned = Completer<List<Account>>();
       final device = FakeWalletDevice()..scan = () => scanned.future;
       await pumpShell(tester, overrides: device.overrides);
@@ -981,7 +985,9 @@ void main() {
       await tester.pump();
 
       expect(_busyButton, findsOneWidget);
-      expect(find.text('Import Wallet'), findsNothing);
+      // Its label keeps its room, unseen and unread; the page's heading says
+      // the same words.
+      expect(find.descendant(of: _busyButton, matching: find.bySemanticsLabel('Import Wallet')), findsNothing);
       expect(find.byType(Sidebar), findsNothing);
 
       scanned.complete([]);
@@ -991,6 +997,7 @@ void main() {
       expect(find.byType(ImportWalletPage), findsNothing);
       expect(_selectedRow('Account 1'), findsOneWidget);
       expect(_inSidebar('Account 1'), findsOneWidget);
+      semantics.dispose();
     });
 
     testOnMac('the wallet opens without waiting for its encrypted account, which is listed once restored', (
@@ -1060,6 +1067,20 @@ void main() {
       expect(device.scans, 1);
       expect(device.storage.pendingScans, {0: 'qz(abandon)'});
       expect(_selectedRow('Account 1'), findsOneWidget);
+    });
+
+    testOnMac('a phrase that makes no keys says so where it was typed, and nothing is stored', (tester) async {
+      final device = FakeWalletDevice()..keyError = FakeHdLatticeError();
+      await pumpShell(tester, overrides: device.overrides);
+      await _openImport(tester);
+
+      await _typePhrase(tester, _twelveWords);
+      await tester.tap(_button('Import Wallet'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This seed phrase is not valid. Check the words and their order.'), findsOneWidget);
+      expect(find.byType(ImportWalletPage), findsOneWidget);
+      expect(device.storage.mnemonics, isEmpty);
     });
 
     testOnMac('any other failure is shown where the phrase was typed', (tester) async {

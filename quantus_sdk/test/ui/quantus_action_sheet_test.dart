@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
@@ -34,7 +34,7 @@ void main() {
       items: [
         QuantusActionSheetItem(label: 'Copy Address', onTap: onCopy ?? () {}),
         QuantusActionSheetItem(label: 'Edit Account', onTap: () {}),
-        QuantusActionSheetItem(label: 'View Recovery Phrase', onTap: () {}),
+        QuantusActionSheetItem(label: 'View Seed Phrase', onTap: () {}),
         QuantusActionSheetItem(label: 'Remove Account', isDestructive: true, onTap: onRemove ?? () {}),
       ],
     );
@@ -45,7 +45,7 @@ void main() {
 
     expect(find.text('Copy Address'), findsOneWidget);
     expect(find.text('Edit Account'), findsOneWidget);
-    expect(find.text('View Recovery Phrase'), findsOneWidget);
+    expect(find.text('View Seed Phrase'), findsOneWidget);
     expect(find.text('Remove Account'), findsOneWidget);
   });
 

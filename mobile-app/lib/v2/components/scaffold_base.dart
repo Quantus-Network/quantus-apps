@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' as sdk;
 import 'package:resonance_network_wallet/v2/components/network_status_banner.dart';
 

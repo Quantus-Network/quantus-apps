@@ -127,7 +127,7 @@ class SubstrateService {
     return result;
   }
 
-  // Legacy method - supports CLI addresses and Miner App
+  // Legacy method - supports CLI addresses
   // The mobile app should use @HdWalletService for everything.
 
   Future<ExtrinsicFeeData> getFeeForCall(Account account, RuntimeCall call) async {

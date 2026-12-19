@@ -8,7 +8,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -825,7 +825,7 @@ void main() {
     await _openInfo(tester, _trading);
     await tester.tap(find.byKey(AccountInfoSheet.disconnectRowKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('I’ve backed up Wallet 2’s recovery phrase'));
+    await tester.tap(find.text('I’ve backed up Wallet 2’s seed phrase'));
     await tester.pumpAndSettle();
   });
 
@@ -1112,7 +1112,7 @@ void main() {
   _scene('settings_reset', (tester) async {
     await _openSettings(tester);
     await _tapAndSettle(tester, find.byKey(SettingsSheet.resetRowKey));
-    await _tapAndSettle(tester, find.text("I've backed up my recovery phrase"));
+    await _tapAndSettle(tester, find.text("I've backed up my seed phrase"));
   });
 
   _scene('settings_network_row', (tester) async {
@@ -1255,7 +1255,7 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
   await tester.pump(const Duration(milliseconds: 350));
 }
 
-/// Opens Settings as Linux does and presses Continue on the Recovery Phrase
+/// Opens Settings as Linux does and presses Continue on the Seed Phrase
 /// caution, which asks for the wallet password.
 Future<void> _openPasswordPrompt(
   WidgetTester tester,
@@ -1509,7 +1509,7 @@ Future<void> _rightClickInSidebar(WidgetTester tester, String text) async {
 }
 
 /// Closes whatever sheet is open, then opens Settings on its list of
-/// wallets' recovery phrases.
+/// wallets' seed phrases.
 Future<void> _openPhraseWallets(WidgetTester tester) async {
   final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
   Navigator.of(tester.element(find.byType(ShellSheetView))).pop();
@@ -2465,6 +2465,13 @@ void _swapScenes() {
     await _openFollowing(tester, () => fakeActiveSwap(account: _root, status: SwapStatus.failed));
   });
 
+  _scene('swap_support', (tester) async {
+    await _openFollowing(tester, () => fakeActiveSwap(account: _root, status: SwapStatus.failed));
+    final support = find.widgetWithText(ToolbarAction, lookupAppLocalizations(const Locale('en')).swapSupportButton);
+    await tester.ensureVisible(support);
+    await _tapAndSettle(tester, support);
+  });
+
   _scene('swap_expired', (tester) async {
     await _openFollowing(
       tester,
@@ -2648,6 +2655,27 @@ void _swapSheetScenes() {
     await tester.enterText(find.byKey(SwapSheet.tokenSearchKey), 'us');
     await tester.pumpAndSettle();
   });
+
+  for (final (name, reviews) in [('swap_sheet_warnings', false), ('swap_sheet_review_warnings', true)]) {
+    _scene(name, (tester) async {
+      await _openSwapSheet(
+        tester,
+        prepare: (device) => device.swaps.quote = (request) async =>
+            fakeQuoteFor(request, withdrawFee: BigInt.from(20000), feeBps: 30, amountOutUsd: 96.32),
+      );
+      await _pressSwap(tester, SwapSheet.slippageKey);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(PopUpButton.menuKey),
+          matching: find.text(lookupAppLocalizations(const Locale('en')).swapSlippageCustom),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(SwapSheet.customSlippageKey), '0.1');
+      await _fillSwap(tester);
+      if (reviews) await _pressSwap(tester, SwapSheet.reviewKey);
+    });
+  }
 
   _scene('swap_sheet_slippage_custom', (tester) async {
     await _openSwapSheet(tester);

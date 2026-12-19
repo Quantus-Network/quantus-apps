@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
@@ -7,7 +7,43 @@ import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/v2/components/link_button.dart';
 import 'package:resonance_network_wallet/v2/components/token_icon.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
-import 'package:wallet_core/swap/swap_review.dart';
+
+class SwapTokenLabel extends StatelessWidget {
+  const SwapTokenLabel({super.key, required this.token});
+
+  final SwapToken token;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colorsV3;
+    final text = context.themeTextV3;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TokenIcon(token: token),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                token.symbol,
+                style: text.bodyEmphasis.copyWith(color: colors.textContent),
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                token.networkName,
+                style: text.caption.copyWith(color: colors.textMuted),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// Pay/receive summary of a swap, shared by the review, progress and failed screens.
 class SwapAmountsCard extends ConsumerWidget {
@@ -126,22 +162,24 @@ class SwapFeeFailedRow extends ConsumerWidget {
   }
 }
 
-/// The fees [quote]'s amounts already hold: what its fee recipients take of
-/// the payment, and 1Click's fixed fee for paying out. A fee the quote does
-/// not carry has no row.
-class SwapQuoteFeeRows extends ConsumerWidget {
-  final SwapQuote quote;
+/// What a swap with a tolerance of [slippageBps] is warned about, one banner
+/// each, [quote] being its quote once there is one; nothing when it has no
+/// warning.
+class SwapWarnings extends ConsumerWidget {
+  final SwapQuote? quote;
+  final int slippageBps;
 
-  const SwapQuoteFeeRows({super.key, required this.quote});
+  const SwapWarnings({super.key, required this.quote, required this.slippageBps});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = ref.watch(l10nProvider);
-    final fmt = ref.watch(numberFormattingServiceProvider);
     return Column(
       children: [
-        for (final row in swapQuoteFeeRowsOf(l10n, fmt, quote))
-          SwapDetailRow(label: row.label, value: row.value, monoLabel: true),
+        for (final warning in swapWarningsOf(ref.watch(l10nProvider), quote: quote, slippageBps: slippageBps))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: QuantusBanner(tone: warning.isSevere ? BannerTone.ember : BannerTone.sand, message: warning.message),
+          ),
       ],
     );
   }
@@ -154,6 +192,7 @@ class SwapDetailRow extends StatelessWidget {
   final String value;
   final bool monoLabel;
   final bool monoValue;
+  final bool caution;
 
   const SwapDetailRow({
     super.key,
@@ -161,6 +200,7 @@ class SwapDetailRow extends StatelessWidget {
     required this.value,
     this.monoLabel = false,
     this.monoValue = false,
+    this.caution = false,
   });
 
   @override
@@ -172,8 +212,12 @@ class SwapDetailRow extends StatelessWidget {
       value: value,
       labelFlex: 1,
       valueFlex: 1,
-      labelStyle: (monoLabel ? text.dataAddress : text.caption).copyWith(color: colors.textMuted),
-      valueStyle: (monoValue ? text.dataAddress : text.labelChip).copyWith(color: colors.textContent),
+      labelStyle: (monoLabel ? text.dataAddress : text.caption).copyWith(
+        color: caution ? colors.semanticSand : colors.textMuted,
+      ),
+      valueStyle: (monoValue ? text.dataAddress : text.labelChip).copyWith(
+        color: caution ? colors.semanticSand : colors.textContent,
+      ),
     );
   }
 }

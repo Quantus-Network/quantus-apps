@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/ui/components/caps_text.dart';
@@ -21,7 +21,7 @@ Future<bool> askToScanImportAgain(BuildContext context, AppLocalizations l10n) =
   barrierDismissible: false,
 );
 
-/// The field a recovery phrase is typed or pasted into: masked, with how many
+/// The field a seed phrase is typed or pasted into: masked, with how many
 /// words it holds and a Paste button under the phrase.
 class RecoveryPhraseInput extends ConsumerWidget {
   const RecoveryPhraseInput({

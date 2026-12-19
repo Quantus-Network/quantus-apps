@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
@@ -13,7 +13,7 @@ void main() {
     WidgetTester tester, {
     required bool isRevealed,
     VoidCallback? onToggle,
-    Key? hideHintKey,
+    String? hideHint,
   }) async {
     await tester.pumpWidget(
       MediaQuery(
@@ -26,9 +26,8 @@ void main() {
                 words: words,
                 isRevealed: isRevealed,
                 revealHint: 'Tap to reveal',
-                hideHint: 'Tap to hide',
+                hideHint: hideHint,
                 onToggle: onToggle ?? () {},
-                hideHintKey: hideHintKey,
               ),
             ),
           ),
@@ -44,22 +43,23 @@ void main() {
     expect(find.text('Tap to reveal'), findsOneWidget);
     expect(find.text('Tap to hide'), findsNothing);
     expect(find.text('abandon'), findsNothing);
-    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
 
     final hint = tester.widget<Text>(find.text('Tap to reveal'));
     expect(hint.style?.color, colors.textContent);
-    expect(hint.style?.fontSize, text.body.fontSize);
+    expect(hint.style?.fontSize, text.headingRow.fontSize);
   });
 
-  testWidgets('shows words and the hide hint when revealed', (tester) async {
-    const hideHintKey = Key('hide-hint');
-    await pumpGrid(tester, isRevealed: true, hideHintKey: hideHintKey);
+  testWidgets('shows words and an optional hide hint when revealed', (tester) async {
+    await pumpGrid(tester, isRevealed: true);
+    expect(find.text('abandon'), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_outlined), findsNothing);
+
+    await pumpGrid(tester, isRevealed: true, hideHint: 'Tap to hide');
 
     expect(find.text('abandon'), findsOneWidget);
     expect(find.text('Tap to hide'), findsOneWidget);
     expect(find.text('Tap to reveal'), findsNothing);
     expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
-    expect(find.byKey(hideHintKey), findsOneWidget);
 
     final hint = tester.widget<Text>(find.text('Tap to hide'));
     expect(hint.style?.color, colors.textMuted);

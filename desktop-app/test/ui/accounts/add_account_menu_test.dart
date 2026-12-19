@@ -1,7 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +114,21 @@ PlatformMenuItem _newAccount(WidgetTester tester) {
   return items.singleWhere((item) => item.label == 'New Account');
 }
 
+/// The Account menu's item called [label], as its list of accounts names them.
+PlatformMenuItem _accountMenuItem(WidgetTester tester, String label) {
+  final menus = tester.widget<PlatformMenuBar>(find.byType(PlatformMenuBar)).menus.cast<PlatformMenu>();
+  return [
+    for (final entry in menus.singleWhere((menu) => menu.label == 'Account').menus)
+      if (entry is PlatformMenuItemGroup) ...entry.members else entry,
+  ].singleWhere((item) => item.label == label);
+}
+
+/// The titles of the sidebar's selected rows.
+List<String> _selectedRows(WidgetTester tester) => [
+  for (final row in tester.widgetList<SidebarRow>(_inSidebar(find.byType(SidebarRow))))
+    if (row.isSelected) row.title,
+];
+
 List<PlatformMenuItem> _submenuItems(WidgetTester tester) => (_newAccount(tester) as PlatformMenu).menus;
 
 /// The Account menu's Connect Cold Wallet….
@@ -134,6 +150,32 @@ Future<void> _pressWithCommand(WidgetTester tester, List<LogicalKeyboardKey> key
 }
 
 String? _activeId(WidgetTester tester) => _container(tester).read(activeAccountProvider).value?.account.accountId;
+
+/// Expects none of the sidebar's rows to paint the focus highlight.
+void _expectNoRowDrawnFocused(WidgetTester tester) {
+  final focusColor = Theme.of(tester.element(find.byType(Sidebar))).focusColor;
+  for (final row in tester.widgetList<SidebarRow>(_inSidebar(find.byType(SidebarRow)))) {
+    final ink = find.descendant(of: find.byWidget(row), matching: find.byType(InkWell));
+    expect(
+      Material.of(tester.element(ink)),
+      isNot(paints..rrect(color: focusColor)),
+      reason: '${row.title} is drawn focused',
+    );
+  }
+}
+
+/// Clicks [finder] with the mouse, as a person does: the keyboard's focus
+/// highlight stays on show, as it does after a key.
+Future<void> _click(WidgetTester tester, Finder finder) async {
+  final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+  await mouse.addPointer(location: tester.getCenter(finder));
+  await tester.pump();
+  await mouse.down(tester.getCenter(finder));
+  await tester.pump();
+  await mouse.up();
+  await mouse.removePointer();
+  await tester.pumpAndSettle();
+}
 
 /// Leaves a switch to [account] waiting in the navigation queue, as while it
 /// is being saved. The function returned lets it run.
@@ -385,6 +427,85 @@ void main() {
       await _pressWithCommand(tester, [LogicalKeyboardKey.keyJ]);
 
       expect(device.storage.accounts.map((a) => a.accountId), contains('qzNew0-2'));
+    });
+  });
+
+  // Finding 75: a switch that does not move the focus, from the menu bar or
+  // the keyboard, left the new account's name field open and focused.
+  group('switching away from a new account being named', () {
+    testOnMac('⌘N twice, then Savings from the menu bar: no name field is left, and Savings is selected', (
+      tester,
+    ) async {
+      await _pump(tester, severalWallets: false);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+
+      _accountMenuItem(tester, 'Savings').onSelected!();
+      await tester.pumpAndSettle();
+
+      expect(_activeId(tester), 'qzSavings');
+      expect(_field, findsNothing);
+      expect(FocusManager.instance.primaryFocus?.context?.widget, isNot(isA<EditableText>()));
+      expect(_selectedRows(tester), ['Savings']);
+    });
+
+    testOnMac('⌘N twice, then ⌘1: no name field is left, and Main is selected', (tester) async {
+      await _pump(tester, severalWallets: false);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+
+      await _pressWithCommand(tester, [LogicalKeyboardKey.digit1]);
+
+      expect(_activeId(tester), 'qzMain');
+      expect(_field, findsNothing);
+      expect(_selectedRows(tester), ['Main']);
+    });
+
+    testOnMac('a name typed before ⌘1 is kept', (tester) async {
+      final device = await _pump(tester, severalWallets: false);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+      await tester.enterText(_field, 'Rent');
+
+      await _pressWithCommand(tester, [LogicalKeyboardKey.digit1]);
+
+      expect(device.storage.accounts.singleWhere((a) => a.accountId == 'qzNew0-3').name, 'Rent');
+    });
+
+    testOnMac('⌘N twice in quick succession leaves one name field, the last new account\'s, focused', (tester) async {
+      await _pump(tester, severalWallets: false);
+
+      _newAccount(tester).onSelected!();
+      _newAccount(tester).onSelected!();
+      await tester.pumpAndSettle();
+
+      expect(_activeId(tester), 'qzNew0-3');
+      final field = tester.widget<EditableText>(_field);
+      expect(field.focusNode.hasFocus, isTrue);
+      expect(field.controller.text, 'Account 4');
+    });
+
+    // The name field sits in its row, so the row has the focus with it. A
+    // field taken away while it has the focus left its row drawn focused.
+    testOnMac('⌘N twice, then a click on Savings: no row is drawn focused', (tester) async {
+      await _pump(tester, severalWallets: false);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+
+      await _click(tester, _inSidebar(find.widgetWithText(SidebarRow, 'Savings')));
+
+      expect(_activeId(tester), 'qzSavings');
+      _expectNoRowDrawnFocused(tester);
+    });
+
+    testOnMac('⌘N, then ⌘1: the new account\'s row is not drawn focused', (tester) async {
+      await _pump(tester, severalWallets: false);
+      await _pressWithCommand(tester, [LogicalKeyboardKey.keyN]);
+
+      await _pressWithCommand(tester, [LogicalKeyboardKey.digit1]);
+
+      expect(_activeId(tester), 'qzMain');
+      _expectNoRowDrawnFocused(tester);
     });
   });
 }

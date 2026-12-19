@@ -3,25 +3,25 @@
     "@walletInitErrorTitle": {
       "description": "Title for the error dialog when the wallet is not found"
     },
-    "walletInitErrorMessage": "Unable to read your recovery phrase from this device.",
+    "walletInitErrorMessage": "Unable to read your seed phrase from this device.",
     "@walletInitErrorMessage": {
-      "description": "Message for the error dialog when the wallet's recovery phrase cannot be read at start"
+      "description": "Message for the error dialog when the wallet's seed phrase cannot be read at start"
     },
     "walletInitErrorRemoveWallet": "Remove Wallet",
     "@walletInitErrorRemoveWallet": {
-      "description": "Phone: on the error sheet when the recovery phrase cannot be read, the button that asks to remove every wallet from the device"
+      "description": "Phone: on the error sheet when the seed phrase cannot be read, the button that asks to remove every wallet from the device"
     },
     "desktopWalletInitErrorRemoveWallet": "Remove Wallet…",
     "@desktopWalletInitErrorRemoveWallet": {
-      "description": "Desktop: on the error dialog when the recovery phrase cannot be read, the button that asks to remove every wallet from the device"
+      "description": "Desktop: on the error dialog when the seed phrase cannot be read, the button that asks to remove every wallet from the device"
     },
     "walletInitErrorRemoveTitle": "Remove all wallets from this device?",
     "@walletInitErrorRemoveTitle": {
-      "description": "Title of the confirmation before removing every wallet, asked from the error dialog when the recovery phrase cannot be read"
+      "description": "Title of the confirmation before removing every wallet, asked from the error dialog when the seed phrase cannot be read"
     },
     "walletInitErrorRemoveBody": "This cannot be undone.",
     "@walletInitErrorRemoveBody": {
-      "description": "Body of the confirmation before removing every wallet, asked from the error dialog when the recovery phrase cannot be read"
+      "description": "Body of the confirmation before removing every wallet, asked from the error dialog when the seed phrase cannot be read"
     },
     "walletInitErrorRemoveConfirm": "Remove",
     "@walletInitErrorRemoveConfirm": {
@@ -55,21 +55,25 @@
     "@welcomeImportWallet": {
       "description": "Button to import an existing wallet on the welcome screen"
     },
-    "createWalletCautionHeadline": "Keep your Recovery Phrase Secret",
+    "createWalletCautionHeadline": "Keep your Seed Phrase Secret",
     "@createWalletCautionHeadline": {
-      "description": "Headline on the recovery phrase caution screen during wallet creation"
+      "description": "Headline on the seed phrase caution screen during wallet creation"
     },
-    "createWalletCautionBullet1": "If you lose this device, your recovery phrase is the only way back",
+    "createWalletCautionBullet1": "If you lose this device, your seed phrase is the only way back",
     "@createWalletCautionBullet1": {
-      "description": "First bullet on the recovery phrase caution screen"
+      "description": "First bullet on the seed phrase caution screen"
     },
     "createWalletCautionBullet2": "Anyone who gets hold of it has complete control over your funds, permanently",
     "@createWalletCautionBullet2": {
-      "description": "Second bullet on the recovery phrase caution screen"
+      "description": "Second bullet on the seed phrase caution screen"
     },
     "createWalletCautionBullet3": "Write it down and keep it somewhere safe. Do not save it digitally",
     "@createWalletCautionBullet3": {
-      "description": "Third bullet on the recovery phrase caution screen"
+      "description": "Third bullet on the seed phrase caution screen"
+    },
+    "createWalletCautionCheckbox": "I understand that anyone with my seed phrase can access my wallet. I will store it safely.",
+    "@createWalletCautionCheckbox": {
+      "description": "Checkbox on the seed phrase caution screen, ticked before the phrase can be shown"
     },
     "createWalletRecoveryPhraseSaveError": "Error saving wallet: {error}",
     "@createWalletRecoveryPhraseSaveError": {
@@ -82,43 +86,43 @@
     },
     "recoveryPhraseBodyInstructions": "Write these words down in order and keep them somewhere only you can access. Do not screenshot or copy to a notes app.",
     "@recoveryPhraseBodyInstructions": {
-      "description": "Instructions above the recovery phrase word grid"
+      "description": "Instructions above the seed phrase word grid"
     },
     "recoveryPhraseBodyCopy": "Copy",
     "@recoveryPhraseBodyCopy": {
-      "description": "Copy button on the recovery phrase screen"
+      "description": "Copy button on the seed phrase screen"
     },
     "recoveryPhraseBodyTapToReveal": "Tap to reveal",
     "@recoveryPhraseBodyTapToReveal": {
-      "description": "Overlay on the blurred recovery phrase grid"
+      "description": "Overlay on the blurred seed phrase grid"
     },
-    "recoveryPhraseBodyTapToHide": "Tap to hide",
-    "@recoveryPhraseBodyTapToHide": {
-      "description": "Hint below the revealed recovery phrase grid"
-    },
-    "recoveryPhraseBodyCopiedMessage": "Recovery phrase copied to clipboard",
+    "recoveryPhraseBodyCopiedMessage": "Seed phrase copied to clipboard",
     "@recoveryPhraseBodyCopiedMessage": {
-      "description": "Toast when recovery phrase is copied"
+      "description": "Toast when seed phrase is copied"
     },
     "importWalletAppBarTitle": "Import Wallet",
     "@importWalletAppBarTitle": {
       "description": "App bar title on the import wallet screen"
     },
-    "importWalletDescription": "Restore an existing wallet with your 12 or 24 words recovery phrase",
+    "importWalletDescription": "Restore an existing wallet with your 12 or 24 words seed phrase",
     "@importWalletDescription": {
       "description": "Description on the import wallet screen"
     },
-    "importWalletHint": "Type in or paste your recovery phrase. Separate words with spaces.",
+    "importWalletHint": "Type in or paste your seed phrase. Separate words with spaces.",
     "@importWalletHint": {
-      "description": "Hint for the recovery phrase text field"
+      "description": "Hint for the seed phrase text field"
     },
     "importWalletButton": "Import",
     "@importWalletButton": {
       "description": "Import button on the import wallet screen"
     },
-    "importWalletValidationError": "Recovery phrase must be 12 or 24 words",
+    "importWalletValidationError": "Seed phrase must be 12 or 24 words",
     "@importWalletValidationError": {
-      "description": "Validation error when recovery phrase word count is invalid"
+      "description": "Validation error when seed phrase word count is invalid"
+    },
+    "importWalletInvalidPhrase": "This seed phrase is not valid. Check the words and their order.",
+    "@importWalletInvalidPhrase": {
+      "description": "Import: the seed phrase has a word outside the word list or a wrong checksum, so it makes no keys; nothing was stored"
     },
     "importWalletScanFailedTitle": "Account scan failed",
     "@importWalletScanFailedTitle": {
@@ -153,9 +157,45 @@
     "@homeErrorLoadingBalance": {
       "description": "Error when balance fails to load on the home screen"
     },
-    "homeBackupReminder": "Back up your recovery phrase",
+    "homeBackupReminder": "Back up your seed phrase",
     "@homeBackupReminder": {
-      "description": "Home banner prompting the user to back up their recovery phrase"
+      "description": "First backup reminder on Home for a newly created wallet"
+    },
+    "homeBackupFollowUp": "Is your seed phrase backed up?",
+    "@homeBackupFollowUp": {
+      "description": "Home banner for repeat backup reminders"
+    },
+    "backupNudgeBody": "Your seed phrase recovers your funds if you lose this device",
+    "@backupNudgeBody": {
+      "description": "Phone: text of the backup reminder card on Home"
+    },
+    "backupSheetBody": "24 words, and the only way back if you lose this device. Anyone who has them controls your funds.",
+    "@backupSheetBody": {
+      "description": "Phone: text of the backup reminder sheet"
+    },
+    "backupResponsibility": "With great power comes great responsibility",
+    "@backupResponsibility": {
+      "description": "Headline on a seed phrase reminder"
+    },
+    "backupShowPhrase": "Show my seed phrase",
+    "@backupShowPhrase": {
+      "description": "Phone: on the backup reminder sheet, opens the seed phrase caution; desktop: starts authentication before showing the seed phrase"
+    },
+    "backupShowPrivately": "I'm in a private place, show it",
+    "@backupShowPrivately": {
+      "description": "Phone: button on the seed phrase caution screen that starts authentication before showing the phrase"
+    },
+    "backupRemindLater": "Remind me later",
+    "@backupRemindLater": {
+      "description": "Defers the backup reminder by 24 hours"
+    },
+    "backupPrivacy": "Are there cameras or people nearby? Make sure only you can see the screen.",
+    "@backupPrivacy": {
+      "description": "Privacy reminder before revealing a seed phrase"
+    },
+    "backupSaveFailed": "Couldn’t save your reminder. Please try again.",
+    "@backupSaveFailed": {
+      "description": "Saving a backup reminder response failed"
     },
     "networkStatusOfflineBanner": "Offline · showing last known balances",
     "@networkStatusOfflineBanner": {
@@ -309,7 +349,7 @@
     "@addAccountMenuImportTitle": {
       "description": "Import account menu row title"
     },
-    "addAccountMenuImportSubtitle": "Restore from recovery phrase",
+    "addAccountMenuImportSubtitle": "Restore from seed phrase",
     "@addAccountMenuImportSubtitle": {
       "description": "Import account menu row subtitle"
     },
@@ -739,6 +779,14 @@
     "@multisigNoSignerHereNote": {
       "description": "Note under a proposal's actions when no signer of its multisig is an account in this wallet"
     },
+    "multisigViewOnlyTitle": "View only",
+    "@multisigViewOnlyTitle": {
+      "description": "Title of the notice on a multisig's home when no account in the app can sign for it, so Propose is disabled"
+    },
+    "multisigViewOnlyBody": "No account in this app can sign for this multisig. Add one of its signer accounts to propose transfers.",
+    "@multisigViewOnlyBody": {
+      "description": "Body of the notice on a multisig's home when no account in the app can sign for it, so Propose is disabled"
+    },
     "multisigCancelWaitsNote": "Cancel waits until the approval sent from this device is confirmed.",
     "@multisigCancelWaitsNote": {
       "description": "Note under a proposal's actions when Cancel is unavailable because an approval from this device is still on its way to the chain"
@@ -1117,9 +1165,9 @@
     "@accountMenuInnerHash": {
       "description": "Menu row label shown for encrypted accounts instead of address details"
     },
-    "accountMenuShowRecoveryPhrase": "Show Recovery Phrase",
+    "accountMenuShowRecoveryPhrase": "Show Seed Phrase",
     "@accountMenuShowRecoveryPhrase": {
-      "description": "Show recovery phrase menu row label"
+      "description": "Show seed phrase menu row label"
     },
     "accountMenuShowAddress": "Show address",
     "@accountMenuShowAddress": {
@@ -1145,11 +1193,11 @@
     "@accountMenuDisconnect": {
       "description": "Disconnect (stop tracking) button on hardware wallet and multisig overview"
     },
-    "accountMenuDisconnectHardwareTitle": "Disconnect hardware wallet?",
+    "accountMenuDisconnectHardwareTitle": "Disconnect cold wallet?",
     "@accountMenuDisconnectHardwareTitle": {
       "description": "Title of the hardware wallet disconnect confirmation"
     },
-    "accountMenuDisconnectHardwareMessage": "This stops tracking \"{name}\" on this device. Your hardware wallet keeps the account, so you can reconnect it anytime.",
+    "accountMenuDisconnectHardwareMessage": "This stops tracking \"{name}\" on this device. Your cold wallet keeps the account, so you can reconnect it anytime.",
     "@accountMenuDisconnectHardwareMessage": {
       "description": "Body of the hardware wallet disconnect confirmation",
       "placeholders": {
@@ -1179,7 +1227,7 @@
     "@accountMenuDisconnectAccountTitle": {
       "description": "Title of the software account disconnect confirmation"
     },
-    "accountMenuDisconnectAccountMessage": "This stops tracking \"{name}\" on this device. Your recovery phrase stays, so you can restore it later.",
+    "accountMenuDisconnectAccountMessage": "This stops tracking \"{name}\" on this device. Your seed phrase stays, so you can restore it later.",
     "@accountMenuDisconnectAccountMessage": {
       "description": "Body of the software account disconnect confirmation",
       "placeholders": {
@@ -1217,7 +1265,7 @@
     "@accountMenuDeleteWalletTitle": {
       "description": "Title of the final confirmation before permanently deleting a wallet"
     },
-    "accountMenuDeleteWalletMessage": "Wallet {number}'s recovery phrase will be permanently deleted from this device. Make sure it's backed up — this can't be undone.",
+    "accountMenuDeleteWalletMessage": "Wallet {number}'s seed phrase will be permanently deleted from this device. Make sure it's backed up — this can't be undone.",
     "@accountMenuDeleteWalletMessage": {
       "description": "Body of the final confirmation before permanently deleting a wallet's seed phrase",
       "placeholders": {
@@ -1228,7 +1276,7 @@
     },
     "accountMenuDeleteWalletConfirm": "Delete Wallet",
     "@accountMenuDeleteWalletConfirm": {
-      "description": "Confirm button for permanently deleting a wallet and its recovery phrase"
+      "description": "Confirm button for permanently deleting a wallet and its seed phrase"
     },
     "accountDetailsTitle": "Address Details",
     "@accountDetailsTitle": {
@@ -1526,7 +1574,7 @@
     },
     "keystoneScanError": "Couldn't read the signature. Please try again.",
     "@keystoneScanError": {
-      "description": "Error when decoding or submitting the scanned signature fails"
+      "description": "Error when the scanned signature cannot be decoded"
     },
     "keystoneScanExpired": "The transaction expired before it could be submitted. Go back and scan the new QR code with your device.",
     "@keystoneScanExpired": {
@@ -1988,7 +2036,7 @@
     "@settingsWalletTitle": {
       "description": "Wallet row title on settings hub"
     },
-    "settingsWalletSubtitle": "Recovery Phrase, Reset Wallet",
+    "settingsWalletSubtitle": "Seed Phrase, Reset Wallet",
     "@settingsWalletSubtitle": {
       "description": "Wallet row subtitle on settings hub"
     },
@@ -1996,7 +2044,7 @@
     "@settingsPreferencesTitle": {
       "description": "Preferences row title on settings hub"
     },
-    "settingsPreferencesSubtitle": "Language, currency, notifications",
+    "settingsPreferencesSubtitle": "Language, notifications",
     "@settingsPreferencesSubtitle": {
       "description": "Preferences row subtitle on settings hub"
     },
@@ -2012,7 +2060,7 @@
     "@settingsHelpTitle": {
       "description": "Help row title on settings hub"
     },
-    "settingsHelpSubtitle": "FAQs, Contact the team",
+    "settingsHelpSubtitle": "Contact the team",
     "@settingsHelpSubtitle": {
       "description": "Help row subtitle on settings hub"
     },
@@ -2032,13 +2080,13 @@
         }
       }
     },
-    "settingsWalletRecoveryPhrase": "Recovery Phrase",
+    "settingsWalletRecoveryPhrase": "Seed Phrase",
     "@settingsWalletRecoveryPhrase": {
-      "description": "Recovery phrase row on wallet settings"
+      "description": "Seed phrase row on wallet settings"
     },
-    "settingsWalletRecoveryPhraseSubtitle": "View your 24-word Backup Password",
+    "settingsWalletRecoveryPhraseSubtitle": "View your seed phrase",
     "@settingsWalletRecoveryPhraseSubtitle": {
-      "description": "Recovery phrase row subtitle"
+      "description": "Seed phrase row subtitle"
     },
     "settingsWalletReset": "Reset Wallet",
     "@settingsWalletReset": {
@@ -2073,25 +2121,25 @@
         }
       }
     },
-    "settingsRecoveryConfirmAuthReason": "Authenticate to see recovery phrase",
+    "settingsRecoveryConfirmAuthReason": "Authenticate to see seed phrase",
     "@settingsRecoveryConfirmAuthReason": {
-      "description": "Biometric prompt when viewing recovery phrase"
+      "description": "Biometric prompt when viewing seed phrase"
     },
-    "settingsRecoveryConfirmAuthRequired": "Authentication required to see recovery phrase",
+    "settingsRecoveryConfirmAuthRequired": "Authentication required to see seed phrase",
     "@settingsRecoveryConfirmAuthRequired": {
-      "description": "Toaster when auth fails for recovery phrase"
+      "description": "Toaster when auth fails for seed phrase"
     },
-    "settingsRecoveryPhraseTitle": "Recovery Phrase",
+    "settingsRecoveryPhraseTitle": "Seed Phrase",
     "@settingsRecoveryPhraseTitle": {
-      "description": "App bar on recovery phrase screen"
+      "description": "App bar on seed phrase screen"
     },
     "settingsRecoveryPhraseDone": "Done",
     "@settingsRecoveryPhraseDone": {
-      "description": "Done button on recovery phrase screen"
+      "description": "Done button on seed phrase screen"
     },
-    "settingsRecoveryAlreadyBackedUp": "I already backed up my wallet",
+    "settingsRecoveryAlreadyBackedUp": "I already backed it up",
     "@settingsRecoveryAlreadyBackedUp": {
-      "description": "Secondary action on the recovery phrase caution screen that dismisses the backup reminder without revealing the phrase"
+      "description": "On the backup reminder sheet, records the phrase as backed up without showing it"
     },
     "settingsResetTitle": "Reset Wallet",
     "@settingsResetTitle": {
@@ -2122,7 +2170,7 @@
     "@settingsResetCautionBullet1": {
       "description": "First bullet on wallet reset caution"
     },
-    "settingsResetCautionBullet2": "Your funds stay on the blockchain but only your recovery phrase can restore access",
+    "settingsResetCautionBullet2": "Your funds stay on the blockchain but only your seed phrase can restore access",
     "@settingsResetCautionBullet2": {
       "description": "Second bullet on wallet reset caution"
     },
@@ -2130,7 +2178,7 @@
     "@settingsResetCautionBullet3": {
       "description": "Third bullet on wallet reset caution"
     },
-    "settingsResetCautionCheckbox": "I've backed up my recovery phrase",
+    "settingsResetCautionCheckbox": "I've backed up my seed phrase",
     "@settingsResetCautionCheckbox": {
       "description": "Checkbox label on wallet reset caution"
     },
@@ -2310,18 +2358,9 @@
     "@swapEstimateNotice": {
       "description": "Under the swap form's rate while its figures are not a quote yet"
     },
-    "swapSlippageLabel": "Slippage {percent}%",
-    "@swapSlippageLabel": {
-      "description": "Slippage tolerance under the swap form",
-      "placeholders": {
-        "percent": {
-          "type": "String"
-        }
-      }
-    },
-    "swapSlippageTitle": "Slippage",
+    "swapSlippageTitle": "Slippage tolerance",
     "@swapSlippageTitle": {
-      "description": "Title of the slippage tolerance sheet"
+      "description": "Label on the swap form and title of the tolerance picker"
     },
     "swapSlippageBody": "If the price moves further than this before your swap fills, it is refunded instead. A higher tolerance fills more often but can pay out less.",
     "@swapSlippageBody": {
@@ -2331,9 +2370,27 @@
     "@swapSlippageCustom": {
       "description": "Slippage tolerance option that opens a field for any tolerance"
     },
-    "swapSlippageCustomMax": "Slippage can be at most {percent}%",
+    "swapSlippageCustomMax": "Slippage tolerance cannot exceed {percent}%",
     "@swapSlippageCustomMax": {
       "description": "Error under the custom slippage field when the tolerance is too high",
+      "placeholders": {
+        "percent": {
+          "type": "String"
+        }
+      }
+    },
+    "swapLowSlippageWarning": "Swaps with a slippage tolerance below {percent}% often fail and are refunded.",
+    "@swapLowSlippageWarning": {
+      "description": "Warning on the swap form, the slippage picker and the review when the slippage tolerance is so low that the price usually moves past it before the swap fills",
+      "placeholders": {
+        "percent": {
+          "type": "String"
+        }
+      }
+    },
+    "swapBelowMarketWarning": "After fees, you receive {percent}% less than the market value of what you pay.",
+    "@swapBelowMarketWarning": {
+      "description": "Warning on the swap form and the review when the quote pays out far under the market value of what it takes",
       "placeholders": {
         "percent": {
           "type": "String"
@@ -2382,7 +2439,7 @@
     },
     "swapUnavailableUnreachable": "NEAR Intents could not be reached.",
     "@swapUnavailableUnreachable": {
-      "description": "Body of the swap unavailable notice when the 1Click token list fails to load; shown with a retry"
+      "description": "Body of the swap unavailable notice when the 1Click token list fails to load, shown with a retry; also why a quote or a status check failed when the request did not get through"
     },
     "swapReviewListingChanged": "The swap's terms changed. Review it again.",
     "@swapReviewListingChanged": {
@@ -2472,6 +2529,42 @@
     "@swapSavedAddressesEmpty": {
       "description": "Empty saved swap addresses sheet"
     },
+    "swapGetQuote": "Get a Quote",
+    "@swapGetQuote": {
+      "description": "Swap form button that opens the quote for review"
+    },
+    "swapReviewTotal": "Total amount",
+    "@swapReviewTotal": {
+      "description": "Amount to send including the network fee when the wallet sends the deposit"
+    },
+    "swapReviewDepositFee": "Swap fee",
+    "swapReviewImpact": "Price impact",
+    "swapReviewHighImpact": "High price impact",
+    "swapReviewHighImpactBody": "The quoted rate is well below the market rate. Check how much you’ll receive before you swap.",
+    "swapReviewAdjust": "Adjust slippage tolerance",
+    "swapSlippageRecommended": "Recommended {percent}%",
+    "@swapSlippageRecommended": {
+      "placeholders": {
+        "percent": { "type": "String" }
+      }
+    },
+    "swapReviewAnyway": "Swap anyway",
+    "swapReviewAcknowledge": "I understand the price impact and accept this rate.",
+    "swapReviewUndo": "Undo",
+    "swapReviewChanged": "Slippage tolerance set to {percent}%. You could receive as little as {amount}.",
+    "@swapReviewChanged": {
+      "placeholders": {
+        "percent": { "type": "String" },
+        "amount": { "type": "String" }
+      }
+    },
+    "swapReviewChangedInput": "Slippage tolerance set to {percent}%. You could pay up to {amount}.",
+    "@swapReviewChangedInput": {
+      "placeholders": {
+        "percent": { "type": "String" },
+        "amount": { "type": "String" }
+      }
+    },
     "swapReviewTitle": "Review Swap",
     "@swapReviewTitle": {
       "description": "Title of the swap review screen"
@@ -2496,17 +2589,13 @@
     "@swapReviewFeeUnavailable": {
       "description": "Network fee value when it could not be fetched"
     },
-    "swapReviewFeeFailed": "Could not get the network fee.",
+    "swapReviewFeeFailed": "Could not get the swap fee.",
     "@swapReviewFeeFailed": {
       "description": "Error under the review rows when the fee failed"
     },
-    "swapReviewSlippage": "Slippage allowance",
-    "@swapReviewSlippage": {
-      "description": "Review row: how far below the quote the output may land"
-    },
-    "swapReviewSlippageValue": "{amount} ({percent}%)",
-    "@swapReviewSlippageValue": {
-      "description": "An amount with the percentage it is: the slippage allowance, the swap fee",
+    "swapReviewTolerance": "You could receive up to {amount} less with your {percent}% slippage tolerance.",
+    "@swapReviewTolerance": {
+      "description": "How much less an exact-input swap could pay out at the chosen slippage tolerance",
       "placeholders": {
         "amount": {
           "type": "String"
@@ -2520,11 +2609,11 @@
     "@swapReviewGuaranteedMinimum": {
       "description": "Review row: least the swap pays out"
     },
-    "swapReviewSwapFee": "Swap fee",
+    "swapReviewSwapFee": "Service fee (included)",
     "@swapReviewSwapFee": {
       "description": "Swap form and review row: percentage fee taken from the payment"
     },
-    "swapReviewWithdrawalFee": "Withdrawal fee",
+    "swapReviewWithdrawalFee": "Withdrawal fee (included)",
     "@swapReviewWithdrawalFee": {
       "description": "Swap form and review row: fixed fee for paying the swap out on the recipient's chain"
     },
@@ -2532,11 +2621,15 @@
     "@swapReviewRefundFee": {
       "description": "Review row: fixed fee taken from the payment when the swap fails and is refunded"
     },
-    "swapReviewUnusedRefunded": "The payment includes the slippage allowance. Whatever the swap does not use is refunded.",
+    "swapReviewUnusedRefunded": "Your payment includes {amount} for the {percent}% slippage tolerance. Any unused amount is refunded.",
     "@swapReviewUnusedRefunded": {
-      "description": "Review note on a swap for an exact amount out, whose payment holds a refundable buffer"
+      "description": "Refundable allowance in the payment for an exact-output quote",
+      "placeholders": {
+        "amount": { "type": "String" },
+        "percent": { "type": "String" }
+      }
     },
-    "swapReviewInsufficient": "Not enough {symbol} for this amount plus the network fee.",
+    "swapReviewInsufficient": "Not enough {symbol} for this amount plus the swap fee.",
     "@swapReviewInsufficient": {
       "description": "Review error when the balance cannot cover the deposit",
       "placeholders": {
@@ -2863,6 +2956,10 @@
     "swapRequestTimedOut": "The request timed out",
     "@swapRequestTimedOut": {
       "description": "Why a 1Click request failed when no answer came within the time allowed"
+    },
+    "swapUnexpectedError": "Something went wrong. Try again.",
+    "@swapUnexpectedError": {
+      "description": "Why a 1Click request failed when the cause is not one the user can act on, such as an answer that cannot be read; the cause itself is only logged"
     },
     "swapLiveQuoteNotSaved": "This swap could not be saved on this device, so it was not started and nothing was sent. Free up some storage space on this device, then try again. If it keeps happening, quit and reopen the app.",
     "@swapLiveQuoteNotSaved": {
@@ -3235,7 +3332,7 @@
     "@mainnetMigrationCreateDialogTitle": {
       "description": "Title of the confirmation before creating a new wallet"
     },
-    "mainnetMigrationCreateDialogBody": "You'll get a new secret phrase to write down and store safely. This wallet stays on the device.",
+    "mainnetMigrationCreateDialogBody": "You'll get a new seed phrase to write down and store safely. This wallet stays on the device.",
     "@mainnetMigrationCreateDialogBody": {
       "description": "Body of the confirmation before creating a new wallet"
     },
@@ -3439,7 +3536,7 @@
     "@desktopWelcomeBody": {
       "description": "Desktop Welcome: sentence under the headline, above the two buttons"
     },
-    "desktopWindowsHelloNeededBody": "Set up Windows Hello first: it seals your recovery phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.",
+    "desktopWindowsHelloNeededBody": "Set up Windows Hello first: it seals your seed phrase.\nAdd a PIN in Settings › Accounts › Sign-in options, then come back.",
     "@desktopWindowsHelloNeededBody": {
       "description": "Desktop Welcome on a Windows PC without Windows Hello: replaces the sentence under the headline; the second line names the path in Windows Settings"
     },
@@ -3453,33 +3550,33 @@
     },
     "desktopWindowsHelloCancelledNotSaved": "Windows Hello was cancelled, so the wallet was not saved.",
     "@desktopWindowsHelloCancelledNotSaved": {
-      "description": "Desktop on Windows: under Welcome or Import Wallet when the Windows Hello prompt that seals a new wallet's recovery phrase was cancelled"
+      "description": "Desktop on Windows: under Welcome or Import Wallet when the Windows Hello prompt that seals a new wallet's seed phrase was cancelled"
     },
     "desktopWalletLockedEyebrow": "Wallet locked",
     "@desktopWalletLockedEyebrow": {
-      "description": "Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): small line above the headline, drawn in capitals"
+      "description": "Desktop at start, while the seed phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): small line above the headline, drawn in capitals"
     },
     "desktopWalletLockedTitle": "Unlock your wallet.",
     "@desktopWalletLockedTitle": {
-      "description": "Desktop at start, while the recovery phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): headline"
+      "description": "Desktop at start, while the seed phrase is sealed (Windows: the Windows Hello prompt was cancelled; Linux: the wallet password is not typed yet): headline"
     },
-    "desktopWalletLockedBody": "Windows Hello keeps your recovery phrase sealed on this PC.",
+    "desktopWalletLockedBody": "Windows Hello keeps your seed phrase sealed on this PC.",
     "@desktopWalletLockedBody": {
       "description": "Desktop on Windows, at start when the Windows Hello prompt was cancelled: sentence under the headline"
     },
     "desktopWalletLockedUnlock": "Unlock",
     "@desktopWalletLockedUnlock": {
-      "description": "Desktop at start, while the recovery phrase is sealed: button that asks Windows Hello again (Windows), or opens the phrase with the wallet password typed (Linux)"
+      "description": "Desktop at start, while the seed phrase is sealed: button that asks Windows Hello again (Windows), or opens the phrase with the wallet password typed (Linux)"
     },
     "desktopWalletPasswordEyebrow": "Wallet password",
     "@desktopWalletPasswordEyebrow": {
       "description": "Desktop on Linux, choosing the wallet password: small line above the headline, drawn in capitals"
     },
-    "desktopWalletPasswordChooseHeadline": "Seal your recovery phrase.",
+    "desktopWalletPasswordChooseHeadline": "Seal your seed phrase.",
     "@desktopWalletPasswordChooseHeadline": {
       "description": "Desktop on Linux, choosing the wallet password after Create New Wallet or the phrase on Import Wallet: headline"
     },
-    "desktopWalletPasswordChooseLede": "On Linux other apps can read what the wallet keeps in the keyring. This password seals the recovery phrase, so only you can open it.",
+    "desktopWalletPasswordChooseLede": "On Linux other apps can read what the wallet keeps in the keyring. This password seals the seed phrase, so only you can open it.",
     "@desktopWalletPasswordChooseLede": {
       "description": "Desktop on Linux, choosing the wallet password: sentence under the headline, why the password is asked for"
     },
@@ -3491,7 +3588,7 @@
     "@desktopWalletPasswordTipNoRecovery": {
       "description": "Desktop on Linux, choosing the wallet password: second tip, drawn in capitals"
     },
-    "desktopWalletPasswordTipForgot": "Forgot it? Remove the wallet, then import its recovery phrase",
+    "desktopWalletPasswordTipForgot": "Forgot it? Remove the wallet, then import its seed phrase",
     "@desktopWalletPasswordTipForgot": {
       "description": "Desktop on Linux, choosing the wallet password: third tip, what to do if the password is forgotten, drawn in capitals"
     },
@@ -3515,7 +3612,7 @@
     "@desktopWalletPasswordCreateWallet": {
       "description": "Desktop on Linux, choosing the wallet password after Create New Wallet: button that creates the wallet"
     },
-    "desktopWalletPasswordUnlockBody": "Type the wallet password to open your recovery phrase.",
+    "desktopWalletPasswordUnlockBody": "Type the wallet password to open your seed phrase.",
     "@desktopWalletPasswordUnlockBody": {
       "description": "Desktop on Linux, at start: sentence under the headline of the locked page, which asks for the wallet password"
     },
@@ -3535,7 +3632,7 @@
     "@desktopWalletPasswordRemoveTitle": {
       "description": "Desktop on Linux, after Forgot the password?: title of the dialog that confirms removing the wallet"
     },
-    "desktopWalletPasswordRemoveBody": "The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its recovery phrase and choose a new password. Without the recovery phrase, its funds are lost.",
+    "desktopWalletPasswordRemoveBody": "The wallet password cannot be recovered. Remove the wallet from this computer, then import it again with its seed phrase and choose a new password. Without the seed phrase, its funds are lost.",
     "@desktopWalletPasswordRemoveBody": {
       "description": "Desktop on Linux, after Forgot the password?: text of the dialog that confirms removing the wallet"
     },
@@ -3551,7 +3648,7 @@
     "@desktopWalletPasswordChangeTitle": {
       "description": "Desktop on Linux, Settings: title of the row, and of the step it opens, that changes the wallet password"
     },
-    "desktopWalletPasswordChangeSubtitle": "Change the password that seals the recovery phrase",
+    "desktopWalletPasswordChangeSubtitle": "Change the password that seals the seed phrase",
     "@desktopWalletPasswordChangeSubtitle": {
       "description": "Desktop on Linux, Settings: line under the Wallet Password row"
     },
@@ -3573,7 +3670,7 @@
     },
     "desktopWalletPasswordChangeFailed": "The password was not changed: {error}. The current one still works.",
     "@desktopWalletPasswordChangeFailed": {
-      "description": "Desktop on Linux, Settings › Wallet Password: error when the recovery phrases could not be sealed again; nothing was changed",
+      "description": "Desktop on Linux, Settings › Wallet Password: error when the seed phrases could not be sealed again; nothing was changed",
       "placeholders": {
         "error": {
           "type": "String"
@@ -3600,9 +3697,9 @@
     "@desktopImportTipPaste": {
       "description": "Desktop Import Wallet: third tip, shown in capitals"
     },
-    "desktopImportPhraseLabel": "Recovery phrase",
+    "desktopImportPhraseLabel": "Seed phrase",
     "@desktopImportPhraseLabel": {
-      "description": "Desktop Import Wallet: label above the recovery phrase field, shown in capitals"
+      "description": "Desktop Import Wallet: label above the seed phrase field, shown in capitals"
     },
     "desktopImportPaste": "Paste",
     "@desktopImportPaste": {
@@ -3647,11 +3744,11 @@
     },
     "desktopApprovalNeedsMacPassword": "Set up a login password for this Mac to use this.",
     "@desktopApprovalNeedsMacPassword": {
-      "description": "Desktop Settings: under Recovery Phrase and Reset Wallet on a Mac with no login password to approve with"
+      "description": "Desktop Settings: under Seed Phrase and Reset Wallet on a Mac with no login password to approve with"
     },
     "desktopApprovalNeedsWindowsHello": "Set up Windows Hello to use this.",
     "@desktopApprovalNeedsWindowsHello": {
-      "description": "Desktop Settings: under Recovery Phrase and Reset Wallet on a Windows PC without Windows Hello"
+      "description": "Desktop Settings: under Seed Phrase and Reset Wallet on a Windows PC without Windows Hello"
     },
     "desktopPasswordPromptConfirm": "Confirm",
     "@desktopPasswordPromptConfirm": {
@@ -3668,7 +3765,7 @@
     },
     "desktopRecoveryPhraseEyebrow": "Before you look",
     "@desktopRecoveryPhraseEyebrow": {
-      "description": "Desktop Settings: small capitals over the caution shown before the recovery phrase"
+      "description": "Desktop Settings: small capitals over the caution shown before the seed phrase"
     },
     "desktopResetEyebrow": "Cannot be undone",
     "@desktopResetEyebrow": {
@@ -3676,19 +3773,19 @@
     },
     "desktopRecoveryPhraseHide": "Hide",
     "@desktopRecoveryPhraseHide": {
-      "description": "Desktop Settings: masks the recovery phrase's words"
+      "description": "Desktop Settings: masks the seed phrase's words"
     },
     "desktopRecoveryPhraseShow": "Show",
     "@desktopRecoveryPhraseShow": {
-      "description": "Desktop Settings: unmasks the recovery phrase's words"
+      "description": "Desktop Settings: unmasks the seed phrase's words"
     },
-    "desktopRecoveryPhraseUnreadable": "This wallet’s recovery phrase could not be read.",
+    "desktopRecoveryPhraseUnreadable": "This wallet’s seed phrase could not be read.",
     "@desktopRecoveryPhraseUnreadable": {
-      "description": "Desktop Settings: the stored recovery phrase is missing"
+      "description": "Desktop Settings: the stored seed phrase is missing"
     },
-    "desktopRecoveryPhraseCopyFailed": "Couldn’t copy the recovery phrase.",
+    "desktopRecoveryPhraseCopyFailed": "Couldn’t copy the seed phrase.",
     "@desktopRecoveryPhraseCopyFailed": {
-      "description": "Desktop Settings: copying the recovery phrase, kept out of clipboard history, failed"
+      "description": "Desktop Settings: copying the seed phrase, kept out of clipboard history, failed"
     },
     "desktopSendAddressHint": "Quantus address",
     "@desktopSendAddressHint": {
@@ -4384,9 +4481,9 @@
     "@desktopAccountRename": {
       "description": "Desktop account menu: starts renaming the account"
     },
-    "desktopAccountShowRecoveryPhrase": "Show Recovery Phrase…",
+    "desktopAccountShowRecoveryPhrase": "Show Seed Phrase…",
     "@desktopAccountShowRecoveryPhrase": {
-      "description": "Desktop account and wallet menus: opens the wallet’s recovery phrase steps"
+      "description": "Desktop account and wallet menus: opens the wallet’s seed phrase steps"
     },
     "desktopAccountShowSigners": "Show Signers…",
     "@desktopAccountShowSigners": {
@@ -4465,9 +4562,9 @@
     "@desktopAccountInfoThresholdSubtitle": {
       "description": "Desktop Info sheet: under the threshold row’s title"
     },
-    "desktopAccountInfoPhraseSubtitle": "The 24 words of {wallet}, which this account is in",
+    "desktopAccountInfoPhraseSubtitle": "The seed phrase of {wallet}, which this account is in",
     "@desktopAccountInfoPhraseSubtitle": {
-      "description": "Desktop Info sheet: under Recovery Phrase; wallet is the wallet’s name",
+      "description": "Desktop Info sheet: under Seed Phrase; wallet is the wallet’s name",
       "placeholders": {
         "wallet": {
           "type": "String"
@@ -4494,7 +4591,7 @@
     "@desktopAccountInfoDisconnectAccount": {
       "description": "Desktop Info sheet: the row that starts disconnecting the account"
     },
-    "desktopAccountInfoDisconnectAccountSubtitle": "Stops showing {name} in this app; {wallet} keeps its recovery phrase",
+    "desktopAccountInfoDisconnectAccountSubtitle": "Stops showing {name} in this app; {wallet} keeps its seed phrase",
     "@desktopAccountInfoDisconnectAccountSubtitle": {
       "description": "Desktop Info sheet: under Disconnect Account",
       "placeholders": {
@@ -4570,7 +4667,7 @@
         }
       }
     },
-    "desktopDisconnectAccountLine2": "{wallet} keeps its recovery phrase, so you can add {name} back later",
+    "desktopDisconnectAccountLine2": "{wallet} keeps its seed phrase, so you can add {name} back later",
     "@desktopDisconnectAccountLine2": {
       "description": "Desktop Disconnect step: second line for an account",
       "placeholders": {
@@ -4628,7 +4725,7 @@
         }
       }
     },
-    "desktopDisconnectWalletLine2": "{wallet}’s recovery phrase will be deleted from this device",
+    "desktopDisconnectWalletLine2": "{wallet}’s seed phrase will be deleted from this device",
     "@desktopDisconnectWalletLine2": {
       "description": "Desktop Disconnect step: second line when the account is its wallet’s last",
       "placeholders": {
@@ -4641,7 +4738,7 @@
     "@desktopDisconnectWalletLine3": {
       "description": "Desktop Disconnect step: third line when the account is its wallet’s last"
     },
-    "desktopDisconnectWalletBackedUp": "I’ve backed up {wallet}’s recovery phrase",
+    "desktopDisconnectWalletBackedUp": "I’ve backed up {wallet}’s seed phrase",
     "@desktopDisconnectWalletBackedUp": {
       "description": "Desktop Disconnect step: the box to tick before a wallet can be deleted",
       "placeholders": {
@@ -4650,7 +4747,7 @@
         }
       }
     },
-    "desktopDisconnectWalletReason": "Delete {wallet} and its recovery phrase",
+    "desktopDisconnectWalletReason": "Delete {wallet} and its seed phrase",
     "@desktopDisconnectWalletReason": {
       "description": "Desktop: the reason the system shows when asking to approve deleting a wallet",
       "placeholders": {
@@ -4668,9 +4765,9 @@
         }
       }
     },
-    "desktopRecoveryPhraseWalletsSubtitle": "View the 24 words of each of your {count} wallets",
+    "desktopRecoveryPhraseWalletsSubtitle": "View the seed phrase of each of your {count} wallets",
     "@desktopRecoveryPhraseWalletsSubtitle": {
-      "description": "Desktop Settings: under Recovery Phrase when there are several wallets",
+      "description": "Desktop Settings: under Seed Phrase when there are several wallets",
       "placeholders": {
         "count": {
           "type": "int"
@@ -4679,7 +4776,7 @@
     },
     "desktopRecoveryPhraseChooseWallet": "Choose a wallet",
     "@desktopRecoveryPhraseChooseWallet": {
-      "description": "Desktop Settings: label over the list of wallets whose recovery phrase can be shown"
+      "description": "Desktop Settings: label over the list of wallets whose seed phrase can be shown"
     },
     "desktopWalletRenameFailed": "Couldn't rename the wallet",
     "@desktopWalletRenameFailed": {
@@ -4934,7 +5031,7 @@
     },
     "importWalletAlreadyAdded": "This wallet is already in the app",
     "@importWalletAlreadyAdded": {
-      "description": "Import: the recovery phrase typed is that of a wallet already in the app; nothing was stored"
+      "description": "Import: the seed phrase typed is that of a wallet already in the app; nothing was stored"
     },
     "desktopMenuImportWallet": "Import Wallet…",
     "@desktopMenuImportWallet": {
@@ -4944,9 +5041,9 @@
     "@desktopImportFinding": {
       "description": "Desktop Import Wallet sheet: a line with a spinner while the wallet is saved and its accounts are found on the chain"
     },
-    "desktopImportFailed": "Couldn't import the wallet",
-    "@desktopImportFailed": {
-      "description": "Desktop Import Wallet sheet: under the phrase when saving the wallet failed; the phrase stays to try again"
+    "importWalletFailed": "Couldn't import the wallet",
+    "@importWalletFailed": {
+      "description": "Import Wallet, mobile screen and desktop sheet: under the phrase when the import failed for a reason other than the phrase; the phrase stays to try again"
     },
     "desktopImportDone": "Wallet imported",
     "@desktopImportDone": {
@@ -5175,7 +5272,7 @@
     "@swapSaveAddressFailed": {
       "description": "Error toast when the entered swap address could not be saved for future swaps"
     },
-    "commonSupportScamWarning": "Support will never DM you first or ask for your recovery phrase.",
+    "commonSupportScamWarning": "Support will never DM you first or ask for your seed phrase.",
     "@commonSupportScamWarning": {
       "description": "Warning against impostors, shown wherever the app sends someone to the support Discord"
     },
@@ -5294,7 +5391,7 @@
         }
       }
     },
-    "desktopSwapSwappedPlusFee": "{swapped} swapped plus {fee} network fee",
+    "desktopSwapSwappedPlusFee": "{swapped} swapped plus {fee} swap fee",
     "@desktopSwapSwappedPlusFee": {
       "description": "Desktop swap review: the line under what is paid, for a swap out of QTC; swapped and fee are plain figures without a symbol",
       "placeholders": {
@@ -5306,7 +5403,7 @@
         }
       }
     },
-    "desktopSwapSwappedPlusTheFee": "{swapped} swapped plus the network fee",
+    "desktopSwapSwappedPlusTheFee": "{swapped} swapped plus the swap fee",
     "@desktopSwapSwappedPlusTheFee": {
       "description": "Desktop swap review: the line under what is paid while the network fee is not known; swapped is a plain figure without a symbol",
       "placeholders": {
@@ -5324,7 +5421,7 @@
         }
       }
     },
-    "desktopSwapAtLeastAfterSlippage": "At least {amount} after {percent}% slippage",
+    "desktopSwapAtLeastAfterSlippage": "At least {amount} with {percent}% slippage tolerance",
     "@desktopSwapAtLeastAfterSlippage": {
       "description": "Desktop swap review: the line under what is received; amount is a number without the token symbol (the symbol sits beside the figure), percent is a number such as 1",
       "placeholders": {
@@ -5336,7 +5433,7 @@
         }
       }
     },
-    "desktopSwapExactAmount": "Exact amount, slippage is on what you pay",
+    "desktopSwapExactAmount": "Fixed amount",
     "@desktopSwapExactAmount": {
       "description": "Desktop swap review: the line under what is received when the user asked for an exact amount out"
     },
@@ -5532,11 +5629,15 @@
     },
     "desktopBackupReminderButton": "Back Up…",
     "@desktopBackupReminderButton": {
-      "description": "Desktop account pane: the button on the backup reminder that opens Settings on the wallet's recovery phrase"
+      "description": "Desktop button that opens the seed phrase screen from the first backup reminder"
+    },
+    "desktopBackupReviewButton": "Review…",
+    "@desktopBackupReviewButton": {
+      "description": "Desktop button that opens the seed phrase screen for repeat reminders"
     },
     "desktopRecoveryAlreadyBackedUp": "Already Backed Up",
     "@desktopRecoveryAlreadyBackedUp": {
-      "description": "Desktop Settings: on the recovery phrase caution opened from the backup reminder, the button that records the phrase as backed up without showing it"
+      "description": "Desktop Settings: on the seed phrase caution opened from the backup reminder, the button that records the phrase as backed up without showing it"
     },
     "desktopSidebarMoveUp": "Move Up",
     "@desktopSidebarMoveUp": {
@@ -5628,7 +5729,7 @@
     },
     "desktopMenuNewWallet": "New Wallet",
     "@desktopMenuNewWallet": {
-      "description": "Desktop: the item that creates another wallet with a new recovery phrase at once, in the Account menu and the sidebar's Add Account menu"
+      "description": "Desktop: the item that creates another wallet with a new seed phrase at once, in the Account menu and the sidebar's Add Account menu"
     },
     "desktopNewWalletDone": "Wallet created",
     "@desktopNewWalletDone": {
@@ -5795,6 +5896,54 @@
           "type": "String"
         }
       }
+    },
+    "swapSupportButton": "Support with this swap",
+    "@swapSupportButton": {
+      "description": "Button on a swap's progress, details or failed screen to open the pre-filled 1Click support flow"
+    },
+    "swapSupportSheetTitle": "Swap Support",
+    "@swapSupportSheetTitle": {
+      "description": "Title of the sheet or dialog that prepares a 1Click swap support request"
+    },
+    "swapSupportSheetIntro": "We’ll pre-fill the 1Click support form with this swap’s details and keep a receipt with Quantus support. Enter your email on the next screen so 1Click can reply.",
+    "@swapSupportSheetIntro": {
+      "description": "Explanation shown before continuing from the app to the pre-filled 1Click support form"
+    },
+    "swapSupportNoteLabel": "What happened? (optional)",
+    "@swapSupportNoteLabel": {
+      "description": "Label above the optional free-form note field in the swap support sheet"
+    },
+    "swapSupportNoteHint": "Add any extra details about what went wrong",
+    "@swapSupportNoteHint": {
+      "description": "Hint text inside the optional note field in the swap support sheet"
+    },
+    "swapSupportIncludedHeading": "Included details",
+    "@swapSupportIncludedHeading": {
+      "description": "Heading above the summary of swap fields included in the support report"
+    },
+    "swapSupportSwapIdLabel": "1Click Swap ID",
+    "@swapSupportSwapIdLabel": {
+      "description": "Label for the deposit address acting as the 1Click swap identifier in the support summary"
+    },
+    "swapSupportSwapIdCopied": "1Click Swap ID copied to clipboard",
+    "@swapSupportSwapIdCopied": {
+      "description": "Toast when the 1Click Swap ID is copied from the support summary"
+    },
+    "swapSupportCorrelationIdLabel": "Correlation ID",
+    "@swapSupportCorrelationIdLabel": {
+      "description": "Label for the 1Click quote correlation ID in the support summary"
+    },
+    "swapSupportStatusLabel": "Status",
+    "@swapSupportStatusLabel": {
+      "description": "Label for the swap's current 1Click status in the support summary"
+    },
+    "swapSupportContinue": "Open 1Click Support",
+    "@swapSupportContinue": {
+      "description": "Primary button that records the Quantus receipt and opens the pre-filled 1Click support form"
+    },
+    "swapSupportCopyDepositHint": "Copy the 1Click Swap ID if you’d also like to paste it into the form’s Deposit address field.",
+    "@swapSupportCopyDepositHint": {
+      "description": "Helper note explaining why a copy button is shown next to the 1Click Swap ID"
     },
     "sealedKeyLockRequiredTitle": "Set a screen lock first",
     "@sealedKeyLockRequiredTitle": {

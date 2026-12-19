@@ -1,5 +1,5 @@
 use crate::signing_context;
-use qp_poseidon_core::{hash_bytes, hash_to_bytes, serialization::bytes_to_digest};
+use qp_poseidon_core::hash_bytes;
 pub use qp_rusty_crystals_hdwallet::HDLatticeError;
 use qp_rusty_crystals_hdwallet::{
     derive_wormhole_from_mnemonic, generate_wormhole_from_seed, mnemonic_to_seed, SensitiveBytes32,
@@ -187,27 +187,6 @@ fn wormhole_result(pair: &WormholePair) -> WormholeResult {
         first_hash: pair.first_hash().to_vec(),
         secret: pair.secret().as_bytes().to_vec(),
     }
-}
-
-/// Convert a first_hash (rewards preimage) to its corresponding wormhole address.
-///
-/// Mirrors how the chain and ZK circuit derive the address from the preimage:
-/// - Convert 32 bytes → 4 Poseidon field elements (8 bytes each)
-/// - Hash once without padding
-#[flutter_rust_bridge::frb(sync)]
-pub fn first_hash_to_address(first_hash_hex: String) -> Result<String, String> {
-    let hex_str = first_hash_hex.trim_start_matches("0x");
-    let first_hash_bytes: [u8; 32] = hex::decode(hex_str)
-        .map_err(|e| format!("Invalid hex string: {}", e))?
-        .try_into()
-        .map_err(|_| "First hash must be exactly 32 bytes".to_string())?;
-
-    let first_hash_felts: [_; 4] = bytes_to_digest(&first_hash_bytes)
-        .map_err(|e| format!("Failed to convert first_hash to digest: {:?}", e))?;
-    let address_bytes = hash_to_bytes(&first_hash_felts);
-
-    let account = AccountId32::from(address_bytes);
-    Ok(account.to_ss58check())
 }
 
 /// ML-DSA-87 keypair from a raw 32-byte seed (dev accounts).

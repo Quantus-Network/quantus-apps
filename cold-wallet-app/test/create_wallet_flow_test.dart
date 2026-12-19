@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +18,7 @@ class _SetupController extends WalletController {
   WalletState build() => const WalletState(status: WalletStatus.needsSetup);
 }
 
-/// Create New Key cannot skip the recovery phrase; Import Key never shows it.
+/// Create New Key cannot skip the seed phrase; Import Key never shows it.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -47,7 +47,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.byType(CreateWalletScreen), findsOneWidget);
-    expect(find.text('Save your recovery phrase'), findsOneWidget);
+    expect(find.text('Save your seed phrase'), findsOneWidget);
     final shown = tester.widget<MnemonicGrid>(find.byType(MnemonicGrid)).words;
     expect(shown, anyOf(hasLength(12), hasLength(24)));
     expect(find.byType(UnlockMethodScreen), findsNothing);
@@ -81,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(CreateWalletScreen, skipOffstage: false), findsNothing);
-    expect(find.text('Save your recovery phrase', skipOffstage: false), findsNothing);
+    expect(find.text('Save your seed phrase', skipOffstage: false), findsNothing);
     final unlock = tester.widget<UnlockMethodScreen>(find.byType(UnlockMethodScreen));
     expect(unlock.mnemonic, testMnemonic);
     expect(unlock.accounts.single.label, 'Main key');

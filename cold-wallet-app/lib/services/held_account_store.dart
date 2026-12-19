@@ -2,7 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:quantus_cold_wallet/models/held_account.dart';
 
 /// Keeps the wallet's public account list in a plain keychain entry so it
-/// survives if the OS removes the sealed recovery phrase when the screen lock
+/// survives if the OS removes the sealed seed phrase when the screen lock
 /// is turned off.
 class HeldAccountStore {
   static const _key = 'cold_held_accounts';

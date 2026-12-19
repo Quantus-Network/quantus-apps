@@ -1,4 +1,5 @@
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/utils/account_utils.dart';
 
 /// Local wallet accounts that are members of [msig].
 ///
@@ -9,6 +10,18 @@ List<Account> localSignersForMultisig(MultisigAccount msig, List<Account> accoun
   final signerIds = msig.signers.toSet();
   return accounts.where((a) => signerIds.contains(a.accountId)).toList();
 }
+
+/// [signers] with [msig]'s member first, then the others in their order.
+List<Account> memberFirst(MultisigAccount msig, Iterable<Account> signers) => [
+  ...signers.where((a) => a.accountId == msig.myMemberAccountId),
+  ...signers.where((a) => a.accountId != msig.myMemberAccountId),
+];
+
+/// The accounts among [accounts] that can propose for [msig]: its signers
+/// whose key signs in the app or on a cold wallet, the multisig's member
+/// first, then the others in [accounts]' order.
+List<Account> proposersFor(MultisigAccount msig, List<Account> accounts) =>
+    memberFirst(msig, localSignersForMultisig(msig, accounts).where((a) => a.canSign));
 
 /// Local signers that still need to approve [proposal].
 ///

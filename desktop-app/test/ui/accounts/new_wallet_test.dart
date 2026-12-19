@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
@@ -23,14 +23,14 @@ const _rootId = 'qz(fresh)';
 
 /// Main (active) and Savings in Wallet 1, Vault in the Cold Wallet, and
 /// Trading in Wallet 2, at wallet index 2: a wallet made here takes index 3.
-/// Each recovery phrase generated starts with "fresh", then "second", "third".
+/// Each seed phrase generated starts with "fresh", then "second", "third".
 Future<FakeWalletDevice> _pump(WidgetTester tester) async {
   final device = FakeWalletDevice()..store([mainAccount, savingsAccount]);
   device.storage.accounts.addAll([vaultAccount, tradingAccount]);
   device.storage.mnemonics[2] = 'trading words';
   final firstWords = ['fresh', 'second', 'third'];
   var made = 0;
-  device.generateMnemonic = () async => '${firstWords[made++]} wallet recovery phrase';
+  device.generateMnemonic = () async => '${firstWords[made++]} wallet seed phrase';
   await pumpShell(
     tester,
     overrides: [
@@ -135,7 +135,7 @@ void main() {
 
       await _chooseInSidebar(tester);
 
-      expect(device.storage.mnemonics[3], 'fresh wallet recovery phrase');
+      expect(device.storage.mnemonics[3], 'fresh wallet seed phrase');
       final root = device.storage.accounts.singleWhere((a) => a.accountId == _rootId);
       expect(root.walletIndex, 3);
       expect(root.index, 0);

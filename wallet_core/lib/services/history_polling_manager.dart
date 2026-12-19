@@ -14,6 +14,7 @@ class HistoryPollingManager {
   late final ReversibleTransferMonitoringService _reversibleMonitor;
   bool _initialized = false;
   bool _isRefreshing = false;
+  bool _refreshBalancesAgain = false;
 
   /// The refresh the person asked for, while it runs.
   Future<void>? _manualRefresh;
@@ -55,7 +56,7 @@ class HistoryPollingManager {
   /// completion so concurrent triggers are correctly suppressed.
   Future<void> triggerSilentRefresh() async {
     if (_isRefreshing) {
-      quantusPrint('History polling manager: refresh in progress, skipping');
+      _refreshBalancesAgain = true;
       return;
     }
 
@@ -71,6 +72,11 @@ class HistoryPollingManager {
       ]);
     } finally {
       _isRefreshing = false;
+      if (_refreshBalancesAgain && _ref.mounted) {
+        _refreshBalancesAgain = false;
+        invalidateActiveAccountBalance(_ref);
+        invalidateShownAccountBalances(_ref);
+      }
     }
   }
 

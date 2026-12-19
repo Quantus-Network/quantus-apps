@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
 import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
@@ -136,7 +136,7 @@ class AccountMenuScreen extends ConsumerWidget {
     await _performRemoveAccount(context, ref, account);
   }
 
-  /// The last account of its wallet takes the entire wallet (and its recovery
+  /// The last account of its wallet takes the entire wallet (and its seed
   /// phrase) with it, after a second confirmation.
   static Future<void> _onDisconnectWallet(
     BuildContext context,

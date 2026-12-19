@@ -83,7 +83,18 @@ class FakeSettingsService extends Fake implements SettingsService {
   String? getWalletName(int walletIndex) => null;
 
   @override
-  String? getString(String key) => null;
+  String? getString(String key) => stored[key];
+
+  final stored = <String, String>{};
+
+  @override
+  Future<void> setString(String key, String value) async => stored[key] = value;
+
+  @override
+  bool recoveryPhraseViewed(int walletIndex) => false;
+
+  @override
+  WalletOrigin? getWalletOrigin(int walletIndex) => WalletOrigin.created;
 
   @override
   List<ActiveSwap> getActiveSwaps() => activeSwaps;
@@ -177,7 +188,7 @@ class FakeSubstrateService extends Fake implements SubstrateService {
   Future<void> logout() async => logoutCalls++;
 
   @override
-  Future<String> generateMnemonic() async => 'a generated recovery phrase';
+  Future<String> generateMnemonic() async => 'a generated seed phrase';
 
   @override
   Future<ExtrinsicFeeData> getFeeForCall(Account account, RuntimeCall call) async {
@@ -189,13 +200,22 @@ class FakeSubstrateService extends Fake implements SubstrateService {
 }
 
 class FakeHdWalletService extends Fake implements HdWalletService {
+  /// When set, making keys fails with this.
+  Object? keyError;
+
   @override
-  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) =>
-      Keypair(publicKey: Uint8List(0), secretKey: Uint8List(0), scheme: scheme);
+  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) {
+    if (keyError case final error?) throw error;
+    return Keypair(publicKey: Uint8List(0), secretKey: Uint8List(0), scheme: scheme);
+  }
 
   @override
   String addressOf(Keypair keypair) => 'qzCreated';
 }
+
+/// What the Rust library throws for a phrase with a word outside the word
+/// list or a wrong checksum.
+class FakeHdLatticeError extends Fake implements HdLatticeError {}
 
 class FakeRecentAddressesService extends Fake implements RecentAddressesService {
   @override
@@ -449,12 +469,15 @@ void mockTelemetryUser(String clientUser) {
 /// Senoti, through the app's client, taking every request and keeping it.
 class FakeSenoti {
   final requests = <http.Request>[];
+  int answer = 202;
+  Completer<void>? hold;
 
   late final client = SenotiAuthClient(
     'https://senoti.test/api',
     client: MockClient((request) async {
       requests.add(request);
-      return http.Response('', 202);
+      await hold?.future;
+      return http.Response('', answer);
     }),
   );
 
@@ -462,5 +485,11 @@ class FakeSenoti {
   List<Map<String, dynamic>> get swapOutcomes => [
     for (final r in requests)
       if (r.url.path.endsWith('/swap-outcomes')) jsonDecode(r.body) as Map<String, dynamic>,
+  ];
+
+  /// The bodies of the swap support receipts asked for, in order.
+  List<Map<String, dynamic>> get swapSupportReports => [
+    for (final r in requests)
+      if (r.url.path.endsWith('/swap-support-reports')) jsonDecode(r.body) as Map<String, dynamic>,
   ];
 }

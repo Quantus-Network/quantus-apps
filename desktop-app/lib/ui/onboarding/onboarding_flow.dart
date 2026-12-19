@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/wallet_password_provider.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
@@ -19,7 +19,7 @@ enum _Step { welcome, importWallet, choosePassword }
 /// What fills the window while the device has no wallet: Welcome, and the
 /// import page it opens.
 ///
-/// On Linux the wallet password that seals the recovery phrase (finding 67)
+/// On Linux the wallet password that seals the seed phrase (finding 67)
 /// is chosen before anything is saved: after Create New Wallet, and after
 /// the phrase to import, which [checkPhrase] checks first. Once a wallet is
 /// saved under it, the password stays, even when what follows the save
@@ -39,7 +39,7 @@ class OnboardingFlow extends ConsumerStatefulWidget {
   final Future<void> Function() createWallet;
   final ImportWallet importWallet;
 
-  /// Checks a recovery phrase as importing it does, before anything is
+  /// Checks a seed phrase as importing it does, before anything is
   /// saved, and answers the phrase to import; throws why it cannot be.
   final Future<String> Function(String mnemonic) checkPhrase;
   final VoidCallback onFinished;

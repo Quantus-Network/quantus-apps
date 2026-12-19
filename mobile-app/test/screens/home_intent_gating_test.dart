@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/models/combined_transactions_list.dart';
+import 'package:resonance_network_wallet/shared/constants/e2e_keys.dart';
+import 'package:wallet_core/providers/account_providers.dart';
+import 'package:resonance_network_wallet/v2/screens/home/backup_reminder_banner.dart';
 import 'package:wallet_core/swap/swap_progress.dart';
 import 'package:wallet_core/models/fiat_currency.dart';
 import 'package:wallet_core/providers/active_account_transactions_provider.dart';
@@ -13,12 +18,15 @@ import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:resonance_network_wallet/providers/local_auth_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/route_intent_providers.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/services/exchange_rate_service.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/open_accounts_management_button.dart';
 import 'package:resonance_network_wallet/v2/screens/home/home_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/send/input_amount_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/send/select_recipient_screen.dart';
 import 'package:wallet_core/providers/keystone_sign_cache.dart';
+import 'package:wallet_core/send/multisig_propose_strategy.dart';
 import 'package:wallet_core/send/regular_send_strategy.dart';
 import 'package:resonance_network_wallet/v2/screens/send/send_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_activity_row.dart';
@@ -29,13 +37,20 @@ import 'package:resonance_network_wallet/v2/screens/swap/swap_screen.dart';
 import '../extensions.dart';
 import '../fakes.dart';
 
+class _AccountsNeverLoad extends Fake implements AccountsService {
+  @override
+  Future<List<Account>> getAccounts() => Completer<List<Account>>().future;
+}
+
 void main() {
   Future<ProviderContainer> pumpHome(
     WidgetTester tester, {
     required FakeSettingsService settings,
     required TestLocalAuthController auth,
     bool geoNearAllowed = true,
+    BigInt Function()? walletBalance,
     AsyncValue<CombinedTransactionsList>? activity,
+    AccountsNotifier Function()? accounts,
   }) async {
     await tester.pumpApp(
       const HomeScreen(),
@@ -47,13 +62,20 @@ void main() {
           (ref, filter) => activity ?? AsyncValue.data(CombinedTransactionsList.empty),
         ),
         balanceProvider.overrideWithValue(AsyncValue.data(BigInt.from(10).pow(15))),
-        balanceProviderFamily.overrideWith((ref, accountId) async => BigInt.from(10).pow(15)),
+        balanceProviderFamily.overrideWith((ref, accountId) async => walletBalance?.call() ?? BigInt.from(10).pow(15)),
         balanceDisplayProvider.overrideWithValue(
           const AsyncValue.data(
             CurrencyDisplayState(primaryAmount: '10', secondaryAmount: '10', selectedFiat: FiatCurrency.usd),
           ),
         ),
-        backupReminderWalletIndexProvider.overrideWithValue(null),
+        if (accounts != null) accountsProvider.overrideWith((_) => accounts()),
+        if (walletBalance != null) ...[
+          accountsProvider.overrideWith(
+            (_) => AccountsNotifier(AccountsService(), initialAccounts: [settings.activeAccount!.account as Account]),
+          ),
+          tokenUsdPriceProvider.overrideWith((_) => const Stream.empty()),
+        ] else
+          backupReminderProvider.overrideWithValue(null),
         exchangeRateServiceProvider.overrideWithValue(ExchangeRateService(rates: {})),
         balancesServiceProvider.overrideWithValue(FakeBalancesService()),
         substrateServiceProvider.overrideWithValue(FakeSubstrateService()),
@@ -127,6 +149,48 @@ void main() {
     final dots = find.descendant(of: find.byType(SwapProgressDots), matching: find.byType(Container));
     return (tester.widget<Container>(dots.at(index)).decoration as BoxDecoration).color!;
   }
+
+  testWidgets('an incoming balance keeps the swap open and leaves its reminder on Home', (tester) async {
+    final account = makeAccount(1);
+    var balance = BigInt.zero;
+    final container = await pumpHome(
+      tester,
+      settings: settingsFollowing(account, swapOf(account, SwapStatus.processing)),
+      auth: TestLocalAuthController(authenticated: true),
+      walletBalance: () => balance,
+    );
+    for (final control in [
+      find.byKey(const Key(E2EKeys.homeSettingsButton)),
+      find.text('Nudge Testing'),
+      find.text('Balance exceeds 100 QTC for the first time'),
+    ]) {
+      await tester.ensureVisible(control);
+      await tester.pumpAndSettle();
+      await tester.tap(control);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Is your seed phrase backed up?'), findsOneWidget);
+    expect(container.read(backupReminderProvider), isNull);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byType(AppBackButton));
+      await tester.pumpAndSettle();
+    }
+    expect(container.read(backupReminderProvider), isNull);
+    expect(find.byType(BackupReminderBanner), findsNothing);
+    await tester.tap(find.text('Swapping'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SwapProgressScreen), findsOneWidget);
+    balance = BigInt.one;
+    expect(await container.refresh(balanceProviderFamily(account.accountId).future), balance);
+    await tester.pump();
+    expect(find.byType(SwapProgressScreen), findsOneWidget);
+    expect(find.byType(BackupReminderBanner), findsNothing);
+    Navigator.of(tester.element(find.byType(SwapProgressScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(container.read(backupReminderProvider)?.simulated, isFalse);
+    expect(find.text('Back up your seed phrase'), findsOneWidget);
+  });
 
   testWidgets('a swap whose deposit is with 1Click is pinned above the activity and opens from there', (tester) async {
     final account = makeAccount(1);
@@ -308,7 +372,7 @@ void main() {
       QuantusButton button(String label) =>
           tester.widget<QuantusButton>(find.ancestor(of: find.text(label), matching: find.byType(QuantusButton)));
       expect(button('Start a New Swap').isDisabled, isTrue);
-      expect(find.text('Contact Support'), findsOneWidget);
+      expect(button('Support with this swap').isDisabled, isFalse);
 
       await tester.tap(find.byType(AppBackButton));
       await tester.pump();
@@ -433,6 +497,75 @@ void main() {
 
     expect(find.byType(InputAmountScreen), findsNothing);
     expect(container.read(sendFlowActiveProvider), isFalse);
+  });
+
+  group('Propose on a multisig home', () {
+    final member = makeAccount(1);
+    final other = makeAccount(2);
+    final msig = makeMultisigAccount().copyWith(signers: [member.accountId, other.accountId]);
+    AccountsNotifier holding(List<Account> accounts) => AccountsNotifier(AccountsService(), initialAccounts: accounts);
+
+    Future<void> pumpMultisigHome(WidgetTester tester, AccountsNotifier Function() accounts) => pumpHome(
+      tester,
+      settings: FakeSettingsService(activeAccount: MultisigDisplayAccount(msig), multisigs: [msig]),
+      auth: TestLocalAuthController(authenticated: true),
+      accounts: accounts,
+    );
+
+    Future<void> tapPropose(WidgetTester tester) async {
+      await tester.tap(find.text('Propose'), warnIfMissed: false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    bool proposeDisabled(WidgetTester tester) =>
+        tester.widget<ActionCard>(find.widgetWithText(ActionCard, 'Propose')).isDisabled;
+
+    testWidgets('with no signer left in the app it is disabled and the home says why', (tester) async {
+      await pumpMultisigHome(
+        tester,
+        () => holding([makeAccount(3), makeAccount(2, accountType: AccountType.encrypted)]),
+      );
+
+      expect(proposeDisabled(tester), isTrue);
+      expect(find.text('View only'), findsOneWidget);
+      expect(
+        find.text(
+          'No account in this app can sign for this multisig. Add one of its signer accounts to propose transfers.',
+        ),
+        findsOneWidget,
+      );
+      await tapPropose(tester);
+      expect(find.byType(SelectRecipientScreen), findsNothing);
+    });
+
+    testWidgets('with its member gone, another signer in the app proposes', (tester) async {
+      await pumpMultisigHome(tester, () => holding([other]));
+
+      expect(proposeDisabled(tester), isFalse);
+      expect(find.text('View only'), findsNothing);
+      await tapPropose(tester);
+      final screen = tester.widget<SelectRecipientScreen>(find.byType(SelectRecipientScreen));
+      expect((screen.strategy as MultisigProposeStrategy).proposerId, other.accountId);
+    });
+
+    testWidgets('with its member in the app, the member proposes', (tester) async {
+      await pumpMultisigHome(tester, () => holding([other, member]));
+
+      expect(find.text('View only'), findsNothing);
+      await tapPropose(tester);
+      final screen = tester.widget<SelectRecipientScreen>(find.byType(SelectRecipientScreen));
+      expect((screen.strategy as MultisigProposeStrategy).proposerId, member.accountId);
+    });
+
+    testWidgets('while the accounts load it is not disabled, says nothing, and opens nothing', (tester) async {
+      await pumpMultisigHome(tester, () => AccountsNotifier(_AccountsNeverLoad()));
+
+      expect(proposeDisabled(tester), isFalse);
+      expect(find.text('View only'), findsNothing);
+      await tapPropose(tester);
+      expect(find.byType(SelectRecipientScreen), findsNothing);
+    });
   });
 
   group('top bar', () {

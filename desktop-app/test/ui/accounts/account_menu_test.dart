@@ -1,6 +1,6 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart' show kPrimaryButton, kSecondaryButton, PointerDeviceKind;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -155,13 +155,7 @@ void main() {
       await _pump(tester);
       await _rightClick(tester, _sidebarRow('Savings'));
 
-      expect(_menuLabels(tester), [
-        'Get Info',
-        'Copy Address',
-        'Rename…',
-        'Show Recovery Phrase…',
-        'Disconnect Account…',
-      ]);
+      expect(_menuLabels(tester), ['Get Info', 'Copy Address', 'Rename…', 'Show Seed Phrase…', 'Disconnect Account…']);
       expect(_activeId(tester), 'qzMain');
     });
 
@@ -213,16 +207,16 @@ void main() {
       await _pump(tester, accounts: [mainAccount]);
       await _rightClick(tester, _sidebarRow('Main'));
 
-      expect(_menuLabels(tester), ['Get Info', 'Copy Address', 'Rename…', 'Show Recovery Phrase…']);
+      expect(_menuLabels(tester), ['Get Info', 'Copy Address', 'Rename…', 'Show Seed Phrase…']);
     });
 
-    testOnMac('a software wallet\'s heading offers Rename, its recovery phrase, opened in Settings, the moves and, on '
+    testOnMac('a software wallet\'s heading offers Rename, its seed phrase, opened in Settings, the moves and, on '
         'any but the first, Disconnect Wallet…', (tester) async {
       await _pump(tester);
       await _rightClick(tester, find.descendant(of: find.byType(Sidebar), matching: find.text('WALLET 2')));
 
-      expect(_menuLabels(tester), ['Rename…', 'Show Recovery Phrase…', 'Move Up', 'Move Down', 'Disconnect Wallet…']);
-      await _choose(tester, 'Show Recovery Phrase…');
+      expect(_menuLabels(tester), ['Rename…', 'Show Seed Phrase…', 'Move Up', 'Move Down', 'Disconnect Wallet…']);
+      await _choose(tester, 'Show Seed Phrase…');
       expect(find.byType(SettingsSheet), findsOneWidget);
       expect(find.byKey(SettingsSheet.continueKey), findsOneWidget);
     });
@@ -241,7 +235,7 @@ void main() {
       await gesture.up();
       await tester.pumpAndSettle();
 
-      expect(_menuLabels(tester), ['Rename…', 'Show Recovery Phrase…', 'Move Up', 'Move Down', 'Disconnect Wallet…']);
+      expect(_menuLabels(tester), ['Rename…', 'Show Seed Phrase…', 'Move Up', 'Move Down', 'Disconnect Wallet…']);
     });
 
     testOnMac('a cold wallet\'s heading offers only Connect Cold Wallet…, which opens it, and the moves', (
@@ -316,7 +310,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await _rightClick(tester, _sidebarRow('Savings'));
-      await _choose(tester, 'Show Recovery Phrase…');
+      await _choose(tester, 'Show Seed Phrase…');
       expect(find.byKey(SettingsSheet.continueKey), findsOneWidget);
       Navigator.of(tester.element(find.byType(AccountInfoSheet))).pop();
       await tester.pumpAndSettle();
@@ -403,6 +397,21 @@ void main() {
       _accountMenuItems(tester).singleWhere((item) => item.label == 'Rename…').onSelected!();
       await tester.pumpAndSettle();
 
+      expect(device.storage.names[2], 'Trading desk');
+    });
+
+    testOnMac('a wallet name typed is kept, and its field closes, when another account is chosen from the menu bar', (
+      tester,
+    ) async {
+      final device = await _pump(tester);
+      await _renameFromMenu(tester, _inSidebar('WALLET 2'));
+      await tester.enterText(_sidebarField, 'Trading desk');
+
+      _accountMenuItems(tester).singleWhere((item) => item.label == 'Savings').onSelected!();
+      await tester.pumpAndSettle();
+
+      expect(_activeId(tester), 'qzSavings');
+      expect(_sidebarField, findsNothing);
       expect(device.storage.names[2], 'Trading desk');
     });
 
@@ -553,7 +562,7 @@ void main() {
 
       expect(
         labels,
-        containsAllInOrder(['Get Info', 'Copy Address', 'Rename…', 'Show Recovery Phrase…', 'Disconnect Account…']),
+        containsAllInOrder(['Get Info', 'Copy Address', 'Rename…', 'Show Seed Phrase…', 'Disconnect Account…']),
       );
       final getInfo = _accountMenuItems(tester).singleWhere((item) => item.label == 'Get Info');
       final keys = getInfo.shortcut! as SingleActivator;

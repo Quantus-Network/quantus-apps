@@ -42,6 +42,10 @@ class AppConstants {
   // Our proxy in front of the NEAR Intents 1Click swap API (1click.chaindefuser.com); it adds the partner key and the app fee.
   static const String oneClickEndpoint = 'https://oneclick.quantus.com';
 
+  /// Official NEAR Intents / 1Click support form and transaction explorer.
+  static const String oneClickSupportUrl = 'https://near.com/support';
+  static const String nearIntentsExplorerBaseUrl = 'https://explorer.near-intents.org';
+
   /// NEAR JSON-RPC, for reading swap token logos off the token contracts.
   static const String nearRpcEndpoint = 'https://free.rpc.fastnear.com';
 
@@ -99,6 +103,10 @@ class AppConstants {
   /// era. A power of two; 64 blocks ≈ 12.8 minutes at 12s blocks.
   static const int coldWalletTxMortalEraPeriodBlocks = 64;
 
+  /// The longest mortal era a wallet asks a cold wallet to sign (quantus-cli's);
+  /// the cold wallet warns about a longer one.
+  static const int coldWalletLongestExpectedEraPeriodBlocks = 256;
+
   // Digits of precision
   static const int decimals = 12;
 
@@ -136,9 +144,6 @@ class AppConstants {
 
   // Debug the timing of subsquid and rpc queries
   static const bool debugQueryTiming = false;
-
-  // Always show the home backup nudge regardless of viewed state and balance
-  static const bool debugAlwaysShowBackupNudge = false;
 
   // Valid SS58 address returned/filled by debug buttons so address-entry flows
   // (send, swap, add hardware account) can be exercised in the simulator where

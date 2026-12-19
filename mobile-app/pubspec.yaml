@@ -2,7 +2,7 @@ name: resonance_network_wallet
 description: A Flutter wallet for the Quantus blockchain.
 publish_to: "none"
 
-version: 1.7.8+179
+version: 1.8.0+183
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
@@ -12,6 +12,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
   quantus_sdk:
   wallet_core:
 
@@ -99,7 +101,6 @@ flutter:
     - assets/v2/swap_arrow_down.svg
     - assets/v2/swap_list.svg
     - assets/v2/swap_address_book.svg
-    - assets/v2/swap_pencil.svg
     - assets/v2/token_qtc.svg
     - assets/v2/auth_wrapper_bracket.png
     - assets/v2/splash_background.jpg
@@ -109,6 +110,9 @@ flutter:
     - assets/v2/keystone_qr_code.svg
     - assets/v2/keystone_warning.svg
     - assets/v2/near_intents_logo.png
+    - assets/v2/backup_envelope.svg
+    - assets/v2/backup_glow_card.png
+    - assets/v2/backup_glow_sheet.png
 
 
   fonts:

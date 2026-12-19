@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 class SettingsListRow extends StatelessWidget {
@@ -18,7 +18,7 @@ class SettingsListRow extends StatelessWidget {
         Text(label, style: text.bodyLarge.copyWith(color: colors.accentFlare)),
         const SizedBox(width: 16),
         Expanded(
-          child: Text(content, style: text.body.copyWith(color: colors.textMuted)),
+          child: Text(content, style: text.bodyLarge.copyWith(color: colors.textMuted)),
         ),
       ],
     );

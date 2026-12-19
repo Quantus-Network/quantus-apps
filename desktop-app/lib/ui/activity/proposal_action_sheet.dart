@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
 import 'package:quantus_desktop_wallet/providers/approval_providers.dart';
@@ -191,7 +191,7 @@ class _ProposalActionSheetState extends ConsumerState<ProposalActionSheet> {
   /// what its screen must show.
   String _amountNow(BigInt value) {
     final formatting = ref.read(numberFormattingServiceProvider);
-    return ref.read(l10nProvider).commonAmountBalance(formatting.formatAmount(value), AppConstants.tokenSymbol);
+    return ref.read(l10nProvider).commonAmountBalance(formatting.formatExactAmount(value), AppConstants.tokenSymbol);
   }
 
   void _backFromSigning() => setState(() => _signing = null);

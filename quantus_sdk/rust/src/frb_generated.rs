@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1425788115;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 20825598;
 
 // Section: executor
 
@@ -744,36 +744,6 @@ fn wire__crate__api__wormhole__ensure_circuit_binaries_impl(
                     Ok(output_ok)
                 })())
             }
-        },
-    )
-}
-fn wire__crate__api__crypto__first_hash_to_address_impl(
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "first_hash_to_address",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_first_hash_hex = <String>::sse_decode(&mut deserializer);
-            deserializer.end();
-            transform_result_sse::<_, String>((move || {
-                let output_ok = crate::api::crypto::first_hash_to_address(api_first_hash_hex)?;
-                Ok(output_ok)
-            })())
         },
     )
 }
@@ -2909,74 +2879,74 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        27 => wire__crate__api__wormhole__generate_proof_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__cold_key__has_sealed_phrase_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__cold_key__has_sealed_phrase_in_slot_impl(
+        26 => wire__crate__api__wormhole__generate_proof_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__cold_key__has_sealed_phrase_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__cold_key__has_sealed_phrase_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        30 => wire__crate__api__crypto__init_app_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__near__near_action_default_impl(port, ptr, rust_vec_len, data_len),
-        35 => {
+        29 => wire__crate__api__crypto__init_app_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__near__near_action_default_impl(port, ptr, rust_vec_len, data_len),
+        34 => {
             wire__crate__api__near__near_action_kind_default_impl(port, ptr, rust_vec_len, data_len)
         }
-        41 => {
+        40 => {
             wire__crate__api__cold_key__reveal_sealed_phrase_impl(port, ptr, rust_vec_len, data_len)
         }
-        42 => wire__crate__api__cold_key__reveal_sealed_phrase_in_slot_impl(
+        41 => wire__crate__api__cold_key__reveal_sealed_phrase_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
-        45 => {
+        42 => wire__crate__api__cold_key__seal_available_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__cold_key__seal_phrase_impl(port, ptr, rust_vec_len, data_len),
+        44 => {
             wire__crate__api__cold_key__seal_phrase_in_slot_impl(port, ptr, rust_vec_len, data_len)
         }
-        46 => {
+        45 => {
             wire__crate__api__cold_key__sealed_account_keys_impl(port, ptr, rust_vec_len, data_len)
         }
-        47 => wire__crate__api__cold_key__sealed_account_keys_in_slot_impl(
+        46 => wire__crate__api__cold_key__sealed_account_keys_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        48 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
+        47 => wire__crate__api__cold_key__sealed_sign_extrinsic_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__cold_key__sealed_sign_extrinsic_in_slot_impl(
+        48 => wire__crate__api__cold_key__sealed_sign_extrinsic_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__cold_key__sealed_wormhole_addresses_in_slot_impl(
+        49 => wire__crate__api__cold_key__sealed_sign_near_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__cold_key__sealed_wormhole_addresses_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        52 => wire__crate__api__cold_key__sealed_wormhole_first_hash_in_slot_impl(
+        51 => wire__crate__api__cold_key__sealed_wormhole_first_hash_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__cold_key__sealed_wormhole_generate_proofs_in_slot_impl(
+        52 => wire__crate__api__cold_key__sealed_wormhole_generate_proofs_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__cold_key__sealed_wormhole_nullifiers_in_slot_impl(
+        53 => wire__crate__api__cold_key__sealed_wormhole_nullifiers_in_slot_impl(
             port,
             ptr,
             rust_vec_len,
@@ -3015,38 +2985,37 @@ fn pde_ffi_dispatcher_sync_impl(
         14 => wire__crate__api__ur__decode_ur_impl(ptr, rust_vec_len, data_len),
         18 => wire__crate__api__crypto__derive_wormhole_impl(ptr, rust_vec_len, data_len),
         21 => wire__crate__api__ur__encode_ur_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__crypto__first_hash_to_address_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__crypto__generate_derived_keypair_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__crypto__generate_keypair_impl(ptr, rust_vec_len, data_len),
-        26 => {
+        23 => wire__crate__api__crypto__generate_derived_keypair_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__crypto__generate_keypair_impl(ptr, rust_vec_len, data_len),
+        25 => {
             wire__crate__api__crypto__generate_keypair_from_seed_impl(ptr, rust_vec_len, data_len)
         }
-        31 => wire__crate__api__ur__is_complete_ur_impl(ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__ur__max_ur_part_chars_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__ur__max_ur_parts_impl(ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__near__near_public_key_handle_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__near__near_public_key_text_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__near__near_transaction_hash_impl(ptr, rust_vec_len, data_len),
-        39 => {
+        30 => wire__crate__api__ur__is_complete_ur_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__ur__max_ur_part_chars_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__ur__max_ur_parts_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__near__near_public_key_handle_impl(ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__near__near_public_key_text_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__near__near_transaction_hash_impl(ptr, rust_vec_len, data_len),
+        38 => {
             wire__crate__api__multisig__predict_multisig_address_impl(ptr, rust_vec_len, data_len)
         }
-        40 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
+        39 => wire__crate__api__crypto__public_key_bytes_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__crypto__secret_key_bytes_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__crypto__set_default_ss58_prefix_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__crypto__sign_message_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__crypto__sign_message_with_pubkey_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__near__sign_near_transaction_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__crypto__signature_bytes_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__crypto__ss58_to_account_id_impl(ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__crypto__to_account_id_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__crypto__verify_message_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__near__verify_near_signature_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__wormhole__wormhole_compute_output_amount_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        66 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__wormhole__zk_circuits_version_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }

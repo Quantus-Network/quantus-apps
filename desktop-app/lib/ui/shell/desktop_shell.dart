@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/models/wallet_presence.dart';
@@ -160,7 +160,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
   void _onWalletPresence(AsyncValue<WalletPresence>? previous, AsyncValue<WalletPresence> next) {
     // A check that failed: the one at start, or one asked for again after the
-    // recovery phrase could not be read. Its text is shown, never sent.
+    // seed phrase could not be read. Its text is shown, never sent.
     if (next case AsyncError(:final error)) {
       ref
           .read(telemetryProvider)

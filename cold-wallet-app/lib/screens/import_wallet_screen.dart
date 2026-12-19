@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/components/derivation_field.dart';
@@ -7,11 +7,11 @@ import 'package:quantus_cold_wallet/providers/wallet_providers.dart';
 import 'package:quantus_cold_wallet/screens/unlock_method_screen.dart';
 import 'package:quantus_cold_wallet/ui/cold_theme.dart';
 
-/// Import Key: a recovery phrase and the account it should derive. Never
+/// Import Key: a seed phrase and the account it should derive. Never
 /// shows the phrase back; a valid phrase goes straight to the unlock method.
 ///
 /// When [restoring] is given, the wallet's existing accounts are restored from
-/// their recovery phrase after the OS removed the sealed signing key.
+/// their seed phrase after the OS removed the sealed signing key.
 class ImportWalletScreen extends ConsumerStatefulWidget {
   final List<ColdAccount>? restoring;
 
@@ -38,7 +38,7 @@ class _ImportWalletScreenState extends ConsumerState<ImportWalletScreen> {
     if (!mnemonic.startsWith('//')) {
       final words = mnemonic.split(' ').where((w) => w.isNotEmpty).toList();
       if (words.length != 12 && words.length != 24) {
-        setState(() => _phraseError = 'Recovery phrase must be 12 or 24 words');
+        setState(() => _phraseError = 'Seed phrase must be 12 or 24 words');
         return;
       }
     }
@@ -75,7 +75,7 @@ class _ImportWalletScreenState extends ConsumerState<ImportWalletScreen> {
       if (mounted) setState(() => _phraseError = e.message);
     } catch (e) {
       debugPrint('Import rejected: $e');
-      if (mounted) setState(() => _phraseError = 'Not a valid recovery phrase');
+      if (mounted) setState(() => _phraseError = 'Not a valid seed phrase');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -97,14 +97,14 @@ class _ImportWalletScreenState extends ConsumerState<ImportWalletScreen> {
             children: [
               Text(
                 _isRestoring
-                    ? 'Enter the recovery phrase for this wallet to put its signing key back.'
-                    : 'Restore an existing key with its 12 or 24 word recovery phrase.',
+                    ? 'Enter the seed phrase for this wallet to put its signing key back.'
+                    : 'Restore an existing key with its 12 or 24 word seed phrase.',
                 style: text.body.copyWith(color: colors.textMuted),
               ),
               const SizedBox(height: 16),
               QuantusSeedPhraseField(
                 controller: _controller,
-                hint: 'Type in or paste your recovery phrase. Separate words with spaces.',
+                hint: 'Type in or paste your seed phrase. Separate words with spaces.',
                 error: _phraseError,
                 onChanged: (_) => setState(() => _phraseError = null),
                 scrollToOnFocus: _buttonKey,

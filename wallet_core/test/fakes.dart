@@ -30,6 +30,8 @@ class FakeSettingsService extends Fake implements SettingsService {
   final List<Account> accounts = [];
   final Map<int, String> mnemonics = {};
   final Map<int, WalletOrigin> origins = {};
+  final Map<String, String> storedStrings = {};
+  final Set<int> viewedPhrases = {};
   final Map<int, String> pendingScans = {};
   DisplayAccount? activeAccount;
 
@@ -106,7 +108,13 @@ class FakeSettingsService extends Fake implements SettingsService {
   void setExistingUserSeenPromoVideo() => seenPromoVideo = true;
 
   @override
-  bool recoveryPhraseViewed(int walletIndex) => false;
+  bool recoveryPhraseViewed(int walletIndex) => viewedPhrases.contains(walletIndex);
+
+  @override
+  String? getString(String key) => storedStrings[key];
+
+  @override
+  Future<void> setString(String key, String value) async => storedStrings[key] = value;
 
   @override
   String? getSelectedAppLocale() => 'en';
@@ -214,16 +222,26 @@ String derivedAddress(String mnemonic, String path) => 'qz(${mnemonic.split(' ')
 
 /// Key derivation without the Rust library: the "key" is its own address.
 class FakeHdWalletService extends Fake implements HdWalletService {
+  /// When set, making keys fails with this.
+  Object? keyError;
+
   @override
-  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) => Keypair(
-    publicKey: Uint8List.fromList(utf8.encode(derivedAddress(mnemonic, path))),
-    secretKey: Uint8List(0),
-    scheme: scheme,
-  );
+  Keypair keyPairAtPath(String mnemonic, String path, DilithiumScheme scheme) {
+    if (keyError case final error?) throw error;
+    return Keypair(
+      publicKey: Uint8List.fromList(utf8.encode(derivedAddress(mnemonic, path))),
+      secretKey: Uint8List(0),
+      scheme: scheme,
+    );
+  }
 
   @override
   String addressOf(Keypair keypair) => utf8.decode(keypair.publicKey);
 }
+
+/// What the Rust library throws for a phrase with a word outside the word
+/// list or a wrong checksum.
+class FakeHdLatticeError extends Fake implements HdLatticeError {}
 
 class FakeSubstrateService extends Fake implements SubstrateService {
   FakeSubstrateService({required this.mnemonic});
@@ -356,6 +374,12 @@ class FakeSenoti {
   List<Map<String, dynamic>> get swapOutcomes => [
     for (final r in requests)
       if (r.url.path.endsWith('/swap-outcomes')) jsonDecode(r.body) as Map<String, dynamic>,
+  ];
+
+  /// The bodies of the swap support receipts asked for, in order.
+  List<Map<String, dynamic>> get swapSupportReports => [
+    for (final r in requests)
+      if (r.url.path.endsWith('/swap-support-reports')) jsonDecode(r.body) as Map<String, dynamic>,
   ];
 }
 

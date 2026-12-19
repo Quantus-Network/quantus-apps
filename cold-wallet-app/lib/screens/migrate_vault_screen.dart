@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_cold_wallet/components/cold_icon.dart';
@@ -45,7 +45,7 @@ class _MigrateVaultScreenState extends ConsumerState<MigrateVaultScreen> {
           () => _error = needsPassword
               ? 'Incorrect password'
               : 'This device can no longer open the wallet on its own. Enter its password, or tap Reset wallet below '
-                    'and restore from your recovery phrase if you never set one.',
+                    'and restore from your seed phrase if you never set one.',
         );
       }
     } on VaultAccessCancelled {

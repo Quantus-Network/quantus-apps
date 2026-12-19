@@ -1,9 +1,11 @@
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
+import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
+import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/utils/account_utils.dart';
 import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
@@ -13,6 +15,7 @@ import 'package:resonance_network_wallet/v2/screens/swap/review_swap_screen.dart
 import 'package:resonance_network_wallet/v2/screens/swap/swap_progress_screen.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_screen.dart';
+import 'package:resonance_network_wallet/v2/screens/swap/swap_support_sheet.dart';
 
 /// Debug builds only: every screen of the swap in and swap out flows, in the
 /// order the design walks them. The form and review rows put a stand-in for
@@ -31,6 +34,9 @@ class SwapDebugScreen extends ConsumerWidget {
   /// How many swaps the rows have seeded, so each gets a deposit address of its own.
   static int _seeded = 0;
 
+  static BigInt _amountIn({required bool swapOut}) =>
+      swapOut ? BigInt.from(10).pow(AppConstants.decimals) * BigInt.from(250) : BigInt.from(25000000);
+
   static SwapQuote _quote({
     required bool swapOut,
     required Account account,
@@ -38,11 +44,10 @@ class SwapDebugScreen extends ConsumerWidget {
     required bool live,
     int? seed,
   }) {
-    final unit = BigInt.from(10).pow(AppConstants.decimals);
     return SwapHarnessService.quoteFor(
       from: swapOut ? SwapHarnessService.qtc : SwapHarnessService.usdc,
       to: swapOut ? SwapHarnessService.usdc : SwapHarnessService.qtc,
-      amount: swapOut ? unit * BigInt.from(250) : BigInt.from(25000000),
+      amount: _amountIn(swapOut: swapOut),
       refundAddress: swapOut ? account.accountId : SwapHarnessService.externalAddress,
       recipient: swapOut ? SwapHarnessService.externalAddress : account.accountId,
       deadline: deadline,
@@ -55,7 +60,7 @@ class SwapDebugScreen extends ConsumerWidget {
   static void _useHarness(WidgetRef ref) =>
       ref.read(swapHarnessServiceProvider.notifier).state ??= SwapHarnessService();
 
-  static (List<_Step>, List<_Step>) _flows(Account account) {
+  static (List<_Step>, List<_Step>) _flows(Account account, AppLocalizations l10n) {
     final now = clock.now();
     final open = now.add(const Duration(minutes: 18));
     final closed = now.subtract(const Duration(minutes: 2));
@@ -116,6 +121,29 @@ class SwapDebugScreen extends ConsumerWidget {
       }, seed: seed);
     }
 
+    /// The ways a swap ends without paying out, then the support form each of
+    /// them leads to, opened on a failed swap of its own.
+    List<_Step> failures({required bool swapOut}) {
+      final failed = swap('Failed', 'Swap failed without a refund yet', 'FAILED', swapOut: swapOut);
+      return [
+        swap(
+          'Refunded',
+          'Swap failed, ${swapOut ? 'QTC' : 'USDC'} sent back',
+          'REFUNDED',
+          swapOut: swapOut,
+          refundedAmount: _amountIn(swapOut: swapOut),
+          refundReason: 'No liquidity available',
+        ),
+        failed,
+        swap('Incomplete deposit', 'Less arrived than was quoted', 'INCOMPLETE_DEPOSIT', swapOut: swapOut),
+        _Step(
+          'Support form',
+          "For a failed swap; Continue opens NEAR's real form, marked as a test",
+          (context, _) => showSwapSupportSheet(context, swap: failed.seed!()),
+        ),
+      ];
+    }
+
     /// Adds every swap the [steps] seed, in one go, without opening any.
     _Step followAll(List<_Step> steps) =>
         _Step('Follow every state', 'Adds one simulated swap per row below, for the rows on home', (context, ref) {
@@ -162,8 +190,9 @@ class SwapDebugScreen extends ConsumerWidget {
         'The status poll keeps failing',
         'PENDING_DEPOSIT',
         swapOut: false,
-        pollError: 'SwapApiException(503): Service unavailable',
+        pollError: describeSwapError(l10n, const SwapApiException(503, 'Service unavailable')),
       ),
+      ...failures(swapOut: false),
     ];
 
     final swapOut = [
@@ -191,21 +220,13 @@ class SwapDebugScreen extends ConsumerWidget {
         age: const Duration(minutes: 3),
       ),
       swap(
-        'Refunded',
-        'Swap failed, QTC sent back',
-        'REFUNDED',
-        refundedAmount: unit * BigInt.from(250),
-        refundReason: 'No liquidity available',
-      ),
-      swap('Failed', 'Swap failed without a refund yet', 'FAILED'),
-      swap('Incomplete deposit', 'Less arrived than was quoted', 'INCOMPLETE_DEPOSIT'),
-      swap(
         'Deposit not seen by deadline',
         'The window closed with QTC unseen',
         'PENDING_DEPOSIT',
         deadline: closed,
         age: const Duration(minutes: 22),
       ),
+      ...failures(swapOut: true),
     ];
     return ([followAll(swapIn), ...swapIn], [followAll(swapOut), ...swapOut]);
   }
@@ -214,6 +235,7 @@ class SwapDebugScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colorsV3;
     final text = context.themeTextV3;
+    final l10n = ref.watch(l10nProvider);
     final active = ref.watch(activeAccountProvider).value;
     final account = active is RegularAccount && active.account.signsLocally ? active.account : null;
     final swaps = ref.watch(activeSwapsProvider);
@@ -250,7 +272,7 @@ class SwapDebugScreen extends ConsumerWidget {
             )
           : Builder(
               builder: (context) {
-                final (swapIn, swapOut) = _flows(account);
+                final (swapIn, swapOut) = _flows(account, l10n);
                 return ListView(
                   children: [
                     Padding(

@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// An on/off switch at desktop size, in the accent colour. Tab reaches it and

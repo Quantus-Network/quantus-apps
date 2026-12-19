@@ -95,6 +95,18 @@ class SwapConfirmation {
   /// under an older one stops where it is.
   int _generation = 0;
 
+  /// What this review's own deposit takes from what [account] can spend: its
+  /// amount and fee, from when it is handed to the wallet, which lists it as
+  /// pending before it is broadcast. Nothing again once the chain refused it.
+  BigInt _heldBack = BigInt.zero;
+
+  /// What [account] can spend but for this review's own deposit, where the
+  /// wallet says it can spend [spendable]. The review judges the swap against
+  /// this, so that it does not find the account too short for the swap
+  /// because of the swap's own deposit, while that goes out or once it has;
+  /// what else leaves the account meanwhile still counts.
+  BigInt? spendableBesidesDeposit(BigInt? spendable) => spendable == null ? null : spendable + _heldBack;
+
   /// Tells that the swap service was rebuilt, as when the asset QTC is
   /// listed under changes: the live order kept is the old listing's, and an
   /// answer the old service is still owed is discarded.
@@ -148,6 +160,12 @@ class SwapConfirmation {
     }
   }
 
+  bool _meetsTerms(SwapQuote live, SwapQuote reviewed) =>
+      live.slippageBps == reviewed.slippageBps &&
+      live.minAmountOut >= reviewed.minAmountOut &&
+      live.amountIn <= reviewed.amountIn &&
+      (swapHighImpactOf(reviewed) != null || swapHighImpactOf(live) == null);
+
   /// A live order at least as good as [quote], or why there is none. A live
   /// order is kept until close to its deadline, so a retry reuses its deposit
   /// address, unless the service was rebuilt meanwhile: the fresh service
@@ -161,7 +179,9 @@ class SwapConfirmation {
     bool Function() isActive,
   ) async {
     final kept = _order;
-    if (kept != null && kept.quote.deadline.isAfter(clock.now().add(SwapService.minimumDepositLead))) {
+    if (kept != null &&
+        _meetsTerms(kept.quote, quote) &&
+        kept.quote.deadline.isAfter(clock.now().add(SwapService.minimumDepositLead))) {
       return (kept, null);
     }
     try {
@@ -170,7 +190,7 @@ class SwapConfirmation {
       if (stale != null) return (null, stale);
       _order = order;
       final live = order.quote;
-      if (live.minAmountOut >= quote.minAmountOut && live.amountIn <= quote.amountIn) return (order, null);
+      if (_meetsTerms(live, quote)) return (order, null);
       return (null, SwapTermsChanged(live));
     } catch (e) {
       quantusPrint('Swap create failed: $e');
@@ -218,7 +238,10 @@ class SwapConfirmation {
         proceed: () async {
           if (!isActive()) return false;
           await ref.read(remoteConfigProvider.notifier).syncConfig();
-          return _proceeds(ref, generation, isActive);
+          if (!await _proceeds(ref, generation, isActive)) return false;
+          // The deposit is the wallet's from here.
+          _heldBack = order.quote.amountIn + fee;
+          return true;
         },
       );
       if (hash == null) {
@@ -231,6 +254,7 @@ class SwapConfirmation {
       return (hash, null);
     } catch (e) {
       quantusPrint('Swap deposit transfer failed: $e');
+      _heldBack = BigInt.zero;
       return (null, isActive() ? const SwapDepositFailed() : const SwapConfirmDropped());
     }
   }

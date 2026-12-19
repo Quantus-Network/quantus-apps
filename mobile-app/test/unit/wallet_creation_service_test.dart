@@ -1,13 +1,18 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/services/wallet_creation_service.dart';
 
 @GenerateNiceMocks([MockSpec<SettingsService>(), MockSpec<AccountsService>(), MockSpec<AccountDiscoveryService>()])
 import 'wallet_creation_service_test.mocks.dart';
 
 void main() {
+  final l10n = lookupAppLocalizations(const Locale('en'));
+
   group('WalletCreationService.createNewWallet', () {
     const mnemonic = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
     const accountId = 'abc';
@@ -21,7 +26,7 @@ void main() {
     setUp(() {
       settings = MockSettingsService();
       accounts = MockAccountsService();
-      service = WalletCreationService(settingsService: settings, accountsService: accounts);
+      service = WalletCreationService(l10n: l10n, settingsService: settings, accountsService: accounts);
     });
 
     Future<Account> create() => service.createNewWallet(
@@ -121,6 +126,7 @@ void main() {
     late MockAccountDiscoveryService discovery;
     late WalletCreationService service;
     late String? pending;
+    late List<Account> stored;
 
     void activeIs(Account? active) =>
         when(settings.getActiveAccount()).thenAnswer((_) async => active == null ? null : RegularAccount(active));
@@ -130,6 +136,7 @@ void main() {
       accounts = MockAccountsService();
       discovery = MockAccountDiscoveryService();
       service = WalletCreationService(
+        l10n: l10n,
         settingsService: settings,
         accountsService: accounts,
         discoveryService: discovery,
@@ -140,7 +147,9 @@ void main() {
       });
       when(settings.pendingAccountScan(0)).thenAnswer((_) => pending);
       when(settings.getMnemonic(0)).thenAnswer((_) async => mnemonic);
-      when(accounts.getAccounts()).thenAnswer((_) async => [root]);
+      stored = [root];
+      when(accounts.getAccounts()).thenAnswer((_) async => List.of(stored));
+      when(accounts.addAccount(any)).thenAnswer((i) async => stored.add(i.positionalArguments.single as Account));
       activeIs(root);
     });
 
@@ -181,6 +190,18 @@ void main() {
         ]);
       },
     );
+
+    test('numbers the accounts found after the transparent accounts, not the Encrypted Account', () async {
+      stored = [root, encrypted];
+      scanReturns(() async => found);
+
+      await discover((_) async => false);
+
+      verifyInOrder([
+        accounts.addAccount(argThat(account('ml-dsa-87_3', name: 'Account 2'))),
+        accounts.addAccount(argThat(account('ml-dsa-65_0', name: 'Account 3'))),
+      ]);
+    });
 
     test('keeps the root active and does not re-add it when the scan finds it', () async {
       scanReturns(() async => [root, found.first]);
@@ -250,6 +271,7 @@ void main() {
       final otherWallet = at(0, DilithiumScheme.mlDsa87).copyWith(walletIndex: 1, accountId: 'other_wallet');
       for (final active in [encrypted, otherWallet]) {
         pending = root.accountId;
+        stored = [root];
         activeIs(active);
         scanReturns(() async => [found.last]);
 

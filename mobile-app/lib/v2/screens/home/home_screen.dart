@@ -1,6 +1,6 @@
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
@@ -12,6 +12,7 @@ import 'package:resonance_network_wallet/services/swap_live_activity.dart';
 import 'package:resonance_network_wallet/services/telemetry_service.dart';
 import 'package:resonance_network_wallet/shared/constants/e2e_keys.dart';
 import 'package:wallet_core/utils/account_utils.dart';
+import 'package:wallet_core/utils/multisig_local_signers.dart';
 import 'package:resonance_network_wallet/v2/components/amount_display_with_conversion.dart';
 import 'package:resonance_network_wallet/v2/screens/accounts/open_accounts_management_button.dart';
 import 'package:resonance_network_wallet/v2/screens/activity/transaction_detail_sheet.dart';
@@ -37,6 +38,7 @@ import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/route_intent_providers.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:resonance_network_wallet/v2/screens/send/send_providers.dart';
 import 'package:resonance_network_wallet/v2/components/global_toast_listener.dart';
@@ -259,7 +261,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               const SizedBox(height: 58),
             ],
-            bottomContent: _buildBottomContent(l10n),
+            bottomContent: _buildBottomContent(l10n, active),
           );
         },
       ),
@@ -273,7 +275,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppLocalizations l10n,
     bool isBalanceHidden,
   ) {
-    final backupWalletIndex = ref.watch(backupReminderWalletIndexProvider);
+    final backupPrompt = ref.watch(backupReminderProvider);
     final encryptedWalletIndex = isEncryptedAccount(active.account) ? (active.account as Account).walletIndex : null;
     final encryptedNeedsSync =
         encryptedWalletIndex != null &&
@@ -288,12 +290,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const SizedBox(height: 40),
         _buildBalance(colors, text, l10n, isBalanceHidden),
         const SizedBox(height: 40),
-        if (actions != null) ...[actions, const SizedBox(height: 40)],
+        if (actions != null) ...[actions, SizedBox(height: encryptedNeedsSync || backupPrompt != null ? 24 : 40)],
         if (encryptedNeedsSync) ...[EncryptedSyncBanner(walletIndex: encryptedWalletIndex), const SizedBox(height: 24)],
-        if (backupWalletIndex != null) ...[
-          BackupReminderBanner(walletIndex: backupWalletIndex),
-          const SizedBox(height: 40),
-        ],
+        if (backupPrompt != null) ...[BackupReminderBanner(prompt: backupPrompt), const SizedBox(height: 24)],
         DottedBorder(
           dashLength: 3,
           gapLength: 5,
@@ -304,15 +303,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget? _buildBottomContent(AppLocalizations l10n) {
-    final active = ref.watch(activeAccountProvider).value;
-    if (!isEncryptedAccount(active?.account)) return null;
-    return ScaffoldBaseBottomContent(
-      child: PrivateActivityNotice(
-        title: l10n.createAccountEncryptedDefaultName,
-        subtitle: l10n.privateSendSubtitle,
-        showCard: true,
+  Widget? _buildBottomContent(AppLocalizations l10n, DisplayAccount active) {
+    final notice = switch (active) {
+      RegularAccount(:final account) when isEncryptedAccount(account) => (
+        l10n.createAccountEncryptedDefaultName,
+        l10n.privateSendSubtitle,
       ),
+      MultisigDisplayAccount(:final account) when _proposers(account)?.isEmpty ?? false => (
+        l10n.multisigViewOnlyTitle,
+        l10n.multisigViewOnlyBody,
+      ),
+      _ => null,
+    };
+    if (notice == null) return null;
+    return ScaffoldBaseBottomContent(
+      child: PrivateActivityNotice(title: notice.$1, subtitle: notice.$2, showCard: true),
     );
   }
 
@@ -407,18 +412,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _proposeCard(AppLocalizations l10n, MultisigAccount msig) => _actionCard(
-    icon: QuantusIcons.actionSend,
-    label: l10n.multisigProposeTitle,
-    onTap: () {
-      final strategy = MultisigProposeStrategy(msig: msig);
-      startSendFlow(
-        context,
-        strategy: strategy,
-        screen: SelectRecipientScreen(strategy: strategy),
-      );
-    },
-  );
+  /// The accounts in the app that can propose for [msig]. Null until the
+  /// accounts are loaded.
+  List<Account>? _proposers(MultisigAccount msig) => switch (ref.watch(accountsProvider).value) {
+    final accounts? => proposersFor(msig, accounts),
+    null => null,
+  };
+
+  Widget _proposeCard(AppLocalizations l10n, MultisigAccount msig) {
+    final proposers = _proposers(msig);
+    return _actionCard(
+      icon: QuantusIcons.actionSend,
+      label: l10n.multisigProposeTitle,
+      isDisabled: proposers?.isEmpty ?? false,
+      onTap: () {
+        final proposer = proposers?.firstOrNull;
+        if (proposer == null) {
+          quantusPrint('propose ignored: the accounts are not loaded');
+          return;
+        }
+        final strategy = MultisigProposeStrategy(msig: msig, proposerId: proposer.accountId);
+        startSendFlow(
+          context,
+          strategy: strategy,
+          screen: SelectRecipientScreen(strategy: strategy),
+        );
+      },
+    );
+  }
 
   /// Only a transparent account with a key here can swap; the button stays,
   /// disabled, for the other regular accounts so the layout doesn't change

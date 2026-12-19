@@ -3,15 +3,17 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:quantus_sdk/src/constants/app_constants.dart';
 
-/// 1Click answered [statusCode] with [message].
+/// 1Click answered [statusCode]. [message] is the reason it gave, null when
+/// its answer named none; [body] is the whole answer, kept for the log.
 class SwapApiException implements Exception {
   final int statusCode;
-  final String message;
+  final String? message;
+  final String body;
 
-  const SwapApiException(this.statusCode, this.message);
+  const SwapApiException(this.statusCode, this.message, {this.body = ''});
 
   @override
-  String toString() => 'SwapApiException($statusCode): $message';
+  String toString() => 'SwapApiException($statusCode): ${message ?? body}';
 }
 
 /// Transport for the NEAR Intents 1Click API, through our proxy, which adds
@@ -75,12 +77,12 @@ class OneClickService {
       if (ok) rethrow;
     }
     if (!ok) {
-      final message = json is Map ? json['message'] : null;
-      throw SwapApiException(response.statusCode, switch (message) {
-        String s => s,
+      final reason = switch (json is Map ? json['message'] : null) {
+        String s => s.trim(),
         List l => l.join(', '),
-        _ => response.body,
-      });
+        _ => '',
+      };
+      throw SwapApiException(response.statusCode, reason.isEmpty ? null : reason, body: response.body);
     }
     final etag = response.headers['etag'];
     if (method == 'GET' && etag != null) _etagged[uri] = (etag, json);

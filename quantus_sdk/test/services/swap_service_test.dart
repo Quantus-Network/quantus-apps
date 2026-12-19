@@ -478,16 +478,21 @@ void main() {
       );
     });
 
-    test('keeps a non-JSON error body as the message', () async {
-      final service = _service((_) async => http.Response('<html>502 Bad Gateway</html>', 502));
-      await expectLater(
-        _quote(service),
-        throwsA(
-          isA<SwapApiException>()
-              .having((e) => e.statusCode, 'statusCode', 502)
-              .having((e) => e.message, 'message', '<html>502 Bad Gateway</html>'),
-        ),
-      );
+    test('an error answer that names no reason has no message and keeps its body for the log', () async {
+      for (final body in ['<html>502 Bad Gateway</html>', '{"status":"PROCESSING"}', '{"message":" "}', '']) {
+        final service = _service((_) async => http.Response(body, 502));
+        await expectLater(
+          _quote(service),
+          throwsA(
+            isA<SwapApiException>()
+                .having((e) => e.statusCode, 'statusCode', 502)
+                .having((e) => e.message, 'message', isNull)
+                .having((e) => e.body, 'body', body)
+                .having((e) => '$e', 'toString', 'SwapApiException(502): $body'),
+          ),
+          reason: body,
+        );
+      }
     });
   });
 

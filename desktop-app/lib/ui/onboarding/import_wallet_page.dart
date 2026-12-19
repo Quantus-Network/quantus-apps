@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
@@ -17,7 +17,7 @@ import 'package:wallet_core/services/wallet_creation_service.dart';
 typedef ImportWallet =
     Future<void> Function(String mnemonic, {required Future<bool> Function(Object error) onScanFailed});
 
-/// Restores a wallet from its recovery phrase: what to type on the left, the
+/// Restores a wallet from its seed phrase: what to type on the left, the
 /// phrase on the right.
 ///
 /// With [continueWith], as on Linux, where the wallet password is chosen

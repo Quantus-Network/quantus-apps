@@ -11,7 +11,6 @@ import 'package:quantus_sdk/src/rust/api/cold_key.dart' show SealedKeyError, Sea
 import 'package:quantus_sdk/src/rust/api/wormhole.dart' as wormhole_ffi;
 import 'package:quantus_sdk/src/services/circuit_manager.dart';
 import 'package:quantus_sdk/src/services/network/redundant_endpoint.dart';
-import 'package:quantus_sdk/src/services/substrate_service.dart' show getAccountId32;
 import 'package:quantus_sdk/src/services/wormhole_coin_selection.dart';
 import 'package:quantus_sdk/src/services/wormhole_utxo_service.dart';
 import 'package:quantus_sdk/src/utils/print.dart';
@@ -109,13 +108,10 @@ class WormholeLeafSpend {
 /// batches are padded with `dummy_proof.bin` inside the aggregator) and
 /// submitting each aggregate as an unsigned extrinsic.
 ///
-/// [claimRewards] is the mining-rewards flow: it discovers unspent transfers
-/// for one address and pays everything to a single destination. [sendSpends]
-/// takes explicit per-leaf output assignments (recipient + change) prepared by
-/// coin selection, for encrypted-account sends.
-///
-/// Shared between the miner app (talks to a local node via [rpcUrl]) and the
-/// mobile wallet (omits [rpcUrl] and uses the redundant remote endpoints).
+/// [sendSpends] takes explicit per-leaf output assignments (recipient +
+/// change) prepared by coin selection, for encrypted-account sends. It talks to
+/// the node at [rpcUrl] when one is given, and to the redundant remote
+/// endpoints otherwise.
 class WormholeSendService {
   static const _stepTitles = {
     1: 'Preparing circuits',
@@ -126,10 +122,7 @@ class WormholeSendService {
     6: 'Submitting to chain',
   };
 
-  final WormholeUtxoService _utxoService;
   final RpcEndpointService _rpcEndpoint = RpcEndpointService();
-
-  WormholeSendService({WormholeUtxoService? utxoService}) : _utxoService = utxoService ?? WormholeUtxoService();
 
   int _requestId = 1;
 
@@ -147,27 +140,6 @@ class WormholeSendService {
     if (op == null) return;
     op._requestCancel();
     await op._done.future;
-  }
-
-  Future<ClaimResult> claimRewards({
-    required String wormholeAddress,
-    required String secretHex,
-    required String destinationAddress,
-    required String circuitBinsDir,
-    required ClaimProgressCallback onProgress,
-    String? rpcUrl,
-  }) {
-    return _runOperation(
-      rpcUrl,
-      (op) => _runClaimFlow(
-        op: op,
-        wormholeAddress: wormholeAddress,
-        secretHex: secretHex,
-        destinationAddress: destinationAddress,
-        circuitBinsDir: circuitBinsDir,
-        onProgress: onProgress,
-      ),
-    );
   }
 
   /// Proves and submits pre-assigned spends. [batches] must respect the
@@ -251,68 +223,6 @@ class WormholeSendService {
     _reportProgress(onProgress, 1, 1);
     op.checkCancelled();
     return maxProofsPerBatch;
-  }
-
-  Future<ClaimResult> _runClaimFlow({
-    required WormholeOperation op,
-    required String wormholeAddress,
-    required String secretHex,
-    required String destinationAddress,
-    required String circuitBinsDir,
-    required ClaimProgressCallback onProgress,
-  }) async {
-    final maxProofsPerBatch = await ensureCircuits(op, circuitBinsDir, onProgress);
-
-    _reportProgress(onProgress, 2, 0);
-    final unspent = await _utxoService.getUnspentTransfers(
-      wormholeAddress: wormholeAddress,
-      secretHex: secretHex,
-      isCancelled: () => op.isCancelled,
-      onProgress: (phase, completed, {int? total}) {
-        final step = phase <= 1 ? 2 : 3;
-        _reportProgress(onProgress, step, completed, total: total);
-      },
-    );
-
-    if (unspent.isEmpty) {
-      return ClaimResult(totalWithdrawn: BigInt.zero, transfersProcessed: 0, batchesSubmitted: 0, txHashes: const []);
-    }
-    unspent.sort((a, b) => b.amount.compareTo(a.amount));
-    _log('Found ${unspent.length} unspent transfers');
-    op.checkCancelled();
-
-    // A claim pays each private batch's full net amount to the destination.
-    // The secret lives only in this buffer and is zeroized as soon as the
-    // proofs are done (M11).
-    final secretBytes = Uint8List.fromList(hex.decode(secretHex.replaceFirst('0x', '')));
-    try {
-      final destinationBytes = Uint8List.fromList(getAccountId32(destinationAddress));
-      final batches = <List<WormholeLeafSpend>>[];
-      for (var i = 0; i < unspent.length; i += maxProofsPerBatch) {
-        final transfers = unspent.sublist(i, (i + maxProofsPerBatch).clamp(0, unspent.length));
-        final outputAmounts = wormholeBatchOutputs(
-          transfers.map((transfer) => wormholeScaledFromToken(transfer.amount)).toList(),
-        );
-        batches.add([
-          for (var j = 0; j < transfers.length; j++)
-            WormholeLeafSpend(
-              transfer: transfers[j],
-              secret: secretBytes,
-              exitAccount1: destinationBytes,
-              outputAmount1: outputAmounts[j],
-            ),
-        ]);
-      }
-
-      return await proveAndSubmitBatches(
-        op: op,
-        batches: batches,
-        circuitBinsDir: circuitBinsDir,
-        onProgress: onProgress,
-      );
-    } finally {
-      secretBytes.fillRange(0, secretBytes.length, 0);
-    }
   }
 
   @visibleForTesting

@@ -1,6 +1,6 @@
 import 'dart:collection';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/providers/background_mode_provider.dart';
@@ -199,7 +199,7 @@ void main() {
     void setClosed(WidgetTester tester, bool isClosed) =>
         _container(tester).read(windowClosedProvider.notifier).set(isClosed);
 
-    testOnMac('no poll reloads the active Encrypted account, which would read its recovery phrase', (tester) async {
+    testOnMac('no poll reloads the active Encrypted account, which would read its seed phrase', (tester) async {
       final states = _CountedStates({
         0: encryptedHolding(const [1250]),
       });

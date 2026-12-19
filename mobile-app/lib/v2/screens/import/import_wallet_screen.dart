@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
 import 'package:resonance_network_wallet/services/sealed_key_migration_service.dart';
@@ -85,13 +85,16 @@ class _ImportWalletScreenV2State extends ConsumerState<ImportWalletScreenV2> {
       }
     } on WrongWalletRecoveryPhraseException {
       if (mounted) setState(() => _error = ref.read(l10nProvider).sealedKeyRestoreWrongWallet);
+    } on InvalidRecoveryPhraseException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } on SealedKeyError catch (e) {
       if (e.failure == SealedKeyFailure.cancelled || e.failure == SealedKeyFailure.notRecognised) {
         return;
       }
       if (mounted) setState(() => _error = e.detail);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      quantusPrint('Wallet import failed: $e');
+      if (mounted) setState(() => _error = ref.read(l10nProvider).importWalletFailed);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

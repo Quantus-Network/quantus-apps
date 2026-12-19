@@ -1,6 +1,6 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
@@ -92,7 +92,7 @@ class ShellSheetView extends ConsumerWidget {
 /// sheet that acts on an account names it at the right, before the cross.
 ///
 /// A step opened from another level of the sheet shows the way it came as a
-/// path, "Settings › Recovery Phrase", in place of a title: the [parent]
+/// path, "Settings › Seed Phrase", in place of a title: the [parent]
 /// level's name dim, the step's bright. The parent's name is the way back.
 class ShellSheetHeader extends ConsumerWidget {
   const ShellSheetHeader({super.key, required this.title, this.account, this.parent});

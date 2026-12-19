@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -434,7 +434,7 @@ void main() {
         Account? active,
       }) async {
         await openSheet(tester, tx, active: active);
-        final title = tester.widget<BottomSheetContainer>(find.byType(BottomSheetContainer)).title;
+        final title = tester.widget<BottomSheetContainer>(find.byType(BottomSheetContainer)).title!;
         // The text beside the Status label, in the same row.
         final statusRow = find.ancestor(of: find.text(l10n.activityDetailStatus), matching: find.byType(Row)).first;
         final status = tester

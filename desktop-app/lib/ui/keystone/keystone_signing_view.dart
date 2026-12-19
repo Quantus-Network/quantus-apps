@@ -3,8 +3,8 @@ import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:desktop_qr_camera/desktop_qr_camera.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/keystone_signing_providers.dart';
 import 'package:quantus_desktop_wallet/services/external_links.dart';
@@ -23,7 +23,6 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/keystone_sign_cache.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
-import 'package:wallet_core/providers/wallet_providers.dart';
 import 'package:wallet_core/send/keystone_signing_session.dart';
 import 'package:wallet_core/services/telemetry.dart';
 
@@ -299,13 +298,7 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
     final telemetry = ref.read(telemetryProvider);
     String? hash;
     try {
-      // Checks its length; the signature's scheme is read back off it.
-      DilithiumSchemeExtension.forSignatureWithPublicKeyLength(signature.length);
-      await ensureKeystoneEraNotExpired(
-        unsigned.payloadToSign,
-        currentBlock: ref.read(substrateServiceProvider).getCurrentBlockNumber,
-      );
-      hash = await widget.session.submitSigned(ref, unsignedData: unsigned, signatureWithPublicKey: signature);
+      hash = await widget.session.submitScanned(ref, unsignedData: unsigned, signatureWithPublicKey: signature);
       telemetry.sendEvent('${widget.session.telemetryPrefix}_submitted');
     } on KeystoneEraExpiredException catch (error) {
       quantusPrint('The cold wallet\'s signature came back too late: $error');
@@ -315,17 +308,17 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
         setState(() {
           _expired = true;
           _progress = null;
-          _scanError = ref.read(l10nProvider).keystoneScanExpired;
+          _scanError = keystoneScanFailureMessage(ref.read(l10nProvider), error);
         });
       }
     } catch (e, st) {
       quantusPrint('Handing the cold wallet\'s signature over failed: $e\n$st');
-      telemetry.sendError('Keystone signature processing failed', error: e);
+      telemetry.sendError('Keystone signature processing failed', error: KeystoneSubmitException.causeOf(e));
       _collector.reset();
       if (mounted) {
         setState(() {
           _progress = null;
-          _scanError = ref.read(l10nProvider).keystoneScanError;
+          _scanError = keystoneScanFailureMessage(ref.read(l10nProvider), e);
         });
       }
     } finally {
@@ -477,15 +470,15 @@ class _KeystoneSigningViewState extends ConsumerState<KeystoneSigningView> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(color: colors.bgVoid, borderRadius: context.radiusV3.mdBorder),
-            child: Row(
+            // Stacked, as on the Show step: an amount to every digit gets the
+            // box's whole width.
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final (index, detail) in _details(context, l10n).indexed)
-                  if (index == 0)
-                    // Words, such as a whole balance, get the room to stay on a line or two.
-                    SizedBox(width: widget.session.primaryIsAmount ? 110 : 200, child: detail)
-                  else
-                    Expanded(child: detail),
+                for (final (index, detail) in _details(context, l10n).indexed) ...[
+                  if (index > 0) const SizedBox(height: 14),
+                  detail,
+                ],
               ],
             ),
           ),

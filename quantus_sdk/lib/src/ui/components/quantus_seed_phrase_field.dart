@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 /// Masks the text as `x`s (multiline fields cannot use [TextField.obscureText]).
@@ -24,7 +24,7 @@ class ObscuringTextEditingController extends TextEditingController {
   }
 }
 
-/// Multiline recovery-phrase field, obscured by default with a visibility toggle.
+/// Multiline seed-phrase field, obscured by default with a visibility toggle.
 class QuantusSeedPhraseField extends StatefulWidget {
   final ObscuringTextEditingController controller;
   final String? hint;

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_desktop_wallet/ui/components/scroll_edge_fade.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
@@ -69,14 +69,21 @@ class SheetScaffold extends StatelessWidget {
 /// depend on, or the [error] that stopped them, then the [buttons] at the
 /// bottom right, the default one last.
 class SheetFooter extends StatelessWidget {
-  const SheetFooter({super.key, this.leading = const [], this.note, this.error, required this.buttons})
-    : assert(note == null || error == null, 'A footer says one thing beside its buttons');
+  const SheetFooter({
+    super.key,
+    this.leading = const [],
+    this.note,
+    this.error,
+    this.wrap = false,
+    required this.buttons,
+  }) : assert(note == null || error == null, 'A footer says one thing beside its buttons');
 
   final List<Widget> leading;
   final Widget? note;
 
   /// What went wrong, said in the note's place.
   final String? error;
+  final bool wrap;
   final List<Widget> buttons;
 
   /// The space between the buttons, and between the controls at the start.
@@ -89,6 +96,18 @@ class SheetFooter extends StatelessWidget {
         ? this.note
         : Text(error, style: context.themeTextV3.body.copyWith(color: context.colorsV3.semanticEmber));
 
+    if (wrap) {
+      return SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: gap,
+          runSpacing: gap,
+          children: [...leading, ?note, ...buttons],
+        ),
+      );
+    }
     return Row(
       children: [
         for (final (index, control) in leading.indexed) ...[if (index > 0) const SizedBox(width: gap), control],

@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoIcons;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/models/shell_sheet.dart';
 import 'package:quantus_desktop_wallet/providers/activity_providers.dart';
@@ -19,6 +19,7 @@ import 'package:quantus_desktop_wallet/ui/components/swap_token_mark.dart';
 import 'package:quantus_desktop_wallet/ui/components/terminal_line.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/swap/swap_form_parts.dart';
+import 'package:quantus_desktop_wallet/ui/swap/swap_support_dialog.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/providers/account_providers.dart';
@@ -257,6 +258,11 @@ class _SwapDetailState extends ConsumerState<SwapDetail> {
           children: [
             ?viewDeposit,
             ToolbarAction.symbol(
+              symbol: CupertinoIcons.chat_bubble,
+              label: l10n.swapSupportButton,
+              onPressed: () => unawaited(showSwapSupportDialog(context, swap: page.swap)),
+            ),
+            ToolbarAction.symbol(
               symbol: CupertinoIcons.xmark_circle,
               label: l10n.swapStopTracking,
               onPressed: () => setState(() => _asksToStop = true),
@@ -447,8 +453,8 @@ class _SwapDetailState extends ConsumerState<SwapDetail> {
           ),
         ToolbarAction.symbol(
           symbol: CupertinoIcons.chat_bubble,
-          label: l10n.commonContactSupport,
-          onPressed: () => unawaited(ref.read(openExternalUrlProvider)(Uri.parse(AppConstants.discordSupportUrl))),
+          label: l10n.swapSupportButton,
+          onPressed: () => unawaited(showSwapSupportDialog(context, swap: page.swap)),
         ),
       ], spacing: 14),
       const SizedBox(height: 10),
@@ -601,7 +607,7 @@ class _Page {
       ),
       if (swap.depositByHand) addressRow(l10n.swapRefundTo, _quote.refundAddress),
       if (fee != null) ...[
-        FigureRow(label: l10n.swapReviewNetworkFee, value: formatSwapAmount(l10n, fmt, fee, from), isQuiet: true),
+        FigureRow(label: l10n.swapReviewDepositFee, value: formatSwapAmount(l10n, fmt, fee, from), isQuiet: true),
         const MenuDivider(),
         const SizedBox(height: 4),
         FigureRow(

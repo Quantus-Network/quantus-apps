@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -258,7 +258,7 @@ void main() {
       await _startImport(tester, phrase: 'zebra abandon about');
       await tester.pumpAndSettle();
 
-      expect(_inSheet(find.text('Recovery phrase must be 12 or 24 words')), findsOneWidget);
+      expect(_inSheet(find.text('Seed phrase must be 12 or 24 words')), findsOneWidget);
       expect(_importButton, findsOneWidget);
       expect(device.storage.mnemonics.containsKey(3), isFalse);
     });
@@ -274,6 +274,18 @@ void main() {
       expect(device.storage.accounts, before);
       expect(device.storage.mnemonics.containsKey(3), isFalse);
       expect(_activeId(tester), mainAccount.accountId);
+    });
+
+    testOnMac('a phrase that makes no keys says so under the field, and nothing is stored', (tester) async {
+      final device = await _pump(tester);
+      device.keyError = FakeHdLatticeError();
+
+      await _startImport(tester);
+      await tester.pumpAndSettle();
+
+      expect(_inSheet(find.text('This seed phrase is not valid. Check the words and their order.')), findsOneWidget);
+      expect(_importButton, findsOneWidget);
+      expect(device.storage.mnemonics.containsKey(3), isFalse);
     });
 
     testOnMac('takes the next free wallet slot', (tester) async {

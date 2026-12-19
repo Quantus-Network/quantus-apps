@@ -33,23 +33,13 @@ final multisigProposeFeeProvider = FutureProvider.autoDispose.family<SendFee, Mu
   final service = ref.read(multisigServiceProvider);
   final signer = ref.read(accountsProvider).value?.where((a) => a.accountId == proposerId).firstOrNull;
   try {
-    if (signer != null) {
-      return ProposeFee(
-        await service.estimateProposeFeeBreakdown(
-          msig: msig,
-          signer: signer,
-          recipient: recipient,
-          amount: MultisigProposeStrategy._estimateFeeAmount,
-        ),
-      );
-    }
-    final currentBlock = await service.currentBlockNumber();
+    if (signer == null) throw StateError('Proposer account $proposerId not found in local wallet');
     return ProposeFee(
-      ProposeFeeBreakdown(
-        networkFee: BigInt.zero,
-        deposit: service.proposalDeposit,
-        creationFee: service.proposalCreationFee(msig.signers.length),
-        expiryBlock: currentBlock + service.blocksForDuration(MultisigService.defaultProposalExpiry),
+      await service.estimateProposeFeeBreakdown(
+        msig: msig,
+        signer: signer,
+        recipient: recipient,
+        amount: MultisigProposeStrategy._estimateFeeAmount,
       ),
     );
   } catch (e, st) {
@@ -267,7 +257,7 @@ class MultisigProposeStrategy extends SendStrategy {
         session: KeystoneSigningSession(
           account: signer,
           buildCall: () => _proposeCall(ref, recipient: recipient, amount: amount, expiryBlock: breakdown.expiryBlock),
-          primaryDetail: l10n.commonAmountBalance(fmt.formatAmount(amount), AppConstants.tokenSymbol),
+          primaryDetail: l10n.commonAmountBalance(fmt.formatExactAmount(amount), AppConstants.tokenSymbol),
           primaryIsAmount: true,
           secondaryDetail: recipient,
           secondaryIsAddress: true,
@@ -370,7 +360,7 @@ class MultisigProposeStrategy extends SendStrategy {
       title: l10n.multisigProposeTitle,
       headline: l10n.multisigProposeDoneHeadline,
       subline: l10n.multisigProposeDoneSubline,
-      amountText: l10n.commonAmountBalance(fmt.formatAmount(amount), AppConstants.tokenSymbol),
+      amountText: l10n.commonAmountBalance(fmt.formatExactAmount(amount), AppConstants.tokenSymbol),
       recipientAddress: recipient,
       signaturesLabel: l10n.multisigSignaturesCount(1, msig.threshold),
       doneLabel: l10n.multisigDone,

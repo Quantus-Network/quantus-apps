@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:desktop_qr_camera/desktop_qr_camera.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quantus_desktop_wallet/providers/account_management_providers.dart';
 import 'package:quantus_desktop_wallet/providers/shell_providers.dart';

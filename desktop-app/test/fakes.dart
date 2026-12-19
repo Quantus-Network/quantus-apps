@@ -33,11 +33,13 @@ import 'package:quantus_sdk/generated/bell/pallets/multisig.dart' as multisig_pa
 import 'package:quantus_sdk/generated/bell/types/sp_runtime/multiaddress/multi_address.dart' as multi_address;
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:quantus_sdk/src/testing/call_corpus.dart';
+import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/connectivity_provider.dart';
 import 'package:wallet_core/providers/currency_display_provider.dart';
 import 'package:wallet_core/providers/encrypted_send_provider.dart';
 import 'package:wallet_core/providers/keystone_sign_cache.dart';
 import 'package:wallet_core/providers/one_click_provider.dart';
+import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/providers/multisig_providers.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/senoti_client_provider.dart';
@@ -58,7 +60,7 @@ import 'services/fake_notification_plugin.dart';
 import 'services/fake_windows_hello.dart';
 
 /// The stored settings the shell reads, without the device's storage. A
-/// wallet with its recovery phrase is there unless a test says otherwise.
+/// wallet with its seed phrase is there unless a test says otherwise.
 class FakeSettingsService extends Fake implements SettingsService {
   FakeSettingsService({
     this.activeAccount,
@@ -67,7 +69,7 @@ class FakeSettingsService extends Fake implements SettingsService {
     Map<int, String>? mnemonics,
     Set<int> openWallets = const {},
     bool multisigsOpen = false,
-  }) : mnemonics = mnemonics ?? {0: 'a stored recovery phrase'} {
+  }) : mnemonics = mnemonics ?? {0: 'a stored seed phrase'} {
     if (openWallets.isNotEmpty) strings[KeptOpenWalletsNotifier.settingsKey] = openWallets.join(',');
     if (multisigsOpen) bools[KeptOpenMultisigsNotifier.settingsKey] = true;
   }
@@ -100,7 +102,7 @@ class FakeSettingsService extends Fake implements SettingsService {
   @override
   Future<void> setBalanceHidden(bool hidden) async => balanceHidden = hidden;
 
-  /// The wallets whose recovery phrase has been shown or copied.
+  /// The wallets whose seed phrase has been shown or copied.
   final Set<int> viewedPhrases = {};
 
   @override
@@ -109,10 +111,8 @@ class FakeSettingsService extends Fake implements SettingsService {
   @override
   void setRecoveryPhraseViewed(int walletIndex) => viewedPhrases.add(walletIndex);
 
-  /// How the wallets came to exist: unknown, as for a wallet made before it
-  /// was recorded.
   @override
-  WalletOrigin? getWalletOrigin(int walletIndex) => null;
+  WalletOrigin? getWalletOrigin(int walletIndex) => WalletOrigin.created;
 
   @override
   bool? getBool(String key) => bools[key];
@@ -295,6 +295,12 @@ class FakeWalletStorage extends FakeSettingsService {
   FakeWalletStorage() : super(mnemonics: {});
 
   final List<Account> accounts = [];
+
+  Set<int> get confirmedWallets => {
+    for (final account in accounts)
+      if (strings[SettingsService.backupHistoryKey(account.walletIndex)] case final raw?)
+        if (BackupHistory.decode(raw).confirmedAt != null) account.walletIndex,
+  };
   final Map<int, WalletOrigin> origins = {};
   final Map<int, String> pendingScans = {};
 
@@ -304,13 +310,13 @@ class FakeWalletStorage extends FakeSettingsService {
   /// When set, the check for a wallet fails with this.
   Object? hasWalletError;
 
-  /// When set, reading a recovery phrase waits for this first.
+  /// When set, reading a seed phrase waits for this first.
   Future<void>? mnemonicGate;
 
-  /// How many times a recovery phrase was read.
+  /// How many times a seed phrase was read.
   int mnemonicReads = 0;
 
-  /// When set, reading a recovery phrase fails with this.
+  /// When set, reading a seed phrase fails with this.
   Object? mnemonicReadError;
 
   /// The seal the phrases are kept under, as the app's settings keep them on
@@ -328,10 +334,10 @@ class FakeWalletStorage extends FakeSettingsService {
     return seal.open(stored);
   }
 
-  /// When set, re-sealing the recovery phrases waits for this first.
+  /// When set, re-sealing the seed phrases waits for this first.
   Future<void>? resealGate;
 
-  /// When set, re-sealing the recovery phrases fails with this, with
+  /// When set, re-sealing the seed phrases fails with this, with
   /// nothing written.
   Object? resealError;
 
@@ -340,7 +346,7 @@ class FakeWalletStorage extends FakeSettingsService {
   @override
   Future<void> resealPhrases(Future<String> Function(String phrase) sealAgain) async {
     final seal = phraseSeal;
-    if (seal == null) throw StateError('No recovery phrase seal is in use.');
+    if (seal == null) throw StateError('No seed phrase seal is in use.');
     if (resealGate case final gate?) await gate;
     if (resealError case final error?) throw error;
     final resealed = {
@@ -352,11 +358,11 @@ class FakeWalletStorage extends FakeSettingsService {
   /// How many times the device was asked whether it has a wallet.
   int hasWalletChecks = 0;
 
-  /// When set, saving a recovery phrase fails with this.
+  /// When set, saving a seed phrase fails with this.
   Object? mnemonicWriteError;
 
   /// When set, deriving a wallet's encrypted account waits for this, after
-  /// its recovery phrase has been read.
+  /// its seed phrase has been read.
   Future<void>? encryptedAccountsGate;
 
   /// When set, adding an account waits for this first.
@@ -488,7 +494,7 @@ class FakeWalletStorage extends FakeSettingsService {
   }
 
   /// When set, removing a wallet waits for this after its accounts are
-  /// dropped and before its settings and recovery phrase go, as the device's
+  /// dropped and before its settings and seed phrase go, as the device's
   /// storage takes those steps one after another.
   Future<void>? removeWalletGate;
 
@@ -502,6 +508,7 @@ class FakeWalletStorage extends FakeSettingsService {
       ..addAll(remaining);
     await removeWalletGate;
     names.remove(walletIndex);
+    origins.remove(walletIndex);
     mnemonics.remove(walletIndex);
   }
 
@@ -672,12 +679,16 @@ class _FakeHdWalletService extends Fake implements HdWalletService {
   String addressOf(Keypair keypair) => utf8.decode(keypair.publicKey);
 }
 
+/// What the Rust library throws for a phrase with a word outside the word
+/// list or a wrong checksum.
+class FakeHdLatticeError extends Fake implements HdLatticeError {}
+
 class _FakeSubstrateService extends Fake implements SubstrateService {
   _FakeSubstrateService(this.chain, {this.device});
 
   final FakeSendChain chain;
 
-  /// The device that generates recovery phrases, where a test has one.
+  /// The device that generates seed phrases, where a test has one.
   final FakeWalletDevice? device;
 
   @override
@@ -753,6 +764,29 @@ List<String> fakeSignatureFrames(int total) => [
 /// A transfer as Send builds it: who is paid and how much. An [amount] of
 /// null is a transfer of everything the account has.
 typedef SendCall = ({String recipient, BigInt? amount});
+
+/// Lists a send of [amount] from [from] as pending, as the wallet does
+/// before it broadcasts one: the amount and its [fee] are held back from
+/// what the account can spend, until the send is removed by its [id].
+void holdBackSend(
+  ProviderContainer container, {
+  required String from,
+  required BigInt amount,
+  BigInt? fee,
+  String id = 'pending-send',
+}) => container
+    .read(pendingTransactionsProvider.notifier)
+    .add(
+      PendingTransactionEvent(
+        tempId: id,
+        from: from,
+        to: 'qzPayee',
+        amount: amount,
+        fee: fee ?? FakeSendChain.usualFee,
+        timestamp: DateTime(2026),
+        blockNumber: 0,
+      ),
+    );
 
 /// The chain as Send reaches it: which addresses are valid, what a transfer
 /// costs, the transfers handed over, and the addresses paid before.
@@ -1599,11 +1633,12 @@ class FakeWalletDevice {
   List<int> encryptedDeposits = const [];
   int encryptedPending = 0;
 
-  /// What generating a recovery phrase answers.
-  Future<String> Function() generateMnemonic = () async => 'created wallet recovery phrase';
+  /// What generating a seed phrase answers.
+  Future<String> Function() generateMnemonic = () async => 'created wallet seed phrase';
 
-  /// When set, making keys from any recovery phrase fails with this, as a
-  /// phrase with a word outside the word list or a bad checksum does.
+  /// When set, making keys from any seed phrase fails with this: a
+  /// [FakeHdLatticeError] as a phrase with a word outside the word list or a
+  /// bad checksum does.
   Object? keyError;
 
   /// What the chain scan for a wallet's accounts answers.
@@ -1622,6 +1657,7 @@ class FakeWalletDevice {
   void _wipeStorage() => storage
     ..accounts.clear()
     ..mnemonics.clear()
+    ..origins.clear()
     ..pendingScans.clear()
     ..bools.clear()
     ..strings.clear()
@@ -1630,11 +1666,11 @@ class FakeWalletDevice {
   /// The wallet password seal, with a key derivation quick enough for a test.
   final walletPassword = WalletPasswordSeal(derive: fakeWalletKey);
 
-  /// Keeps recovery phrases under the wallet password from now on, as the
+  /// Keeps seed phrases under the wallet password from now on, as the
   /// app does on Linux.
   void useWalletPassword() => storage.phraseSeal = walletPassword;
 
-  /// Seals the stored recovery phrases with [password] and keeps the ones
+  /// Seals the stored seed phrases with [password] and keeps the ones
   /// stored after under it, as on Linux; then forgets it, as the app does
   /// when it quits, so the wallet starts locked.
   Future<void> lockWithPassword(String password) async {
@@ -1647,8 +1683,11 @@ class FakeWalletDevice {
   }
 
   /// Puts a software wallet with [accounts] on the device.
-  void store(List<Account> accounts, {String? mnemonic = 'a stored recovery phrase'}) {
+  void store(List<Account> accounts, {String? mnemonic = 'a stored seed phrase'}) {
     storage.accounts.addAll(accounts);
+    for (final account in accounts.where((a) => a.accountType == AccountType.local)) {
+      storage.origins[account.walletIndex] = WalletOrigin.created;
+    }
     storage.activeAccount = RegularAccount(accounts.first);
     if (mnemonic != null) storage.mnemonics[accounts.first.walletIndex] = mnemonic;
   }
@@ -2016,6 +2055,17 @@ class FakeSwapService extends Fake implements SwapService {
   /// How often the status was asked for.
   int polls = 0;
 
+  /// Saved signed live quotes returned by [getSavedLiveQuotes], held while
+  /// [holdSavedLiveQuotes] is set.
+  List<Map<String, dynamic>> savedLiveQuotes = const [];
+  Completer<void>? holdSavedLiveQuotes;
+
+  @override
+  Future<List<Map<String, dynamic>>> getSavedLiveQuotes() async {
+    await holdSavedLiveQuotes?.future;
+    return savedLiveQuotes;
+  }
+
   @override
   Future<SwapOrder> getSwapStatus(SwapOrder order) {
     polls++;
@@ -2136,13 +2186,15 @@ const swapQuantusDepositAddress = 'qzSwapDeposit';
 
 /// A dry quote for [request] at listed prices, nothing taken by fees: its
 /// deposit goes within twenty minutes to [swapQuantusDepositAddress] when QTC
-/// is paid, else to [swapDepositAddress] on the other chain.
+/// is paid, else to [swapDepositAddress] on the other chain. What it pays
+/// out is worth what it takes unless [amountOutUsd] says otherwise.
 SwapQuote fakeQuoteFor(
   SwapQuoteRequest request, {
   BigInt? withdrawFee,
   int feeBps = 0,
   BigInt? refundFee,
   DateTime? deadline,
+  double? amountOutUsd,
 }) {
   final exactOutput = request.swapType == SwapType.exactOutput;
   final amountIn = exactOutput ? swapEstimateOut(request.amount, request.to, request.from) : request.amount;
@@ -2158,7 +2210,7 @@ SwapQuote fakeQuoteFor(
     amountOut: amountOut,
     minAmountOut: exactOutput ? amountOut : amountOut * kept ~/ all,
     amountInUsd: swapUsdValue(amountIn, request.from),
-    amountOutUsd: swapUsdValue(amountOut, request.to),
+    amountOutUsd: amountOutUsd ?? swapUsdValue(amountOut, request.to),
     slippageBps: request.slippageBps,
     refundAddress: request.refundAddress,
     recipient: request.recipient,
@@ -2242,7 +2294,7 @@ SwapQuote fakeSwapQuote({
   recipient: swapOut ? swapRecipient : account.accountId,
   deadline: deadline ?? clock.now().add(const Duration(minutes: 20)),
   timeEstimate: const Duration(minutes: 3),
-  correlationId: 'c',
+  correlationId: '8f0c5c1e-3b7a-4d2e-9a61-5e2f7c4b9d10',
   signature: 's',
   depositAddress: depositAddress,
   depositMemo: depositMemo,
@@ -2452,6 +2504,7 @@ Future<void> pumpShell(
   FakeBackgroundWindow? backgroundWindow,
   FakeAppUpdates? appUpdates,
   RecordingTelemetry? telemetry,
+  FakeSenoti? senoti,
   FakeWindowsHello? windowsHello,
   bool x11Session = false,
   bool settle = true,
@@ -2484,7 +2537,8 @@ Future<void> pumpShell(
         // Never this computer's telemetry user file, nor Senoti.
         desktopTelemetryIdentityProvider.overrideWithValue(const FakeTelemetryIdentity()),
         senotiClientProvider.overrideWithValue(
-          SenotiAuthClient('https://senoti.test/api', client: MockClient((_) async => http.Response('', 202))),
+          senoti?.client ??
+              SenotiAuthClient('https://senoti.test/api', client: MockClient((_) async => http.Response('', 202))),
         ),
         // Never the PC's own Windows Hello: one that is set up, unless a test
         // gives one.
@@ -2505,6 +2559,28 @@ Future<void> pumpShell(
 /// window holds only the sidebar and the pane.
 void testOnMac(String description, WidgetTesterCallback body) {
   testWidgets(description, body, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+}
+
+/// Senoti, through the app's client, taking every request and keeping it.
+class FakeSenoti {
+  final requests = <http.Request>[];
+  int answer = 202;
+  Completer<void>? hold;
+
+  late final client = SenotiAuthClient(
+    'https://senoti.test/api',
+    client: MockClient((request) async {
+      requests.add(request);
+      await hold?.future;
+      return http.Response('', answer);
+    }),
+  );
+
+  /// The bodies of the swap support receipts asked for, in order.
+  List<Map<String, dynamic>> get swapSupportReports => [
+    for (final r in requests)
+      if (r.url.path.endsWith('/swap-support-reports')) jsonDecode(r.body) as Map<String, dynamic>,
+  ];
 }
 
 /// A widget test run as the Windows app.

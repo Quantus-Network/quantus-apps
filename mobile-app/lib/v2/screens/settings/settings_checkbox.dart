@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
 class SettingsCheckbox extends StatelessWidget {
   final bool checked;
   final VoidCallback onTap;
   final String label;
+  final TextStyle? labelStyle;
 
-  const SettingsCheckbox({super.key, required this.checked, required this.label, required this.onTap});
+  const SettingsCheckbox({super.key, required this.checked, required this.label, required this.onTap, this.labelStyle});
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +43,7 @@ class SettingsCheckbox extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: Text(label, style: text.body.copyWith(color: colors.textMuted)),
+                child: Text(label, style: (labelStyle ?? text.body).copyWith(color: colors.textMuted)),
               ),
             ],
           ),

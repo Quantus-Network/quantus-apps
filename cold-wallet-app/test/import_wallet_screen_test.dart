@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_cold_wallet/components/derivation_field.dart';
@@ -50,6 +50,6 @@ void main() {
     await tester.tap(find.widgetWithText(QuantusButton, 'Import Key'));
     await tester.pump();
 
-    expect(find.text('Recovery phrase must be 12 or 24 words'), findsOneWidget);
+    expect(find.text('Seed phrase must be 12 or 24 words'), findsOneWidget);
   });
 }

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/ui/components/context_menu.dart';
 import 'package:quantus_desktop_wallet/ui/components/desktop_checkbox.dart';
+import 'package:quantus_desktop_wallet/ui/components/notice_box.dart';
 import 'package:quantus_desktop_wallet/ui/components/pop_up_button.dart';
 import 'package:quantus_desktop_wallet/ui/components/send_strip.dart';
 import 'package:quantus_desktop_wallet/ui/components/sheet_button.dart';
@@ -25,6 +26,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
 import 'package:wallet_core/models/swap_preflight.dart';
 import 'package:wallet_core/providers/active_swaps_provider.dart';
+import 'package:wallet_core/providers/pending_transactions_provider.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
@@ -79,10 +81,12 @@ Future<FakeSwapService> _openSheet(
   Size? window,
   bool settle = true,
   SwapPreflight? preflight,
+  bool reduceMotion = true,
 }) async {
   final service = swaps ?? FakeSwapService();
   await pumpShell(
     tester,
+    reduceMotion: reduceMotion,
     overrides: [
       if (preflight != null) swapPreflightProvider.overrideWithValue(preflight),
       ...shellOverrides(
@@ -197,6 +201,18 @@ void _putOnClipboard(WidgetTester tester, String text) {
 
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
+
+/// The pending send [_holdBackDeposit] lists.
+const _heldBackId = 'pending-deposit';
+
+/// Lists the deposit of a swap of all Main can swap as pending, as the
+/// wallet does before it broadcasts one: what MAX swaps, and its fee.
+void _holdBackDeposit(WidgetTester tester) => holdBackSend(
+  _container(tester),
+  id: _heldBackId,
+  from: mainAccount.accountId,
+  amount: swapMaxIn(_held, FakeSendChain.usualFee),
+);
 
 /// [count] swaps under way from Main, each with a deposit address of its own.
 List<ActiveSwap> _running(int count) => [
@@ -826,6 +842,88 @@ void main() {
       expect(find.text(_l10n.swapSlippageCustomMax('99')), findsOneWidget);
       expect(swaps.quoteRequests.last.slippageBps, 350);
     });
+
+    testOnMac('a tolerance under 0.5% is warned about as often refunded', (tester) async {
+      final warning = find.widgetWithText(NoticeBox, _l10n.swapLowSlippageWarning('0.5'));
+      await _openSheet(tester);
+      expect(warning, findsNothing);
+
+      await _press(tester, SwapSheet.slippageKey);
+      await tester.tap(
+        find.descendant(of: find.byKey(PopUpButton.menuKey), matching: find.text(_l10n.swapSlippageCustom)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(_key(SwapSheet.customSlippageKey), '0.1');
+      await tester.pump();
+      expect(warning, findsOneWidget);
+
+      await tester.enterText(_key(SwapSheet.customSlippageKey), '0.5');
+      await tester.pump();
+      expect(warning, findsNothing);
+    });
+  });
+
+  group('below-market warning', () {
+    testOnMac('only a large shortfall is flagged on the form and review', (tester) async {
+      final warning = find.widgetWithText(NoticeBox, _l10n.swapBelowMarketWarning('8'));
+      final swaps = FakeSwapService();
+      await _openSheet(tester, swaps: swaps);
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      expect(_in(SwapSheet.receiveBoxKey, find.text(r'$104.70')), findsOneWidget);
+      expect(_inSheet(find.byType(NoticeBox)), findsNothing);
+
+      swaps.quote = (request) async => fakeQuoteFor(request, amountOutUsd: 96.32);
+      await tester.pump(swapFormQuoteLifetime);
+      await _rest(tester);
+      expect(_in(SwapSheet.receiveBoxKey, find.text(r'$96.32')), findsOneWidget);
+      expect(warning, findsOneWidget);
+
+      await _press(tester, SwapSheet.reviewKey);
+      expect(_inSheet(find.text('8%')), findsOneWidget);
+      expect(find.text(_l10n.swapReviewHighImpact), findsOneWidget);
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
+      await tester.tap(find.text(_l10n.swapReviewAcknowledge));
+      await tester.pumpAndSettle();
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isFalse);
+      await tester.tap(find.text(_l10n.swapReviewAdjust));
+      await tester.pumpAndSettle();
+      expect(_key(SwapSheet.customSlippageKey), findsOneWidget);
+    });
+
+    testOnMac('a shortfall the known fees explain is flagged on the form alone', (tester) async {
+      final swaps = FakeSwapService()
+        ..quote = (request) async => fakeQuoteFor(request, amountOutUsd: 96.32, feeBps: 400);
+      await _openSheet(tester, swaps: swaps);
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      expect(find.widgetWithText(NoticeBox, _l10n.swapBelowMarketWarning('8')), findsOneWidget);
+
+      await _press(tester, SwapSheet.reviewKey);
+      expect(_key(SwapSheet.confirmKey), findsOneWidget);
+      expect(_inSheet(find.byType(NoticeBox)), findsNothing);
+    });
+
+    testOnMac('a low tolerance is still warned about on a review with high price impact', (tester) async {
+      final swaps = FakeSwapService()..quote = (request) async => fakeQuoteFor(request, amountOutUsd: 96.32);
+      await _openSheet(tester, swaps: swaps);
+      await _typeAmount(tester, '250');
+      await _typeAddress(tester, swapRecipient);
+      await _press(tester, SwapSheet.slippageKey);
+      await tester.tap(
+        find.descendant(of: find.byKey(PopUpButton.menuKey), matching: find.text(_l10n.swapSlippageCustom)),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(_key(SwapSheet.customSlippageKey), '0.1');
+      await tester.pump();
+      await _rest(tester);
+
+      await _press(tester, SwapSheet.reviewKey);
+      expect(find.text(_l10n.swapReviewHighImpact), findsOneWidget);
+      expect(find.widgetWithText(NoticeBox, _l10n.swapLowSlippageWarning('0.5')), findsOneWidget);
+    });
   });
 
   group('the review', () {
@@ -862,18 +960,13 @@ void main() {
       expect(_inSheet(find.text('104.37')), findsOneWidget);
       expect(find.text(_l10n.desktopSwapAtLeastAfterSlippage('103.33', '1')), findsOneWidget);
       expect(find.text(swapRecipient), findsOneWidget);
-      for (final label in [
-        _l10n.swapRate,
-        _l10n.swapReviewSwapFee,
-        _l10n.swapReviewWithdrawalFee,
-        _l10n.swapReviewSlippage,
-      ]) {
+      for (final label in [_l10n.swapRate, _l10n.swapReviewSwapFee, _l10n.swapReviewWithdrawalFee]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       // Folded into the figures' lines, or said elsewhere: the network fee and
       // the guaranteed minimum under the figures, the account in the header.
       for (final label in [
-        _l10n.swapReviewNetworkFee,
+        _l10n.swapReviewDepositFee,
         _l10n.swapReviewGuaranteedMinimum,
         _l10n.swapFrom,
         _l10n.swapYouPay,
@@ -899,7 +992,7 @@ void main() {
       final pay = rectOf(_caps(_l10n.swapYouPay));
       final receive = rectOf(_caps(_l10n.swapYouReceive));
       final payLine = rectOf(find.text(_l10n.desktopSwapSwappedPlusFee('250', '0.0012')));
-      final receiveLine = rectOf(find.textContaining('after 1% slippage'));
+      final receiveLine = rectOf(find.textContaining('with 1% slippage tolerance'));
       final address = rectOf(find.text(swapRecipient));
 
       expect(receive.left, greaterThan(pay.right));
@@ -975,7 +1068,7 @@ void main() {
 
       await _openReview(tester, amount: '100');
 
-      expect(find.text(_l10n.swapReviewNetworkFee), findsNothing);
+      expect(find.text(_l10n.swapReviewDepositFee), findsNothing);
       expect(_caps(_l10n.desktopSwapRefundAddressOn('Arbitrum')), findsOneWidget);
       expect(find.text(swapRecipient), findsOneWidget);
       expect(_button(tester, SwapSheet.confirmKey).label, _l10n.swapContinue);
@@ -1003,8 +1096,16 @@ void main() {
       final swapped = fmt.formatAmount(quoted.amountIn, decimals: quoted.fromToken.decimals);
       expect(find.text(_l10n.desktopSwapSwappedPlusFee(swapped, '0.0012')), findsOneWidget);
       expect(find.text(_l10n.desktopSwapExactAmount), findsOneWidget);
-      expect(find.textContaining('after 1% slippage'), findsNothing);
-      expect(find.text(_l10n.swapReviewUnusedRefunded), findsOneWidget);
+      expect(find.textContaining('with 1% slippage tolerance'), findsNothing);
+      expect(
+        find.text(
+          _l10n.swapReviewUnusedRefunded(
+            '${fmt.formatExactAmount(quoted.amountIn - quoted.minAmountIn, decimals: quoted.fromToken.decimals)} QTC',
+            '1',
+          ),
+        ),
+        findsOneWidget,
+      );
     });
 
     testOnMac('a fee that cannot be had blocks the swap until asking again gets it', (tester) async {
@@ -1653,6 +1754,121 @@ void main() {
       expect(swaps.created, hasLength(1));
       expect(settings.activeSwap?.depositTxHash, '0xhash');
       expect(find.byType(SwapRowView), findsOneWidget);
+    });
+
+    testOnMac('while approval is asked, a balance that really drops is said: the review says the balance is short', (
+      tester,
+    ) async {
+      final asked = Completer<ApprovalResult>();
+      final chain = FakeSendChain();
+      final approval = FakeUserApproval()..answer = () => asked.future;
+      await _openSheet(tester, chain: chain, approval: approval);
+      await _openReview(tester);
+
+      await tester.tap(_key(SwapSheet.confirmKey));
+      await tester.pump();
+      await tester.pump();
+      expect(approval.reasons, hasLength(1));
+      expect(_button(tester, SwapSheet.confirmKey).isLoading, isTrue);
+      expect(_key(SwapSheet.noticeKey), findsNothing);
+
+      // A send from elsewhere, not this swap's deposit, leaves Main less than
+      // the swap.
+      holdBackSend(_container(tester), from: mainAccount.accountId, amount: _qtc(1100));
+      await tester.pump();
+
+      expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewInsufficient('QTC'));
+
+      asked.complete(ApprovalResult.declined);
+      await tester.pumpAndSettle();
+
+      expect(chain.transfers, isEmpty);
+      expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewInsufficient('QTC'));
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
+    });
+
+    // The wallet lists a deposit as pending before it is broadcast, so what
+    // the account can spend drops below a swap of all of it while it goes out.
+    testOnMac('MAX: while the deposit goes out, and while the sheet slides away once it went out, the review does '
+        'not say the balance is short', (tester) async {
+      final landing = Completer<String>();
+      final chain = FakeSendChain();
+      chain.submit = () {
+        _holdBackDeposit(tester);
+        return landing.future;
+      };
+      final settings = FakeSettingsService(activeAccount: const RegularAccount(mainAccount));
+      // With motion: the sheet takes its time to slide away.
+      final swaps = await _openSheet(tester, chain: chain, settings: settings, reduceMotion: false);
+      await _press(tester, SwapSheet.maxKey);
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      await _press(tester, SwapSheet.reviewKey);
+      expect(_key(SwapSheet.noticeKey), findsNothing);
+
+      await tester.tap(_key(SwapSheet.confirmKey));
+      // Approved, and handed to the chain, which has not answered.
+      await tester.pump();
+      await tester.pump();
+
+      expect(_button(tester, SwapSheet.confirmKey).isLoading, isTrue);
+      expect(_key(SwapSheet.noticeKey), findsNothing);
+
+      // It went out, and stays held back until it is found in a block: the
+      // sheet is on its way out, its review still drawn.
+      landing.complete('0xhash');
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(settings.activeSwap?.depositTxHash, '0xhash');
+      expect(find.byType(SwapSheet), findsOneWidget, reason: 'the sheet is still sliding away');
+      expect(_key(SwapSheet.noticeKey), findsNothing);
+      expect(_button(tester, SwapSheet.confirmKey).isLoading, isTrue);
+
+      // Past the slide. The swap now followed turns without end, so nothing
+      // settles.
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+
+      expect(find.byType(SwapSheet), findsNothing);
+      expect(swaps.created, hasLength(1));
+      expect(find.byType(SwapRowView), findsOneWidget);
+    });
+
+    testOnMac('MAX: a deposit the chain refuses says it failed; from then on the review is judged against the '
+        'balance again', (tester) async {
+      final refusal = Completer<String>();
+      final chain = FakeSendChain();
+      chain.submit = () {
+        _holdBackDeposit(tester);
+        return refusal.future;
+      };
+      await _openSheet(tester, chain: chain);
+      await _press(tester, SwapSheet.maxKey);
+      await _typeAddress(tester, swapRecipient);
+      await _rest(tester);
+      await _press(tester, SwapSheet.reviewKey);
+      await tester.tap(_key(SwapSheet.confirmKey));
+      await tester.pump();
+      await tester.pump();
+
+      // As the wallet does: a refused deposit is no longer held back.
+      _container(tester).read(pendingTransactionsProvider.notifier).remove(_heldBackId);
+      refusal.completeError(StateError('refused'));
+      await tester.pumpAndSettle();
+
+      expect(_text(tester, SwapSheet.noticeKey), _l10n.sendReviewSubmitFailed);
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isFalse);
+      expect(_button(tester, SwapSheet.confirmKey).isLoading, isFalse);
+
+      // The refused deposit is added back no longer: a send from elsewhere
+      // leaves Main less than a swap of all it had.
+      holdBackSend(_container(tester), from: mainAccount.accountId, amount: _qtc(100));
+      await tester.pump();
+
+      expect(_text(tester, SwapSheet.noticeKey), _l10n.swapReviewInsufficient('QTC'));
+      expect(_button(tester, SwapSheet.confirmKey).isDisabled, isTrue);
     });
   });
 

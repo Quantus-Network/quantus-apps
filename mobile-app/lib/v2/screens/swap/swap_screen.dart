@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:quantus_sdk/quantus_sdk.dart' hide ScaffoldBase;
@@ -10,11 +10,11 @@ import 'package:wallet_core/utils/account_utils.dart';
 import 'package:resonance_network_wallet/v2/components/amount_box.dart';
 import 'package:resonance_network_wallet/v2/components/near_intents_attribution.dart';
 import 'package:resonance_network_wallet/v2/components/scaffold_base.dart';
-import 'package:resonance_network_wallet/v2/components/token_icon.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/review_swap_screen.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_address_sheet.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/swap/swap_form.dart';
+import 'package:wallet_core/swap/swap_review.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_slippage_sheet.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/swap_summary.dart';
 import 'package:resonance_network_wallet/v2/screens/swap/token_picker_sheet.dart';
@@ -43,7 +43,6 @@ class SwapScreen extends ConsumerStatefulWidget {
 
 class _SwapScreenState extends ConsumerState<SwapScreen> {
   static const _directionIconAsset = 'assets/v2/swap_arrows_down_up.svg';
-  static const _slippageIconAsset = 'assets/v2/swap_pencil.svg';
   static const _amountBoxWidth = 125.0;
   static const _rowHeight = 44.0;
   static const _chipShares = [25, 50, 75];
@@ -251,6 +250,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
     try {
       final quote = await quoted.read();
       if (!mounted || edits != _edits) return;
+      _amountFocus.unfocus();
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -403,7 +403,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
           QuantusButton.simple(
             label: switch (action.step) {
               SwapFormStep.insufficient => l10n.sendLogicInsufficientBalance,
-              SwapFormStep.review => l10n.swapReviewTitle,
+              SwapFormStep.review => l10n.swapGetQuote,
               SwapFormStep.addAddress => _swapOut ? l10n.swapAddRecipientAddress : l10n.swapAddRefundAddress,
             },
             onTap: address == null
@@ -450,6 +450,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
     final wallet = widget.account.name;
     final external = l10n.swapExternalWallet;
     final standIn = ref.watch(swapPreflightProvider) == null ? null : (from.isQuantus ? from : to);
+    final slippageBps = ref.watch(swapSlippageBpsProvider);
 
     return AbsorbPointer(
       absorbing: _quoting,
@@ -478,7 +479,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
                         label: l10n.swapFrom,
                         owner: _swapOut ? wallet : external,
                         token: from,
-                        usd: swapUsdValue(amountIn, from),
+                        usd: formatSwapUsd(fmt, quote?.amountInUsd ?? swapUsdValue(amountIn, from)),
                         amount: _exactOutput
                             ? _otherSideBox(
                                 colors,
@@ -501,7 +502,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
                         label: l10n.swapTo,
                         owner: _swapOut ? external : wallet,
                         token: to,
-                        usd: swapUsdValue(amountOut, to),
+                        usd: formatSwapUsd(fmt, quote?.amountOutUsd ?? swapUsdValue(amountOut, to)),
                         amount: _exactOutput
                             ? _amountField(text, to)
                             : _otherSideBox(
@@ -535,53 +536,53 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
               ),
             ),
             if (feeFailed != null) ...[const SizedBox(height: 12), feeFailed],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (quote != null || priced)
-                  Expanded(
-                    child: Text(
-                      (quote != null ? l10n.swapRateLabel : l10n.swapRateEstimateLabel)(
-                        quantus.symbol,
-                        fmt.formatAmount(
-                          quote != null ? swapQuoteRate(quote) : swapEstimateOut(oneQuantus, quantus, foreign),
-                          decimals: foreign.decimals,
-                        ),
-                        foreign.symbol,
-                      ),
-                      style: text.bodyEmphasis.copyWith(color: colors.textMuted2),
-                    ),
-                  )
-                else
-                  const Spacer(),
-                GestureDetector(
-                  onTap: () => showSwapSlippageSheet(context),
-                  behavior: HitTestBehavior.opaque,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        l10n.swapSlippageLabel(slippagePercentLabel(ref.watch(swapSlippageBpsProvider))),
-                        style: text.bodyEmphasis.copyWith(color: colors.textMuted2),
-                      ),
-                      const SizedBox(width: 8),
-                      _dot(colors, _slippageIconAsset),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (quote != null)
-              SwapQuoteFeeRows(quote: quote)
-            else if (quoteError != null)
-              _note(text, l10n.swapQuoteError(describeSwapError(l10n, quoteError)), colors.semanticEmber)
-            else if (priced)
-              _note(text, l10n.swapEstimateNotice, colors.textMuted),
+            SwapWarnings(quote: quote, slippageBps: slippageBps),
             if (_address case final address?) ...[
               const SizedBox(height: 20),
               _addressRow(l10n, colors, text, address, onTap: () => _addAddress(from, to, foreign)),
             ],
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () => showSwapSlippageSheet(context),
+              behavior: HitTestBehavior.opaque,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(l10n.swapSlippageTitle, style: text.body.copyWith(color: colors.textMuted)),
+                  ),
+                  Container(
+                    decoration: BoxDecoration(color: colors.bgSurface, borderRadius: context.radiusV3.smBorder),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Row(
+                      children: [
+                        Text(
+                          l10n.commonPercent(slippagePercentLabel(slippageBps)),
+                          style: text.body.copyWith(color: colors.textContent),
+                        ),
+                        const SizedBox(width: 8),
+                        const QuantusIcon(QuantusIcons.gear, size: 16),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (quote != null || priced)
+              SwapDetailRow(
+                label: l10n.swapRate,
+                value: (quote != null ? l10n.swapRateLabel : l10n.swapRateEstimateLabel)(
+                  quantus.symbol,
+                  fmt.formatAmount(
+                    quote != null ? swapQuoteRate(quote) : swapEstimateOut(oneQuantus, quantus, foreign),
+                    decimals: foreign.decimals,
+                  ),
+                  foreign.symbol,
+                ),
+              ),
+            if (quoteError != null)
+              _note(text, l10n.swapQuoteError(describeSwapError(l10n, quoteError)), colors.semanticEmber)
+            else if (priced && quote == null)
+              _note(text, l10n.swapEstimateNotice, colors.textMuted),
           ],
         ),
       ),
@@ -673,15 +674,13 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
     );
   }
 
-  /// [aside] sits left of the USD value, under the amount. The side typed on
-  /// carries a dot by its USD value that [onTypeOtherSide] moves typing away.
   Widget _section(
     AppColorsV3 colors,
     AppTextThemeV3 text, {
     required String label,
     required String owner,
     required SwapToken token,
-    required double usd,
+    required String usd,
     required Widget amount,
     required bool caret,
     VoidCallback? onTypeOtherSide,
@@ -704,7 +703,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: _tokenPill(colors, text, token, caret: caret),
+                  child: _tokenPill(colors, token, caret: caret),
                 ),
               ),
               const SizedBox(width: 12),
@@ -724,7 +723,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
                     GestureDetector(onTap: onTypeOtherSide, child: _dot(colors, _directionIconAsset)),
                     const SizedBox(width: 8),
                   ],
-                  Text('\$${usd.toStringAsFixed(2)}', style: text.body.copyWith(color: colors.textMuted)),
+                  Text(usd, style: text.body.copyWith(color: colors.textMuted)),
                 ],
               ),
             ],
@@ -735,7 +734,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
   }
 
   /// The side's token; a [caret] marks the side whose token is picked.
-  Widget _tokenPill(AppColorsV3 colors, AppTextThemeV3 text, SwapToken token, {required bool caret}) {
+  Widget _tokenPill(AppColorsV3 colors, SwapToken token, {required bool caret}) {
     return GestureDetector(
       onTap: () => _pickToken(token),
       child: GlassButtonBase(
@@ -745,26 +744,7 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TokenIcon(token: token),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    token.symbol,
-                    style: text.bodyEmphasis.copyWith(color: colors.textContent),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    token.networkName,
-                    style: text.caption.copyWith(color: colors.textMuted),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
+            Flexible(child: SwapTokenLabel(token: token)),
             if (caret) ...[
               const SizedBox(width: 11),
               QuantusIcon(QuantusIcons.caretDown, color: colors.textMuted, size: 14),
@@ -775,7 +755,6 @@ class _SwapScreenState extends ConsumerState<SwapScreen> {
     );
   }
 
-  /// 20pt outlined dot holding a 10pt [asset], as next to Slippage.
   Widget _dot(AppColorsV3 colors, String asset) {
     return Container(
       width: 20,
