@@ -4,7 +4,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 
-/// Copies sensitive values (e.g. recovery phrases) to the clipboard and clears
+/// Copies sensitive values (e.g. seed phrases) to the clipboard and clears
 /// them automatically after a short time-to-live.
 ///
 /// Keeping a seed phrase in the clipboard indefinitely is risky: it can be

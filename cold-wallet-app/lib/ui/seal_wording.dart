@@ -25,4 +25,4 @@ String resetDialogBody({required bool keyLost}) => keyLost
     ? 'This erases the list of accounts from this $deviceName. You can only restore the wallet with your recovery '
           'phrase.'
     : 'This erases the signing key and the list of accounts from this $deviceName. You can only restore the wallet '
-          'with your recovery phrase.';
+          'with your seed phrase.';

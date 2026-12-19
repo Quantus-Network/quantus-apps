@@ -92,7 +92,7 @@ class ShellSheetView extends ConsumerWidget {
 /// sheet that acts on an account names it at the right, before the cross.
 ///
 /// A step opened from another level of the sheet shows the way it came as a
-/// path, "Settings › Recovery Phrase", in place of a title: the [parent]
+/// path, "Settings › Seed Phrase", in place of a title: the [parent]
 /// level's name dim, the step's bright. The parent's name is the way back.
 class ShellSheetHeader extends ConsumerWidget {
   const ShellSheetHeader({super.key, required this.title, this.account, this.parent});

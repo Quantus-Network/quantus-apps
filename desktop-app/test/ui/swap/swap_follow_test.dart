@@ -548,7 +548,7 @@ void main() {
       await _openSwap(tester);
 
       FigureRow row(String label) => tester.widget<FigureRow>(_inPanel(find.widgetWithText(FigureRow, label)));
-      for (final label in [_l10n.swapRate, _l10n.swapReviewGuaranteedMinimum, _l10n.swapReviewNetworkFee]) {
+      for (final label in [_l10n.swapRate, _l10n.swapReviewGuaranteedMinimum, _l10n.swapReviewDepositFee]) {
         expect(row(label).isQuiet, isTrue, reason: label);
       }
       expect(row(_l10n.desktopSendYouPaid).isStrong, isTrue);

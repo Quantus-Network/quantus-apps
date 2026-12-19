@@ -116,7 +116,7 @@ List<AccountMenuEntry?> accountMenuEntries(
   ];
 }
 
-/// What a software wallet's heading menu offers: Rename, and its recovery
+/// What a software wallet's heading menu offers: Rename, and its seed
 /// phrase. A cold wallet's heading keeps its name, so it is always clear which
 /// group is the cold wallet, and its phrase is not on this computer: it has
 /// none of these ([WalletContextMenu]).

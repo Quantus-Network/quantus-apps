@@ -10,7 +10,7 @@
 #include <optional>
 #include <string>
 
-// Puts a secret such as a recovery phrase on the clipboard for a short time,
+// Puts a secret such as a seed phrase on the clipboard for a short time,
 // and asks clipboard history not to keep it. SensitiveClipboard in
 // lib/services/sensitive_clipboard.dart is the app's side.
 //

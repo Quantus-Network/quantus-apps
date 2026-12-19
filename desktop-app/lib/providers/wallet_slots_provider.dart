@@ -6,7 +6,7 @@ import 'package:wallet_core/utils/serial_queue.dart';
 /// Wallet, Import Wallet, a first cold wallet), and adding an account to a
 /// wallet (New Account, and a wallet's Encrypted account restored at start or
 /// after an import). The device's storage frees a wallet's number before
-/// it has deleted that wallet's settings and recovery phrase; a wallet added
+/// it has deleted that wallet's settings and seed phrase; a wallet added
 /// in between would take the number, and an account added to the wallet
 /// being removed would be stored, then lose what it had just stored there. In
 /// this queue the next wallet's number, and whether a wallet is still there,
