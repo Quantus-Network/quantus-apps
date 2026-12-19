@@ -10,19 +10,26 @@ import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
-class RecoveryPhraseConfirmationScreen extends ConsumerWidget {
+class RecoveryPhraseConfirmationScreen extends ConsumerStatefulWidget {
   const RecoveryPhraseConfirmationScreen({super.key, required this.walletIndex, this.prompt});
 
   final int walletIndex;
   final BackupPrompt? prompt;
 
-  Future<void> _onContinue(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<RecoveryPhraseConfirmationScreen> createState() => _RecoveryPhraseConfirmationScreenState();
+}
+
+class _RecoveryPhraseConfirmationScreenState extends ConsumerState<RecoveryPhraseConfirmationScreen> {
+  bool _understood = false;
+
+  Future<void> _onContinue() async {
     final l10n = ref.read(l10nProvider);
-    if (!(kDebugMode && prompt?.simulated == true)) {
+    if (!(kDebugMode && widget.prompt?.simulated == true)) {
       final authed = await ref
           .read(localAuthServiceProvider)
           .authenticate(localizedReason: l10n.settingsRecoveryConfirmAuthReason);
-      if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       if (!authed) {
         context.showErrorToaster(message: l10n.settingsRecoveryConfirmAuthRequired);
         return;
@@ -30,41 +37,26 @@ class RecoveryPhraseConfirmationScreen extends ConsumerWidget {
     }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => RecoveryPhraseScreen(walletIndex: walletIndex, prompt: prompt),
+        builder: (_) => RecoveryPhraseScreen(walletIndex: widget.walletIndex, prompt: widget.prompt),
       ),
     );
   }
 
-  Future<void> _respond(BuildContext context, WidgetRef ref, BackupAction action) async {
-    final saved = await backupResponder(ref.read, walletIndex, simulated: prompt!.simulated)(action);
-    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
-    if (saved) {
-      Navigator.of(context).pop();
-    } else {
-      context.showErrorToaster(message: ref.read(l10nProvider).backupSaveFailed);
-    }
-  }
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = ref.watch(l10nProvider);
-    final reminder = prompt;
+    final reminder = widget.prompt;
     final wallet = reminder == null ? null : ref.watch(backupLabelProvider(reminder));
     return KeyedSubtree(
       key: const Key(E2EKeys.recoveryPhraseConfirmScreen),
       child: SettingsCautionScaffold(
         appBarTitle: wallet ?? l10n.settingsRecoveryPhraseTitle,
-        data: SettingsCautionScaffoldData.recoveryPhrase(l10n, reminder: reminder != null),
-        continueLabel: reminder == null ? l10n.commonContinue : l10n.backupShowPhrase,
+        data: SettingsCautionScaffoldData.recoveryPhrase(l10n),
+        continueLabel: l10n.backupShowPrivately,
         continueButtonKey: const Key(E2EKeys.recoveryPhraseConfirmContinueButton),
-        onContinue: () => _onContinue(context, ref),
-        secondaryActions: [
-          if (reminder != null) ...[
-            (label: l10n.backupRemindLater, onTap: () => _respond(context, ref, BackupAction.later)),
-            if (reminder.canAcknowledge)
-              (label: l10n.settingsRecoveryAlreadyBackedUp, onTap: () => _respond(context, ref, BackupAction.confirm)),
-          ],
-        ],
+        checkboxChecked: _understood,
+        onCheckboxChanged: () => setState(() => _understood = !_understood),
+        onContinue: _onContinue,
       ),
     );
   }

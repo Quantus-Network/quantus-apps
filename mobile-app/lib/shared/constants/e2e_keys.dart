@@ -38,7 +38,6 @@ class E2EKeys {
   static const String recoveryPhraseConfirmContinueButton = 'recovery_phrase_confirm_continue_button';
   static const String recoveryPhraseScreen = 'recovery_phrase_screen';
   static const String recoveryPhraseRevealArea = 'recovery_phrase_reveal_area';
-  static const String recoveryPhraseRevealed = 'recovery_phrase_revealed';
 
   static const String sendSelectRecipientScreen = 'send_select_recipient_screen';
   static const String sendRecipientField = 'send_recipient_field';

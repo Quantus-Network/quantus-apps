@@ -19,6 +19,7 @@ enum QuantusIcons {
   plus('assets/icons/plus.svg'),
   swapVertical('assets/icons/swap_vertical.svg'),
   lock('assets/icons/lock.svg'),
+  copy('assets/icons/copy.svg'),
   actionReceive('assets/icons/action_receive.svg'),
   actionSend('assets/icons/action_send.svg'),
   actionSwap('assets/icons/action_swap.svg');

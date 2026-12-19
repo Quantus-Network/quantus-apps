@@ -9,7 +9,7 @@ import 'package:wallet_core/providers/account_providers.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
 /// The Disconnect Wallet sheet: deletes a whole software wallet from this
-/// app, every account in it and its recovery phrase, as [DeleteWalletStep]
+/// app, every account in it and its seed phrase, as [DeleteWalletStep]
 /// has it. It is about the wallet it was opened for
 /// ([disconnectWalletTargetProvider]), and closes if that wallet goes.
 class DisconnectWalletSheet extends ConsumerStatefulWidget {

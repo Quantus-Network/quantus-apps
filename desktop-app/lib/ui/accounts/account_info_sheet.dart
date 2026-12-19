@@ -68,7 +68,7 @@ class _AccountInfoSheetState extends ConsumerState<AccountInfoSheet> {
     AccountInfoStart.info || AccountInfoStart.rename => _Step.info,
   };
 
-  /// The recovery phrase's words, held only while they are on screen.
+  /// The seed phrase's words, held only while they are on screen.
   List<String>? _words;
 
   /// Opened by Rename…: the name is ready to be typed over.
@@ -176,7 +176,7 @@ class _AccountInfoSheetState extends ConsumerState<AccountInfoSheet> {
           onDone: () => Navigator.of(context).pop(),
         ),
       ),
-      _Step.phraseWords => throw StateError('The recovery phrase step has no words.'),
+      _Step.phraseWords => throw StateError('The seed phrase step has no words.'),
       _Step.disconnect => (
         l10n.desktopDisconnectTitle,
         _DisconnectStep(
@@ -209,7 +209,7 @@ class _AccountInfoSheetState extends ConsumerState<AccountInfoSheet> {
 }
 
 /// Disconnecting: the caution for what goes, then Disconnect. The last
-/// account of a wallet takes the wallet and its recovery phrase, as
+/// account of a wallet takes the wallet and its seed phrase, as
 /// [DeleteWalletStep] has it: after a tick that the phrase is backed up, and
 /// the system's approval. What was agreed to is what is asked for
 /// ([AccountManager.disconnect]): if the account would go another way by the

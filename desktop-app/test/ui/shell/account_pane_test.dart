@@ -751,7 +751,7 @@ void main() {
 
       final reminder = _inPane(find.byType(BackupReminder));
       expect(reminder, findsOneWidget);
-      expect(_inPane(find.textContaining('Back up your recovery phrase')), findsOneWidget);
+      expect(_inPane(find.textContaining('Back up your seed phrase')), findsOneWidget);
       expect(_inPane(find.text('Back Up…')), findsOneWidget);
       expect(tester.getRect(reminder).top, greaterThan(tester.getRect(find.byType(BalanceCard)).bottom));
     });
@@ -763,10 +763,10 @@ void main() {
       expect(find.byType(BalanceCard), findsOneWidget);
 
       expect(find.byType(BackupReminder), findsNothing);
-      expect(find.text('Back up your recovery phrase'), findsNothing);
+      expect(find.text('Back up your seed phrase'), findsNothing);
     });
 
-    testOnMac('opens Settings on the wallet\'s recovery phrase caution', (tester) async {
+    testOnMac('opens Settings on the wallet\'s seed phrase caution', (tester) async {
       await _pumpWithActive(tester, const RegularAccount(mainAccount));
 
       await tester.tap(find.byKey(BackupReminder.backUpKey));

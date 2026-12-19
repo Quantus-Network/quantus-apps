@@ -17,7 +17,7 @@ const multisigMenu = [
 /// accounts stored in this app.
 ///
 /// An encrypted account offers only its inner hash. Other accounts show their
-/// address and can be renamed; a local one also shows its wallet's recovery
+/// address and can be renamed; a local one also shows its wallet's seed
 /// phrase. Disconnect comes last, where [disconnectPlanOf] allows it.
 List<AccountMenuItem> accountMenuOf(Account account, List<Account> accounts) {
   if (account.accountType == AccountType.encrypted) return const [AccountMenuItem.innerHash];
@@ -36,7 +36,7 @@ sealed class DisconnectPlan {
   final Account account;
 }
 
-/// Only [account] goes; its wallet and recovery phrase stay.
+/// Only [account] goes; its wallet and seed phrase stay.
 final class DisconnectAccount extends DisconnectPlan {
   const DisconnectAccount(super.account);
 
@@ -58,7 +58,7 @@ final class DisconnectHardware extends DisconnectPlan {
   int get hashCode => account.accountId.hashCode;
 }
 
-/// [account] is its wallet's last, so the whole wallet goes with it, recovery
+/// [account] is its wallet's last, so the whole wallet goes with it, seed
 /// phrase included. [walletNumber] is how the wallet is named to the user.
 final class DisconnectWallet extends DisconnectPlan {
   const DisconnectWallet(super.account, {required this.walletIndex, required this.walletNumber});

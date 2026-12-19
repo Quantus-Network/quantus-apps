@@ -11,6 +11,7 @@ import 'package:wallet_core/providers/app_lifecycle_state_provider.dart';
 import 'package:wallet_core/providers/senoti_client_provider.dart';
 import 'package:wallet_core/providers/swap_providers.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
+import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:wallet_core/services/telemetry.dart';
 
 import '../fakes.dart';
@@ -340,17 +341,14 @@ void main() {
     late FakeTelemetry telemetry;
     late FakeSenoti senoti;
 
-    /// The swaps, with the app's telemetry user [identity], and 1Click or,
-    /// with [harness], the swap test harness.
-    ActiveSwapsNotifier swaps({TelemetryIdentity? identity, bool harness = false}) {
+    /// The swaps, with the app's telemetry user [identity].
+    ActiveSwapsNotifier swaps({TelemetryIdentity? identity}) {
       telemetry = FakeTelemetry();
       senoti = FakeSenoti();
-      final oneClick = _OneClick();
       final container = ProviderContainer(
         overrides: [
           settingsServiceProvider.overrideWithValue(FakeSettingsService()),
-          swapServiceProvider.overrideWithValue(oneClick),
-          if (harness) swapHarnessServiceProvider.overrideWith((ref) => oneClick),
+          swapServiceProvider.overrideWithValue(_OneClick()),
           telemetryProvider.overrideWithValue(telemetry),
           telemetryIdentityProvider.overrideWithValue(identity ?? FakeTelemetryIdentity()),
           senotiClientProvider.overrideWithValue(senoti.client),
@@ -402,8 +400,25 @@ void main() {
         await pumpEventQueue();
         expect(senoti.requests, isEmpty, reason: 'simulated');
 
-        final harnessed = swaps(harness: true);
-        harnessed.start(_swapOut('0xharness', overdue: false));
+        final harnessed = swaps();
+        final made = SwapHarnessService.quoteFor(
+          from: SwapHarnessService.usdc,
+          to: SwapHarnessService.qtc,
+          amount: BigInt.from(25000000),
+          refundAddress: '0xrefund',
+          recipient: 'qzaccount',
+          deadline: clock.now().add(SwapService.depositWindow),
+          depositAddress: '0xharness',
+        );
+        harnessed.start(
+          ActiveSwap(
+            order: SwapOrder(quote: made, status: SwapStatus.pendingDeposit),
+            accountId: 'qzaccount',
+            accountName: 'Main',
+            startedAt: clock.now(),
+            depositByHand: true,
+          ),
+        );
         await pumpEventQueue();
         expect(senoti.requests, isEmpty, reason: 'harness');
 

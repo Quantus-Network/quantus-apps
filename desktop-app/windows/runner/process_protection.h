@@ -6,7 +6,7 @@
 #include <string>
 
 // By default any program of the same user may open the app's process with
-// every right: read its memory, where the Windows Hello key and a recovery
+// every right: read its memory, where the Windows Hello key and a seed
 // phrase in use are, write it, or start a thread in it. It may also open each
 // of the app's threads, which have rules of their own, and take one over.
 //
