@@ -39,7 +39,7 @@ class FlutterWindow : public Win32Window {
   // Brings the window to the front for the app.
   std::unique_ptr<WindowFocus> window_focus_;
 
-  // The Windows Hello keys that seal the recovery phrase, for the app.
+  // The Windows Hello keys that seal the seed phrase, for the app.
   std::unique_ptr<WindowsHello> windows_hello_;
 
   // Starts programs for the app with the usual rules.

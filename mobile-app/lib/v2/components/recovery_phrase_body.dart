@@ -13,7 +13,6 @@ class RecoveryPhraseBody extends ConsumerStatefulWidget {
   final String primaryButtonLabel;
   final VoidCallback onPrimary;
   final bool isGridLoading;
-  final bool isPrimaryButtonDisabled;
   final bool isPrimaryButtonLoading;
   final bool simulated;
 
@@ -27,7 +26,6 @@ class RecoveryPhraseBody extends ConsumerStatefulWidget {
     required this.primaryButtonLabel,
     required this.onPrimary,
     this.isGridLoading = false,
-    this.isPrimaryButtonDisabled = false,
     this.isPrimaryButtonLoading = false,
     this.simulated = false,
     this.onPhraseExposed,
@@ -39,9 +37,13 @@ class RecoveryPhraseBody extends ConsumerStatefulWidget {
 
 class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
   bool _isRevealed = false;
+  bool _hasRevealed = false;
 
   void _toggleRevealed() {
-    setState(() => _isRevealed = !_isRevealed);
+    setState(() {
+      _isRevealed = !_isRevealed;
+      if (_isRevealed) _hasRevealed = true;
+    });
     if (_isRevealed) widget.onPhraseExposed?.call();
   }
 
@@ -60,7 +62,7 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
         onCopied: notify,
       );
     } catch (error) {
-      quantusPrint('Copying the recovery phrase failed: ${error.runtimeType}');
+      quantusPrint('Copying the seed phrase failed: ${error.runtimeType}');
       if (mounted) context.showErrorToaster(message: l10n.desktopRecoveryPhraseCopyFailed);
     }
   }
@@ -76,8 +78,6 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
       mainContent: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.backupPrivacy, style: text.body.copyWith(color: colors.textContent)),
-          const SizedBox(height: 12),
           Text(l10n.recoveryPhraseBodyInstructions, style: text.body.copyWith(color: colors.textMuted)),
           const SizedBox(height: 24),
           Expanded(
@@ -89,9 +89,7 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
                       words: widget.words,
                       isRevealed: _isRevealed,
                       revealHint: l10n.recoveryPhraseBodyTapToReveal,
-                      hideHint: l10n.recoveryPhraseBodyTapToHide,
                       onToggle: _toggleRevealed,
-                      hideHintKey: const Key(E2EKeys.recoveryPhraseRevealed),
                     ),
                   ),
           ),
@@ -102,12 +100,21 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
   }
 
   Widget _bottomBar(AppLocalizations l10n) {
+    final colors = context.colorsV3;
     return ScaffoldBaseBottomContent(
       child: Row(
         children: [
           Expanded(
             child: QuantusButton.simple(
               label: l10n.recoveryPhraseBodyCopy,
+              icon: QuantusIcon(
+                QuantusIcons.copy,
+                size: 16,
+                color: _isRevealed ? colors.textContent : colors.textMuted2,
+              ),
+              iconPlacement: IconPlacement.leading,
+              padding: const EdgeInsets.all(16),
+              isDisabled: !_isRevealed,
               onTap: _copyToClipboard,
               variant: ButtonVariant.staged,
             ),
@@ -116,7 +123,7 @@ class _RecoveryPhraseBodyState extends ConsumerState<RecoveryPhraseBody> {
           Expanded(
             child: QuantusButton.simple(
               label: widget.primaryButtonLabel,
-              isDisabled: widget.isPrimaryButtonDisabled,
+              isDisabled: !_hasRevealed,
               isLoading: widget.isPrimaryButtonLoading,
               onTap: widget.onPrimary,
               variant: ButtonVariant.primary,

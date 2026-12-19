@@ -24,13 +24,14 @@ class QuantusBanner extends StatelessWidget {
 
   /// Defaults to [BannerTone.glyph]; a tone-blind default put '!' on success.
   final Widget? leading;
+  final Widget? action;
   final String? label;
   final String? amount;
   final _BannerLayout _layout;
 
   /// Icon ring beside the text; with a [label] the message drops to a muted
   /// caption under it.
-  const QuantusBanner({super.key, required this.tone, required this.message, this.leading, this.label})
+  const QuantusBanner({super.key, required this.tone, required this.message, this.leading, this.label, this.action})
     : amount = null,
       _layout = _BannerLayout.message;
 
@@ -42,6 +43,7 @@ class QuantusBanner extends StatelessWidget {
     required Widget this.leading,
     required this.message,
   }) : amount = null,
+       action = null,
        _layout = _BannerLayout.titled;
 
   /// Centered label + amount + muted caption. No icon.
@@ -52,6 +54,7 @@ class QuantusBanner extends StatelessWidget {
     required String this.amount,
     required this.message,
   }) : leading = null,
+       action = null,
        _layout = _BannerLayout.stacked;
 
   @override
@@ -69,6 +72,7 @@ class QuantusBanner extends StatelessWidget {
           label: label,
           message: message,
           leading: leading ?? Text(tone.glyph),
+          action: action,
         ),
       },
     );
@@ -109,7 +113,15 @@ class _MessageBody extends StatelessWidget {
   final String message;
   final Widget leading;
 
-  const _MessageBody({required this.foreground, required this.label, required this.message, required this.leading});
+  final Widget? action;
+
+  const _MessageBody({
+    this.action,
+    required this.foreground,
+    required this.label,
+    required this.message,
+    required this.leading,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -117,6 +129,7 @@ class _MessageBody extends StatelessWidget {
     final messageColor = label == null ? foreground : context.colorsV3.textMuted;
 
     return Row(
+      crossAxisAlignment: action == null ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
         _BannerIcon(foreground: foreground, child: leading),
         const SizedBox(width: 12),
@@ -129,6 +142,7 @@ class _MessageBody extends StatelessWidget {
                 const SizedBox(height: 3),
               ],
               Text(message, style: text.caption.copyWith(color: messageColor, height: 1.5)),
+              if (action case final button?) ...[const SizedBox(height: 12), button],
             ],
           ),
         ),

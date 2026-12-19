@@ -18,7 +18,7 @@ class SettingsListRow extends StatelessWidget {
         Text(label, style: text.bodyLarge.copyWith(color: colors.accentFlare)),
         const SizedBox(width: 16),
         Expanded(
-          child: Text(content, style: text.body.copyWith(color: colors.textMuted)),
+          child: Text(content, style: text.bodyLarge.copyWith(color: colors.textMuted)),
         ),
       ],
     );

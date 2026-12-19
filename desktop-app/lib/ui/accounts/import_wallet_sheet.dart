@@ -10,7 +10,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/services/wallet_creation_service.dart';
 
-/// Adds a wallet from its recovery phrase, the only thing it asks for: the
+/// Adds a wallet from its seed phrase, the only thing it asks for: the
 /// wallet is named afterwards, in the sidebar. It closes once the wallet is
 /// in, and cannot be closed while it is going in.
 class ImportWalletSheet extends ConsumerStatefulWidget {

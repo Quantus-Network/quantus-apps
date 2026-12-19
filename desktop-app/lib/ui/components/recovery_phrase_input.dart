@@ -21,7 +21,7 @@ Future<bool> askToScanImportAgain(BuildContext context, AppLocalizations l10n) =
   barrierDismissible: false,
 );
 
-/// The field a recovery phrase is typed or pasted into: masked, with how many
+/// The field a seed phrase is typed or pasted into: masked, with how many
 /// words it holds and a Paste button under the phrase.
 class RecoveryPhraseInput extends ConsumerWidget {
   const RecoveryPhraseInput({

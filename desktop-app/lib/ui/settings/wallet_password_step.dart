@@ -11,7 +11,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 import 'package:wallet_core/providers/wallet_providers.dart';
 
-/// The Settings step that changes the wallet password sealing the recovery
+/// The Settings step that changes the wallet password sealing the seed
 /// phrases on Linux (finding 67): the current password, then the new one
 /// typed twice. Every stored phrase is sealed again under the new one
 /// ([WalletPasswordSeal.change]).

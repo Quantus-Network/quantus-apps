@@ -76,7 +76,7 @@ class FakeColdKeys extends ColdKeyService {
   Future<List<AccountPublicKey>> deriveKeys(String phrase, List<ColdAccount> accounts) async {
     _checkRefusal();
     if (!isValidPhrase(phrase)) {
-      throw const SealedKeyError(failure: SealedKeyFailure.invalid, detail: 'invalid recovery phrase');
+      throw const SealedKeyError(failure: SealedKeyFailure.invalid, detail: 'invalid seed phrase');
     }
     return [for (final a in accounts) keyFor(phrase, a)];
   }

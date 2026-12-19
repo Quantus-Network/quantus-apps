@@ -7,7 +7,7 @@ import 'package:quantus_desktop_wallet/services/wallet_password_seal.dart';
 import 'package:quantus_desktop_wallet/services/windows_hello.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 
-/// Seals the recovery phrase with a Windows Hello key, over Windows' own
+/// Seals the seed phrase with a Windows Hello key, over Windows' own
 /// protection of the app's secure storage, which any program the same user
 /// runs can undo without asking.
 ///
@@ -115,7 +115,7 @@ class WindowsHelloPhraseSeal implements RecoveryPhraseSeal {
   }
 }
 
-/// The seal [platform] keeps recovery phrases under: Windows Hello on
+/// The seal [platform] keeps seed phrases under: Windows Hello on
 /// Windows, [walletPassword] on Linux (finding 67), none on macOS, where the
 /// system's own storage asks the person.
 RecoveryPhraseSeal? phraseSealFor(TargetPlatform platform, WindowsHelloKeys hello, WalletPasswordSeal walletPassword) =>

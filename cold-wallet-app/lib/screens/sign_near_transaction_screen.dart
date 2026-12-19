@@ -64,7 +64,7 @@ class _SignNearTransactionScreenState extends ConsumerState<SignNearTransactionS
       return _errorView(
         context,
         title: 'Signing key removed',
-        message: 'This $deviceName no longer holds the signing key. Go back and restore it from your recovery phrase.',
+        message: 'This $deviceName no longer holds the signing key. Go back and restore it from your seed phrase.',
         detail: Text(tx.publicKey, style: muted, textAlign: TextAlign.center),
       );
     }

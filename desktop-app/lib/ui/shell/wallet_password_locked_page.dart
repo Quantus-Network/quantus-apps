@@ -8,7 +8,7 @@ import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
 /// What the window shows at start on Linux while the wallet password has not
-/// been typed: the wallet is there, but its recovery phrase stays sealed
+/// been typed: the wallet is there, but its seed phrase stays sealed
 /// (finding 67).
 ///
 /// [onUnlock] answers whether the password typed is the wallet password, and

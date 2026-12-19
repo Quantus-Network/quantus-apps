@@ -136,7 +136,7 @@ class AccountMenuScreen extends ConsumerWidget {
     await _performRemoveAccount(context, ref, account);
   }
 
-  /// The last account of its wallet takes the entire wallet (and its recovery
+  /// The last account of its wallet takes the entire wallet (and its seed
   /// phrase) with it, after a second confirmation.
   static Future<void> _onDisconnectWallet(
     BuildContext context,

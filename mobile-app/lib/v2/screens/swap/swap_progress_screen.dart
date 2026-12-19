@@ -288,7 +288,7 @@ class _SwapDetailsSheet extends ConsumerWidget {
               value: formatSwapAmount(l10n, fmt, quote.amountIn, quote.fromToken, exact: true),
             ),
             if (fee != null)
-              SwapDetailRow(label: l10n.swapReviewNetworkFee, value: formatSwapAmount(l10n, fmt, fee, quote.fromToken)),
+              SwapDetailRow(label: l10n.swapReviewDepositFee, value: formatSwapAmount(l10n, fmt, fee, quote.fromToken)),
             SwapDetailRow(
               label: l10n.swapDetailsExpected,
               value: formatSwapAmount(l10n, fmt, quote.amountOut, quote.toToken),

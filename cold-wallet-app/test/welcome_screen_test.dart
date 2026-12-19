@@ -51,7 +51,7 @@ void main() {
     expect(find.byType(OfflinePill), findsNothing);
   });
 
-  testWidgets('Create New Key opens the recovery phrase step', (tester) async {
+  testWidgets('Create New Key opens the seed phrase step', (tester) async {
     await pumpWelcome(tester);
 
     await tester.tap(find.text('Create New Key'));

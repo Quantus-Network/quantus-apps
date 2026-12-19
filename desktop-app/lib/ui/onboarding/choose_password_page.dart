@@ -12,7 +12,7 @@ import 'package:quantus_desktop_wallet/ui/onboarding/onboarding_text.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
 
-/// Where the person chooses the wallet password that seals the recovery
+/// Where the person chooses the wallet password that seals the seed
 /// phrase on Linux (finding 67), before a new or imported wallet is saved:
 /// why on the left, the password typed twice on the right.
 ///

@@ -825,7 +825,7 @@ void main() {
     await _openInfo(tester, _trading);
     await tester.tap(find.byKey(AccountInfoSheet.disconnectRowKey));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('I’ve backed up Wallet 2’s recovery phrase'));
+    await tester.tap(find.text('I’ve backed up Wallet 2’s seed phrase'));
     await tester.pumpAndSettle();
   });
 
@@ -1112,7 +1112,7 @@ void main() {
   _scene('settings_reset', (tester) async {
     await _openSettings(tester);
     await _tapAndSettle(tester, find.byKey(SettingsSheet.resetRowKey));
-    await _tapAndSettle(tester, find.text("I've backed up my recovery phrase"));
+    await _tapAndSettle(tester, find.text("I've backed up my seed phrase"));
   });
 
   _scene('settings_network_row', (tester) async {
@@ -1255,7 +1255,7 @@ Future<void> _press(WidgetTester tester, Finder finder) async {
   await tester.pump(const Duration(milliseconds: 350));
 }
 
-/// Opens Settings as Linux does and presses Continue on the Recovery Phrase
+/// Opens Settings as Linux does and presses Continue on the Seed Phrase
 /// caution, which asks for the wallet password.
 Future<void> _openPasswordPrompt(
   WidgetTester tester,
@@ -1509,7 +1509,7 @@ Future<void> _rightClickInSidebar(WidgetTester tester, String text) async {
 }
 
 /// Closes whatever sheet is open, then opens Settings on its list of
-/// wallets' recovery phrases.
+/// wallets' seed phrases.
 Future<void> _openPhraseWallets(WidgetTester tester) async {
   final container = ProviderScope.containerOf(tester.element(find.byType(DesktopShell)));
   Navigator.of(tester.element(find.byType(ShellSheetView))).pop();
