@@ -733,7 +733,7 @@ void main() {
         _accountMenuAccounts(tester).singleWhere((item) => item.label == 'Vault').onSelected!();
         await tester.pumpAndSettle();
 
-        _nativeItem(tester, 'Account', 'Show Recovery Phrase…').onSelected!();
+        _nativeItem(tester, 'Account', 'Show Seed Phrase…').onSelected!();
         await tester.pumpAndSettle();
         await settings.finishWrites(tester);
 

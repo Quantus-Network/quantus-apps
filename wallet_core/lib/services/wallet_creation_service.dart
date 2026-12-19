@@ -233,7 +233,7 @@ Future<Account> createSoftwareWallet(WidgetRef ref) async {
   return account;
 }
 
-/// A recovery phrase that is not 12 or 24 words long, is already in a wallet,
+/// A seed phrase that is not 12 or 24 words long, is already in a wallet,
 /// or makes no keys.
 class InvalidRecoveryPhraseException implements Exception {
   const InvalidRecoveryPhraseException(this.message);
@@ -245,7 +245,7 @@ class InvalidRecoveryPhraseException implements Exception {
   String toString() => 'InvalidRecoveryPhraseException: $message';
 }
 
-/// A recovery phrase as an import checks it, before anything is saved: its
+/// A seed phrase as an import checks it, before anything is saved: its
 /// words without the spaces around them, and the key and derivation path of
 /// its wallet's root account.
 typedef CheckedRecoveryPhrase = ({String phrase, Keypair rootKey, String rootPath});

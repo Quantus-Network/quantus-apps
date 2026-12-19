@@ -10,7 +10,7 @@
 3. System generates a 12-word mnemonic phrase
 4. User inputs account name (defaults to "Account 1")
 5. User sees checkphrase and account address displayed
-6. User can tap "Show Recovery Phrase" to view and optionally copy the mnemonic
+6. User can tap "Show Seed Phrase" to view and optionally copy the mnemonic
 7. User taps "Create Wallet"
 8. System saves mnemonic to secure storage
 9. User is navigated to home screen with optional referral prompt
@@ -32,11 +32,11 @@
 
 ## 2. Import Wallet
 
-**Intention:** User wants to restore an existing wallet from recovery phrase
+**Intention:** User wants to restore an existing wallet from seed phrase
 
 **User Flow:**
 1. User taps "Import Wallet" from Welcome Screen
-2. User enters 12 or 24 word recovery phrase
+2. User enters 12 or 24 word seed phrase
 3. User taps "Import Wallet"
 4. System validates mnemonic format
 5. System discovers existing accounts on-chain (account discovery)
@@ -44,7 +44,7 @@
 7. User is navigated to home screen
 
 **Data In:**
-- Recovery phrase (12 or 24 words)
+- Seed phrase (12 or 24 words)
 
 **Data to Chain:**
 - None
@@ -278,14 +278,14 @@
 
 ---
 
-## 9. View Recovery Phrase
+## 9. View Seed Phrase
 
-**Intention:** User wants to view their wallet's recovery phrase for backup
+**Intention:** User wants to view their wallet's seed phrase for backup
 
 **User Flow:**
-1. User navigates to Settings → Show Recovery Phrase
+1. User navigates to Settings → Show Seed Phrase
 2. If multiple wallets exist, user selects which wallet
-3. Recovery phrase screen shows blurred/hidden grid
+3. Seed phrase screen shows blurred/hidden grid
 4. User taps "Hold to Reveal"
 5. Mnemonic words displayed in numbered grid
 6. User can tap "Copy to Clipboard"
@@ -296,7 +296,7 @@
 **Data to Chain:** None
 
 **Data Out:**
-- Recovery phrase displayed to user
+- Seed phrase displayed to user
 
 **Pending States:** None
 

@@ -258,7 +258,7 @@ void main() {
       await _startImport(tester, phrase: 'zebra abandon about');
       await tester.pumpAndSettle();
 
-      expect(_inSheet(find.text('Recovery phrase must be 12 or 24 words')), findsOneWidget);
+      expect(_inSheet(find.text('Seed phrase must be 12 or 24 words')), findsOneWidget);
       expect(_importButton, findsOneWidget);
       expect(device.storage.mnemonics.containsKey(3), isFalse);
     });
@@ -283,10 +283,7 @@ void main() {
       await _startImport(tester);
       await tester.pumpAndSettle();
 
-      expect(
-        _inSheet(find.text('This recovery phrase is not valid. Check the words and their order.')),
-        findsOneWidget,
-      );
+      expect(_inSheet(find.text('This seed phrase is not valid. Check the words and their order.')), findsOneWidget);
       expect(_importButton, findsOneWidget);
       expect(device.storage.mnemonics.containsKey(3), isFalse);
     });

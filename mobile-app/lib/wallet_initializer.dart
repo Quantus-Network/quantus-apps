@@ -43,7 +43,7 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
       try {
         mnemonic = await _settingsService.getMnemonic(0);
       } catch (e) {
-        _reportPhraseReadFailure('Reading the recovery phrase failed', e);
+        _reportPhraseReadFailure('Reading the seed phrase failed', e);
         if (mounted) await _askAboutLostPhrase();
         return;
       }
@@ -98,14 +98,14 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
     }
   }
 
-  /// Logs and reports a read of the first wallet's recovery phrase that threw,
+  /// Logs and reports a read of the first wallet's seed phrase that threw,
   /// as a locked keychain does. The phrase is then treated as unreadable.
   void _reportPhraseReadFailure(String failure, Object error) {
     quantusPrint('$failure: $error');
     TelemetryService().sendError(failure, error: error);
   }
 
-  /// Says the first wallet's recovery phrase cannot be read, and asks until
+  /// Says the first wallet's seed phrase cannot be read, and asks until
   /// the person chooses: Try Again reads it again (a read that fails asks
   /// again too), and the wallet is wiped
   /// only when its removal is confirmed. The phrase may still be on the
@@ -147,7 +147,7 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
             mnemonic = await _settingsService.getMnemonic(0);
           } catch (e) {
             // Still unreadable: asked again, as when it reads as missing.
-            _reportPhraseReadFailure('Reading the recovery phrase again failed', e);
+            _reportPhraseReadFailure('Reading the seed phrase again failed', e);
             continue;
           }
           if (mnemonic != null) {
@@ -186,5 +186,5 @@ class WalletInitializerState extends ConsumerState<WalletInitializer> {
   }
 }
 
-/// What the person chose on the sheet saying the recovery phrase cannot be read.
+/// What the person chose on the sheet saying the seed phrase cannot be read.
 enum _LostPhraseChoice { tryAgain, removeWallet }

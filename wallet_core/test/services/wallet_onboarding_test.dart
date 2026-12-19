@@ -72,7 +72,7 @@ void main() {
           isA<InvalidRecoveryPhraseException>().having(
             (e) => e.message,
             'message',
-            'Recovery phrase must be 12 or 24 words',
+            'Seed phrase must be 12 or 24 words',
           ),
         ),
       );
@@ -91,7 +91,7 @@ void main() {
           isA<InvalidRecoveryPhraseException>().having(
             (e) => e.message,
             'message',
-            'This recovery phrase is not valid. Check the words and their order.',
+            'This seed phrase is not valid. Check the words and their order.',
           ),
         ),
       );

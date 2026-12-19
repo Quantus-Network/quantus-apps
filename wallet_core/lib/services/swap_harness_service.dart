@@ -13,7 +13,7 @@ import 'package:wallet_core/providers/swap_providers.dart';
 /// when [oneClickTokensJson] was captured, with QTC priced, quotes at the
 /// listed prices, reserves a made-up deposit address for a swap into QTC, and
 /// walks each order through the statuses a real one passes, one step every
-/// [pollsPerStep] polls, to success. A swap out of QTC is not confirmed: the
+/// [pollsPerStep] polls, to its [outcome]. A swap out of QTC is not confirmed: the
 /// harness never sends real QTC anywhere.
 class SwapHarnessService extends SwapService {
   static const usdc = SwapToken(
@@ -42,19 +42,26 @@ class SwapHarnessService extends SwapService {
   static const externalDeposit = '0x6b2c9e4d1f8a3b5c7e9d0f2a4b6c8d0e1f3a5b7c';
   static const txHash = '0x9cbe7d1f3a5b7c9e1f3a5b7c9e1f3a5b7c9e1f3a5b7c9e1f3a5b7c9e1f3a5b7c';
 
+  /// In place of 1Click's signature, on every quote the harness makes.
+  static const _signature = 'ed25519:harness';
+
   static const pollsPerStep = 3;
-  static const _steps = [
-    SwapStatus.pendingDeposit,
-    SwapStatus.knownDepositTx,
-    SwapStatus.processing,
-    SwapStatus.success,
-  ];
+
+  /// How every swap ends.
+  final SwapStatus outcome;
+
+  late final _steps = [SwapStatus.pendingDeposit, SwapStatus.knownDepositTx, SwapStatus.processing, outcome];
 
   final _polls = <String, int>{};
 
-  SwapHarnessService() : super(client: _HarnessClient()) {
+  SwapHarnessService({this.outcome = SwapStatus.success}) : super(client: _HarnessClient()) {
+    if (!outcome.isFinal) throw ArgumentError.value(outcome, 'outcome', 'No swap ends in it');
     if (!kDebugMode) throw StateError('SwapHarnessService is for debug builds only');
   }
+
+  /// Whether a harness made [swap] up, so that neither telemetry nor a support
+  /// receipt tells of it. The quote says so, for a swap outlives its harness.
+  static bool made(ActiveSwap swap) => swap.simulated || swap.order.quote.signature == _signature;
 
   /// A quote at the listed prices, with [slippageBps] of buffer on the side
   /// the price can move; live once it names a [depositAddress].
@@ -90,7 +97,7 @@ class SwapHarnessService extends SwapService {
       deadline: deadline,
       timeEstimate: const Duration(minutes: 1),
       correlationId: 'harness',
-      signature: 'ed25519:harness',
+      signature: _signature,
       depositAddress: depositAddress,
     );
   }
@@ -161,6 +168,7 @@ class SwapHarnessService extends SwapService {
       quote: order.quote,
       status: status,
       amountOut: done ? order.quote.amountOut : null,
+      refundedAmount: status == SwapStatus.refunded ? order.quote.amountIn : null,
       originTxHashes: status == SwapStatus.pendingDeposit ? const [] : const [txHash],
       destinationTxHashes: done ? const [txHash] : const [],
     );

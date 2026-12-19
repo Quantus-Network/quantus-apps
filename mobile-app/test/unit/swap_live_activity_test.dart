@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations.dart';
+import 'package:wallet_core/services/swap_harness_service.dart';
 import 'package:resonance_network_wallet/providers/swap_live_activity_provider.dart';
 import 'package:resonance_network_wallet/services/swap_live_activity.dart';
 import 'package:resonance_network_wallet/services/swap_live_activity_client.dart';
@@ -451,6 +452,35 @@ void main() {
       card.emit(SwapLiveToken('activity-token'));
       await pumpEventQueue();
 
+      expect(registrar.calls, isEmpty);
+    });
+
+    test('a swap made through the test harness form is not registered, though it is not simulated', () async {
+      current = ActiveSwap(
+        order: SwapOrder(
+          quote: SwapHarnessService.quoteFor(
+            from: SwapHarnessService.usdc,
+            to: SwapHarnessService.qtc,
+            amount: BigInt.from(25000000),
+            refundAddress: SwapHarnessService.externalAddress,
+            recipient: 'qzaccount',
+            deadline: started.add(const Duration(hours: 1)),
+            depositAddress: SwapHarnessService.externalDeposit,
+          ),
+          status: SwapStatus.processing,
+        ),
+        accountId: 'qzaccount',
+        accountName: 'Account 1',
+        startedAt: started,
+        depositByHand: true,
+        depositSent: true,
+      );
+      await controller.sync();
+      card.emit(SwapLiveToken('activity-token'));
+      await pumpEventQueue();
+
+      expect(current!.simulated, isFalse);
+      expect(card.shown, hasLength(1));
       expect(registrar.calls, isEmpty);
     });
 

@@ -185,7 +185,7 @@ class FakeSubstrateService extends Fake implements SubstrateService {
   Future<void> logout() async => logoutCalls++;
 
   @override
-  Future<String> generateMnemonic() async => 'a generated recovery phrase';
+  Future<String> generateMnemonic() async => 'a generated seed phrase';
 
   @override
   Future<ExtrinsicFeeData> getFeeForCall(Account account, RuntimeCall call) async {

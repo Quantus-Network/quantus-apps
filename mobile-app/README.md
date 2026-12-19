@@ -5,8 +5,8 @@ A mobile wallet application for the Quantus blockchain and its native QNT crypto
 ## Features
 
 - **Welcome Screen**: Create a new wallet or import an existing one
-- **Create Wallet**: Generates a 24-word recovery phrase for a new wallet
-- **Import Wallet**: Restore access using a 12 or 24-word recovery phrase
+- **Create Wallet**: Generates a 24-word seed phrase for a new wallet
+- **Import Wallet**: Restore access using a 12 or 24-word seed phrase
 - **Main Wallet Screen**: View balance and recent transactions
 - **Send**: Send cryptocurrency to other accounts
 - **Receive**: Display QR code with your wallet address

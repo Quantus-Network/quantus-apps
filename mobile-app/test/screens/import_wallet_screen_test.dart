@@ -49,7 +49,7 @@ void main() {
   testWidgets('a phrase that is not 12 or 24 words says so, with nothing before the message', (tester) async {
     await import(tester, 'abandon abandon about');
 
-    expect(find.text('Recovery phrase must be 12 or 24 words'), findsOneWidget);
+    expect(find.text('Seed phrase must be 12 or 24 words'), findsOneWidget);
     expect(find.textContaining('Exception'), findsNothing);
   });
 
@@ -58,7 +58,7 @@ void main() {
 
     await import(tester, _twelveWords);
 
-    expect(find.text('This recovery phrase is not valid. Check the words and their order.'), findsOneWidget);
+    expect(find.text('This seed phrase is not valid. Check the words and their order.'), findsOneWidget);
     expect(find.textContaining('Instance of'), findsNothing);
   });
 

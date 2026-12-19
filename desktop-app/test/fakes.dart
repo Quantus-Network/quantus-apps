@@ -60,7 +60,7 @@ import 'services/fake_notification_plugin.dart';
 import 'services/fake_windows_hello.dart';
 
 /// The stored settings the shell reads, without the device's storage. A
-/// wallet with its recovery phrase is there unless a test says otherwise.
+/// wallet with its seed phrase is there unless a test says otherwise.
 class FakeSettingsService extends Fake implements SettingsService {
   FakeSettingsService({
     this.activeAccount,
@@ -69,7 +69,7 @@ class FakeSettingsService extends Fake implements SettingsService {
     Map<int, String>? mnemonics,
     Set<int> openWallets = const {},
     bool multisigsOpen = false,
-  }) : mnemonics = mnemonics ?? {0: 'a stored recovery phrase'} {
+  }) : mnemonics = mnemonics ?? {0: 'a stored seed phrase'} {
     if (openWallets.isNotEmpty) strings[KeptOpenWalletsNotifier.settingsKey] = openWallets.join(',');
     if (multisigsOpen) bools[KeptOpenMultisigsNotifier.settingsKey] = true;
   }
@@ -99,7 +99,7 @@ class FakeSettingsService extends Fake implements SettingsService {
   @override
   Future<void> setBalanceHidden(bool hidden) async => balanceHidden = hidden;
 
-  /// The wallets whose recovery phrase has been shown or copied.
+  /// The wallets whose seed phrase has been shown or copied.
   final Set<int> viewedPhrases = {};
 
   @override
@@ -307,13 +307,13 @@ class FakeWalletStorage extends FakeSettingsService {
   /// When set, the check for a wallet fails with this.
   Object? hasWalletError;
 
-  /// When set, reading a recovery phrase waits for this first.
+  /// When set, reading a seed phrase waits for this first.
   Future<void>? mnemonicGate;
 
-  /// How many times a recovery phrase was read.
+  /// How many times a seed phrase was read.
   int mnemonicReads = 0;
 
-  /// When set, reading a recovery phrase fails with this.
+  /// When set, reading a seed phrase fails with this.
   Object? mnemonicReadError;
 
   /// The seal the phrases are kept under, as the app's settings keep them on
@@ -331,10 +331,10 @@ class FakeWalletStorage extends FakeSettingsService {
     return seal.open(stored);
   }
 
-  /// When set, re-sealing the recovery phrases waits for this first.
+  /// When set, re-sealing the seed phrases waits for this first.
   Future<void>? resealGate;
 
-  /// When set, re-sealing the recovery phrases fails with this, with
+  /// When set, re-sealing the seed phrases fails with this, with
   /// nothing written.
   Object? resealError;
 
@@ -343,7 +343,7 @@ class FakeWalletStorage extends FakeSettingsService {
   @override
   Future<void> resealPhrases(Future<String> Function(String phrase) sealAgain) async {
     final seal = phraseSeal;
-    if (seal == null) throw StateError('No recovery phrase seal is in use.');
+    if (seal == null) throw StateError('No seed phrase seal is in use.');
     if (resealGate case final gate?) await gate;
     if (resealError case final error?) throw error;
     final resealed = {
@@ -355,11 +355,11 @@ class FakeWalletStorage extends FakeSettingsService {
   /// How many times the device was asked whether it has a wallet.
   int hasWalletChecks = 0;
 
-  /// When set, saving a recovery phrase fails with this.
+  /// When set, saving a seed phrase fails with this.
   Object? mnemonicWriteError;
 
   /// When set, deriving a wallet's encrypted account waits for this, after
-  /// its recovery phrase has been read.
+  /// its seed phrase has been read.
   Future<void>? encryptedAccountsGate;
 
   /// When set, adding an account waits for this first.
@@ -491,7 +491,7 @@ class FakeWalletStorage extends FakeSettingsService {
   }
 
   /// When set, removing a wallet waits for this after its accounts are
-  /// dropped and before its settings and recovery phrase go, as the device's
+  /// dropped and before its settings and seed phrase go, as the device's
   /// storage takes those steps one after another.
   Future<void>? removeWalletGate;
 
@@ -685,7 +685,7 @@ class _FakeSubstrateService extends Fake implements SubstrateService {
 
   final FakeSendChain chain;
 
-  /// The device that generates recovery phrases, where a test has one.
+  /// The device that generates seed phrases, where a test has one.
   final FakeWalletDevice? device;
 
   @override
@@ -1630,10 +1630,10 @@ class FakeWalletDevice {
   List<int> encryptedDeposits = const [];
   int encryptedPending = 0;
 
-  /// What generating a recovery phrase answers.
-  Future<String> Function() generateMnemonic = () async => 'created wallet recovery phrase';
+  /// What generating a seed phrase answers.
+  Future<String> Function() generateMnemonic = () async => 'created wallet seed phrase';
 
-  /// When set, making keys from any recovery phrase fails with this: a
+  /// When set, making keys from any seed phrase fails with this: a
   /// [FakeHdLatticeError] as a phrase with a word outside the word list or a
   /// bad checksum does.
   Object? keyError;
@@ -1663,11 +1663,11 @@ class FakeWalletDevice {
   /// The wallet password seal, with a key derivation quick enough for a test.
   final walletPassword = WalletPasswordSeal(derive: fakeWalletKey);
 
-  /// Keeps recovery phrases under the wallet password from now on, as the
+  /// Keeps seed phrases under the wallet password from now on, as the
   /// app does on Linux.
   void useWalletPassword() => storage.phraseSeal = walletPassword;
 
-  /// Seals the stored recovery phrases with [password] and keeps the ones
+  /// Seals the stored seed phrases with [password] and keeps the ones
   /// stored after under it, as on Linux; then forgets it, as the app does
   /// when it quits, so the wallet starts locked.
   Future<void> lockWithPassword(String password) async {
@@ -1680,7 +1680,7 @@ class FakeWalletDevice {
   }
 
   /// Puts a software wallet with [accounts] on the device.
-  void store(List<Account> accounts, {String? mnemonic = 'a stored recovery phrase'}) {
+  void store(List<Account> accounts, {String? mnemonic = 'a stored seed phrase'}) {
     storage.accounts.addAll(accounts);
     for (final account in accounts.where((a) => a.accountType == AccountType.local)) {
       storage.origins[account.walletIndex] = WalletOrigin.created;

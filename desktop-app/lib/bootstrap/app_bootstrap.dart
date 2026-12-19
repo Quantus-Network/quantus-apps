@@ -36,7 +36,7 @@ import 'package:wallet_core/services/swap_harness_service.dart';
 ///
 /// The network is the one stored, set before the SDK first reads it: every
 /// endpoint and every per-network store of this run follows from it. So is
-/// the seal on recovery phrases, Windows Hello on Windows (finding 19) and the
+/// the seal on seed phrases, Windows Hello on Windows (finding 19) and the
 /// wallet password on Linux (finding 67).
 Future<NetworkSettings> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,7 +48,7 @@ Future<NetworkSettings> bootstrap() async {
   checkSwapHarnessDefine(enabled: swapHarnessDefine, isDebugBuild: kDebugMode);
   final network = await FileNetworkSettingsStore().read();
   ActiveNetwork.use(chainNetworkOf(network));
-  // Before anything holds the wallet password or a recovery phrase.
+  // Before anything holds the wallet password or a seed phrase.
   blockMemoryReads(defaultTargetPlatform);
   SettingsService().usePhraseSeal(
     phraseSealFor(defaultTargetPlatform, const ChannelWindowsHelloKeys(), appWalletPasswordSeal),
@@ -125,7 +125,10 @@ List<Override> desktopWalletCoreOverrides({bool swapHarness = swapHarnessDefine}
   // The app stays running out of sight to tell how a swap ended
   // (SwapEndNotifications), so its swaps are polled there too.
   swapsPollInBackgroundProvider.overrideWithValue(true),
-  if (swapHarness) swapHarnessServiceProvider.overrideWith((_) => SwapHarnessService()),
+  if (swapHarness)
+    swapHarnessServiceProvider.overrideWith(
+      (_) => SwapHarnessService(outcome: SwapStatus.parse(swapHarnessOutcomeDefine)),
+    ),
   // The sidebar shows every account's balance, so each refresh of the active
   // account's reads theirs too. The encrypted accounts' come from their own
   // scan, which is too costly to run for an account no one has selected.

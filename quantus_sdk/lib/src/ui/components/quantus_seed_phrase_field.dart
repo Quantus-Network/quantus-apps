@@ -24,7 +24,7 @@ class ObscuringTextEditingController extends TextEditingController {
   }
 }
 
-/// Multiline recovery-phrase field, obscured by default with a visibility toggle.
+/// Multiline seed-phrase field, obscured by default with a visibility toggle.
 class QuantusSeedPhraseField extends StatefulWidget {
   final ObscuringTextEditingController controller;
   final String? hint;

@@ -102,8 +102,8 @@ JSON
 
 ## Reproducing a build
 
-Builds are not yet checked for byte-for-byte reproducibility. `build-info.txt` records what a rebuild needs: the Flutter revision, the Rust nightly, the JDK and the runner image. Known gaps:
+Builds are not yet checked for byte-for-byte reproducibility. `build-info.txt` records what a rebuild needs: the Flutter revision, the Rust version, the JDK and the runner image. Known gaps:
 
-- `quantus_sdk/rust/cargokit.yaml` builds with whatever `nightly` is current, so the Rust compiler changes between builds.
+- The Rust library builds with whatever `stable` is current, so the Rust compiler changes with each Rust release.
 - cargokit resolves the Dart dependencies of its build tool without a lockfile.
 - The mobile APK bundles `mobile-app/.env` and `google-services.json`, which come from repository secrets. The `.env` file ships inside the APK as `assets/flutter_assets/.env`.

@@ -160,6 +160,12 @@ class SwapConfirmation {
     }
   }
 
+  bool _meetsTerms(SwapQuote live, SwapQuote reviewed) =>
+      live.slippageBps == reviewed.slippageBps &&
+      live.minAmountOut >= reviewed.minAmountOut &&
+      live.amountIn <= reviewed.amountIn &&
+      (swapHighImpactOf(reviewed) != null || swapHighImpactOf(live) == null);
+
   /// A live order at least as good as [quote], or why there is none. A live
   /// order is kept until close to its deadline, so a retry reuses its deposit
   /// address, unless the service was rebuilt meanwhile: the fresh service
@@ -173,7 +179,9 @@ class SwapConfirmation {
     bool Function() isActive,
   ) async {
     final kept = _order;
-    if (kept != null && kept.quote.deadline.isAfter(clock.now().add(SwapService.minimumDepositLead))) {
+    if (kept != null &&
+        _meetsTerms(kept.quote, quote) &&
+        kept.quote.deadline.isAfter(clock.now().add(SwapService.minimumDepositLead))) {
       return (kept, null);
     }
     try {
@@ -182,7 +190,7 @@ class SwapConfirmation {
       if (stale != null) return (null, stale);
       _order = order;
       final live = order.quote;
-      if (live.minAmountOut >= quote.minAmountOut && live.amountIn <= quote.amountIn) return (order, null);
+      if (_meetsTerms(live, quote)) return (order, null);
       return (null, SwapTermsChanged(live));
     } catch (e) {
       quantusPrint('Swap create failed: $e');

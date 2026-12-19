@@ -12,7 +12,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get walletInitErrorTitle => 'Wallet Bermasalah';
 
   @override
-  String get walletInitErrorMessage => 'Tidak dapat membaca recovery phrase Anda dari perangkat ini.';
+  String get walletInitErrorMessage => 'Tidak dapat membaca seed phrase Anda dari perangkat ini.';
 
   @override
   String get walletInitErrorRemoveWallet => 'Hapus Wallet';
@@ -51,11 +51,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get welcomeImportWallet => 'Impor Wallet';
 
   @override
-  String get createWalletCautionHeadline => 'Jaga Kerahasiaan Recovery Phrase Anda';
+  String get createWalletCautionHeadline => 'Jaga Kerahasiaan Seed Phrase Anda';
 
   @override
   String get createWalletCautionBullet1 =>
-      'Jika Anda kehilangan perangkat ini, recovery phrase adalah satu-satunya cara kembali';
+      'Jika Anda kehilangan perangkat ini, seed phrase adalah satu-satunya cara kembali';
 
   @override
   String get createWalletCautionBullet2 =>
@@ -63,6 +63,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get createWalletCautionBullet3 => 'Tuliskan dan simpan di tempat yang aman. Jangan simpan secara digital';
+
+  @override
+  String get createWalletCautionCheckbox =>
+      'Saya memahami bahwa siapa pun yang memiliki seed phrase saya dapat mengakses wallet saya. Saya akan menyimpannya dengan aman.';
 
   @override
   String createWalletRecoveryPhraseSaveError(String error) {
@@ -80,28 +84,25 @@ class AppLocalizationsId extends AppLocalizations {
   String get recoveryPhraseBodyTapToReveal => 'Ketuk untuk menampilkan';
 
   @override
-  String get recoveryPhraseBodyTapToHide => 'Ketuk untuk menyembunyikan';
-
-  @override
-  String get recoveryPhraseBodyCopiedMessage => 'Recovery phrase disalin ke clipboard';
+  String get recoveryPhraseBodyCopiedMessage => 'Seed phrase disalin ke clipboard';
 
   @override
   String get importWalletAppBarTitle => 'Impor Wallet';
 
   @override
-  String get importWalletDescription => 'Pulihkan wallet yang ada dengan recovery phrase 12 atau 24 kata Anda';
+  String get importWalletDescription => 'Pulihkan wallet yang ada dengan seed phrase 12 atau 24 kata Anda';
 
   @override
-  String get importWalletHint => 'Ketik atau tempel recovery phrase Anda. Pisahkan kata dengan spasi.';
+  String get importWalletHint => 'Ketik atau tempel seed phrase Anda. Pisahkan kata dengan spasi.';
 
   @override
   String get importWalletButton => 'Impor';
 
   @override
-  String get importWalletValidationError => 'Recovery phrase harus 12 atau 24 kata';
+  String get importWalletValidationError => 'Seed phrase harus 12 atau 24 kata';
 
   @override
-  String get importWalletInvalidPhrase => 'Recovery phrase ini tidak valid. Periksa kata-katanya dan urutannya.';
+  String get importWalletInvalidPhrase => 'Seed phrase ini tidak valid. Periksa kata-katanya dan urutannya.';
 
   @override
   String get importWalletScanFailedTitle => 'Pemindaian akun gagal';
@@ -128,16 +129,26 @@ class AppLocalizationsId extends AppLocalizations {
   String get homeErrorLoadingBalance => 'Gagal memuat saldo';
 
   @override
-  String get homeBackupReminder => 'Cadangkan recovery phrase Anda';
+  String get homeBackupReminder => 'Cadangkan seed phrase Anda';
 
   @override
-  String get homeBackupFollowUp => 'Apakah recovery phrase Anda sudah dicadangkan?';
+  String get homeBackupFollowUp => 'Apakah seed phrase Anda sudah dicadangkan?';
+
+  @override
+  String get backupNudgeBody => 'Seed phrase memulihkan dana Anda jika Anda kehilangan perangkat ini';
+
+  @override
+  String get backupSheetBody =>
+      '24 kata, satu-satunya cara kembali jika Anda kehilangan perangkat ini. Siapa pun yang memilikinya mengendalikan dana Anda.';
 
   @override
   String get backupResponsibility => 'Kekuatan besar membawa tanggung jawab besar';
 
   @override
-  String get backupShowPhrase => 'Tampilkan frasa pemulihan saya';
+  String get backupShowPhrase => 'Tampilkan seed phrase saya';
+
+  @override
+  String get backupShowPrivately => 'Saya di tempat pribadi, tampilkan';
 
   @override
   String get backupRemindLater => 'Ingatkan saya nanti';
@@ -256,7 +267,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get addAccountMenuImportTitle => 'Impor Akun';
 
   @override
-  String get addAccountMenuImportSubtitle => 'Pulihkan dari recovery phrase';
+  String get addAccountMenuImportSubtitle => 'Pulihkan dari seed phrase';
 
   @override
   String get addAccountMenuMultisigTitle => 'Buat Akun Multisig';
@@ -839,7 +850,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get accountMenuInnerHash => 'Inner Hash';
 
   @override
-  String get accountMenuShowRecoveryPhrase => 'Tampilkan Recovery Phrase';
+  String get accountMenuShowRecoveryPhrase => 'Tampilkan Seed Phrase';
 
   @override
   String get accountMenuShowAddress => 'Tampilkan alamat';
@@ -883,7 +894,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String accountMenuDisconnectAccountMessage(String name) {
-    return 'Ini menghentikan pelacakan \"$name\" di perangkat ini. Frasa pemulihan Anda tetap tersimpan, jadi Anda dapat memulihkannya nanti.';
+    return 'Ini menghentikan pelacakan \"$name\" di perangkat ini. Seed phrase Anda tetap tersimpan, jadi Anda dapat memulihkannya nanti.';
   }
 
   @override
@@ -904,7 +915,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String accountMenuDeleteWalletMessage(int number) {
-    return 'Frasa pemulihan Dompet $number akan dihapus permanen dari perangkat ini. Pastikan sudah dicadangkan — ini tidak dapat dibatalkan.';
+    return 'Seed phrase Dompet $number akan dihapus permanen dari perangkat ini. Pastikan sudah dicadangkan — ini tidak dapat dibatalkan.';
   }
 
   @override
@@ -1444,7 +1455,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsWalletTitle => 'Dompet';
 
   @override
-  String get settingsWalletSubtitle => 'Frasa Pemulihan, Reset Dompet';
+  String get settingsWalletSubtitle => 'Seed Phrase, Reset Dompet';
 
   @override
   String get settingsPreferencesTitle => 'Preferensi';
@@ -1473,7 +1484,7 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get settingsWalletRecoveryPhrase => 'Frasa Pemulihan';
+  String get settingsWalletRecoveryPhrase => 'Seed Phrase';
 
   @override
   String get settingsWalletRecoveryPhraseSubtitle => 'Lihat Kata Sandi Cadangan 24 kata Anda';
@@ -1502,19 +1513,19 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get settingsRecoveryConfirmAuthReason => 'Autentikasi untuk melihat frasa pemulihan';
+  String get settingsRecoveryConfirmAuthReason => 'Autentikasi untuk melihat seed phrase';
 
   @override
-  String get settingsRecoveryConfirmAuthRequired => 'Autentikasi diperlukan untuk melihat frasa pemulihan';
+  String get settingsRecoveryConfirmAuthRequired => 'Autentikasi diperlukan untuk melihat seed phrase';
 
   @override
-  String get settingsRecoveryPhraseTitle => 'Frasa Pemulihan';
+  String get settingsRecoveryPhraseTitle => 'Seed Phrase';
 
   @override
   String get settingsRecoveryPhraseDone => 'Selesai';
 
   @override
-  String get settingsRecoveryAlreadyBackedUp => 'Saya sudah mengamankan frasa pemulihan saya';
+  String get settingsRecoveryAlreadyBackedUp => 'Saya sudah mencadangkannya';
 
   @override
   String get settingsResetTitle => 'Reset Dompet';
@@ -1538,13 +1549,13 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settingsResetCautionBullet2 =>
-      'Dana Anda tetap di blockchain tetapi hanya frasa pemulihan yang dapat memulihkan akses';
+      'Dana Anda tetap di blockchain tetapi hanya seed phrase yang dapat memulihkan akses';
 
   @override
-  String get settingsResetCautionBullet3 => 'Tanpa frasa pemulihan, dana Anda hilang selamanya';
+  String get settingsResetCautionBullet3 => 'Tanpa seed phrase, dana Anda hilang selamanya';
 
   @override
-  String get settingsResetCautionCheckbox => 'Saya sudah mencadangkan frasa pemulihan saya';
+  String get settingsResetCautionCheckbox => 'Saya sudah mencadangkan seed phrase saya';
 
   @override
   String get settingsPreferencesCurrency => 'Mata Uang';
@@ -1660,12 +1671,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapEstimateNotice => 'Perkiraan pada harga pasar, sebelum biaya.';
 
   @override
-  String swapSlippageLabel(String percent) {
-    return 'Slippage maks. $percent%';
-  }
-
-  @override
-  String get swapSlippageTitle => 'Slippage maksimum';
+  String get swapSlippageTitle => 'Toleransi slippage';
 
   @override
   String get swapSlippageBody =>
@@ -1676,20 +1682,17 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String swapSlippageCustomMax(String percent) {
-    return 'Slippage maksimum paling tinggi $percent%';
+    return 'Toleransi slippage maksimal $percent%';
   }
 
   @override
   String swapLowSlippageWarning(String percent) {
-    return 'Slippage maksimum rendah: swap di bawah $percent% sering gagal dan dananya dikembalikan.';
+    return 'Swap dengan toleransi slippage di bawah $percent% sering gagal dan dananya dikembalikan.';
   }
 
   @override
-  String get swapPriceImpact => 'Dampak harga';
-
-  @override
-  String swapPriceImpactWarning(String percent) {
-    return 'Dampak harga tinggi: Anda menerima $percent% lebih sedikit dari nilai pasar yang Anda bayarkan, sudah termasuk biaya.';
+  String swapBelowMarketWarning(String percent) {
+    return 'Setelah dipotong biaya, Anda menerima $percent% lebih sedikit dari nilai pasar yang Anda bayarkan.';
   }
 
   @override
@@ -1777,6 +1780,52 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapSavedAddressesEmpty => 'Belum ada alamat tersimpan';
 
   @override
+  String get swapGetQuote => 'Minta Penawaran';
+
+  @override
+  String get swapReviewTotal => 'Jumlah total';
+
+  @override
+  String get swapReviewDepositFee => 'Biaya swap';
+
+  @override
+  String get swapReviewImpact => 'Dampak harga';
+
+  @override
+  String get swapReviewHighImpact => 'Dampak harga tinggi';
+
+  @override
+  String get swapReviewHighImpactBody =>
+      'Kurs yang ditawarkan jauh di bawah kurs pasar. Periksa jumlah yang akan Anda terima sebelum melakukan swap.';
+
+  @override
+  String get swapReviewAdjust => 'Atur toleransi slippage';
+
+  @override
+  String swapSlippageRecommended(String percent) {
+    return 'Disarankan $percent%';
+  }
+
+  @override
+  String get swapReviewAnyway => 'Tetap swap';
+
+  @override
+  String get swapReviewAcknowledge => 'Saya memahami dampak harga dan menerima kurs ini.';
+
+  @override
+  String get swapReviewUndo => 'Urungkan';
+
+  @override
+  String swapReviewChanged(String percent, String amount) {
+    return 'Toleransi slippage diatur ke $percent%. Anda dapat menerima paling sedikit $amount.';
+  }
+
+  @override
+  String swapReviewChangedInput(String percent, String amount) {
+    return 'Toleransi slippage diatur ke $percent%. Anda dapat membayar hingga $amount.';
+  }
+
+  @override
   String get swapReviewTitle => 'Tinjau Swap';
 
   @override
@@ -1795,32 +1844,33 @@ class AppLocalizationsId extends AppLocalizations {
   String get swapReviewFeeUnavailable => 'Tidak tersedia';
 
   @override
-  String get swapReviewFeeFailed => 'Tidak dapat mengambil biaya jaringan.';
+  String get swapReviewFeeFailed => 'Tidak dapat mengambil biaya swap.';
 
   @override
-  String swapReviewSlippageValue(String amount, String percent) {
-    return '$amount ($percent%)';
+  String swapReviewTolerance(String amount, String percent) {
+    return 'Dengan toleransi slippage $percent%, Anda bisa menerima hingga $amount lebih sedikit.';
   }
 
   @override
   String get swapReviewGuaranteedMinimum => 'Minimum terjamin';
 
   @override
-  String get swapReviewSwapFee => 'Biaya swap';
+  String get swapReviewSwapFee => 'Biaya layanan (termasuk)';
 
   @override
-  String get swapReviewWithdrawalFee => 'Biaya penarikan';
+  String get swapReviewWithdrawalFee => 'Biaya penarikan (termasuk)';
 
   @override
   String get swapReviewRefundFee => 'Biaya jika dikembalikan';
 
   @override
-  String get swapReviewUnusedRefunded =>
-      'Pembayaran sudah termasuk toleransi slippage. Bagian yang tidak terpakai oleh swap akan dikembalikan.';
+  String swapReviewUnusedRefunded(String amount, String percent) {
+    return 'Pembayaran Anda mencakup $amount untuk toleransi slippage $percent%. Sisa yang tidak terpakai akan dikembalikan.';
+  }
 
   @override
   String swapReviewInsufficient(String symbol) {
-    return '$symbol tidak cukup untuk jumlah ini ditambah biaya jaringan.';
+    return '$symbol tidak cukup untuk jumlah ini ditambah biaya swap.';
   }
 
   @override
@@ -2438,7 +2488,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopWindowsHelloNeededBody =>
-      'Atur Windows Hello terlebih dahulu: fitur ini menyegel frasa pemulihan Anda.\nTambahkan PIN di Pengaturan › Akun › Opsi masuk, lalu kembali ke sini.';
+      'Atur Windows Hello terlebih dahulu: fitur ini menyegel seed phrase Anda.\nTambahkan PIN di Pengaturan › Akun › Opsi masuk, lalu kembali ke sini.';
 
   @override
   String get desktopWindowsHelloOpenSignInOptions => 'Buka Opsi Masuk';
@@ -2456,7 +2506,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletLockedTitle => 'Buka kunci dompet Anda.';
 
   @override
-  String get desktopWalletLockedBody => 'Windows Hello menyegel frasa pemulihan Anda di PC ini.';
+  String get desktopWalletLockedBody => 'Windows Hello menyegel seed phrase Anda di PC ini.';
 
   @override
   String get desktopWalletLockedUnlock => 'Buka Kunci';
@@ -2465,11 +2515,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletPasswordEyebrow => 'Kata sandi dompet';
 
   @override
-  String get desktopWalletPasswordChooseHeadline => 'Segel frasa pemulihan Anda.';
+  String get desktopWalletPasswordChooseHeadline => 'Segel seed phrase Anda.';
 
   @override
   String get desktopWalletPasswordChooseLede =>
-      'Di Linux, aplikasi lain dapat membaca apa yang disimpan dompet di keyring. Kata sandi ini menyegel frasa pemulihan, sehingga hanya Anda yang dapat membukanya.';
+      'Di Linux, aplikasi lain dapat membaca apa yang disimpan dompet di keyring. Kata sandi ini menyegel seed phrase, sehingga hanya Anda yang dapat membukanya.';
 
   @override
   String get desktopWalletPasswordTipAsked => 'Diminta sekali setiap kali dompet dibuka, dan untuk setiap pengiriman';
@@ -2478,7 +2528,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletPasswordTipNoRecovery => 'Kata sandi ini tidak dapat dipulihkan';
 
   @override
-  String get desktopWalletPasswordTipForgot => 'Lupa? Hapus dompet, lalu impor frasa pemulihannya';
+  String get desktopWalletPasswordTipForgot => 'Lupa? Hapus dompet, lalu impor seed phrase-nya';
 
   @override
   String get desktopWalletPasswordLabel => 'Kata sandi';
@@ -2496,7 +2546,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletPasswordCreateWallet => 'Buat Dompet';
 
   @override
-  String get desktopWalletPasswordUnlockBody => 'Ketik kata sandi dompet untuk membuka frasa pemulihan Anda.';
+  String get desktopWalletPasswordUnlockBody => 'Ketik kata sandi dompet untuk membuka seed phrase Anda.';
 
   @override
   String get desktopWalletPasswordHint => 'Kata sandi dompet';
@@ -2512,7 +2562,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get desktopWalletPasswordRemoveBody =>
-      'Kata sandi dompet tidak dapat dipulihkan. Hapus dompet dari komputer ini, lalu impor lagi dengan frasa pemulihannya dan pilih kata sandi baru. Tanpa frasa pemulihan, dananya hilang.';
+      'Kata sandi dompet tidak dapat dipulihkan. Hapus dompet dari komputer ini, lalu impor lagi dengan seed phrase-nya dan pilih kata sandi baru. Tanpa seed phrase, dananya hilang.';
 
   @override
   String get desktopWalletPasswordPromptTitle => 'Kata Sandi Dompet';
@@ -2525,7 +2575,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopWalletPasswordChangeTitle => 'Kata Sandi Dompet';
 
   @override
-  String get desktopWalletPasswordChangeSubtitle => 'Ubah kata sandi yang menyegel frasa pemulihan';
+  String get desktopWalletPasswordChangeSubtitle => 'Ubah kata sandi yang menyegel seed phrase';
 
   @override
   String get desktopWalletPasswordCurrentLabel => 'Kata sandi saat ini';
@@ -2560,7 +2610,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopImportTipPaste => 'Tempel seluruh frasa sekaligus';
 
   @override
-  String get desktopImportPhraseLabel => 'Recovery phrase';
+  String get desktopImportPhraseLabel => 'Seed phrase';
 
   @override
   String get desktopImportPaste => 'Tempel';
@@ -2622,10 +2672,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopRecoveryPhraseShow => 'Tampilkan';
 
   @override
-  String get desktopRecoveryPhraseUnreadable => 'Frasa pemulihan dompet ini tidak dapat dibaca.';
+  String get desktopRecoveryPhraseUnreadable => 'Seed phrase dompet ini tidak dapat dibaca.';
 
   @override
-  String get desktopRecoveryPhraseCopyFailed => 'Tidak dapat menyalin frasa pemulihan.';
+  String get desktopRecoveryPhraseCopyFailed => 'Tidak dapat menyalin seed phrase.';
 
   @override
   String get desktopSendAddressHint => 'Alamat Quantus';
@@ -3086,7 +3136,7 @@ class AppLocalizationsId extends AppLocalizations {
   String get desktopAccountRename => 'Ganti Nama…';
 
   @override
-  String get desktopAccountShowRecoveryPhrase => 'Tampilkan Frasa Pemulihan…';
+  String get desktopAccountShowRecoveryPhrase => 'Tampilkan Seed Phrase…';
 
   @override
   String get desktopAccountShowSigners => 'Tampilkan Penanda Tangan…';
@@ -3167,7 +3217,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopAccountInfoDisconnectAccountSubtitle(String name, String wallet) {
-    return 'Berhenti menampilkan $name di aplikasi ini; $wallet tetap menyimpan frasa pemulihannya';
+    return 'Berhenti menampilkan $name di aplikasi ini; $wallet tetap menyimpan seed phrase-nya';
   }
 
   @override
@@ -3209,7 +3259,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopDisconnectAccountLine2(String name, String wallet) {
-    return '$wallet tetap menyimpan frasa pemulihannya, jadi Anda dapat menambahkan $name lagi nanti';
+    return '$wallet tetap menyimpan seed phrase-nya, jadi Anda dapat menambahkan $name lagi nanti';
   }
 
   @override
@@ -3242,7 +3292,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopDisconnectWalletLine2(String wallet) {
-    return 'Frasa pemulihan $wallet akan dihapus dari perangkat ini';
+    return 'Seed phrase $wallet akan dihapus dari perangkat ini';
   }
 
   @override
@@ -3251,12 +3301,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopDisconnectWalletBackedUp(String wallet) {
-    return 'Saya sudah mencadangkan frasa pemulihan $wallet';
+    return 'Saya sudah mencadangkan seed phrase $wallet';
   }
 
   @override
   String desktopDisconnectWalletReason(String wallet) {
-    return 'Hapus $wallet dan frasa pemulihannya';
+    return 'Hapus $wallet dan seed phrase-nya';
   }
 
   @override
@@ -3586,7 +3636,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get commonSupportScamWarning =>
-      'Tim dukungan tidak akan pernah mengirim DM lebih dulu atau meminta recovery phrase Anda.';
+      'Tim dukungan tidak akan pernah mengirim DM lebih dulu atau meminta seed phrase Anda.';
 
   @override
   String desktopNotificationEncryptedSendFailedBody(String amount, String account) {
@@ -3656,12 +3706,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopSwapSwappedPlusFee(String swapped, String fee) {
-    return '$swapped ditukar ditambah biaya jaringan $fee';
+    return '$swapped ditukar ditambah biaya swap $fee';
   }
 
   @override
   String desktopSwapSwappedPlusTheFee(String swapped) {
-    return '$swapped ditukar ditambah biaya jaringan';
+    return '$swapped ditukar ditambah biaya swap';
   }
 
   @override
@@ -3671,11 +3721,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String desktopSwapAtLeastAfterSlippage(String amount, String percent) {
-    return 'Minimal $amount setelah slippage $percent%';
+    return 'Minimal $amount dengan toleransi slippage $percent%';
   }
 
   @override
-  String get desktopSwapExactAmount => 'Jumlah pasti, slippage ada pada yang Anda bayar';
+  String get desktopSwapExactAmount => 'Jumlah tetap';
 
   @override
   String get desktopSwapRefundFeeIfFails => 'Biaya refund jika swap gagal';
