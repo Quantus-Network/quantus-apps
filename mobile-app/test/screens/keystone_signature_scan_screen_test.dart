@@ -12,8 +12,8 @@ import 'package:wallet_core/send/keystone_signing_session.dart';
 import '../extensions.dart';
 import '../fakes.dart';
 
-/// [makeUnsignedTransactionData]'s transaction is built at block 42 for 64
-/// blocks, so it ends at block 106.
+/// [makeUnsignedTransactionData]'s transaction is built at block 42 for
+/// [AppConstants.coldWalletTxMortalEraPeriodBlocks] (256) blocks, so it ends at block 298.
 class _Substrate extends FakeSubstrateService {
   int currentBlock = 50;
 
@@ -46,10 +46,14 @@ void main() {
 
   /// Shows the signature scan for a transaction whose submission ends as
   /// [submit] does.
-  Future<AnimatedQrScanner> showScan(WidgetTester tester, {required Future<String> Function() submit}) async {
+  Future<AnimatedQrScanner> showScan(
+    WidgetTester tester, {
+    required Future<String> Function() submit,
+    UnsignedTransactionData? unsignedData,
+  }) async {
     await tester.pumpApp(
       KeystoneSignatureScanScreen(
-        unsignedData: makeUnsignedTransactionData(),
+        unsignedData: unsignedData ?? makeUnsignedTransactionData(),
         session: KeystoneSigningSession(
           account: makeAccount(3, accountType: AccountType.keystone),
           buildCall: () => throw StateError('The scan builds no call'),
@@ -110,8 +114,10 @@ void main() {
   });
 
   testWidgets('a signature back too late is said as expired, and is not submitted', (tester) async {
-    final scanner = await showScan(tester, submit: () async => '0xhash');
-    substrate.currentBlock = 106 - keystoneSignSubmitEraMarginBlocks;
+    final unsignedData = makeUnsignedTransactionData();
+    final scanner = await showScan(tester, submit: () async => '0xhash', unsignedData: unsignedData);
+    final payload = unsignedData.payloadToSign;
+    substrate.currentBlock = payload.blockNumber + payload.eraPeriod - keystoneSignSubmitEraMarginBlocks;
 
     await complete(tester, scanner, signature);
 
