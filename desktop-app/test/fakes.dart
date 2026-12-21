@@ -738,22 +738,21 @@ class _FakeSubstrateService extends Fake implements SubstrateService {
 UnsignedTransactionData fakeUnsignedTransaction({
   int blockNumber = 1249990,
   int eraPeriod = AppConstants.coldWalletTxMortalEraPeriodBlocks,
-}) =>
-    UnsignedTransactionData(
-      payloadToSign: QuantusSigningPayload(
-        method: Uint8List(0),
-        specVersion: 1,
-        transactionVersion: 1,
-        genesisHash: '0x00',
-        blockHash: '0x00',
-        blockNumber: blockNumber,
-        eraPeriod: eraPeriod,
-        nonce: 0,
-        tip: 0,
-      ),
-      signer: Uint8List(32),
-      registry: Object(),
-    );
+}) => UnsignedTransactionData(
+  payloadToSign: QuantusSigningPayload(
+    method: Uint8List(0),
+    specVersion: 1,
+    transactionVersion: 1,
+    genesisHash: '0x00',
+    blockHash: '0x00',
+    blockNumber: blockNumber,
+    eraPeriod: eraPeriod,
+    nonce: 0,
+    tip: 0,
+  ),
+  signer: Uint8List(32),
+  registry: Object(),
+);
 
 /// The frames of a cold wallet's signature, [total] of them, as the fake
 /// collector reads them: `ur:quantus-signature/<index>-<total>/`.

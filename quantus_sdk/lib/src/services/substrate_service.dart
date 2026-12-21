@@ -407,10 +407,7 @@ class SubstrateService {
           throw Exception('chain_getHeader RPC error: ${headerResponse.error}');
         }
         final header = headerResponse.result as Map<String, dynamic>;
-        return (
-          blockNumber: int.parse(header['number'] as String),
-          blockHash: blockHashHex.replaceFirst('0x', ''),
-        );
+        return (blockNumber: int.parse(header['number'] as String), blockHash: blockHashHex.replaceFirst('0x', ''));
       });
 
   /// Immutable per chain, so fetched once per app run.

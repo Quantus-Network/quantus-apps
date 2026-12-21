@@ -6,8 +6,10 @@ import 'package:wallet_core/providers/keystone_sign_cache.dart';
 
 /// A payload built at [blockNumber] that the chain accepts for [eraPeriod]
 /// blocks; 0 never expires.
-QuantusSigningPayload _payload({int blockNumber = 100, int eraPeriod = AppConstants.coldWalletTxMortalEraPeriodBlocks}) =>
-    QuantusSigningPayload(
+QuantusSigningPayload _payload({
+  int blockNumber = 100,
+  int eraPeriod = AppConstants.coldWalletTxMortalEraPeriodBlocks,
+}) => QuantusSigningPayload(
   method: Uint8List(0),
   specVersion: 1,
   transactionVersion: 1,

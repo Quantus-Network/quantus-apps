@@ -116,7 +116,10 @@ void main() {
 
     // Must fetch finalized head and its matching header — never unfinalized best head.
     expect(provider.calls.any((c) => c.$1 == 'chain_getFinalizedHead'), isTrue);
-    expect(provider.calls.any((c) => c.$1 == 'chain_getHeader' && c.$2.length == 1 && c.$2.first == finalizedHash), isTrue);
+    expect(
+      provider.calls.any((c) => c.$1 == 'chain_getHeader' && c.$2.length == 1 && c.$2.first == finalizedHash),
+      isTrue,
+    );
     expect(provider.calls.any((c) => c.$1 == 'chain_getBlockHash' && c.$2.isEmpty), isFalse);
     expect(provider.calls.any((c) => c.$1 == 'chain_getHeader' && c.$2.isEmpty), isFalse);
 
