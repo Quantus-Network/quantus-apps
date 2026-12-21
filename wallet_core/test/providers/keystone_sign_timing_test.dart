@@ -6,7 +6,8 @@ import 'package:wallet_core/providers/keystone_sign_cache.dart';
 
 /// A payload built at [blockNumber] that the chain accepts for [eraPeriod]
 /// blocks; 0 never expires.
-QuantusSigningPayload _payload({int blockNumber = 100, int eraPeriod = 64}) => QuantusSigningPayload(
+QuantusSigningPayload _payload({int blockNumber = 100, int eraPeriod = AppConstants.coldWalletTxMortalEraPeriodBlocks}) =>
+    QuantusSigningPayload(
   method: Uint8List(0),
   specVersion: 1,
   transactionVersion: 1,
@@ -35,29 +36,29 @@ void main() {
     });
 
     test('passes while more than the margin of the era is left', () async {
-      // The era ends at block 164; the margin is 2 blocks.
+      // The era ends at block 356; the margin is 2 blocks.
       await ensureKeystoneEraNotExpired(
         _payload(),
-        currentBlock: () async => 164 - keystoneSignSubmitEraMarginBlocks - 1,
+        currentBlock: () async => 356 - keystoneSignSubmitEraMarginBlocks - 1,
       );
     });
 
     test('refuses at the margin before the era ends, naming both blocks', () async {
-      final atMargin = 164 - keystoneSignSubmitEraMarginBlocks;
+      final atMargin = 356 - keystoneSignSubmitEraMarginBlocks;
 
       await expectLater(
         ensureKeystoneEraNotExpired(_payload(), currentBlock: () async => atMargin),
         throwsA(
           isA<KeystoneEraExpiredException>()
               .having((e) => e.currentBlock, 'currentBlock', atMargin)
-              .having((e) => e.expiryBlock, 'expiryBlock', 164),
+              .having((e) => e.expiryBlock, 'expiryBlock', 356),
         ),
       );
     });
 
     test('refuses once the era has ended', () async {
       await expectLater(
-        ensureKeystoneEraNotExpired(_payload(), currentBlock: () async => 200),
+        ensureKeystoneEraNotExpired(_payload(), currentBlock: () async => 400),
         throwsA(isA<KeystoneEraExpiredException>()),
       );
     });

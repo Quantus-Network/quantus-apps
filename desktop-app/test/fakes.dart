@@ -733,9 +733,12 @@ class _FakeSubstrateService extends Fake implements SubstrateService {
 }
 
 /// A transaction as a cold wallet is handed it, built at [blockNumber] and
-/// alive for [eraPeriod] blocks: by default ten blocks before the chain's
-/// usual latest, 1250000, so it ends at 1250054.
-UnsignedTransactionData fakeUnsignedTransaction({int blockNumber = 1249990, int eraPeriod = 64}) =>
+/// alive for [eraPeriod] blocks: ends at `blockNumber + eraPeriod` (by default
+/// 1250246).
+UnsignedTransactionData fakeUnsignedTransaction({
+  int blockNumber = 1249990,
+  int eraPeriod = AppConstants.coldWalletTxMortalEraPeriodBlocks,
+}) =>
     UnsignedTransactionData(
       payloadToSign: QuantusSigningPayload(
         method: Uint8List(0),

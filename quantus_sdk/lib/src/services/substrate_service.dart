@@ -23,9 +23,12 @@ Uint8List getAccountId32(String ss58Address) {
 class SubstrateService {
   static final SubstrateService _instance = SubstrateService._internal();
   factory SubstrateService() => _instance;
-  SubstrateService._internal();
+  SubstrateService._internal() : _rpcEndpointService = RpcEndpointService();
 
-  final RpcEndpointService _rpcEndpointService = RpcEndpointService();
+  @visibleForTesting
+  SubstrateService.forTesting(this._rpcEndpointService);
+
+  final RpcEndpointService _rpcEndpointService;
   final SettingsService _settingsService = SettingsService();
 
   String? _cachedGenesisHash;
@@ -242,23 +245,20 @@ class SubstrateService {
     return isRetry && (message.contains('outdated') || message.contains('stale'));
   }
 
-  /// Everything chain-dependent a signing payload needs, fetched in one
-  /// parallel round trip. Genesis hash and runtime version come from cache
-  /// when fresh, so usually only header, block hash and nonce hit the network.
-  Future<({RuntimeVersion runtimeVersion, dynamic genesisHash, int blockNumber, dynamic blockHash, int nonce})>
+  Future<({RuntimeVersion runtimeVersion, String genesisHash, int blockNumber, String blockHash, int nonce})>
   _getSigningContext(String accountId) async {
-    final [runtimeVersion, genesisHash, blockNumber, blockHash, nonce] = await Future.wait<dynamic>([
+    final [runtimeVersion, genesisHash, checkpoint, nonce] = await Future.wait<dynamic>([
       getRuntimeVersion(),
       _getGenesisHash(),
-      _getBlockNumber(),
-      _getBlockHash(),
+      _getFinalizedCheckpoint(),
       _getNextAccountNonceFromAddress(accountId),
     ]);
+    final cp = checkpoint as ({int blockNumber, String blockHash});
     return (
       runtimeVersion: runtimeVersion as RuntimeVersion,
-      genesisHash: genesisHash,
-      blockNumber: blockNumber as int,
-      blockHash: blockHash,
+      genesisHash: genesisHash as String,
+      blockNumber: cp.blockNumber,
+      blockHash: cp.blockHash,
       nonce: nonce as int,
     );
   }
@@ -395,10 +395,23 @@ class SubstrateService {
     return int.parse(nonceResult.result.toString());
   }
 
-  Future<dynamic> _getBlockHash() async {
-    final result = await _rpcEndpointService.providerTask((provider) => provider.send('chain_getBlockHash', []));
-    return result.result.replaceAll('0x', '');
-  }
+  Future<({int blockNumber, String blockHash})> _getFinalizedCheckpoint() =>
+      _rpcEndpointService.providerTask((provider) async {
+        final hashResponse = await provider.send('chain_getFinalizedHead', []);
+        if (hashResponse.error != null) {
+          throw Exception('chain_getFinalizedHead RPC error: ${hashResponse.error}');
+        }
+        final blockHashHex = hashResponse.result as String;
+        final headerResponse = await provider.send('chain_getHeader', [blockHashHex]);
+        if (headerResponse.error != null) {
+          throw Exception('chain_getHeader RPC error: ${headerResponse.error}');
+        }
+        final header = headerResponse.result as Map<String, dynamic>;
+        return (
+          blockNumber: int.parse(header['number'] as String),
+          blockHash: blockHashHex.replaceFirst('0x', ''),
+        );
+      });
 
   /// Immutable per chain, so fetched once per app run.
   Future<dynamic> _getGenesisHash() async {
