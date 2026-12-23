@@ -247,20 +247,27 @@ class SubstrateService {
 
   Future<({RuntimeVersion runtimeVersion, String genesisHash, int blockNumber, String blockHash, int nonce})>
   _getSigningContext(String accountId) async {
-    final [runtimeVersion, genesisHash, checkpoint, nonce] = await Future.wait<dynamic>([
-      getRuntimeVersion(),
-      _getGenesisHash(),
-      _getFinalizedCheckpoint(),
-      _getNextAccountNonceFromAddress(accountId),
-    ]);
-    final cp = checkpoint as ({int blockNumber, String blockHash});
-    return (
-      runtimeVersion: runtimeVersion as RuntimeVersion,
-      genesisHash: genesisHash as String,
-      blockNumber: cp.blockNumber,
-      blockHash: cp.blockHash,
-      nonce: nonce as int,
-    );
+    try {
+      final (runtimeVersion, genesisHash, checkpoint, nonce) = await (
+        getRuntimeVersion(),
+        _getGenesisHash(),
+        _getFinalizedCheckpoint(),
+        _getNextAccountNonceFromAddress(accountId),
+      ).wait;
+      return (
+        runtimeVersion: runtimeVersion,
+        genesisHash: genesisHash,
+        blockNumber: checkpoint.blockNumber,
+        blockHash: checkpoint.blockHash,
+        nonce: nonce,
+      );
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?, AsyncError?, AsyncError?)> catch (e) {
+      final firstError = e.errors.$1 ?? e.errors.$2 ?? e.errors.$3 ?? e.errors.$4;
+      if (firstError != null) {
+        Error.throwWithStackTrace(firstError.error, firstError.stackTrace);
+      }
+      rethrow;
+    }
   }
 
   /// Largest compact nonce short of the 5-byte encoding. Sizes length
@@ -401,23 +408,33 @@ class SubstrateService {
         if (hashResponse.error != null) {
           throw Exception('chain_getFinalizedHead RPC error: ${hashResponse.error}');
         }
-        final blockHashHex = hashResponse.result as String;
-        final headerResponse = await provider.send('chain_getHeader', [blockHashHex]);
-        if (headerResponse.error != null) {
-          throw Exception('chain_getHeader RPC error: ${headerResponse.error}');
+        if (hashResponse.result case final String blockHashHex) {
+          final headerResponse = await provider.send('chain_getHeader', [blockHashHex]);
+          if (headerResponse.error != null) {
+            throw Exception('chain_getHeader RPC error: ${headerResponse.error}');
+          }
+          if (headerResponse.result case {'number': final String numberHex}) {
+            return (blockNumber: int.parse(numberHex), blockHash: blockHashHex.replaceFirst('0x', ''));
+          }
+          throw Exception('chain_getHeader returned unexpected result: ${headerResponse.result}');
         }
-        final header = headerResponse.result as Map<String, dynamic>;
-        return (blockNumber: int.parse(header['number'] as String), blockHash: blockHashHex.replaceFirst('0x', ''));
+        throw Exception('chain_getFinalizedHead returned unexpected result: ${hashResponse.result}');
       });
 
   /// Immutable per chain, so fetched once per app run.
-  Future<dynamic> _getGenesisHash() async {
+  Future<String> _getGenesisHash() async {
     final cached = _cachedGenesisHash;
     if (cached != null) return cached;
     final result = await _rpcEndpointService.providerTask((provider) => provider.send('chain_getBlockHash', [0]));
-    final hash = result.result.replaceAll('0x', '') as String;
-    _cachedGenesisHash = hash;
-    return hash;
+    if (result.error != null) {
+      throw Exception('chain_getBlockHash RPC error: ${result.error}');
+    }
+    if (result.result case final String rawHash) {
+      final hash = rawHash.replaceAll('0x', '');
+      _cachedGenesisHash = hash;
+      return hash;
+    }
+    throw Exception('chain_getBlockHash returned unexpected result: ${result.result}');
   }
 
   Future<int> _getBlockNumber() async {
