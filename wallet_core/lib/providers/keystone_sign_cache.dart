@@ -28,16 +28,18 @@ class KeystoneEraExpiredException implements Exception {
   String toString() => 'Keystone payload era expired: block $currentBlock, era ends at block $expiryBlock';
 }
 
-/// Max age for a Keystone payload derived from its mortal era period: expired
-/// once less than [keystoneSignEraReserveBlocks] of era lifetime remain.
+/// Max age for a Keystone payload derived from its mortal era period: anchored
+/// to the finalized head (`finalizationDepthBlocks` behind best), expired once
+/// less than [keystoneSignEraReserveBlocks] of live era lifetime remain.
 Duration keystoneSignCacheMaxAge(QuantusSigningPayload payload) {
   if (payload.eraPeriod == 0) {
     return const Duration(days: 1);
   }
-  final usableBlocks = payload.eraPeriod - keystoneSignEraReserveBlocks;
+  final usableBlocks = payload.eraPeriod - AppConstants.finalizationDepthBlocks - keystoneSignEraReserveBlocks;
   if (usableBlocks <= 0) {
     throw StateError(
-      'Era period ${payload.eraPeriod} is not longer than the $keystoneSignEraReserveBlocks-block reserve',
+      'Era period ${payload.eraPeriod} is not longer than finalization depth '
+      '(${AppConstants.finalizationDepthBlocks}) plus reserve ($keystoneSignEraReserveBlocks)',
     );
   }
   return Duration(seconds: usableBlocks * AppConstants.avgBlockTimeSeconds);

@@ -266,11 +266,19 @@ void main() {
 
     testOnMac('Continue on a code past its age builds it again and stays on the code', (tester) async {
       final harness = await _openSend(tester);
-      await _toShow(tester);
+      await _toReview(tester);
+      final held = Completer<UnsignedTransactionData>();
+      harness.chain.unsigned = (_) => held.future;
+      await tester.tap(find.byKey(SendSheet.sendKey));
+      await tester.pump();
+      // Offset storedAt from the periodic freshness timer so expiry falls between ticks.
+      await tester.pump(const Duration(seconds: 1));
+      held.complete(fakeUnsignedTransaction());
+      await tester.pumpAndSettle();
       harness.chain.unsigned = (_) async => fakeUnsignedTransaction(blockNumber: 1250040);
 
       // Past its age, before the next check.
-      await tester.pump(keystoneSignCacheMaxAge(fakeUnsignedTransaction().payloadToSign) + const Duration(seconds: 1));
+      await tester.pump(keystoneSignCacheMaxAge(fakeUnsignedTransaction().payloadToSign));
       await _tap(tester, KeystoneSigningView.continueKey);
 
       expect(harness.chain.signRequests, hasLength(2));
@@ -416,8 +424,8 @@ void main() {
     ) async {
       final harness = await _openSend(tester);
       await _toScan(tester);
-      // Built at 1249990 for 64 blocks: it ends at 1250054.
-      harness.chain.currentBlock = () async => 1250052;
+      // Built at 1249990 for 256 blocks: it ends at 1250246.
+      harness.chain.currentBlock = () async => 1250244;
 
       await _readSignature(tester, harness.camera);
 
@@ -436,14 +444,14 @@ void main() {
     testOnMac('Back after an expired signature shows a new code', (tester) async {
       final harness = await _openSend(tester);
       await _toScan(tester);
-      harness.chain.currentBlock = () async => 1250052;
+      harness.chain.currentBlock = () async => 1250244;
       await _readSignature(tester, harness.camera);
-      harness.chain.unsigned = (_) async => fakeUnsignedTransaction(blockNumber: 1250052);
+      harness.chain.unsigned = (_) async => fakeUnsignedTransaction(blockNumber: 1250244);
 
       await _tap(tester, KeystoneSigningView.backKey);
 
       expect(harness.chain.signRequests, hasLength(2));
-      expect(_qrParts(tester), ['UR:QUANTUS-SIGN-REQUEST/qzVault/1250052']);
+      expect(_qrParts(tester), ['UR:QUANTUS-SIGN-REQUEST/qzVault/1250244']);
     });
 
     testOnMac('a good signature is handed over once, with the transaction that was shown', (tester) async {
@@ -622,7 +630,7 @@ void main() {
     testOnMac('a signature back too late is reported as an error, and not as submitted', (tester) async {
       final harness = await _openSend(tester);
       await _toScan(tester);
-      harness.chain.currentBlock = () async => 1250052;
+      harness.chain.currentBlock = () async => 1250244;
 
       await _readSignature(tester, harness.camera);
 

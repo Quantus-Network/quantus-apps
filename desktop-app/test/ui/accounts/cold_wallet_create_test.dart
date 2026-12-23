@@ -269,7 +269,7 @@ void main() {
       expect(_container(tester).read(pendingWorkProvider), isTrue);
 
       // Past the era of the transaction shown: the signature is refused.
-      block.complete(1250052);
+      block.complete(1250244);
       await tester.pumpAndSettle();
 
       expect(_inSheet(find.byType(KeystoneSigningView)), findsOneWidget);

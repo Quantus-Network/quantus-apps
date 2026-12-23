@@ -268,7 +268,7 @@ UnsignedTransactionData makeUnsignedTransactionData() {
       genesisHash: '0x00',
       blockHash: '0x00',
       blockNumber: 42,
-      eraPeriod: 64,
+      eraPeriod: AppConstants.coldWalletTxMortalEraPeriodBlocks,
       nonce: 0,
       tip: 0,
     ),
