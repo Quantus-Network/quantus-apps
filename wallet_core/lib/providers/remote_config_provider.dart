@@ -26,19 +26,21 @@ class RemoteConfigNotifier extends StateNotifier<RemoteConfigModel> {
   /// replaced.
   Future<void> get settled => _inFlight ?? Future.value();
 
-  /// Cached feature flags are used at launch, but location permission is not.
-  RemoteConfigNotifier(this._service) : super(_service.readLocalConfig().withGeoNearAllowed(false)) {
+  /// Cached flags (or optimistic initial flags on first launch), refreshed in
+  /// the background.
+  RemoteConfigNotifier(this._service) : super(_service.readLocalConfig()) {
     syncConfig();
   }
 
   /// Refreshes the flags in the background and completes once the latest
-  /// answer is in. A refresh asked for while one is in flight makes that
-  /// one's answer obsolete and runs as soon as it ends, so the latest
-  /// location verdict is always the one checked.
+  /// answer is in. Keeps the current verdict while the request is in flight so
+  /// the UI does not flicker; a failed refresh revokes location permission. A
+  /// refresh asked for while one is in flight makes that one's answer obsolete
+  /// and runs as soon as it ends, so the latest location verdict is always the
+  /// one checked.
   Future<void> syncConfig() {
     _generation++;
     _refreshQueued = true;
-    if (state.geoNearAllowed) state = state.withGeoNearAllowed(false);
     return _inFlight ??= _refreshWhileQueued().whenComplete(() => _inFlight = null);
   }
 
@@ -48,13 +50,24 @@ class RemoteConfigNotifier extends StateNotifier<RemoteConfigModel> {
       final generation = _generation;
       try {
         final remote = await _service.readRemoteConfig();
-        if (generation == _generation && remote != null && remote != state) {
+        if (generation != _generation) continue;
+        if (remote != null) {
           _service.cacheConfig(remote.toCacheJson());
-          state = remote;
+          if (mounted && remote != state) state = remote;
+        } else {
+          _revokeGeoOnFailure();
         }
       } catch (e) {
         quantusPrint('Remote config remote refresh failed: $e');
+        if (generation == _generation) _revokeGeoOnFailure();
       }
     }
+  }
+
+  void _revokeGeoOnFailure() {
+    if (!mounted || !state.geoNearAllowed) return;
+    final revoked = state.withGeoNearAllowed(false);
+    _service.cacheConfig(revoked.toCacheJson());
+    state = revoked;
   }
 }

@@ -1919,6 +1919,9 @@ class FakeRemoteConfigService extends RemoteConfigService {
   /// What the server answers when asked; tests can change or clear it.
   RemoteConfigModel? remote;
 
+  /// When set, a remote read waits for this before returning [remote].
+  Completer<void>? hold;
+
   /// How often the server was asked.
   int reads = 0;
 
@@ -1928,6 +1931,7 @@ class FakeRemoteConfigService extends RemoteConfigService {
   @override
   Future<RemoteConfigModel?> readRemoteConfig() async {
     reads++;
+    await hold?.future;
     return remote;
   }
 

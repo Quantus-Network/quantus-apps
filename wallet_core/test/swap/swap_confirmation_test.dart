@@ -40,15 +40,18 @@ final _fee = _unit ~/ BigInt.from(50);
 
 /// Remote config whose location verdict a test changes.
 class _RemoteConfig extends RemoteConfigService {
-  RemoteConfigModel remote = RemoteConfigModel.fromJson(const {'geoNearAllowed': true});
+  final RemoteConfigModel local = RemoteConfigModel.fromJson(const {'geoNearAllowed': true});
+  RemoteConfigModel? remote = RemoteConfigModel.fromJson(const {'geoNearAllowed': true});
+  Completer<void>? hold;
   int reads = 0;
 
   @override
-  RemoteConfigModel readLocalConfig() => remote;
+  RemoteConfigModel readLocalConfig() => local;
 
   @override
   Future<RemoteConfigModel?> readRemoteConfig() async {
     reads++;
+    await hold?.future;
     return remote;
   }
 
@@ -398,6 +401,25 @@ void main() {
     final outcome = await confirm(SwapConfirmation(account: account), ref, quote);
 
     expect(outcome, isA<SwapNotAllowed>());
+    expect(oneClick.created, isEmpty);
+    expect(submission.asked, 0);
+  });
+
+  testWidgets('a pending location check that fails stops confirmation before requesting a live quote', (tester) async {
+    final quote = _quote();
+    final ref = await pumpReview(tester, quote);
+    final pending = Completer<void>();
+    config.service.hold = pending;
+    config.service.remote = null;
+    unawaited(config.syncConfig());
+    expect(config.state.swapAvailable, isTrue);
+
+    final confirming = confirm(SwapConfirmation(account: account), ref, quote);
+    await settle(tester);
+    expect(oneClick.created, isEmpty);
+
+    pending.complete();
+    expect(await confirming, isA<SwapNotAllowed>());
     expect(oneClick.created, isEmpty);
     expect(submission.asked, 0);
   });

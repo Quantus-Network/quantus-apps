@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations_en.dart';
 
@@ -99,14 +102,22 @@ void main() {
   });
 
   group('opening a sheet', () {
-    testOnMac('Swap asks again where swaps are allowed as it opens', (tester) async {
+    testOnMac('Swap asks again where swaps are allowed as it opens without flickering while pending', (tester) async {
       final config = FakeRemoteConfigService(swapsOffered);
       await _openWallet(tester, config);
 
+      final pending = Completer<void>();
+      config.hold = pending;
       await _pressInToolbar(tester, _l10n.homeSwap);
 
       expect(find.byType(ShellSheetView), findsOneWidget);
       expect(config.reads, 2);
+      expect(find.byKey(SwapSheet.amountFieldKey), findsOneWidget);
+      expect(find.text(_l10n.swapDisabledTitle.toUpperCase()), findsNothing);
+
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(SwapSheet.amountFieldKey), findsOneWidget);
     });
 
     testOnMac('another sheet does not ask', (tester) async {

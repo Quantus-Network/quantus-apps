@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet_core/providers/remote_config_provider.dart';
+import 'package:wallet_core/services/remote_config_service.dart';
 
 import '../fakes.dart';
 
@@ -20,6 +22,15 @@ class _SlowRemoteConfigService extends FakeRemoteConfigService {
   }
 }
 
+class _RecordingRemoteConfigService extends FakeRemoteConfigService {
+  _RecordingRemoteConfigService(super.config, {super.remote});
+
+  final cached = <Object>[];
+
+  @override
+  Future<void> cacheConfig(Object json) async => cached.add(json);
+}
+
 void main() {
   final allowed = RemoteConfigModel.fromJson(const {'geoNearAllowed': true});
   const denied = RemoteConfigModel.defaults;
@@ -30,7 +41,7 @@ void main() {
     expect(allowed, isNot(RemoteConfigModel.defaults));
   });
 
-  test('swap requires an explicit location allowance', () {
+  test('swap requires an explicit location allowance in parsed config', () {
     expect(RemoteConfigModel.defaults.geoNearAllowed, isFalse);
     expect(RemoteConfigModel.defaults.swapAvailable, isFalse);
     expect(RemoteConfigModel.fromJson(const {}).swapAvailable, isFalse);
@@ -55,66 +66,84 @@ void main() {
     expect(RemoteConfigModel.fromJson(off.toCacheJson()), off);
   });
 
-  test('a cached allowance cannot enable swap without a fresh server answer', () async {
+  test('local config assumes swap is allowed initially, then remembers cached verdicts', () async {
+    SharedPreferences.setMockInitialValues({});
+    await SettingsService().initialize();
+    final service = RemoteConfigService(ignoreCache: false);
+
+    expect(service.readLocalConfig().swapAvailable, isTrue);
+
+    await service.cacheConfig(denied.toCacheJson());
+    expect(service.readLocalConfig().swapAvailable, isFalse);
+
+    await service.cacheConfig(allowed.toCacheJson());
+    expect(service.readLocalConfig().swapAvailable, isTrue);
+  });
+
+  test('the cached location verdict holds until the server answers, and fails closed on error', () async {
     final offline = RemoteConfigNotifier(FakeRemoteConfigService(allowed));
-    expect(offline.state.swapAvailable, isFalse);
+    expect(offline.state.swapAvailable, isTrue);
     await offline.settled;
     expect(offline.state.swapAvailable, isFalse);
 
-    final online = RemoteConfigNotifier(FakeRemoteConfigService(allowed, remote: allowed));
-    expect(online.state.swapAvailable, isFalse);
-    await online.settled;
-    expect(online.state.swapAvailable, isTrue);
+    final deniedCached = RemoteConfigNotifier(FakeRemoteConfigService(denied, remote: allowed));
+    expect(deniedCached.state.swapAvailable, isFalse);
+    await deniedCached.settled;
+    expect(deniedCached.state.swapAvailable, isTrue);
   });
 
-  test('a refresh that fails keeps other cached flags but denies swap', () async {
+  test('a refresh that fails keeps other cached flags, denies swap, and caches the revocation', () async {
     final cached = RemoteConfigModel.fromJson(const {'geoNearAllowed': true, 'enableMultisig': false});
-    final notifier = RemoteConfigNotifier(FakeRemoteConfigService(cached));
-    await notifier.syncConfig();
+    final service = _RecordingRemoteConfigService(cached);
+    final notifier = RemoteConfigNotifier(service);
+    await notifier.settled;
     expect(notifier.state, cached.withGeoNearAllowed(false));
+    expect(service.cached.last, cached.withGeoNearAllowed(false).toCacheJson());
   });
 
-  test('a refresh revokes the verdict while its answer is pending, then takes the answer', () async {
+  test('a refresh keeps the verdict while its answer is pending, then takes the answer', () async {
     final service = _SlowRemoteConfigService(allowed);
     final notifier = RemoteConfigNotifier(service);
+    expect(notifier.state.swapAvailable, isTrue);
     service.responses.single.complete(allowed);
     await Future<void>.delayed(Duration.zero);
     expect(notifier.state.swapAvailable, isTrue);
 
     unawaited(notifier.syncConfig());
-    expect(notifier.state.swapAvailable, isFalse);
+    expect(notifier.state.swapAvailable, isTrue);
     expect(service.responses, hasLength(2));
     service.responses.last.complete(denied);
     await Future<void>.delayed(Duration.zero);
     expect(notifier.state.swapAvailable, isFalse);
 
     unawaited(notifier.syncConfig());
+    expect(notifier.state.swapAvailable, isFalse);
     service.responses.last.complete(allowed);
     await Future<void>.delayed(Duration.zero);
     expect(notifier.state.swapAvailable, isTrue);
   });
 
-  test('a refresh overlapping an earlier one discards the earlier answer and asks again', () async {
+  test('a refresh overlapping an earlier one discards the earlier answer without flickering and asks again', () async {
     final service = _SlowRemoteConfigService(allowed);
     final notifier = RemoteConfigNotifier(service);
     unawaited(notifier.syncConfig());
     expect(service.responses, hasLength(1));
 
-    service.responses.single.complete(allowed);
-    await Future<void>.delayed(Duration.zero);
-    expect(notifier.state.swapAvailable, isFalse);
-    expect(service.responses, hasLength(2));
-
-    service.responses.last.complete(allowed);
+    service.responses.single.complete(denied);
     await Future<void>.delayed(Duration.zero);
     expect(notifier.state.swapAvailable, isTrue);
+    expect(service.responses, hasLength(2));
+
+    service.responses.last.complete(denied);
+    await Future<void>.delayed(Duration.zero);
+    expect(notifier.state.swapAvailable, isFalse);
 
     unawaited(notifier.syncConfig());
     expect(notifier.state.swapAvailable, isFalse);
     expect(service.responses, hasLength(3));
-    service.responses.last.complete(denied);
+    service.responses.last.complete(allowed);
     await Future<void>.delayed(Duration.zero);
-    expect(notifier.state.swapAvailable, isFalse);
+    expect(notifier.state.swapAvailable, isTrue);
   });
 
   test('syncConfig and settled complete only once the latest answer is in', () async {
@@ -128,7 +157,7 @@ void main() {
     expect(synced, isFalse);
     expect(settled, isFalse);
 
-    service.responses.first.complete(allowed);
+    service.responses.first.complete(denied);
     await Future<void>.delayed(Duration.zero);
     expect(synced, isFalse);
     expect(service.responses, hasLength(2));
@@ -144,20 +173,26 @@ void main() {
     expect(idle, isTrue);
   });
 
-  Future<int> changesAfterSync(RemoteConfigModel? remote) async {
-    final notifier = RemoteConfigNotifier(FakeRemoteConfigService(allowed, remote: remote));
+  Future<(int, List<Object>)> changesAfterSync(RemoteConfigModel? remote) async {
+    final service = _RecordingRemoteConfigService(allowed, remote: remote);
+    final notifier = RemoteConfigNotifier(service);
     var changes = 0;
     notifier.addListener((_) => changes++, fireImmediately: false);
-    await Future<void>.delayed(Duration.zero);
-    return changes;
+    await notifier.settled;
+    return (changes, service.cached);
   }
 
-  test('syncing an unchanged remote config does not notify listeners', () async {
-    expect(await changesAfterSync(RemoteConfigModel.fromJson(const {})), 0);
+  test('syncing an unchanged remote config does not notify listeners and still caches it', () async {
+    final (changes, cached) = await changesAfterSync(allowed);
+    expect(changes, 0);
+    expect(cached, [allowed.toCacheJson()]);
   });
 
   test('syncing a changed remote config notifies listeners once', () async {
-    expect(await changesAfterSync(allowed), 1);
+    final (deniedChanges, _) = await changesAfterSync(denied);
+    expect(deniedChanges, 1);
+    final (failedChanges, _) = await changesAfterSync(null);
+    expect(failedChanges, 1);
   });
 
   test('a failed recheck revokes a previously allowed location', () async {
