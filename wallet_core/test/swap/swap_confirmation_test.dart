@@ -40,11 +40,11 @@ final _fee = _unit ~/ BigInt.from(50);
 
 /// Remote config whose location verdict a test changes.
 class _RemoteConfig extends RemoteConfigService {
-  RemoteConfigModel remote = RemoteConfigModel.defaults;
+  RemoteConfigModel remote = RemoteConfigModel.fromJson(const {'geoNearAllowed': true});
   int reads = 0;
 
   @override
-  RemoteConfigModel readLocalConfig() => RemoteConfigModel.defaults;
+  RemoteConfigModel readLocalConfig() => remote;
 
   @override
   Future<RemoteConfigModel?> readRemoteConfig() async {
@@ -388,6 +388,18 @@ void main() {
     expect(submission.asked, 0);
     expect(approval.reasons, isEmpty);
     expect(ref.read(activeSwapsProvider), isEmpty);
+  });
+
+  testWidgets('a location without a current allowance never requests a live quote', (tester) async {
+    final quote = _quote();
+    final ref = await pumpReview(tester, quote);
+    config.revoke();
+
+    final outcome = await confirm(SwapConfirmation(account: account), ref, quote);
+
+    expect(outcome, isA<SwapNotAllowed>());
+    expect(oneClick.created, isEmpty);
+    expect(submission.asked, 0);
   });
 
   testWidgets('the location is asked afresh once approval is given: found not allowed, nothing is sent', (

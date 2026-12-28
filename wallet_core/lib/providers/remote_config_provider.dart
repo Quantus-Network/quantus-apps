@@ -26,8 +26,8 @@ class RemoteConfigNotifier extends StateNotifier<RemoteConfigModel> {
   /// replaced.
   Future<void> get settled => _inFlight ?? Future.value();
 
-  /// The cached flags, refreshed in the background.
-  RemoteConfigNotifier(this._service) : super(_service.readLocalConfig()) {
+  /// Cached feature flags are used at launch, but location permission is not.
+  RemoteConfigNotifier(this._service) : super(_service.readLocalConfig().withGeoNearAllowed(false)) {
     syncConfig();
   }
 
@@ -38,6 +38,7 @@ class RemoteConfigNotifier extends StateNotifier<RemoteConfigModel> {
   Future<void> syncConfig() {
     _generation++;
     _refreshQueued = true;
+    if (state.geoNearAllowed) state = state.withGeoNearAllowed(false);
     return _inFlight ??= _refreshWhileQueued().whenComplete(() => _inFlight = null);
   }
 

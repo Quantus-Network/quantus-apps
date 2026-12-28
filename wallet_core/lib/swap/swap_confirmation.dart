@@ -130,6 +130,8 @@ class SwapConfirmation {
     try {
       final l10n = ref.read(l10nProvider);
       final generation = _generation;
+      final stale = await _stale(ref, generation, isActive);
+      if (stale != null) return stale;
       final (order, stopped) = await _liveOrder(ref, quote, l10n, generation, isActive);
       if (order == null) return stopped!;
       if (!isActive()) return const SwapConfirmDropped();
