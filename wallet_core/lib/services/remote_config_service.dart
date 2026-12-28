@@ -9,8 +9,17 @@ class RemoteConfigService {
   /// A request that hangs would block later refreshes.
   static const _remoteTimeout = Duration(seconds: 15);
 
-  final QuersiService _quersiService = QuersiService();
-  final SettingsService _settingsService = SettingsService();
+  /// Optimistic local starting config before any server verdict is cached.
+  static final RemoteConfigModel _initialLocalConfig = RemoteConfigModel.defaults.withGeoNearAllowed(true);
+
+  RemoteConfigService({QuersiService? quersiService, SettingsService? settingsService, bool ignoreCache = kDebugMode})
+    : _quersiService = quersiService ?? QuersiService(),
+      _settingsService = settingsService ?? SettingsService(),
+      _ignoreCache = ignoreCache;
+
+  final QuersiService _quersiService;
+  final SettingsService _settingsService;
+  final bool _ignoreCache;
 
   Future<RemoteConfigModel?> readRemoteConfig() async {
     try {
@@ -24,17 +33,16 @@ class RemoteConfigService {
 
   RemoteConfigModel readLocalConfig() {
     // In debug builds never trust the persisted cache: stale flags from an
-    // earlier run can poison local state. Always reset to in-code defaults.
-    if (kDebugMode) {
+    // earlier run can poison local state.
+    if (_ignoreCache) {
       cacheConfig(RemoteConfigModel.defaults.toCacheJson());
-      return RemoteConfigModel.defaults;
+      return _initialLocalConfig;
     }
 
     final jsonString = _settingsService.getString(remoteConfigCacheKey);
 
     if (jsonString == null || jsonString.isEmpty) {
-      cacheConfig(RemoteConfigModel.defaults.toCacheJson());
-      return RemoteConfigModel.defaults;
+      return _initialLocalConfig;
     }
 
     final decoded = jsonDecode(jsonString);

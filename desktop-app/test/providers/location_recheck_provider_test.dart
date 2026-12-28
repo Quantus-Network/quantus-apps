@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantus_desktop_wallet/ui/components/toolbar_action.dart';
 import 'package:quantus_desktop_wallet/ui/shell/account_toolbar.dart';
 import 'package:quantus_desktop_wallet/ui/shell/shell_sheet_view.dart';
+import 'package:quantus_desktop_wallet/ui/swap/swap_sheet.dart';
 import 'package:quantus_sdk/quantus_sdk.dart';
 import 'package:wallet_core/l10n/app_localizations_en.dart';
 
@@ -41,7 +44,7 @@ Future<void> _pressInToolbar(WidgetTester tester, String label) async {
 void main() {
   group('the window coming back to the front', () {
     testOnMac('asks again where swaps are allowed, once: the computer may have moved meanwhile', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openWallet(tester, config);
       // The app's start asks once.
       expect(config.reads, 1);
@@ -54,7 +57,7 @@ void main() {
     });
 
     testOnMac('asks once when it was hidden too, not at each step of the way back', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openWallet(tester, config);
 
       await _window(tester, AppLifecycleState.inactive);
@@ -67,7 +70,7 @@ void main() {
     });
 
     testOnMac('a verdict that turned against swaps takes Swap off the toolbar', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openWallet(tester, config);
       expect(find.widgetWithText(ToolbarAction, _l10n.homeSwap), findsOneWidget);
 
@@ -77,21 +80,48 @@ void main() {
 
       expect(find.widgetWithText(ToolbarAction, _l10n.homeSwap), findsNothing);
     });
+
+    testOnMac('a cached allowance cannot enable Swap without a server answer', (tester) async {
+      final config = FakeRemoteConfigService(swapsOffered)..remote = null;
+      await _openWallet(tester, config);
+
+      expect(find.widgetWithText(ToolbarAction, _l10n.homeSwap), findsNothing);
+    });
+
+    testOnMac('a failed recheck takes Swap off the toolbar', (tester) async {
+      final config = FakeRemoteConfigService(swapsOffered);
+      await _openWallet(tester, config);
+      expect(find.widgetWithText(ToolbarAction, _l10n.homeSwap), findsOneWidget);
+
+      config.remote = null;
+      await _window(tester, AppLifecycleState.inactive);
+      await _window(tester, AppLifecycleState.resumed);
+
+      expect(find.widgetWithText(ToolbarAction, _l10n.homeSwap), findsNothing);
+    });
   });
 
   group('opening a sheet', () {
-    testOnMac('Swap asks again where swaps are allowed as it opens', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+    testOnMac('Swap asks again where swaps are allowed as it opens without flickering while pending', (tester) async {
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openWallet(tester, config);
 
+      final pending = Completer<void>();
+      config.hold = pending;
       await _pressInToolbar(tester, _l10n.homeSwap);
 
       expect(find.byType(ShellSheetView), findsOneWidget);
       expect(config.reads, 2);
+      expect(find.byKey(SwapSheet.amountFieldKey), findsOneWidget);
+      expect(find.text(_l10n.swapDisabledTitle.toUpperCase()), findsNothing);
+
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(find.byKey(SwapSheet.amountFieldKey), findsOneWidget);
     });
 
     testOnMac('another sheet does not ask', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openWallet(tester, config);
 
       await _pressInToolbar(tester, _l10n.homeSend);
@@ -101,7 +131,7 @@ void main() {
     });
 
     testOnMac('Swap asks with a swap followed too: another can start from the form it opens', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openWallet(tester, config, swap: fakeActiveSwap());
 
       await _pressInToolbar(tester, _l10n.homeSwap);

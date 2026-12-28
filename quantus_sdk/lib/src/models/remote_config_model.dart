@@ -18,7 +18,7 @@ class RemoteConfigModel {
 
   /// Whether this device's location may use NEAR Intents. Quersi decides it
   /// from the request's country and adds it to the config it serves; a config
-  /// without a verdict allows it.
+  /// without a verdict denies it.
   final bool geoNearAllowed;
 
   const RemoteConfigModel({
@@ -35,6 +35,9 @@ class RemoteConfigModel {
 
   /// Swap is offered where the location allows NEAR Intents.
   bool get swapAvailable => geoNearAllowed;
+
+  RemoteConfigModel withGeoNearAllowed(bool allowed) =>
+      RemoteConfigModel.fromJson({...toCacheJson(), 'geoNearAllowed': allowed});
 
   R match<R>({
     required R Function(
@@ -71,7 +74,7 @@ class RemoteConfigModel {
     enableEncryptedAccount: true,
     enableMultisig: true,
     enableOneClickNearWarning: true,
-    geoNearAllowed: true,
+    geoNearAllowed: false,
   );
 
   Map<String, dynamic> toCacheJson() {

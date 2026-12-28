@@ -1622,7 +1622,7 @@ class FakeWalletDevice {
   BigInt balance = oneToken;
 
   /// What the app is told it may offer.
-  RemoteConfigModel remoteConfig = RemoteConfigModel.defaults;
+  RemoteConfigModel remoteConfig = swapsOffered;
 
   /// The deposits, in tokens, an Encrypted account can spend, and the tokens
   /// of change still on their way back to it. With no deposits it holds one
@@ -1912,12 +1912,15 @@ List<String> recordWindowRequests(WidgetTester tester) {
 }
 
 class FakeRemoteConfigService extends RemoteConfigService {
-  FakeRemoteConfigService(this.config);
+  FakeRemoteConfigService(this.config) : remote = config;
 
   final RemoteConfigModel config;
 
-  /// What the server answers when asked; nothing new until a test says so.
+  /// What the server answers when asked; tests can change or clear it.
   RemoteConfigModel? remote;
+
+  /// When set, a remote read waits for this before returning [remote].
+  Completer<void>? hold;
 
   /// How often the server was asked.
   int reads = 0;
@@ -1928,6 +1931,7 @@ class FakeRemoteConfigService extends RemoteConfigService {
   @override
   Future<RemoteConfigModel?> readRemoteConfig() async {
     reads++;
+    await hold?.future;
     return remote;
   }
 
@@ -1935,17 +1939,11 @@ class FakeRemoteConfigService extends RemoteConfigService {
   Future<void> cacheConfig(Object json) async {}
 }
 
+/// The flags where swaps are allowed.
+final swapsOffered = RemoteConfigModel.defaults.withGeoNearAllowed(true);
+
 /// The flags where swaps are not allowed.
-const swapsNotOffered = RemoteConfigModel(
-  enableTestButtons: false,
-  enableKeystoneHardwareWallet: true,
-  enableHighSecurity: false,
-  enableRemoteNotifications: true,
-  enableEncryptedAccount: true,
-  enableMultisig: true,
-  enableOneClickNearWarning: true,
-  geoNearAllowed: false,
-);
+const swapsNotOffered = RemoteConfigModel.defaults;
 
 /// Stands in for everything the shell reads from the device and the chain.
 ///
@@ -2020,9 +2018,8 @@ List<Override> shellOverrides({
     settingsServiceProvider.overrideWithValue(settings ?? FakeSettingsService()),
     accountsServiceProvider.overrideWithValue(FakeAccountsService(loadAccounts ?? () async => accounts)),
     remoteConfigProvider.overrideWith(
-      (ref) => RemoteConfigNotifier(
-        remoteConfig ?? FakeRemoteConfigService(swapAvailable ? RemoteConfigModel.defaults : swapsNotOffered),
-      ),
+      (ref) =>
+          RemoteConfigNotifier(remoteConfig ?? FakeRemoteConfigService(swapAvailable ? swapsOffered : swapsNotOffered)),
     ),
     // The app's own rates (a dollar is a dollar): no test reaches the service.
     exchangeRatesProvider.overrideWith((ref) async => ExchangeRateService.fallbackRates),

@@ -291,7 +291,7 @@ void main() {
     });
 
     testOnMac('a location that turns against swaps while the form is open takes the form away', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openSheet(tester, remoteConfig: config);
       expect(_key(SwapSheet.amountFieldKey), findsOneWidget);
 
@@ -1144,7 +1144,7 @@ void main() {
     });
 
     testOnMac('a location that turns against swaps blocks the review, and says so', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openSheet(tester, remoteConfig: config);
       await _openReview(tester);
 
@@ -1443,7 +1443,7 @@ void main() {
     });
 
     testOnMac('where swaps turn disabled for the location, that is what is said, and not the limit', (tester) async {
-      final config = FakeRemoteConfigService(RemoteConfigModel.defaults);
+      final config = FakeRemoteConfigService(swapsOffered);
       await _openSheet(tester, remoteConfig: config, settings: following(_running(ActiveSwapsNotifier.maxFollowed)));
       expect(find.text(_limitSentence), findsOneWidget);
 
