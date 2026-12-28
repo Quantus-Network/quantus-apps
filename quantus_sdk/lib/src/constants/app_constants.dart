@@ -93,15 +93,17 @@ class AppConstants {
   /// Average Quantus block time in seconds (~12s). Used for mortal-era TTL and block↔time estimates.
   static const int avgBlockTimeSeconds = 12;
 
-  /// Mortal era length for transactions signed on this device, in blocks. Must
-  /// be a power of two (the era encoding rounds up); 16 blocks ≈ 3.2 minutes at
-  /// 12s blocks.
-  static const int txMortalEraPeriodBlocks = 16;
+  /// Deterministic QPoW finalization lag (`MaxReorgDepth` in chain runtime).
+  static const int finalizationDepthBlocks = 100;
 
-  /// Mortal era length for a transaction a cold wallet signs: it is scanned,
-  /// checked and approved there and its signature scanned back, all inside the
-  /// era. A power of two; 64 blocks ≈ 12.8 minutes at 12s blocks.
-  static const int coldWalletTxMortalEraPeriodBlocks = 64;
+  /// Mortal era length for transactions signed on this device, in blocks. Must
+  /// be a power of two and exceed [finalizationDepthBlocks] because checkpoints
+  /// anchor to the finalized head (256 - 100 = 156 live blocks ≈ 31.2 minutes).
+  static const int txMortalEraPeriodBlocks = 256;
+
+  /// Mortal era length for cold-wallet transactions, anchored to the finalized
+  /// head (256 - 100 = 156 live blocks ≈ 31.2 minutes at 12s blocks).
+  static const int coldWalletTxMortalEraPeriodBlocks = 256;
 
   /// The longest mortal era a wallet asks a cold wallet to sign (quantus-cli's);
   /// the cold wallet warns about a longer one.

@@ -109,7 +109,9 @@ void main() {
   group('keystoneSignCacheMaxAge', () {
     test('leaves the full round-trip reserve of era lifetime unused', () {
       final payload = makeUnsignedTransactionData().payloadToSign;
-      final expectedSeconds = (payload.eraPeriod - keystoneSignEraReserveBlocks) * AppConstants.avgBlockTimeSeconds;
+      final expectedSeconds =
+          (payload.eraPeriod - AppConstants.finalizationDepthBlocks - keystoneSignEraReserveBlocks) *
+          AppConstants.avgBlockTimeSeconds;
       expect(keystoneSignCacheMaxAge(payload), Duration(seconds: expectedSeconds));
     });
 

@@ -10,8 +10,8 @@ import 'package:wallet_core/send/keystone_signing_session.dart';
 
 import '../fakes.dart';
 
-/// [makeUnsignedTransactionData]'s transaction is built at block 42 for 64
-/// blocks, so it ends at block 106.
+/// [makeUnsignedTransactionData]'s transaction is built at block 42 for
+/// [AppConstants.coldWalletTxMortalEraPeriodBlocks] (256) blocks, so it ends at block 298.
 class _Substrate extends FakeSubstrateService {
   _Substrate() : super(mnemonic: '');
 
@@ -94,7 +94,8 @@ void main() {
   });
 
   testWidgets('a signature back too late is expired, and nothing is submitted', (tester) async {
-    substrate.currentBlock = () async => 106 - keystoneSignSubmitEraMarginBlocks;
+    substrate.currentBlock = () async =>
+        42 + AppConstants.coldWalletTxMortalEraPeriodBlocks - keystoneSignSubmitEraMarginBlocks;
 
     final error = await failure(tester, signature);
 
