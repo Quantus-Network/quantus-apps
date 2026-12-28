@@ -285,19 +285,31 @@ class RegularSendStrategy extends SendStrategy {
     if (account.signsWithHardware) throw StateError('Account ${account.accountId} signs with hardware');
     final session = ref.read(walletSessionProvider);
     final ticket = session.ticket;
-    final approval = await ref.read(userApprovalProvider).approve(reason: ref.read(l10nProvider).sendReviewAuthReason);
+    final reason = ref.read(l10nProvider).sendReviewAuthReason;
+    final approval = await ref.read(userApprovalProvider).approve(reason: reason);
     if (approval != ApprovalResult.approved) return null;
     final stillWantedAfterApproval = proceed == null || await proceed();
     if (!stillWantedAfterApproval) return null;
     if (!session.isCurrent(ticket)) throw StateError('The wallet was reset while this transfer awaited approval');
-    return ref
-        .read(transactionSubmissionServiceProvider)
-        .balanceTransfer(
-          account,
-          call: _transferCall(ref.read, recipient, amount, sendAll: sendAll),
-          targetAddress: recipient,
-          amount: amount,
-          fee: networkFee,
-        );
+    Future<String> submit() => SealedWalletKeyStore.withPrompt(
+      reason,
+      () => ref
+          .read(transactionSubmissionServiceProvider)
+          .balanceTransfer(
+            account,
+            call: _transferCall(ref.read, recipient, amount, sendAll: sendAll),
+            targetAddress: recipient,
+            amount: amount,
+            fee: networkFee,
+          ),
+    );
+    try {
+      return await (proceed == null ? submit() : TransactionSubmissionService.withBeforeSubmitGuard(proceed, submit));
+    } on TransferAbortedException {
+      return null;
+    } on SealedKeyError catch (e) {
+      if (e.failure == SealedKeyFailure.cancelled || e.failure == SealedKeyFailure.notRecognised) return null;
+      rethrow;
+    }
   }
 }

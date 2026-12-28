@@ -44,7 +44,11 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final draft = await _accountsService.createNewAccount(walletIndex: _walletIndex);
+      final l10n = ref.read(l10nProvider);
+      final draft = await SealedWalletKeyStore.withPrompt(
+        l10n.createAccountAppBarTitle,
+        () => _accountsService.createNewAccount(walletIndex: _walletIndex),
+      );
       final accountToSave = draft.copyWith(name: _accountName.text.trim());
       await _accountsService.addAccount(accountToSave);
 
@@ -52,6 +56,13 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
       unawaited(registerForRemoteNotificationsBestEffort(ref.read, insertAddress: accountToSave.accountId));
 
       if (mounted) returnToAccountsScreen(context, ref, highlightAccountId: accountToSave.accountId);
+    } on SealedKeyError catch (e) {
+      if (e.failure == SealedKeyFailure.cancelled || e.failure == SealedKeyFailure.notRecognised) return;
+      quantusPrint('[CreateAccount] sealed key error: ${e.failure.name}: ${e.detail}');
+      if (mounted) {
+        final l10n = ref.read(l10nProvider);
+        context.showErrorToaster(message: l10n.createAccountErrorCouldNotAdd);
+      }
     } catch (e, st) {
       quantusPrint('[CreateAccount] create account error: $e\n$st');
       if (mounted) {

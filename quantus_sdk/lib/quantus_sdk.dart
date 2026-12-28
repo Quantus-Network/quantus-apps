@@ -79,6 +79,7 @@ export 'src/services/number_formatting_service.dart';
 export 'src/services/recent_addresses_service.dart';
 export 'src/services/recovery_phrase_seal.dart';
 export 'src/services/reversible_transfers_service.dart';
+export 'src/services/sealed_wallet_key_store.dart';
 export 'src/services/settings_service.dart';
 export 'src/services/substrate_service.dart';
 export 'src/services/transaction_fee.dart';

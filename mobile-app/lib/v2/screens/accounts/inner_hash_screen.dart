@@ -31,8 +31,17 @@ class _InnerHashScreenState extends ConsumerState<InnerHashScreen> {
 
   Future<void> _load() async {
     try {
-      final keyPair = await ref.read(encryptedAccountServiceProvider(widget.walletIndex)).receiveKeyPair();
-      if (mounted) setState(() => _innerHash = keyPair.rewardsPreimageHex);
+      final innerHash = await ref
+          .read(encryptedAccountServiceProvider(widget.walletIndex))
+          .receiveInnerHash(prompt: ref.read(l10nProvider).innerHashTitle);
+      if (mounted) setState(() => _innerHash = innerHash);
+    } on SealedKeyError catch (e) {
+      if (e.failure == SealedKeyFailure.cancelled) {
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+      quantusPrint('[InnerHashScreen] sealed key error: ${e.failure.name}: ${e.detail}');
+      if (mounted) context.showErrorToaster(message: ref.read(l10nProvider).innerHashLoadError);
     } catch (e, st) {
       quantusPrint('[InnerHashScreen] load failed: $e\n$st');
       if (mounted) context.showErrorToaster(message: ref.read(l10nProvider).innerHashLoadError);

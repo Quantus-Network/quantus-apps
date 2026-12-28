@@ -23,20 +23,59 @@ final _wordsProvider = FutureProvider.autoDispose.family<List<String>, int>((ref
   }
 }, retry: (_, _) => null);
 
-class RecoveryPhraseScreen extends ConsumerWidget {
-  const RecoveryPhraseScreen({super.key, this.walletIndex = 0, this.prompt});
+class RecoveryPhraseScreen extends ConsumerStatefulWidget {
+  const RecoveryPhraseScreen({super.key, this.walletIndex = 0, this.prompt, this.revealedPhrase});
 
   final int walletIndex;
   final BackupPrompt? prompt;
 
+  /// Pre-released phrase from the sealed store so this screen does not read
+  /// `FlutterSecureStorage` or prompt again.
+  final String? revealedPhrase;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RecoveryPhraseScreen> createState() => _RecoveryPhraseScreenState();
+}
+
+class _RecoveryPhraseScreenState extends ConsumerState<RecoveryPhraseScreen> with WidgetsBindingObserver {
+  bool _maskedForLifecycle = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive && !_maskedForLifecycle) {
+      setState(() => _maskedForLifecycle = true);
+    } else if (state == AppLifecycleState.resumed && _maskedForLifecycle) {
+      setState(() => _maskedForLifecycle = false);
+    } else if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      if (mounted) Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = ref.watch(l10nProvider);
-    final reminder = prompt;
+    final reminder = widget.prompt;
     final wallet = reminder == null ? null : ref.watch(backupLabelProvider(reminder));
     final title = wallet ?? l10n.settingsRecoveryPhraseTitle;
     final simulated = kDebugMode && reminder?.simulated == true;
-    final words = simulated ? AsyncData(BackupSimulation.words) : ref.watch(_wordsProvider(walletIndex));
+    final revealed = widget.revealedPhrase;
+    final words = simulated
+        ? AsyncData(BackupSimulation.words)
+        : revealed != null
+        ? AsyncData(recoveryPhraseWords(revealed))
+        : ref.watch(_wordsProvider(widget.walletIndex));
 
     return KeyedSubtree(
       key: const Key(E2EKeys.recoveryPhraseScreen),
@@ -50,10 +89,10 @@ class RecoveryPhraseScreen extends ConsumerWidget {
           mainContent: Center(child: Text(l10n.desktopRecoveryPhraseUnreadable, style: context.themeTextV3.body)),
         ),
         data: (words) {
-          final respond = backupResponder(ref.read, walletIndex, simulated: simulated);
+          final respond = backupResponder(ref.read, widget.walletIndex, simulated: simulated);
           return RecoveryPhraseBody(
             appBarTitle: title,
-            words: words,
+            words: _maskedForLifecycle ? const [] : words,
             simulated: simulated,
             primaryButtonLabel: l10n.settingsRecoveryPhraseDone,
             onPrimary: () => Navigator.of(context).pop(),

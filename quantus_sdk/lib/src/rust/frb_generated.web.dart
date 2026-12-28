@@ -12,10 +12,13 @@ import 'api/multisig.dart';
 import 'api/near.dart';
 import 'api/ur.dart';
 import 'api/wormhole.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'frb_generated.dart';
 import 'lib.dart';
+
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
@@ -98,6 +101,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ProofOutput> dco_decode_list_proof_output(dynamic raw);
+
+  @protected
+  List<SealedWormholeProofInput> dco_decode_list_sealed_wormhole_proof_input(dynamic raw);
+
+  @protected
+  List<WormholeNullifierTarget> dco_decode_list_wormhole_nullifier_target(dynamic raw);
+
+  @protected
   List<WormholeResult> dco_decode_list_wormhole_result(dynamic raw);
 
   @protected
@@ -143,6 +155,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SealedKeyFailure dco_decode_sealed_key_failure(dynamic raw);
 
   @protected
+  SealedWormholeProofInput dco_decode_sealed_wormhole_proof_input(dynamic raw);
+
+  @protected
   int dco_decode_u_16(dynamic raw);
 
   @protected
@@ -162,6 +177,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
+
+  @protected
+  WormholeNullifierTarget dco_decode_wormhole_nullifier_target(dynamic raw);
 
   @protected
   WormholeResult dco_decode_wormhole_result(dynamic raw);
@@ -237,6 +255,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<ProofOutput> sse_decode_list_proof_output(SseDeserializer deserializer);
+
+  @protected
+  List<SealedWormholeProofInput> sse_decode_list_sealed_wormhole_proof_input(SseDeserializer deserializer);
+
+  @protected
+  List<WormholeNullifierTarget> sse_decode_list_wormhole_nullifier_target(SseDeserializer deserializer);
+
+  @protected
   List<WormholeResult> sse_decode_list_wormhole_result(SseDeserializer deserializer);
 
   @protected
@@ -282,6 +309,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SealedKeyFailure sse_decode_sealed_key_failure(SseDeserializer deserializer);
 
   @protected
+  SealedWormholeProofInput sse_decode_sealed_wormhole_proof_input(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_16(SseDeserializer deserializer);
 
   @protected
@@ -301,6 +331,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
+
+  @protected
+  WormholeNullifierTarget sse_decode_wormhole_nullifier_target(SseDeserializer deserializer);
 
   @protected
   WormholeResult sse_decode_wormhole_result(SseDeserializer deserializer);
@@ -378,6 +411,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_proof_output(List<ProofOutput> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_sealed_wormhole_proof_input(List<SealedWormholeProofInput> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_wormhole_nullifier_target(List<WormholeNullifierTarget> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_wormhole_result(List<WormholeResult> self, SseSerializer serializer);
 
   @protected
@@ -423,6 +465,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_sealed_key_failure(SealedKeyFailure self, SseSerializer serializer);
 
   @protected
+  void sse_encode_sealed_wormhole_proof_input(SealedWormholeProofInput self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
 
   @protected
@@ -442,6 +487,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_usize(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_wormhole_nullifier_target(WormholeNullifierTarget self, SseSerializer serializer);
 
   @protected
   void sse_encode_wormhole_result(WormholeResult self, SseSerializer serializer);

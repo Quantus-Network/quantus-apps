@@ -60,6 +60,8 @@ class _OfflineUtxoService extends WormholeUtxoService {
   getTransfersToMany(
     List<String> addresses, {
     String Function(String address, WormholeTransfer transfer)? nullifierFor,
+    Future<Map<String, String>> Function(List<({String address, WormholeTransfer transfer})> missing)?
+    computeMissingNullifiers,
     WormholeProgressCallback? onProgress,
     IsCancelledCallback? isCancelled,
   }) async {

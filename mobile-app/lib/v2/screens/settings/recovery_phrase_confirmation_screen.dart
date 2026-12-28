@@ -9,6 +9,7 @@ import 'package:resonance_network_wallet/v2/screens/settings/settings_caution_sc
 import 'package:wallet_core/models/backup_reminder.dart';
 import 'package:wallet_core/providers/backup_reminder_provider.dart';
 import 'package:wallet_core/providers/l10n_provider.dart';
+import 'package:wallet_core/providers/wallet_providers.dart';
 
 class RecoveryPhraseConfirmationScreen extends ConsumerStatefulWidget {
   const RecoveryPhraseConfirmationScreen({super.key, required this.walletIndex, this.prompt});
@@ -26,6 +27,25 @@ class _RecoveryPhraseConfirmationScreenState extends ConsumerState<RecoveryPhras
   Future<void> _onContinue() async {
     final l10n = ref.read(l10nProvider);
     if (!(kDebugMode && widget.prompt?.simulated == true)) {
+      final sealed = ref.read(sealedKeyStoreProvider);
+      if (sealed != null) {
+        try {
+          final phrase = await sealed.revealPhrase(widget.walletIndex, prompt: l10n.settingsRecoveryConfirmAuthReason);
+          if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (_) =>
+                  RecoveryPhraseScreen(walletIndex: widget.walletIndex, prompt: widget.prompt, revealedPhrase: phrase),
+            ),
+          );
+        } on SealedKeyError catch (e) {
+          quantusPrint('Revealing sealed seed phrase failed: ${e.failure} ${e.detail}');
+          if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+          context.showErrorToaster(message: l10n.settingsRecoveryConfirmAuthRequired);
+        }
+        return;
+      }
+
       final authed = await ref
           .read(localAuthServiceProvider)
           .authenticate(localizedReason: l10n.settingsRecoveryConfirmAuthReason);

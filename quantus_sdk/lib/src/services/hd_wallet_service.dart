@@ -77,11 +77,11 @@ class HdWalletService {
   /// a test can replace where the Rust library is not loaded.
   String addressOf(Keypair keypair) => keypair.ss58Address;
 
-  static String _wormholePath({int account = 0, required bool isChange, required int index}) =>
+  static String wormholePath({int account = 0, bool isChange = false, required int index}) =>
       "m/44'/189189189'/$account'/${isChange ? 1 : 0}'/$index'";
 
   crypto.WormholeResult _deriveWormhole(String mnemonic, {int account = 0, int change = 0, int addressIndex = 0}) {
-    final path = _wormholePath(account: account, isChange: change == 1, index: addressIndex);
+    final path = wormholePath(account: account, isChange: change == 1, index: addressIndex);
     return crypto.deriveWormhole(mnemonicStr: mnemonic, path: path);
   }
 
@@ -103,7 +103,7 @@ class HdWalletService {
     if (indices.isEmpty) return Future.value(const []);
     return crypto.deriveWormholeAddresses(
       mnemonicStr: mnemonic,
-      paths: [for (final i in indices) _wormholePath(isChange: isChange, index: i)],
+      paths: [for (final i in indices) wormholePath(isChange: isChange, index: i)],
     );
   }
 
@@ -119,7 +119,7 @@ class HdWalletService {
     if (indices.isEmpty) return const [];
     final results = await crypto.deriveWormholeBatch(
       mnemonicStr: mnemonic,
-      paths: [for (final i in indices) _wormholePath(isChange: isChange, index: i)],
+      paths: [for (final i in indices) wormholePath(isChange: isChange, index: i)],
     );
     return results.map(WormholeKeyPair.fromResult).toList();
   }
